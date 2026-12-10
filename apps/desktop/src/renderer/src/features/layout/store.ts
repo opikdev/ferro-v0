@@ -16,13 +16,15 @@ import {
   toggleMaximized,
 } from './layout'
 import { MOTION_MS } from './motion'
-import type { CardKind, TabId } from './tabs'
-import { type Axis, type CardId, cardId } from './tree'
+import { activeTab, type CardKind, type TabId } from './tabs'
+import { type Axis, type CardId, cardId, cardIds } from './tree'
 
 /** A card easing in or out; a closing card stays in the tree until its motion ends. */
 type Motion = { kind: 'open' | 'close'; card: CardId } | null
 
 interface LayoutView {
+  /** The card the user last worked in; card commands such as ⌘W act on it. */
+  focused: CardId | null
   motion: Motion
   /** Set while a divider is dragged, so cards follow the pointer without easing. */
   resizing: boolean
@@ -40,6 +42,9 @@ interface LayoutActions {
   resize: (path: readonly number[], divider: number, boundary: number, min: number) => void
   even: (path: readonly number[], divider: number) => void
   setResizing: (resizing: boolean) => void
+  focus: (card: CardId) => void
+  /** Closes the focused card's tab, then the card once it has none; never the last card. */
+  closeFocusedTab: () => void
 }
 
 type LayoutStore = Layout & LayoutView & LayoutActions
@@ -90,6 +95,7 @@ export const useLayout = create<LayoutStore>()(
 
       return {
         ...createLayout(),
+        focused: null,
         motion: null,
         resizing: false,
         split: (card, axis) => {
@@ -122,6 +128,18 @@ export const useLayout = create<LayoutStore>()(
           update((layout) => resizeSplit(layout, path, divider, boundary, min)),
         even: (path, divider) => update((layout) => evenSplit(layout, path, divider)),
         setResizing: (resizing) => set({ resizing }),
+        focus: (card) => {
+          if (get().focused !== card) set({ focused: card })
+        },
+        closeFocusedTab: () => {
+          const { focused, strips, tree } = get()
+          const card = focused !== null && strips[focused] ? focused : cardIds(tree.root)[0]
+          const strip = card === undefined ? undefined : strips[card]
+          if (card === undefined || !strip) return
+          const tab = activeTab(strip)
+          if (strip.tabs.length === 1) close(card)
+          else update((layout) => closeTab(layout, card, tab.id))
+        },
       }
     },
     {

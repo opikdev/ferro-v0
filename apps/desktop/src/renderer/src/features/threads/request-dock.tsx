@@ -4,6 +4,7 @@ import type { IconSvgElement } from '@hugeicons/react'
 import { type ReactNode, useState } from 'react'
 
 import { Icon } from '@/components/icon'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 import { Markdown } from './markdown'
@@ -34,15 +35,13 @@ export function RequestDock({
             </div>
           )}
           <Buttons>
-            <DockButton variant="primary" onClick={() => answer({ type: 'allow' })}>
-              Allow once
-            </DockButton>
-            <DockButton variant="secondary" onClick={() => answer({ type: 'allowAlways' })}>
+            <Button onClick={() => answer({ type: 'allow' })}>Allow once</Button>
+            <Button variant="secondary" onClick={() => answer({ type: 'allowAlways' })}>
               Allow in this thread
-            </DockButton>
-            <DockButton variant="ghost" onClick={() => answer({ type: 'deny' })}>
+            </Button>
+            <Button variant="ghost" onClick={() => answer({ type: 'deny' })}>
               Deny
-            </DockButton>
+            </Button>
           </Buttons>
         </Dock>
       )
@@ -101,18 +100,18 @@ function Questions({
                 aria-pressed={selected}
                 onClick={() => choose(index, question, option.label)}
                 className={cn(
-                  'grid w-full grid-cols-[22px_1fr_auto] items-start gap-x-2 rounded-lg px-2.5 py-2.25 text-left outline-none hover:bg-hover focus-visible:ring-1 focus-visible:ring-ring',
+                  'grid w-full grid-cols-[22px_1fr_auto] items-start gap-x-2 rounded-lg px-2.5 py-2.25 text-left hover:bg-hover',
                   selected && 'bg-selected hover:bg-selected',
                 )}
               >
-                <span className="grid size-5 place-items-center rounded-[5px] bg-hover text-[11px] text-subtle-foreground">
+                <span className="grid size-5 place-items-center rounded-sm bg-hover text-[11px] text-subtle-foreground">
                   {number + 1}
                 </span>
                 <span>
                   {recommended ? option.label.slice(0, -RECOMMENDED.length) : option.label}
                 </span>
                 {recommended ? (
-                  <span className="rounded-full bg-progress/10 px-1.75 py-px text-[11px] text-progress">
+                  <span className="rounded-full bg-progress-tint px-1.75 py-px text-[11px] text-progress">
                     Recommended
                   </span>
                 ) : (
@@ -133,20 +132,15 @@ function Questions({
             }
             placeholder="Or answer in your own words…"
             aria-label={`Your answer to: ${question.prompt}`}
-            className="mt-2 h-9 w-full rounded-lg border-0 bg-card px-3 text-foreground outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-muted-foreground focus:ring-inset"
+            className="mt-2 h-9 w-full rounded-lg border-0 bg-card px-3 text-foreground outline-none placeholder:text-faint"
           />
         </div>
       ))}
       <Buttons>
-        <DockButton
-          variant="primary"
-          onClick={() => complete && onAnswer({ type: 'answers', answers })}
-        >
-          Answer
-        </DockButton>
-        <DockButton variant="ghost" onClick={() => onAnswer({ type: 'deny' })}>
+        <Button onClick={() => complete && onAnswer({ type: 'answers', answers })}>Answer</Button>
+        <Button variant="ghost" onClick={() => onAnswer({ type: 'deny' })}>
           Skip
-        </DockButton>
+        </Button>
       </Buttons>
     </Dock>
   )
@@ -173,20 +167,15 @@ function PlanReview({
         onChange={(event) => setFeedback(event.target.value)}
         placeholder="Or say what to change…"
         aria-label="What to change in the plan"
-        className="mt-2 h-9 w-full rounded-lg border-0 bg-card px-3 text-foreground outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-muted-foreground focus:ring-inset"
+        className="mt-2 h-9 w-full rounded-lg border-0 bg-card px-3 text-foreground outline-none placeholder:text-faint focus:ring-muted-foreground"
       />
       <Buttons>
         {changes === '' ? (
-          <DockButton variant="primary" onClick={() => onAnswer({ type: 'allow' })}>
-            Start building
-          </DockButton>
+          <Button onClick={() => onAnswer({ type: 'allow' })}>Start building</Button>
         ) : (
-          <DockButton
-            variant="primary"
-            onClick={() => onAnswer({ type: 'answers', answers: [[changes]] })}
-          >
+          <Button onClick={() => onAnswer({ type: 'answers', answers: [[changes]] })}>
             Send changes
-          </DockButton>
+          </Button>
         )}
       </Buttons>
     </Dock>
@@ -207,7 +196,7 @@ function Dock({
   return (
     <section
       aria-label={label}
-      className="rounded-[14px] bg-raised p-3.5 ring-1 ring-attention/35 ring-inset"
+      className="rounded-3xl bg-raised p-3.5 ring-1 ring-attention/35 ring-inset"
     >
       <div className="mb-1.5 flex items-center gap-2 text-[12px] text-attention">
         <Icon icon={icon} />
@@ -221,33 +210,4 @@ function Dock({
 
 function Buttons({ children }: { children: ReactNode }) {
   return <div className="mt-2.5 flex flex-wrap items-center gap-1.5">{children}</div>
-}
-
-const BUTTON_VARIANTS = {
-  primary: 'bg-primary text-primary-foreground hover:bg-primary-hover',
-  secondary: 'bg-hover text-foreground hover:bg-selected',
-  ghost: 'text-subtle-foreground hover:bg-hover hover:text-foreground',
-} as const
-
-function DockButton({
-  variant,
-  onClick,
-  children,
-}: {
-  variant: keyof typeof BUTTON_VARIANTS
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        'inline-flex h-7.5 items-center gap-1.5 rounded-md px-3 text-[12.5px] font-medium whitespace-nowrap outline-none focus-visible:ring-1 focus-visible:ring-ring',
-        BUTTON_VARIANTS[variant],
-      )}
-    >
-      {children}
-    </button>
-  )
 }

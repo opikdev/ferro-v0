@@ -11,11 +11,12 @@ import {
 } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
 
+import { runCommand } from '@/features/commands/registry'
 import { openSettings } from '@/features/settings/store'
 import { toggleSidebar } from '@/features/sidebar/store'
 import { addProject, newThread, openThread, projectOf } from '@/features/threads/store'
-import { checkForUpdates } from '@/features/updates/store'
 
+import { COMMANDS, type CommandId, formatChord } from '../../../../shared/commands'
 import { ranked } from './rank'
 import { openNextWaiting } from './store'
 
@@ -27,7 +28,7 @@ export interface Item {
   label: string
   icon: IconSvgElement
   /** Shown on the right: a shortcut or the thread's project. */
-  aside?: string
+  aside?: string | undefined
   run: () => void
 }
 
@@ -44,23 +45,29 @@ export interface Context {
   updatable: boolean
 }
 
+/** The command's first keys, as the palette shows them on the right. */
+function keysOf(command: CommandId): string | undefined {
+  const [keys] = COMMANDS[command].keys
+  return keys && formatChord(keys)
+}
+
 function actions({ threads, updatable }: Context): Item[] {
   const waiting = threads.some((thread) => thread.state === 'needsYou')
   const all: (Item | false)[] = [
     {
       id: 'new',
       group: 'Actions',
-      label: 'New thread',
+      label: COMMANDS.newThread.label,
       icon: PencilEdit02Icon,
-      aside: '⌘N',
+      aside: keysOf('newThread'),
       run: newThread,
     },
     waiting && {
       id: 'waiting',
       group: 'Actions',
-      label: 'Next thread that needs you',
+      label: COMMANDS.nextNeedsYou.label,
       icon: Notification01Icon,
-      aside: '⌘J',
+      aside: keysOf('nextNeedsYou'),
       run: openNextWaiting,
     },
     {
@@ -75,6 +82,7 @@ function actions({ threads, updatable }: Context): Item[] {
       group: 'Actions',
       label: 'Show or hide the sidebar',
       icon: LayoutLeftIcon,
+      aside: keysOf('toggleSidebar'),
       run: toggleSidebar,
     },
     {
@@ -82,7 +90,7 @@ function actions({ threads, updatable }: Context): Item[] {
       group: 'Actions',
       label: 'Settings',
       icon: Settings01Icon,
-      aside: '⌘,',
+      aside: keysOf('settings'),
       run: () => openSettings(),
     },
     {
@@ -104,7 +112,7 @@ function actions({ threads, updatable }: Context): Item[] {
       group: 'Actions',
       label: 'Check for updates',
       icon: Refresh01Icon,
-      run: checkForUpdates,
+      run: () => runCommand('checkForUpdates'),
     },
   ]
   return all.filter((item) => item !== false)

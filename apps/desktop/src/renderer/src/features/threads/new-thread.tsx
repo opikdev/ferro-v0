@@ -1,11 +1,18 @@
 import type { Issue, Project } from '@ferro/protocol'
 import { ArrowDown01Icon, FolderAddIcon, GitBranchIcon } from '@hugeicons/core-free-icons'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { Icon } from '@/components/icon'
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/components/ui/menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { ModelPicker } from '@/features/agents/model-picker'
 import { choose, resolve, useAgents } from '@/features/agents/store'
+import { useEscape } from '@/features/commands/escape'
 import { useLineChoice } from '@/features/line/store'
 import { WorkflowPicker } from '@/features/line/workflow-picker'
 import { SetupChecklist } from '@/features/setup/setup-checklist'
@@ -34,13 +41,7 @@ export function NewThread() {
     projects.find((each) => each.id === lastUsed) ??
     projects.at(0)
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeNewThread()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  useEscape(closeNewThread)
 
   const add = async () => {
     const added = await addProject()
@@ -62,8 +63,9 @@ export function NewThread() {
   return (
     <section
       aria-label="New thread"
-      className="flex min-w-0 flex-1 flex-col items-center justify-center gap-4.5 overflow-auto rounded-lg bg-card p-6"
+      className="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-4.5 overflow-auto rounded-xl bg-card p-6"
     >
+      <div aria-hidden className="absolute inset-x-0 top-0 h-10 drag-region" />
       <h2 className="text-[20px] font-medium tracking-[-0.02em]">What should we work on?</h2>
       <SetupChecklist onAddProject={() => void add()} />
       <div className="w-[min(680px,100%)]">
@@ -84,8 +86,8 @@ export function NewThread() {
           }
         >
           <div className="flex flex-wrap items-center gap-0.5 px-1 pt-1.5 text-[12.5px] text-muted-foreground">
-            <Menu>
-              <MenuTrigger className="inline-flex h-6.5 items-center gap-1.5 rounded-md px-1.5 whitespace-nowrap outline-none hover:bg-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring data-popup-open:bg-hover data-popup-open:text-foreground">
+            <DropdownMenu>
+              <DropdownMenuTrigger className="inline-flex h-6.5 items-center gap-1.5 rounded-md px-1.5 whitespace-nowrap hover:bg-hover hover:text-foreground data-popup-open:bg-hover data-popup-open:text-foreground">
                 {project ? (
                   <>
                     <ProjectTile project={project} small />
@@ -95,21 +97,21 @@ export function NewThread() {
                   'Choose a project'
                 )}
                 <Icon icon={ArrowDown01Icon} />
-              </MenuTrigger>
-              <MenuContent>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
                 {projects.map((each) => (
-                  <MenuItem key={each.id} onClick={() => setChosen(each.id)}>
+                  <DropdownMenuItem key={each.id} onClick={() => setChosen(each.id)}>
                     <ProjectTile project={each} small />
                     <span className="flex-1 truncate">{each.name}</span>
-                  </MenuItem>
+                  </DropdownMenuItem>
                 ))}
-                {projects.length > 0 && <MenuSeparator />}
-                <MenuItem onClick={() => void add()}>
+                {projects.length > 0 && <DropdownMenuSeparator />}
+                <DropdownMenuItem onClick={() => void add()}>
                   <Icon icon={FolderAddIcon} size="md" />
                   Add a project…
-                </MenuItem>
-              </MenuContent>
-            </Menu>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             {project && (
               <span className="inline-flex h-6.5 items-center gap-1.5 px-1.5 whitespace-nowrap">
                 <Icon icon={GitBranchIcon} />

@@ -25,6 +25,7 @@ export function CardView({ card }: { card: CardId }) {
   const close = useLayout((layout) => layout.close)
   const toggleMaximized = useLayout((layout) => layout.toggleMaximized)
   const openTab = useLayout((layout) => layout.openTab)
+  const focus = useLayout((layout) => layout.focus)
   const sidebarShown = useSidebarShown()
   if (!strip) return null
 
@@ -37,12 +38,14 @@ export function CardView({ card }: { card: CardId }) {
   return (
     <section
       aria-label="Card"
-      className="group/card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg bg-card"
+      onPointerDownCapture={() => focus(card)}
+      onFocusCapture={() => focus(card)}
+      className="group/card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-card"
     >
       <header
         className={cn(
           'flex h-10 flex-none items-center gap-0.5 px-1.5 drag-region',
-          firstInRow && 'pl-[118px]',
+          firstInRow && 'pl-[calc(var(--lights-width)+44px)]',
         )}
       >
         <TabStripView card={card} strip={strip} />

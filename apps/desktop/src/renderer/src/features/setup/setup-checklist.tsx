@@ -28,7 +28,7 @@ export function SetupChecklist({ onAddProject }: { onAddProject: () => void }) {
   return (
     <ol
       aria-label="Setup"
-      className="flex w-[min(680px,100%)] flex-col gap-px overflow-hidden rounded-lg"
+      className="flex w-[min(680px,100%)] flex-col gap-px overflow-hidden rounded-xl"
     >
       <Item
         step={agentStep}
@@ -55,13 +55,7 @@ export function SetupChecklist({ onAddProject }: { onAddProject: () => void }) {
         step={hasProject ? 'done' : 'todo'}
         title="A project"
         detail="A git repository. Agents work in worktrees of it and never touch your checkout."
-        action={
-          !hasProject && (
-            <Button size="sm" onClick={onAddProject}>
-              Add project
-            </Button>
-          )
-        }
+        action={!hasProject && <Button onClick={onAddProject}>Add project</Button>}
       />
     </ol>
   )

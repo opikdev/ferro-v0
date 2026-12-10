@@ -49,7 +49,7 @@ export function ThreadList() {
         type="button"
         aria-expanded={!folded[id]}
         onClick={() => setFolded({ ...folded, [id]: !folded[id] })}
-        className="flex h-6.5 w-full items-center gap-1.5 px-2 text-[12px] text-muted-foreground outline-none hover:text-subtle-foreground focus-visible:text-subtle-foreground"
+        className="flex h-6.5 w-full items-center gap-1.5 px-2 text-[12px] text-muted-foreground hover:text-subtle-foreground focus-visible:text-subtle-foreground"
       >
         {label}
         <span className="rounded-full bg-raised px-1.5 text-[11px] leading-4.25 text-subtle-foreground tabular-nums">
@@ -151,7 +151,7 @@ function PieceRow({
       aria-current={current ? 'page' : undefined}
       onClick={() => openThread(piece.thread?.id ?? goal.id)}
       className={cn(
-        'grid w-full grid-cols-[14px_1fr] items-center gap-x-2 rounded-md px-2 py-1.25 text-left text-[13px] text-subtle-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring',
+        'grid w-full grid-cols-[14px_1fr] items-center gap-x-2 rounded-md px-2 py-1.25 text-left text-[13px] text-subtle-foreground hover:bg-hover hover:text-foreground',
         current && 'bg-selected text-foreground hover:bg-selected',
       )}
     >
@@ -187,7 +187,7 @@ function Row({
       aria-current={current ? 'page' : undefined}
       onClick={() => openThread(thread.id)}
       className={cn(
-        'grid w-full grid-cols-[18px_1fr_auto] items-start gap-x-2 rounded-md px-2 py-1.75 text-left text-foreground outline-none hover:bg-hover focus-visible:ring-1 focus-visible:ring-ring',
+        'grid w-full grid-cols-[18px_1fr_auto] items-start gap-x-2 rounded-md px-2 py-1.75 text-left text-foreground hover:bg-hover',
         current && 'bg-selected hover:bg-selected',
       )}
     >

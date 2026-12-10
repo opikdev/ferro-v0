@@ -34,7 +34,7 @@ export function IssueList({
             <button
               type="button"
               onClick={() => onPick(issue)}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left outline-none hover:bg-hover focus-visible:ring-1 focus-visible:ring-ring"
+              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-hover"
             >
               <span className="w-9 flex-none text-[12px] text-muted-foreground tabular-nums">
                 #{issue.number}

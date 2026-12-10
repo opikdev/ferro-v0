@@ -1,10 +1,11 @@
 import type { Access } from '@ferro/protocol'
 
+import { Badge } from '@/components/ui/badge'
 import { Segmented } from '@/components/ui/segmented'
 import { AGENT_NAMES } from '@/features/agents/names'
 import { useAgents } from '@/features/agents/store'
 
-import { Chip, Page, Row, Section } from './parts'
+import { Page, Row, Section } from './parts'
 import { saveSettings, useSettings } from './store'
 
 const ACCESS: readonly { value: Access; label: string; detail: string }[] = [
@@ -39,9 +40,9 @@ export function AgentsPage() {
             }
           >
             {agent.problem === null ? (
-              <Chip tone="good">Ready</Chip>
+              <Badge tone="progress">Ready</Badge>
             ) : (
-              <Chip tone="attention">Not ready</Chip>
+              <Badge tone="attention">Not ready</Badge>
             )}
           </Row>
         ))}

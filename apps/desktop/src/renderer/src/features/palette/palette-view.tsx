@@ -4,7 +4,7 @@ import { Search01Icon } from '@hugeicons/core-free-icons'
 import { type RefObject, useRef, useState } from 'react'
 
 import { Icon } from '@/components/icon'
-import { Kbd } from '@/features/settings/parts'
+import { Kbd } from '@/components/ui/kbd'
 import { useThreads } from '@/features/threads/store'
 import { useUpdates } from '@/features/updates/store'
 
@@ -24,7 +24,7 @@ export function PaletteView() {
         <Dialog.Popup
           aria-label="Command palette"
           initialFocus={input}
-          className="fixed top-[12vh] left-1/2 z-40 w-[min(600px,92vw)] -translate-x-1/2 overflow-hidden rounded-[14px] bg-raised shadow-[0_20px_60px_rgba(0,0,0,0.5),inset_0_0_0_1px_var(--border)] outline-none"
+          className="fixed top-[12vh] left-1/2 z-40 w-[min(600px,92vw)] -translate-x-1/2 overflow-hidden rounded-3xl bg-raised shadow-[0_20px_60px_rgba(0,0,0,0.5),inset_0_0_0_1px_var(--border)]"
         >
           <Palette input={input} />
         </Dialog.Popup>
@@ -71,7 +71,7 @@ function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
           onKeyDown={(event) => {
             if (event.key === 'Escape') setPaletteOpen(false)
           }}
-          className="min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground"
+          className="min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-faint"
         />
         <Kbd>esc</Kbd>
       </div>

@@ -1,7 +1,11 @@
 import { type IconSvgElement, HugeiconsIcon } from '@hugeicons/react'
 
+import { Button } from '@/components/ui/button'
+import { Kbd } from '@/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+
+import { COMMANDS, type CommandId, formatChord, toAriaKeys } from '../../../shared/commands'
 
 const ICON_PX = { sm: 14, md: 16, lg: 18 } as const
 type IconSize = keyof typeof ICON_PX
@@ -28,29 +32,34 @@ interface IconActionProps {
   icon: IconSvgElement
   label: string
   onClick: () => void
+  /** The command it runs, so its tooltip shows the command's keys. */
+  command?: CommandId
   className?: string
 }
 
-/** An icon-only button, named by its tooltip and for screen readers; dim until hovered. */
-export function IconAction({ icon, label, onClick, className }: IconActionProps) {
+/** The prototype's `.ib`: an icon-only button, named by its tooltip and for screen readers. */
+export function IconAction({ icon, label, onClick, command, className }: IconActionProps) {
+  const [keys] = command ? COMMANDS[command].keys : []
   return (
     <Tooltip>
       <TooltipTrigger
         render={
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="icon"
             aria-label={label}
+            aria-keyshortcuts={keys && toAriaKeys(keys)}
             onClick={onClick}
-            className={cn(
-              'grid size-7 flex-none place-items-center rounded-md text-muted-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring',
-              className,
-            )}
+            className={className}
           />
         }
       >
         <Icon icon={icon} />
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      <TooltipContent>
+        {label}
+        {keys && <Kbd>{formatChord(keys)}</Kbd>}
+      </TooltipContent>
     </Tooltip>
   )
 }

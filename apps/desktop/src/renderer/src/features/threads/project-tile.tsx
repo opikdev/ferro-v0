@@ -18,7 +18,7 @@ export function ProjectTile({ project, small = false }: { project: Project; smal
       aria-hidden
       className={cn(
         'grid flex-none place-items-center font-semibold text-background',
-        small ? 'size-4 rounded-[4px] text-[9.5px]' : 'size-4.5 rounded-[5px] text-[10.5px]',
+        small ? 'size-4 rounded-xs text-[9.5px]' : 'size-4.5 rounded-sm text-[10.5px]',
       )}
       style={{ background: colorOf(project) }}
     >

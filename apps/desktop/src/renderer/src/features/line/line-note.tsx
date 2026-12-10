@@ -91,7 +91,7 @@ function ChecksNote({
       )}
       {failed.map((result) => (
         <details key={result.name} className="mt-2 text-[12px]">
-          <summary className="cursor-default text-muted-foreground outline-none hover:text-subtle-foreground">
+          <summary className="cursor-default text-muted-foreground hover:text-subtle-foreground">
             What {result.name} printed
           </summary>
           <pre className="mt-1.5 max-h-60 overflow-auto rounded-md bg-card p-2.5 font-mono text-[11.5px] leading-[1.5] whitespace-pre-wrap text-subtle-foreground">
@@ -144,8 +144,8 @@ function CiNote({ checks }: { checks: CiCheck[] }) {
 
 const TONES = {
   plain: 'bg-raised',
-  merged: 'bg-merged/10 [&_.note-title]:text-merged',
-  attention: 'bg-attention/10 [&_.note-title]:text-attention',
+  merged: 'bg-merged-tint [&_.note-title]:text-merged',
+  attention: 'bg-attention-tint [&_.note-title]:text-attention',
 } as const
 
 function Note({
@@ -162,7 +162,7 @@ function Note({
   return (
     <div
       className={cn(
-        'my-3 grid grid-cols-[auto_1fr] items-start gap-2.5 rounded-lg px-3.5 py-2.75',
+        'my-3 grid grid-cols-[auto_1fr] items-start gap-2.5 rounded-xl px-3.5 py-2.75',
         TONES[tone],
       )}
     >
@@ -192,7 +192,7 @@ const CHIP =
 
 function chipTone(passed: boolean | undefined): string {
   if (passed === undefined) return 'bg-card text-subtle-foreground'
-  return passed ? 'bg-progress/10 text-progress' : 'bg-destructive/10 text-destructive'
+  return passed ? 'bg-progress-tint text-progress' : 'bg-destructive-tint text-destructive'
 }
 
 function Chip({
@@ -225,11 +225,7 @@ function LinkChip({
     <button
       type="button"
       onClick={() => window.open(href)}
-      className={cn(
-        CHIP,
-        chipTone(passed),
-        'outline-none hover:brightness-125 focus-visible:ring-1 focus-visible:ring-ring',
-      )}
+      className={cn(CHIP, chipTone(passed), 'hover:brightness-125')}
     >
       {passed !== undefined && <Icon icon={passed ? Tick02Icon : Cancel01Icon} />}
       {children}

@@ -45,7 +45,7 @@ export function BoardView({ thread }: { thread: Thread }) {
             <section
               key={id}
               aria-label={label}
-              className="flex min-h-50 flex-col gap-1.5 rounded-lg bg-background/60 p-2"
+              className="flex min-h-50 flex-col gap-1.5 rounded-xl bg-background/60 p-2"
             >
               <h2 className="flex items-center gap-1.5 px-1 pt-1 pb-0.5 text-[12.5px] text-subtle-foreground">
                 {label}
@@ -54,7 +54,7 @@ export function BoardView({ thread }: { thread: Thread }) {
                   <button
                     type="button"
                     onClick={() => approveGoal(goal.id)}
-                    className="ml-auto rounded px-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+                    className="ml-auto rounded px-1 text-muted-foreground hover:text-foreground"
                   >
                     Approve {drafts}
                   </button>
@@ -78,7 +78,7 @@ function BoardCard({ card, column }: { card: Card; column: Column }) {
     <button
       type="button"
       onClick={card.open}
-      className="flex w-full flex-col gap-2 rounded-lg bg-raised p-2.5 text-left outline-none hover:bg-hover focus-visible:ring-1 focus-visible:ring-ring"
+      className="flex w-full flex-col gap-2 rounded-lg bg-raised p-2.5 text-left hover:bg-hover"
     >
       <span className="line-clamp-2 leading-4.5">{card.title}</span>
       <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">

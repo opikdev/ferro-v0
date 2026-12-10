@@ -64,7 +64,7 @@ export function Composer({
 
   return (
     <div>
-      <div className="rounded-[14px] bg-raised pt-3 pr-3 pb-2 pl-3.5 ring-1 ring-border ring-inset">
+      <div className="rounded-3xl bg-raised pt-3 pr-3 pb-2 pl-3.5 ring-1 ring-border ring-inset">
         {attachments}
         <textarea
           ref={input}
@@ -73,7 +73,7 @@ export function Composer({
           onKeyDown={onKeyDown}
           placeholder={placeholder}
           aria-label="Message"
-          className="h-11 w-full resize-none border-0 bg-transparent text-[14px] leading-normal text-foreground outline-none placeholder:text-muted-foreground"
+          className="h-11 w-full resize-none border-0 bg-transparent text-[14px] leading-normal text-foreground outline-none placeholder:text-faint"
         />
         <div className="flex items-center gap-1">
           {controls}
@@ -118,7 +118,7 @@ function RoundButton({
             type="button"
             aria-label={label}
             onClick={onClick}
-            className={`grid size-7.5 flex-none place-items-center rounded-full outline-none focus-visible:ring-1 focus-visible:ring-ring ${className}`}
+            className={`grid size-7.5 flex-none place-items-center rounded-full ${className}`}
           />
         }
       >

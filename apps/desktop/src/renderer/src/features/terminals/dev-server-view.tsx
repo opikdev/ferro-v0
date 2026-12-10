@@ -46,7 +46,7 @@ export function DevServerView({ thread }: { thread: Thread }) {
                 href={terminal.url}
                 target="_blank"
                 rel="noreferrer"
-                className="truncate text-info outline-none hover:underline focus-visible:ring-1 focus-visible:ring-ring"
+                className="truncate text-info hover:underline"
               >
                 {terminal.url}
               </a>

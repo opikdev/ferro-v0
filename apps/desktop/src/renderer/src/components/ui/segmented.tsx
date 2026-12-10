@@ -1,7 +1,4 @@
-import { Toggle } from '@base-ui/react/toggle'
-import { ToggleGroup } from '@base-ui/react/toggle-group'
-
-import { cn } from '@/lib/utils'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 interface SegmentedProps<V extends string> {
   label: string
@@ -11,7 +8,7 @@ interface SegmentedProps<V extends string> {
   className?: string
 }
 
-/** One choice out of a few, side by side. */
+/** Exactly one choice out of a few, side by side. */
 export function Segmented<V extends string>({
   label,
   value,
@@ -25,19 +22,15 @@ export function Segmented<V extends string>({
       value={[value]}
       onValueChange={(pressed) => {
         // Pressing the chosen segment again would leave none chosen.
-        const [next] = pressed
-        if (next !== undefined) onChange(next)
+        const next = options.find((option) => pressed.includes(option.value))
+        if (next) onChange(next.value)
       }}
-      className={cn('inline-flex gap-0.5 rounded-[7px] bg-raised p-0.5', className)}
+      className={className}
     >
       {options.map((option) => (
-        <Toggle
-          key={option.value}
-          value={option.value}
-          className="h-6 rounded-[5px] px-2.5 text-[12px] whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring data-pressed:bg-selected data-pressed:text-foreground"
-        >
+        <ToggleGroupItem key={option.value} value={option.value}>
           {option.label}
-        </Toggle>
+        </ToggleGroupItem>
       ))}
     </ToggleGroup>
   )

@@ -12,6 +12,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 import { useDaemonStatus } from '@/features/daemon/status'
+import { showError } from '@/features/notices/show'
 
 import {
   applyDelta,
@@ -32,8 +33,6 @@ interface ThreadsState {
   composing: boolean
   /** When each thread was last looked at, to mark finished ones the user hasn't seen. */
   seen: Partial<Record<ThreadId, number>>
-  /** The last request that failed, until the next one succeeds. */
-  error: string | null
 }
 
 const STORAGE_KEY = 'ferro.threads'
@@ -47,7 +46,6 @@ export const useThreads = create<ThreadsState>()(
       current: null,
       composing: false,
       seen: {},
-      error: null,
     }),
     // Reopening the window comes back to the thread the user was in.
     {
@@ -138,10 +136,6 @@ export function answerRequest(thread: ThreadId, request: AgentRequest, answer: A
   void attempt(() =>
     window.ferro.request('request.answer', { thread, request: request.id, answer }),
   )
-}
-
-export function dismissError(): void {
-  useThreads.setState({ error: null })
 }
 
 async function refresh(): Promise<void> {
@@ -239,14 +233,12 @@ function setTranscript(thread: ThreadId, transcript: Transcript): void {
   useThreads.setState((state) => ({ transcripts: { ...state.transcripts, [thread]: transcript } }))
 }
 
-/** Runs a request, keeping its error for the window to show instead of throwing. */
+/** Runs a request, showing its error instead of throwing. */
 export async function attempt<T>(request: () => Promise<T>): Promise<T | undefined> {
   try {
-    const result = await request()
-    useThreads.setState({ error: null })
-    return result
+    return await request()
   } catch (error) {
-    useThreads.setState({ error: error instanceof Error ? error.message : String(error) })
+    showError(error instanceof Error ? error.message : String(error))
     return undefined
   }
 }

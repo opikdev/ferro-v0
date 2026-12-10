@@ -69,7 +69,7 @@ export function FilesView({ thread }: { thread: Thread }) {
               onChange={(event) => setFilter(event.target.value)}
               placeholder="Find a file"
               aria-label="Find a file"
-              className="min-w-0 flex-1 bg-transparent text-[12.5px] text-foreground outline-none placeholder:text-muted-foreground"
+              className="min-w-0 flex-1 bg-transparent text-[12.5px] text-foreground outline-none placeholder:text-faint"
             />
           </label>
           <div className="min-h-0 flex-1 overflow-auto px-2 pb-2 text-[12.5px]">
@@ -257,7 +257,7 @@ function OpenedFile({
 }
 
 const ROW =
-  'flex h-6.5 w-full items-center gap-1.5 rounded-[5px] pr-1.5 text-left whitespace-nowrap text-subtle-foreground outline-none hover:bg-hover focus-visible:ring-1 focus-visible:ring-ring'
+  'flex h-6.5 w-full items-center gap-1.5 rounded-sm pr-1.5 text-left whitespace-nowrap text-subtle-foreground hover:bg-hover'
 
 const ROW_INSET_PX = 6
 const INDENT_PX = 14

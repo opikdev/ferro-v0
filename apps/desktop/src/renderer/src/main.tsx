@@ -4,6 +4,9 @@ import { createRoot } from 'react-dom/client'
 
 import { App } from './app'
 import { syncAgents } from './features/agents/store'
+import { registerAppCommands } from './features/commands/app-commands'
+import { startEscape } from './features/commands/escape'
+import { startKeymap } from './features/commands/registry'
 import { watchDaemonStatus } from './features/daemon/status'
 import { startNotifications } from './features/notifications/store'
 import { syncSettings } from './features/settings/store'
@@ -11,6 +14,7 @@ import { syncTasks } from './features/tasks/store'
 import { syncTerminals } from './features/terminals/store'
 import { syncThreads } from './features/threads/store'
 import { syncUpdates } from './features/updates/store'
+import { syncFullScreen, syncTitle } from './features/window/sync'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html is missing #root')
@@ -23,6 +27,11 @@ syncTasks()
 syncSettings()
 startNotifications()
 syncUpdates()
+registerAppCommands()
+startKeymap()
+startEscape()
+syncFullScreen()
+syncTitle()
 createRoot(root).render(
   <StrictMode>
     <App />

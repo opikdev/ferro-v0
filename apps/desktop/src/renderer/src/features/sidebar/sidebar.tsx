@@ -24,7 +24,7 @@ export function Sidebar() {
     >
       <nav
         aria-label="Sidebar"
-        className="flex w-[244px] flex-none flex-col overflow-hidden rounded-lg bg-card"
+        className="flex w-[244px] flex-none flex-col overflow-hidden rounded-xl bg-card"
       >
         <div className="h-10 flex-none drag-region" />
         <div className="min-h-0 flex-1 overflow-auto px-2 pt-0.5 pb-2">
@@ -37,7 +37,7 @@ export function Sidebar() {
 }
 
 /** Just right of the traffic lights and centred on them. */
-const TOGGLE_LEFT_PX = 86
+const TOGGLE_LEFT = 'calc(var(--lights-width) + 12px)'
 const TOGGLE_TOP_PX = 12
 
 /**
@@ -49,15 +49,23 @@ export function SidebarToggle() {
 
   return (
     <div
-      className="fixed z-10 flex gap-0.5 no-drag-region"
-      style={{ left: TOGGLE_LEFT_PX, top: TOGGLE_TOP_PX }}
+      className="fixed z-toggle flex gap-0.5 no-drag-region"
+      style={{ left: TOGGLE_LEFT, top: TOGGLE_TOP_PX }}
     >
       <IconAction
         icon={shown ? LayoutLeftIcon : LayoutAlignLeftIcon}
         label={shown ? 'Hide sidebar' : 'Show sidebar'}
+        command="toggleSidebar"
         onClick={toggleSidebar}
       />
-      {shown && <IconAction icon={PencilEdit02Icon} label="New thread  ⌘N" onClick={newThread} />}
+      {shown && (
+        <IconAction
+          icon={PencilEdit02Icon}
+          label="New thread"
+          command="newThread"
+          onClick={newThread}
+        />
+      )}
     </div>
   )
 }

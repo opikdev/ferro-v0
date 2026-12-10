@@ -20,7 +20,7 @@ export function ShellView({ thread }: { thread: Thread }) {
           <button
             type="button"
             onClick={() => void start()}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-subtle-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+            className="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-subtle-foreground hover:bg-hover hover:text-foreground"
           >
             <Icon icon={CommandLineIcon} />
             Start a new shell

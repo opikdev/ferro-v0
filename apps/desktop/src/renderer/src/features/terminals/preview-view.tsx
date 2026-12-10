@@ -3,6 +3,7 @@ import { BrowserIcon, LinkSquare02Icon, PlayIcon, Refresh01Icon } from '@hugeico
 import { useEffect, useState } from 'react'
 
 import { Icon, IconAction } from '@/components/icon'
+import { Button } from '@/components/ui/button'
 
 import { loadTerminals, openTerminal, useTerminal } from './store'
 
@@ -41,14 +42,10 @@ export function PreviewView({ thread }: { thread: Thread }) {
                 : 'Start it to see this thread’s app here.')}
           </p>
           {!running && !failure && (
-            <button
-              type="button"
-              onClick={() => void start()}
-              className="mt-2.5 inline-flex h-7.5 items-center gap-1.5 rounded-md bg-raised px-3 text-[12.5px] text-foreground outline-none hover:bg-hover focus-visible:ring-1 focus-visible:ring-ring"
-            >
+            <Button variant="secondary" className="mt-2.5" onClick={() => void start()}>
               <Icon icon={PlayIcon} />
               Start the dev server
-            </button>
+            </Button>
           )}
         </div>
       </div>

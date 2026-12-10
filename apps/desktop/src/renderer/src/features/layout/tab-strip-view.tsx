@@ -117,7 +117,7 @@ function TabButton({
           event.dataTransfer.effectAllowed = 'move'
         }}
         onClick={() => selectTab(card, tab.id)}
-        className="flex h-full min-w-0 items-center gap-1.5 px-2.5 outline-none focus-visible:underline"
+        className="flex h-full min-w-0 items-center gap-1.5 px-2.5"
       >
         <Icon icon={info?.icon ?? PlusSignIcon} />
         <span className="truncate">{label}</span>
@@ -129,7 +129,7 @@ function TabButton({
           onClick={() => closeTab(card, tab.id)}
           // Sits over the end of the label, so tabs keep their width when it appears.
           className={cn(
-            'absolute right-1 grid size-5 place-items-center rounded-sm text-subtle-foreground opacity-0 group-hover/tab:opacity-100 hover:text-foreground focus-visible:opacity-100',
+            'absolute right-1 grid size-5 place-items-center rounded-xs text-subtle-foreground opacity-0 group-hover/tab:opacity-100 hover:text-foreground focus-visible:opacity-100',
             selected ? 'bg-raised' : 'bg-hover',
           )}
         >

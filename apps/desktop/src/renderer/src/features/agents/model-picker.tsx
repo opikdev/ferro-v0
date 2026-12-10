@@ -1,16 +1,19 @@
 import type { Agent, AgentModel } from '@ferro/protocol'
-import { ArrowDown01Icon, Tick02Icon } from '@hugeicons/core-free-icons'
+import { ArrowDown01Icon } from '@hugeicons/core-free-icons'
 
 import { Icon } from '@/components/icon'
+import { buttonVariants } from '@/components/ui/button'
 import {
-  Menu,
-  MenuContent,
-  MenuGroup,
-  MenuItem,
-  MenuLabel,
-  MenuSeparator,
-  MenuTrigger,
-} from '@/components/ui/menu'
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 
 import { AGENT_NAMES, EFFORT_NAMES } from './names'
@@ -39,10 +42,10 @@ export function ModelPicker({
     })
 
   return (
-    <Menu>
-      <MenuTrigger
+    <DropdownMenu>
+      <DropdownMenuTrigger
         aria-label="Model and effort"
-        className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12.5px] whitespace-nowrap text-subtle-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring data-popup-open:bg-hover data-popup-open:text-foreground"
+        className={buttonVariants({ variant: 'ghost', size: 'pick' })}
       >
         <RuntimeLogo runtime={choice.runtime} />
         {model?.name ?? choice.model}
@@ -50,46 +53,52 @@ export function ModelPicker({
           <span className="text-muted-foreground">{EFFORT_NAMES[choice.effort]}</span>
         )}
         <Icon icon={ArrowDown01Icon} />
-      </MenuTrigger>
-      <MenuContent side="top" className="max-h-(--available-height) min-w-72 overflow-y-auto">
-        {ready.map((agent, index) => (
-          <MenuGroup key={agent.runtime}>
-            {index > 0 && <MenuSeparator />}
-            <MenuLabel>{AGENT_NAMES[agent.runtime]}</MenuLabel>
-            {agent.models.map((each) => {
-              const chosen = agent.runtime === choice.runtime && each.id === choice.model
-              return (
-                <MenuItem key={each.id} onClick={() => pick(agent, each)}>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" className="min-w-72">
+        <DropdownMenuRadioGroup value={modelKey(choice.runtime, choice.model)}>
+          {ready.map((agent, index) => (
+            <DropdownMenuGroup key={agent.runtime}>
+              {index > 0 && <DropdownMenuSeparator />}
+              <DropdownMenuLabel>{AGENT_NAMES[agent.runtime]}</DropdownMenuLabel>
+              {agent.models.map((each) => (
+                <DropdownMenuRadioItem
+                  key={each.id}
+                  value={modelKey(agent.runtime, each.id)}
+                  onClick={() => pick(agent, each)}
+                >
                   <RuntimeLogo runtime={agent.runtime} />
                   <span className="flex-1 truncate">{each.name}</span>
-                  {chosen && <Icon icon={Tick02Icon} className="text-primary" />}
-                </MenuItem>
-              )
-            })}
-          </MenuGroup>
-        ))}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuGroup>
+          ))}
+        </DropdownMenuRadioGroup>
         {model && model.efforts.length > 0 && (
-          <MenuGroup>
-            <MenuSeparator />
-            <MenuLabel>Effort</MenuLabel>
+          <DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>Effort</DropdownMenuLabel>
             <div className="m-1.5 mt-1 flex gap-0.5 rounded-[7px] bg-card p-0.5">
               {model.efforts.map((effort) => (
-                <MenuItem
+                <DropdownMenuItem
                   key={effort}
                   closeOnClick={false}
                   onClick={() => onChoose({ ...choice, effort })}
                   className={cn(
-                    'h-6 flex-1 justify-center rounded-[5px] px-2 text-[12px] whitespace-nowrap text-muted-foreground',
+                    'min-h-6 flex-1 justify-center rounded-sm px-2 text-[12px] whitespace-nowrap text-muted-foreground',
                     effort === choice.effort && 'bg-selected text-foreground',
                   )}
                 >
                   {EFFORT_NAMES[effort]}
-                </MenuItem>
+                </DropdownMenuItem>
               ))}
             </div>
-          </MenuGroup>
+          </DropdownMenuGroup>
         )}
-      </MenuContent>
-    </Menu>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
+}
+
+function modelKey(runtime: string, model: string): string {
+  return `${runtime}/${model}`
 }

@@ -76,7 +76,7 @@ export function Gutter({ axis, path, divider, sizes, shown, container }: GutterP
       onDoubleClick={() => even(path, divider)}
       onKeyDown={nudge}
       className={cn(
-        'group relative flex-none outline-none',
+        'group relative flex-none',
         !resizing &&
           'transition-[width,height] duration-200 ease-out-quint motion-reduce:transition-none',
         row ? 'cursor-col-resize' : 'cursor-row-resize',
@@ -85,7 +85,7 @@ export function Gutter({ axis, path, divider, sizes, shown, container }: GutterP
     >
       <div
         className={cn(
-          'absolute rounded-sm group-hover:bg-selected group-focus-visible:bg-ring',
+          'absolute rounded-[2px] group-hover:bg-selected group-focus-visible:bg-ring',
           row ? 'inset-y-0 left-0.5 w-0.5' : 'inset-x-0 top-0.5 h-0.5',
         )}
       />

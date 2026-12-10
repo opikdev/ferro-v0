@@ -16,7 +16,7 @@ export function StageRail({ line, state }: { line: Line; state: ThreadState }) {
     <ol
       aria-label={`${workflow.name}: ${STAGE_NAMES[line.stage]}`}
       title={`Workflow: ${workflow.name}`}
-      className="@container mb-4.5 flex items-center overflow-hidden rounded-lg bg-raised px-3.5 py-3"
+      className="@container mb-4.5 flex items-center overflow-hidden rounded-xl bg-raised px-3.5 py-3"
     >
       {workflow.stages.map((stage, index) => {
         const station =

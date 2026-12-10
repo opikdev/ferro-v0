@@ -130,7 +130,7 @@ function NavRow({
       aria-current={selected ? 'page' : undefined}
       onClick={onClick}
       className={cn(
-        'flex h-7.5 w-full items-center gap-2 rounded-md px-2 text-left outline-none hover:bg-hover focus-visible:ring-1 focus-visible:ring-ring',
+        'flex h-7.5 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-hover',
         tone === 'attention' ? 'text-attention' : 'text-foreground',
         selected && 'bg-selected hover:bg-selected',
       )}

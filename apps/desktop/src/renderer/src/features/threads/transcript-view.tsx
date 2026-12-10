@@ -85,7 +85,7 @@ function FerroPrompt({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="mt-3 mb-2 flex w-full items-center gap-2 text-left text-[12.5px] text-muted-foreground outline-none hover:text-subtle-foreground focus-visible:text-subtle-foreground"
+        className="mt-3 mb-2 flex w-full items-center gap-2 text-left text-[12.5px] text-muted-foreground hover:text-subtle-foreground focus-visible:text-subtle-foreground"
       >
         <Icon
           icon={ArrowRight01Icon}
@@ -107,7 +107,7 @@ function FerroPrompt({
 function UserMessage({ text }: { text: string }) {
   return (
     <div className="mt-2.5 mb-1.5 flex justify-end">
-      <div className="max-w-[82%] rounded-[14px] bg-raised px-3.25 py-2.25 text-[13.5px] leading-[1.55] whitespace-pre-wrap">
+      <div className="max-w-[82%] rounded-3xl bg-raised px-3.25 py-2.25 text-[13.5px] leading-[1.55] whitespace-pre-wrap">
         {text}
       </div>
     </div>
@@ -122,7 +122,7 @@ function StepsFold({ items }: { items: Item[] }) {
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="mt-4.5 mb-2 flex w-full items-center gap-2 text-left text-[12.5px] text-muted-foreground outline-none hover:text-subtle-foreground focus-visible:text-subtle-foreground"
+        className="mt-4.5 mb-2 flex w-full items-center gap-2 text-left text-[12.5px] text-muted-foreground hover:text-subtle-foreground focus-visible:text-subtle-foreground"
       >
         <Icon
           icon={ArrowRight01Icon}
@@ -206,7 +206,7 @@ function ItemView({ item, agent }: { item: Item; agent: string }) {
       )
     case 'plan':
       return (
-        <div className="my-1.5 mb-2.5 rounded-lg bg-raised px-3.5 py-3">
+        <div className="my-1.5 mb-2.5 rounded-xl bg-raised px-3.5 py-3">
           <Stamp icon={CheckListIcon}>Plan · {kind.steps.length} steps</Stamp>
           <ol className="mt-1.5 list-decimal pl-5 text-subtle-foreground">
             {kind.steps.map((step) => (
@@ -306,7 +306,7 @@ function Helper({
         onClick={() => setOpen(!open)}
         className={cn(
           rowClass,
-          'outline-none hover:text-subtle-foreground focus-visible:text-subtle-foreground',
+          'hover:text-subtle-foreground focus-visible:text-subtle-foreground',
         )}
       >
         {row}
@@ -373,7 +373,7 @@ function Stamp({
 
 function Problem({ title, detail }: { title: string; detail: string | null }) {
   return (
-    <div className="my-3 grid grid-cols-[auto_1fr] items-start gap-2.5 rounded-lg bg-raised px-3.5 py-2.75">
+    <div className="my-3 grid grid-cols-[auto_1fr] items-start gap-2.5 rounded-xl bg-raised px-3.5 py-2.75">
       <Icon icon={Alert02Icon} size="lg" className="text-destructive" />
       <div className="min-w-0">
         <div className="text-[13px] font-medium">{title}</div>

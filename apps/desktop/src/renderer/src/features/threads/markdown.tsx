@@ -31,7 +31,7 @@ const COMPONENTS: Components = {
     </pre>
   ),
   code: ({ children }) => (
-    <code className="rounded-[4px] bg-raised px-1.25 py-px font-mono text-[12px] tracking-normal">
+    <code className="rounded-xs bg-raised px-1.25 py-px font-mono text-[12px] tracking-normal">
       {children}
     </code>
   ),

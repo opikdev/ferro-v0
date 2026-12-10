@@ -2,12 +2,14 @@ import type { Notice, Thread, ThreadId, ThreadState } from '@ferro/protocol'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
+import { toast } from '@/components/ui/toast'
 import { openThread, useThreads } from '@/features/threads/store'
 
-import { type Note, type NoteKind, noteFor } from './notes'
+import { attention, type Note, type NoteKind, noteFor } from './notes'
 
 const STORAGE_KEY = 'ferro.notifications'
-const TOAST_MS = 7000
+/** How long a thread that only finished stays up; one that needs you stays until it's seen. */
+const FINISHED_MS = 7000
 
 export const NOTE_KINDS: readonly { kind: NoteKind; title: string; detail: string }[] = [
   {
@@ -42,25 +44,29 @@ export function setEnabled(kind: NoteKind, on: boolean): void {
   usePrefs.setState((state) => ({ enabled: { ...state.enabled, [kind]: on } }))
 }
 
-export interface Toast extends Note {
-  thread: ThreadId
-  title: string
+/** One toast per thread, so a newer note about it replaces the last. */
+function toastId(thread: ThreadId): string {
+  return `thread:${thread}`
 }
 
-/** The one in-app note showing; a newer one takes its place. */
-export const useToast = create<{ toast: Toast | null }>()(() => ({ toast: null }))
-
-let hideTimer: ReturnType<typeof setTimeout> | undefined
-
-export function dismissToast(): void {
-  clearTimeout(hideTimer)
-  useToast.setState({ toast: null })
-}
-
-function showToast(toast: Toast): void {
-  clearTimeout(hideTimer)
-  useToast.setState({ toast })
-  hideTimer = setTimeout(dismissToast, TOAST_MS)
+function showToast(thread: Thread, note: Note): void {
+  const id = toastId(thread.id)
+  const urgent = attention(note.kind)
+  toast.add({
+    id,
+    type: urgent ? 'attention' : 'progress',
+    title: thread.title,
+    description: note.text,
+    timeout: urgent ? 0 : FINISHED_MS,
+    priority: urgent ? 'high' : 'low',
+    actionProps: {
+      children: 'Open',
+      onClick: () => {
+        toast.close(id)
+        openThread(thread.id)
+      },
+    },
+  })
 }
 
 /**
@@ -94,14 +100,13 @@ export function startNotifications(): () => void {
       waiting = count
       void window.ferro.setBadge(count)
     }
-    if (useToast.getState().toast?.thread === current) dismissToast()
+    if (current) toast.close(toastId(current))
   })
 
   return () => {
     stopNotices()
     stopOpened()
     stopBadge()
-    dismissToast()
   }
 }
 
@@ -111,6 +116,6 @@ function deliver(thread: Thread, note: Note): void {
     return
   }
   if (useThreads.getState().current !== thread.id) {
-    showToast({ ...note, thread: thread.id, title: thread.title })
+    showToast(thread, note)
   }
 }

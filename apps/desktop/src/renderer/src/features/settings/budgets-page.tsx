@@ -28,7 +28,7 @@ export function BudgetsPage() {
             />
           </span>
           {budget !== null && (
-            <Button variant="ghost" size="sm" onClick={() => saveSettings({ dailyBudget: null })}>
+            <Button variant="ghost" onClick={() => saveSettings({ dailyBudget: null })}>
               Remove
             </Button>
           )}

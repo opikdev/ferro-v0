@@ -1,19 +1,16 @@
-import {
-  ArrowDown01Icon,
-  Message01Icon,
-  Target02Icon,
-  Tick02Icon,
-} from '@hugeicons/core-free-icons'
+import { ArrowDown01Icon, Message01Icon, Target02Icon } from '@hugeicons/core-free-icons'
 
 import { Icon } from '@/components/icon'
+import { buttonVariants } from '@/components/ui/button'
 import {
-  Menu,
-  MenuContent,
-  MenuGroup,
-  MenuItem,
-  MenuLabel,
-  MenuTrigger,
-} from '@/components/ui/menu'
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItemText,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 
 import { type Approach, chooseApproach, useLineChoice } from './store'
 import { STAGE_NAMES, WORKFLOW_ORDER, WORKFLOWS } from './workflows'
@@ -29,6 +26,9 @@ const BUILD_ONLY = {
   icon: Message01Icon,
   detail: 'The agent works; checking and shipping are yours',
 }
+
+/** The radio value for building only, which has no workflow id. */
+const NONE = 'none'
 
 /** The new-thread composer's chip for how far Ferro takes the work on its own. */
 export function WorkflowPicker() {
@@ -51,36 +51,31 @@ export function WorkflowPicker() {
   ]
 
   return (
-    <Menu>
-      <MenuTrigger
+    <DropdownMenu>
+      <DropdownMenuTrigger
         aria-label="Workflow"
-        className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12.5px] whitespace-nowrap text-subtle-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring data-popup-open:bg-hover data-popup-open:text-foreground"
+        className={buttonVariants({ variant: 'ghost', size: 'pick' })}
       >
         <Icon icon={current.icon} />
         {current.name}
         <Icon icon={ArrowDown01Icon} />
-      </MenuTrigger>
-      <MenuContent side="top" className="min-w-72">
-        <MenuGroup>
-          <MenuLabel>Workflow</MenuLabel>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" className="min-w-72">
+        <DropdownMenuLabel>Workflow</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={chosen ?? NONE}>
           {options.map((option) => (
-            <MenuItem
-              key={option.id ?? 'none'}
+            <DropdownMenuRadioItem
+              key={option.id ?? NONE}
+              value={option.id ?? NONE}
               onClick={() => chooseApproach(option.id)}
-              className="h-auto items-start py-1.75"
+              className="items-start"
             >
-              <Icon icon={option.icon} className="mt-0.5" />
-              <span className="flex-1">
-                <span className="block">{option.name}</span>
-                <span className="block text-[11.5px] leading-[1.4] text-muted-foreground">
-                  {option.detail}
-                </span>
-              </span>
-              {option.id === chosen && <Icon icon={Tick02Icon} className="mt-0.5 text-primary" />}
-            </MenuItem>
+              <Icon icon={option.icon} className="mt-2" />
+              <DropdownMenuItemText title={option.name} description={option.detail} />
+            </DropdownMenuRadioItem>
           ))}
-        </MenuGroup>
-      </MenuContent>
-    </Menu>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

@@ -21,7 +21,7 @@ export function UpdatePill() {
           type="button"
           onClick={restartToUpdate}
           title={`Ferro ${status.version} is ready`}
-          className="flex h-7.5 items-center gap-2 rounded-md bg-progress/10 px-2 text-left text-[12.5px] text-progress outline-none hover:bg-progress/15 focus-visible:ring-1 focus-visible:ring-ring"
+          className="flex h-7.5 items-center gap-2 rounded-md bg-progress-tint px-2 text-left text-[12.5px] text-progress hover:brightness-125"
         >
           <Icon icon={Refresh01Icon} />
           Restart to update
@@ -33,7 +33,7 @@ export function UpdatePill() {
           type="button"
           onClick={checkForUpdates}
           title={status.message}
-          className="flex h-7.5 items-center gap-2 rounded-md px-2 text-left text-[12px] text-attention outline-none hover:bg-hover focus-visible:ring-1 focus-visible:ring-ring"
+          className="flex h-7.5 items-center gap-2 rounded-md px-2 text-left text-[12px] text-attention hover:bg-hover"
         >
           <Icon icon={Alert02Icon} />
           The update failed · Try again

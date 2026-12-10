@@ -8,7 +8,8 @@ import type { SettingsPage } from './store'
 /** The page beside the settings nav, in place of the cards. */
 export function SettingsView({ page }: { page: SettingsPage }) {
   return (
-    <main className="min-w-0 flex-1 overflow-hidden rounded-lg bg-card">
+    <main className="relative min-w-0 flex-1 overflow-hidden rounded-xl bg-card">
+      <div aria-hidden className="absolute inset-x-0 top-0 h-6 drag-region" />
       {page === 'projects' && <ProjectsPage />}
       {page === 'runtimes' && <AgentsPage />}
       {page === 'budgets' && <BudgetsPage />}

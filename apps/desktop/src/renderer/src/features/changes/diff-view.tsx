@@ -159,9 +159,9 @@ function Row({
           type="button"
           aria-label="Comment on this line"
           onClick={onComment}
-          className="absolute inset-y-0 left-0.5 my-auto hidden size-4.5 place-items-center rounded bg-primary text-primary-foreground outline-none group-hover:grid focus-visible:grid"
+          className="absolute inset-y-0 left-0.5 my-auto hidden size-4.5 place-items-center rounded bg-primary text-primary-foreground group-hover:grid focus-visible:grid"
         >
-          <Icon icon={Comment01Icon} size="sm" />
+          <Icon icon={Comment01Icon} />
         </button>
       </span>
       <span
@@ -225,13 +225,13 @@ function CommentForm({
         onKeyDown={onKeyDown}
         aria-label="Comment"
         placeholder="What should change here?"
-        className="h-16 w-full resize-none bg-transparent leading-normal outline-none placeholder:text-muted-foreground"
+        className="h-16 w-full resize-none bg-transparent leading-normal outline-none placeholder:text-faint"
       />
       <div className="flex justify-end gap-1.5">
         <button
           type="button"
           onClick={onCancel}
-          className="h-7 rounded-md px-2.5 text-subtle-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+          className="h-7 rounded-md px-2.5 text-subtle-foreground hover:bg-hover hover:text-foreground"
         >
           Cancel
         </button>
@@ -239,7 +239,7 @@ function CommentForm({
           <button
             type="button"
             onClick={save}
-            className="h-7 rounded-md bg-primary px-2.5 font-medium text-primary-foreground outline-none hover:bg-primary-hover focus-visible:ring-1 focus-visible:ring-ring"
+            className="h-7 rounded-md bg-primary px-2.5 font-medium text-primary-foreground hover:bg-primary-hover"
           >
             Add comment
           </button>

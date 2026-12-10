@@ -29,9 +29,9 @@ export function CommentChips({
             type="button"
             aria-label={`Remove the comment on ${comment.path} line ${comment.line}`}
             onClick={() => removeComment(thread, comment.id)}
-            className="grid size-4.5 place-items-center rounded-full text-muted-foreground outline-none hover:bg-selected hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+            className="grid size-4.5 place-items-center rounded-full text-muted-foreground hover:bg-selected hover:text-foreground"
           >
-            <Icon icon={Cancel01Icon} size="sm" />
+            <Icon icon={Cancel01Icon} />
           </button>
         </li>
       ))}

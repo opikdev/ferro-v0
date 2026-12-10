@@ -1,11 +1,12 @@
 import type { Project, ProjectSetup } from '@ferro/protocol'
 
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
 import { useFetched } from '@/features/daemon/use-fetched'
 import { addProject, attempt, useThreads } from '@/features/threads/store'
 
-import { Chip, Page, Row, Section } from './parts'
+import { Page, Row, Section } from './parts'
 import { showProject, useSettings } from './store'
 
 const LEAD =
@@ -21,7 +22,7 @@ export function ProjectsPage() {
       <Page title="Projects" lead={LEAD}>
         <Section title="No projects yet">
           <Row title="Add a git repository to start" detail="Ferro works in worktrees of it.">
-            <Button variant="secondary" size="sm" onClick={() => void addProject()}>
+            <Button variant="secondary" onClick={() => void addProject()}>
               Add project
             </Button>
           </Row>
@@ -87,10 +88,10 @@ export function TrustRow({ project }: { project: Project }) {
     case 'trusted':
       return (
         <Row
-          title={<Chip tone="good">Trusted</Chip>}
+          title={<Badge tone="progress">Trusted</Badge>}
           detail="Agents run these. If any of them changes, they stop until you trust them again."
         >
-          <Button variant="secondary" size="sm" onClick={() => setTrust(false)}>
+          <Button variant="secondary" onClick={() => setTrust(false)}>
             Stop trusting
           </Button>
         </Row>
@@ -98,12 +99,10 @@ export function TrustRow({ project }: { project: Project }) {
     case 'review':
       return (
         <Row
-          title={<Chip tone="attention">Off until you trust them</Chip>}
+          title={<Badge tone="attention">Off until you trust them</Badge>}
           detail="Agents in this project run without these, and with hooks off. Trust them only if you know what they do."
         >
-          <Button size="sm" onClick={() => setTrust(true)}>
-            Trust these
-          </Button>
+          <Button onClick={() => setTrust(true)}>Trust these</Button>
         </Row>
       )
   }

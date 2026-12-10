@@ -3,6 +3,7 @@ import { CheckmarkCircle02Icon, Comment01Icon, File01Icon } from '@hugeicons/cor
 import { useState } from 'react'
 
 import { Icon } from '@/components/icon'
+import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
 import { AGENT_NAMES } from '@/features/agents/names'
 import { sendTurn, useThreads } from '@/features/threads/store'
@@ -87,15 +88,11 @@ export function ChangesView({ thread }: { thread: Thread }) {
       {(file || comments.length > 0) && (
         <div className="flex flex-none flex-wrap items-center gap-1.5 border-t border-border px-3.5 py-2.5">
           {comments.length > 0 && !running && (
-            <button
-              type="button"
-              onClick={() => void sendComments()}
-              className="inline-flex h-7.5 items-center gap-1.5 rounded-md bg-primary px-3 text-[12.5px] font-medium text-primary-foreground outline-none hover:bg-primary-hover focus-visible:ring-1 focus-visible:ring-ring"
-            >
+            <Button onClick={() => void sendComments()}>
               <Icon icon={Comment01Icon} />
               Send {comments.length === 1 ? '1 comment' : `${comments.length} comments`} to{' '}
               {AGENT_NAMES[thread.runtime]}
-            </button>
+            </Button>
           )}
           {comments.length > 0 && running && (
             <span className="text-[12px] text-muted-foreground">
@@ -147,7 +144,7 @@ function FileRow({
       aria-current={chosen}
       onClick={onChoose}
       className={cn(
-        'flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[12.5px] text-subtle-foreground outline-none hover:bg-hover focus-visible:ring-1 focus-visible:ring-ring',
+        'flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[12.5px] text-subtle-foreground hover:bg-hover',
         chosen && 'bg-raised text-foreground',
       )}
     >
@@ -180,15 +177,15 @@ function ReviewButton({
   onToggle: (reviewed: boolean) => void
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
       aria-pressed={reviewed}
       onClick={() => onToggle(!reviewed)}
-      className="inline-flex h-7.5 items-center gap-1.5 rounded-md px-3 text-[12.5px] text-subtle-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring aria-pressed:text-primary"
+      className="aria-pressed:text-primary"
     >
       <Icon icon={CheckmarkCircle02Icon} />
       {reviewed ? 'Reviewed' : 'Mark file reviewed'}
-    </button>
+    </Button>
   )
 }
 

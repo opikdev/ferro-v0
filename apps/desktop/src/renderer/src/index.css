@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
 @import '@fontsource-variable/geist';
 @import '@fontsource-variable/geist-mono';
 
@@ -22,13 +23,14 @@
   --secondary: #222221;
   --secondary-foreground: #ededea;
   --muted: #222221;
-  --muted-foreground: #6c6d68;
+  /* Lighter than the prototype's ink3 so text that informs reads at 4.5:1 on card, raised and hover. */
+  --muted-foreground: #8a8b85;
   --accent: #222221;
   --accent-foreground: #ededea;
   --destructive: #ef8d84;
   --border: #262624;
   --input: #262624;
-  --ring: #6c6d68;
+  --ring: #a2a39d;
 
   --raised: #1b1b1a;
   --hover: #222221;
@@ -38,6 +40,29 @@
   --attention: #ecb45f;
   --merged: #b49cf8;
   --info: #8cc4ee;
+  --faint: #6c6d68;
+
+  --progress-tint: rgb(195 238 112 / 0.09);
+  --attention-tint: rgb(236 180 95 / 0.1);
+  --destructive-tint: rgb(239 141 132 / 0.09);
+  --destructive-tint-strong: rgb(239 141 132 / 0.18);
+  --merged-tint: rgb(180 156 248 / 0.1);
+
+  --scrim: rgb(0 0 0 / 0.45);
+
+  /* Toggle under toasts, under the palette and dialogs, under menus and tooltips, under the daemon alert. */
+  --z-index-toggle: 10;
+  --z-index-toast: 30;
+  --z-index-dialog: 40;
+  --z-index-popover: 50;
+  --z-index-alert: 60;
+
+  /* The traffic lights' share of the top-left corner; full screen hides them. */
+  --lights-width: 74px;
+}
+
+:root[data-full-screen] {
+  --lights-width: 0px;
 }
 
 @theme inline {
@@ -45,11 +70,23 @@
   --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
 
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 120ms;
+  --duration-base: 150ms;
+  --duration-layout: 200ms;
+  --duration-enter: 250ms;
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  /* The prototype's steps: chips 4, tiles 5, controls 6, rows 8, cards 10, toasts 12, composer 14. */
+  --radius-xs: 4px;
+  --radius-sm: 5px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
+  --radius-3xl: 14px;
+
+  --shadow-popover: 0 12px 32px rgb(0 0 0 / 0.45), inset 0 0 0 1px var(--border);
+  --shadow-toast: 0 16px 40px rgb(0 0 0 / 0.45), inset 0 0 0 1px var(--border);
+  --shadow-dialog: 0 20px 60px rgb(0 0 0 / 0.5), inset 0 0 0 1px var(--border);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -79,6 +116,13 @@
   --color-attention: var(--attention);
   --color-merged: var(--merged);
   --color-info: var(--info);
+  --color-faint: var(--faint);
+  --color-progress-tint: var(--progress-tint);
+  --color-attention-tint: var(--attention-tint);
+  --color-destructive-tint: var(--destructive-tint);
+  --color-destructive-tint-strong: var(--destructive-tint-strong);
+  --color-merged-tint: var(--merged-tint);
+  --color-scrim: var(--scrim);
 }
 
 /* Areas the window can be dragged by, since the title bar is hidden. */
@@ -90,9 +134,41 @@
   -webkit-app-region: no-drag;
 }
 
+@utility z-toggle {
+  z-index: var(--z-index-toggle);
+}
+@utility z-toast {
+  z-index: var(--z-index-toast);
+}
+@utility z-dialog {
+  z-index: var(--z-index-dialog);
+}
+@utility z-popover {
+  z-index: var(--z-index-popover);
+}
+@utility z-alert {
+  z-index: var(--z-index-alert);
+}
+
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+
+  /* One focus mark for every control, as in the prototype; text fields show their caret instead. */
+  :focus-visible {
+    outline: 1.5px solid var(--subtle-foreground);
+    outline-offset: 1px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 
   html,

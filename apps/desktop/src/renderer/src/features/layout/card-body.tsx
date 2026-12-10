@@ -87,7 +87,7 @@ function KindPicker({ card, tab }: { card: CardId; tab: Tab }) {
                   type="button"
                   title={info.purpose}
                   onClick={() => chooseKind(card, tab.id, kind)}
-                  className="flex h-20 w-full flex-col items-center justify-center gap-2 rounded-lg bg-raised text-[12.5px] text-subtle-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+                  className="flex h-20 w-full flex-col items-center justify-center gap-2 rounded-lg bg-raised text-[12.5px] text-subtle-foreground hover:bg-hover hover:text-foreground"
                 >
                   <Icon icon={info.icon} size="lg" />
                   {info.label}

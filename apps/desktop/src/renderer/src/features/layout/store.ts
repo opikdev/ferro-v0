@@ -14,8 +14,18 @@ import {
   splitCard,
   toggleMaximized,
 } from './layout'
+import { MOTION_MS } from './motion'
 import type { CardKind, TabId } from './tabs'
-import type { Axis, CardId } from './tree'
+import { type Axis, type CardId, cardId } from './tree'
+
+/** A card easing in or out; a closing card stays in the tree until its motion ends. */
+type Motion = { kind: 'open' | 'close'; card: CardId } | null
+
+interface LayoutView {
+  motion: Motion
+  /** Set while a divider is dragged, so cards follow the pointer without easing. */
+  resizing: boolean
+}
 
 interface LayoutActions {
   split: (card: CardId, axis: Axis) => void
@@ -28,19 +38,82 @@ interface LayoutActions {
   moveTab: (tab: TabId, target: CardId, index: number) => void
   resize: (path: readonly number[], divider: number, boundary: number, min: number) => void
   even: (path: readonly number[], divider: number) => void
+  setResizing: (resizing: boolean) => void
 }
 
-export const useLayout = create<Layout & LayoutActions>()((set) => ({
-  ...createLayout(),
-  split: (card, axis) => set((layout) => splitCard(layout, card, axis)),
-  close: (card) => set((layout) => closeCard(layout, card)),
-  toggleMaximized: (card) => set((layout) => toggleMaximized(layout, card)),
-  openTab: (card) => set((layout) => openTab(layout, card)),
-  selectTab: (card, tab) => set((layout) => selectTab(layout, card, tab)),
-  closeTab: (card, tab) => set((layout) => closeTab(layout, card, tab)),
-  chooseKind: (card, tab, kind) => set((layout) => chooseKind(layout, card, tab, kind)),
-  moveTab: (tab, target, index) => set((layout) => moveTab(layout, tab, target, index)),
-  resize: (path, divider, boundary, min) =>
-    set((layout) => resizeSplit(layout, path, divider, boundary, min)),
-  even: (path, divider) => set((layout) => evenSplit(layout, path, divider)),
-}))
+type LayoutStore = Layout & LayoutView & LayoutActions
+
+function reducedMotion(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/** Runs after the browser has painted the current frame, so a CSS transition starts from it. */
+function afterPaint(run: () => void): void {
+  requestAnimationFrame(() => requestAnimationFrame(run))
+}
+
+export const useLayout = create<LayoutStore>()((set, get) => {
+  let closing: ReturnType<typeof setTimeout> | undefined
+
+  /** Finishes a running motion at once, so every action starts from the final layout. */
+  const settle = () => {
+    clearTimeout(closing)
+    const { motion } = get()
+    if (motion?.kind === 'close')
+      set((layout) => ({ ...closeCard(layout, motion.card), motion: null }))
+    else if (motion) set({ motion: null })
+  }
+
+  const update = (change: (layout: LayoutStore) => Layout) => {
+    settle()
+    set(change)
+  }
+
+  const close = (card: CardId) => {
+    settle()
+    const layout = get()
+    if (closeCard(layout, card) === layout) return
+    if (reducedMotion()) {
+      set(closeCard(layout, card))
+      return
+    }
+    set({ motion: { kind: 'close', card } })
+    closing = setTimeout(settle, MOTION_MS)
+  }
+
+  return {
+    ...createLayout(),
+    motion: null,
+    resizing: false,
+    split: (card, axis) => {
+      settle()
+      const layout = get()
+      const next = splitCard(layout, card, axis)
+      if (next === layout) return
+      const added = cardId(layout.tree.nextId)
+      if (reducedMotion()) {
+        set(next)
+        return
+      }
+      set({ ...next, motion: { kind: 'open', card: added } })
+      afterPaint(() => {
+        if (get().motion?.card === added) set({ motion: null })
+      })
+    },
+    close,
+    toggleMaximized: (card) => update((layout) => toggleMaximized(layout, card)),
+    openTab: (card) => update((layout) => openTab(layout, card)),
+    selectTab: (card, tab) => update((layout) => selectTab(layout, card, tab)),
+    closeTab: (card, tab) => {
+      // Closing a card's last tab closes the card, which eases out like any other.
+      if (get().strips[card]?.tabs.length === 1) close(card)
+      else update((layout) => closeTab(layout, card, tab))
+    },
+    chooseKind: (card, tab, kind) => update((layout) => chooseKind(layout, card, tab, kind)),
+    moveTab: (tab, target, index) => update((layout) => moveTab(layout, tab, target, index)),
+    resize: (path, divider, boundary, min) =>
+      update((layout) => resizeSplit(layout, path, divider, boundary, min)),
+    even: (path, divider) => update((layout) => evenSplit(layout, path, divider)),
+    setResizing: (resizing) => set({ resizing }),
+  }
+})

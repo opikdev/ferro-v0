@@ -14,13 +14,16 @@ interface GutterProps {
   path: readonly number[]
   divider: number
   sizes: readonly number[]
+  shown: boolean
   container: () => HTMLElement | null
 }
 
 /** The divider between two cards: drag or use the arrow keys to resize, double-click to even them. */
-export function Gutter({ axis, path, divider, sizes, container }: GutterProps) {
+export function Gutter({ axis, path, divider, sizes, shown, container }: GutterProps) {
   const resize = useLayout((layout) => layout.resize)
   const even = useLayout((layout) => layout.even)
+  const resizing = useLayout((layout) => layout.resizing)
+  const setResizing = useLayout((layout) => layout.setResizing)
   const row = axis === 'row'
   const boundary = sizes.slice(0, divider + 1).reduce((sum, size) => sum + size, 0)
 
@@ -61,15 +64,23 @@ export function Gutter({ axis, path, divider, sizes, container }: GutterProps) {
       aria-valuemax={100}
       aria-label="Resize cards"
       tabIndex={0}
-      onPointerDown={(event) => event.currentTarget.setPointerCapture(event.pointerId)}
+      inert={!shown}
+      onPointerDown={(event) => {
+        event.currentTarget.setPointerCapture(event.pointerId)
+        setResizing(true)
+      }}
       onPointerMove={(event) => {
         if (event.currentTarget.hasPointerCapture(event.pointerId)) drag(event)
       }}
+      onLostPointerCapture={() => setResizing(false)}
       onDoubleClick={() => even(path, divider)}
       onKeyDown={nudge}
       className={cn(
         'group relative flex-none outline-none',
-        row ? 'w-1.5 cursor-col-resize' : 'h-1.5 cursor-row-resize',
+        !resizing &&
+          'transition-[width,height] duration-200 ease-out-quint motion-reduce:transition-none',
+        row ? 'cursor-col-resize' : 'cursor-row-resize',
+        row ? (shown ? 'w-1.5' : 'w-0') : shown ? 'h-1.5' : 'h-0',
       )}
     >
       <div

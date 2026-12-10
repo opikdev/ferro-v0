@@ -36,6 +36,9 @@ while IFS= read -r line; do
     fi
   else
     case "$line" in
+      *"Don't commit, push"*) echo told >> "$here/told" ;;
+    esac
+    case "$line" in
       *"Ferro ran the project"*) touch fixed ;;
       *"The Reviewer asked"*) echo reviewed >> calc.txt ;;
       *"CI failed"*) echo ci >> calc.txt ;;
@@ -212,6 +215,11 @@ async fn the_line_stops_when_the_reviewer_still_wants_changes_after_its_rounds()
     assert_eq!(
         fs::read_to_string(thread.worktree.path.join("calc.txt")).expect("built"),
         "calc\nreviewed\nreviewed\n"
+    );
+    assert_eq!(
+        fs::read_to_string(running.dir.path().join("told")).expect("the agent was told"),
+        "told\n",
+        "the agent hears how the line works once, when its session starts"
     );
 }
 

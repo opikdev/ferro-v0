@@ -38,6 +38,10 @@ const STOPPED: &str = "Ferro stopped while this was running.";
 const SNAPSHOT_REFS: &str = "refs/ferro/turns/";
 const TURN_START: &str = "start";
 const TURN_END: &str = "end";
+/// What an agent on a line needs to know: Ferro checks and ships its work.
+const LINE_NOTE: &str = "When you finish, Ferro runs the project's checks, has the change \
+                         reviewed, and commits and ships it. Don't commit, push or open a pull \
+                         request yourself.";
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum ThreadError {
@@ -318,12 +322,18 @@ impl Threads {
             self.store.set_turn_start(thread, turn, &start)?;
         }
 
-        let run = match runs.entry(thread) {
-            Entry::Occupied(run) => run.into_mut(),
+        let (run, started) = match runs.entry(thread) {
+            Entry::Occupied(run) => (run.into_mut(), false),
             Entry::Vacant(slot) => match self.start(&record).await {
-                Ok(run) => slot.insert(run),
+                Ok(run) => (slot.insert(run), true),
                 Err(error) => return Ok(self.fail(thread, turn, &error)?),
             },
+        };
+        // Told once per session and kept out of the log: it's how Ferro works, not the user's ask.
+        let prompt = if started && record.line.is_some() {
+            format!("{prompt}\n\n{LINE_NOTE}")
+        } else {
+            prompt
         };
         if let Err(error) = run.session.send(&prompt) {
             runs.remove(&thread);

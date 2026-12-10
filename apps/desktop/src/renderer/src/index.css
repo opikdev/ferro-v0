@@ -74,6 +74,18 @@
   --duration-base: 150ms;
   --duration-layout: 200ms;
   --duration-enter: 250ms;
+  /* Folding a group: opening eases out, closing is shorter and eases in. */
+  --duration-expand: 220ms;
+  --duration-collapse: 160ms;
+  /* A row opened from elsewhere, so the eye finds it in the list. */
+  --animate-row-flash: row-flash 600ms var(--ease-out-quint);
+
+  @keyframes row-flash {
+    from {
+      background-color: var(--selected);
+      box-shadow: inset 0 0 0 1px var(--primary);
+    }
+  }
 
   /* The prototype's steps: chips 4, tiles 5, controls 6, rows 8, cards 10, toasts 12, composer 14. */
   --radius-xs: 4px;
@@ -126,6 +138,18 @@
 }
 
 /* Areas the window can be dragged by, since the title bar is hidden. */
+/* A scroll area's edge fades by how far its content runs past it, up to 24px; Base UI sets the
+   distances. */
+@utility scroll-fade-y {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 min(24px, var(--scroll-area-overflow-y-start, 0px)),
+    #000 calc(100% - min(24px, var(--scroll-area-overflow-y-end, 0px))),
+    transparent
+  );
+}
+
 @utility drag-region {
   -webkit-app-region: drag;
 }

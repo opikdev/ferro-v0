@@ -39,12 +39,12 @@ const BINDINGS = Object.entries(COMMANDS).flatMap(([id, command]) =>
 
 /** The command `event` asks for where it was pressed, if any. */
 export function commandFor(event: KeyboardEvent, mac = MAC): CommandId | undefined {
-  const bare = (chord: (typeof BINDINGS)[number]['chord']) =>
-    !chord.mod && !chord.ctrl && !chord.alt
+  // ⌥ alone still edits text (⌥← moves by word), so only ⌘ and Ctrl leave a field alone.
+  const typing = (chord: (typeof BINDINGS)[number]['chord']) => !chord.mod && !chord.ctrl
   return BINDINGS.find(
     ({ keys, chord }) =>
       matches(chord, event, mac) &&
-      !(bare(chord) && isEditable(event.target)) &&
+      !(typing(chord) && isEditable(event.target)) &&
       !(TERMINAL_KEYS.has(keys) && inTerminal(event.target)),
   )?.id
 }

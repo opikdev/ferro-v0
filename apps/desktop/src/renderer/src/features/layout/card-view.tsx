@@ -32,7 +32,8 @@ export function CardView({ card }: { card: CardId }) {
   const maximized = maximizedCard === card
   const ids = cardIds(tree.root)
   const alone = ids.length === 1
-  // With the sidebar hidden, the top-left card's header makes room for the traffic lights and toggle.
+  // With the sidebar hidden, the top-left card's header makes room for the lights and the
+  // toggle, Search and New thread beside them.
   const firstInRow = !sidebarShown && card === (maximizedCard ?? ids[0])
 
   return (
@@ -45,7 +46,7 @@ export function CardView({ card }: { card: CardId }) {
       <header
         className={cn(
           'flex h-10 flex-none items-center gap-0.5 px-1.5 drag-region',
-          firstInRow && 'pl-[calc(var(--lights-width)+44px)]',
+          firstInRow && 'pl-[calc(var(--lights-width)+104px)]',
         )}
       >
         <TabStripView card={card} strip={strip} />

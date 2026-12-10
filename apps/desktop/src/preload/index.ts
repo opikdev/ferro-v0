@@ -63,6 +63,9 @@ const api: FerroApi = {
     return () => ipcRenderer.off(IpcChannel.fullScreenChanged, forward)
   },
   copyText: (text) => ipcRenderer.invoke(IpcChannel.copyText, text),
+  revealPath: (path) => ipcRenderer.invoke(IpcChannel.revealPath, path),
+  editors: () => ipcRenderer.invoke(IpcChannel.editors),
+  openInEditor: (editor, path) => ipcRenderer.invoke(IpcChannel.openInEditor, editor, path),
 }
 
 contextBridge.exposeInMainWorld('ferro', api)

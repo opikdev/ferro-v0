@@ -11,6 +11,8 @@ export const COMMANDS = {
   palette: { label: 'Command palette', keys: ['mod+k', 'mod+shift+p'] },
   toggleSidebar: { label: 'Toggle sidebar', keys: ['mod+b'] },
   nextNeedsYou: { label: 'Next thread that needs you', keys: ['mod+j'] },
+  previousThread: { label: 'Previous thread', keys: ['alt+up'] },
+  nextThread: { label: 'Next thread', keys: ['alt+down'] },
   keyboardShortcuts: { label: 'Keyboard shortcuts', keys: [] },
 } as const satisfies Record<string, { label: string; keys: readonly string[] }>
 

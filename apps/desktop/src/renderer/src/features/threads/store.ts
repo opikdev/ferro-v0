@@ -33,6 +33,8 @@ interface ThreadsState {
   composing: boolean
   /** When each thread was last looked at, to mark finished ones the user hasn't seen. */
   seen: Partial<Record<ThreadId, number>>
+  /** The first list has arrived; until then the sidebar shows placeholders. */
+  loaded: boolean
 }
 
 const STORAGE_KEY = 'ferro.threads'
@@ -46,11 +48,16 @@ export const useThreads = create<ThreadsState>()(
       current: null,
       composing: false,
       seen: {},
+      loaded: false,
     }),
     // Reopening the window comes back to the thread the user was in.
     {
       name: STORAGE_KEY,
-      partialize: ({ current }): Pick<ThreadsState, 'current'> => ({ current }),
+      // `seen` too, so a thread that finished while Ferro was closed still shows as new.
+      partialize: ({ current, seen }): Pick<ThreadsState, 'current' | 'seen'> => ({
+        current,
+        seen,
+      }),
     },
   ),
 )
@@ -148,6 +155,7 @@ async function refresh(): Promise<void> {
     return {
       projects,
       threads,
+      loaded: true,
       current,
       // With nothing to show yet, the first thing to do is start a thread.
       composing: state.composing || (current === null && threads.length === 0),
@@ -223,21 +231,22 @@ function receive(notice: Notice): void {
   }
 }
 
-function upsertThread(thread: Thread): void {
+export function upsertThread(thread: Thread): void {
   // An archived thread leaves every live list; the sidebar's Archived view fetches its own.
   if (thread.archivedAt !== null) {
     dropThread(thread.id)
     return
   }
   useThreads.setState((state) => {
-    const seen =
-      state.current === thread.id ? { ...state.seen, [thread.id]: thread.updatedAt } : state.seen
+    // A thread joining the list (new, or restored from the archive) isn't news until it changes.
+    const looked = state.current === thread.id || state.seen[thread.id] === undefined
+    const seen = looked ? { ...state.seen, [thread.id]: thread.updatedAt } : state.seen
     const others = state.threads.filter((each) => each.id !== thread.id)
     return { threads: [...others, thread], seen }
   })
 }
 
-function dropThread(id: ThreadId): void {
+export function dropThread(id: ThreadId): void {
   useThreads.setState((state) => {
     const { [id]: _transcript, ...transcripts } = state.transcripts
     const { [id]: _seen, ...seen } = state.seen

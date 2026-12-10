@@ -17,12 +17,15 @@ const buttonVariants = cva(
           'text-subtle-foreground hover:bg-hover hover:text-foreground active:bg-selected aria-expanded:bg-hover aria-expanded:text-foreground',
         destructive:
           'bg-destructive-tint text-destructive hover:bg-destructive-tint-strong active:brightness-95',
+        /** Words that act, inside a line of text. */
+        link: 'text-muted-foreground hover:text-foreground',
       },
       size: {
         default: "h-7.5 px-3 text-[12.5px] font-medium [&_svg:not([class*='size-'])]:size-3.5",
         icon: "size-7 [&_svg:not([class*='size-'])]:size-3.5",
         /** The prototype's `.pick`: a chip in the composer that opens a choice. */
         pick: "h-7 gap-1.5 px-2 text-[12.5px] [&_svg:not([class*='size-'])]:size-3.5",
+        inline: 'h-auto p-0',
       },
     },
     compoundVariants: [

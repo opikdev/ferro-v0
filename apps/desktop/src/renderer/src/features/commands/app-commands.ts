@@ -2,6 +2,7 @@ import { useLayout } from '@/features/layout/store'
 import { showError, showInfo } from '@/features/notices/show'
 import { openNextWaiting, togglePalette } from '@/features/palette/store'
 import { closeSettings, openSettings, useSettings } from '@/features/settings/store'
+import { openAdjacent } from '@/features/sidebar/act'
 import { toggleSidebar } from '@/features/sidebar/store'
 import { addProject, newThread } from '@/features/threads/store'
 import { checkForUpdates, restartToUpdate, useUpdates } from '@/features/updates/store'
@@ -55,6 +56,8 @@ export function registerAppCommands(): () => void {
     registerCommand('palette', { run: togglePalette }),
     registerCommand('toggleSidebar', { run: toggleSidebar }),
     registerCommand('nextNeedsYou', { run: openNextWaiting }),
+    registerCommand('previousThread', { run: () => openAdjacent(-1) }),
+    registerCommand('nextThread', { run: () => openAdjacent(1) }),
     registerCommand('keyboardShortcuts', { run: () => openSettings('keyboard') }),
   ]
   return () => {

@@ -106,7 +106,15 @@ export function menuTemplate({ dev, updates }: MenuBuild): MenuItemConstructorOp
           : []),
       ],
     },
-    { label: 'Go', submenu: [commandItem('nextNeedsYou')] },
+    {
+      label: 'Go',
+      submenu: [
+        commandItem('nextNeedsYou'),
+        separator,
+        commandItem('previousThread'),
+        commandItem('nextThread'),
+      ],
+    },
     { role: 'windowMenu' },
     { role: 'help', submenu: [commandItem('keyboardShortcuts')] },
   ]

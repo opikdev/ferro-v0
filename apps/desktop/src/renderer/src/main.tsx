@@ -10,6 +10,7 @@ import { startKeymap } from './features/commands/registry'
 import { watchDaemonStatus } from './features/daemon/status'
 import { startNotifications } from './features/notifications/store'
 import { syncSettings } from './features/settings/store'
+import { syncNarrow } from './features/sidebar/store'
 import { syncTasks } from './features/tasks/store'
 import { syncTerminals } from './features/terminals/store'
 import { syncThreads } from './features/threads/store'
@@ -32,6 +33,7 @@ startKeymap()
 startEscape()
 syncFullScreen()
 syncTitle()
+syncNarrow()
 createRoot(root).render(
   <StrictMode>
     <App />

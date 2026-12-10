@@ -77,24 +77,45 @@ function TrustReview() {
   )
 }
 
+/** From here the meter turns amber, early enough to act before the budget runs out. */
+const WARN_SHARE = 0.8
+
+/** Hidden until there's spend or a budget to show; opens Budgets. */
 function SpendMeter() {
   const spent = useSettings((state) => state.spentToday)
   const budget = useSettings((state) => state.settings?.dailyBudget ?? null)
+  if (budget === null && spent === 0) return null
   const share = budget ? Math.min(1, spent / budget) : 0
+  const warn = budget !== null && spent / budget >= WARN_SHARE
+  const over = budget !== null && spent > budget
   return (
     <Tooltip>
       <TooltipTrigger
         render={
-          <div className="flex items-center gap-2 px-2 py-1.5 text-[12px] text-muted-foreground" />
+          <button
+            type="button"
+            aria-label={
+              over
+                ? `${dollars(spent - budget)} over budget today`
+                : `${dollars(spent)} spent today`
+            }
+            onClick={() => openSettings('budgets')}
+            className={cn(
+              'flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12px] hover:bg-hover',
+              warn ? 'text-attention' : 'text-muted-foreground',
+            )}
+          />
         }
       >
         <Icon icon={Coins01Icon} />
-        <span className="tabular-nums">{dollars(spent)} today</span>
+        <span className="tabular-nums">
+          {over ? `${dollars(spent - budget)} over` : `${dollars(spent)} today`}
+        </span>
         {budget !== null && (
           <>
             <span className="h-1 flex-1 overflow-hidden rounded-xs bg-raised">
               <span
-                className={cn('block h-full', share >= 1 ? 'bg-attention' : 'bg-subtle-foreground')}
+                className={cn('block h-full', warn ? 'bg-attention' : 'bg-subtle-foreground')}
                 style={{ width: `${share * 100}%` }}
               />
             </span>
@@ -104,8 +125,8 @@ function SpendMeter() {
       </TooltipTrigger>
       <TooltipContent>
         {budget === null
-          ? 'Spend today at API prices; set a daily budget in Settings'
-          : 'Spend today against the daily budget in Settings'}
+          ? `${dollars(spent)} today at API prices. Set a daily budget in Settings.`
+          : `${dollars(spent)} of the ${dollars(budget)} daily budget today`}
       </TooltipContent>
     </Tooltip>
   )

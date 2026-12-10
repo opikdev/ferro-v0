@@ -50,6 +50,20 @@ describe('commandFor', () => {
     expect(registry.commandFor(key('n', new FakeTextArea()), true)).toBe('newThread')
   })
 
+  it('leaves ⌥ chords to a text field, where ⌥↑ moves the caret', () => {
+    const altUp = {
+      key: 'ArrowUp',
+      code: 'ArrowUp',
+      metaKey: false,
+      ctrlKey: false,
+      shiftKey: false,
+      altKey: true,
+    }
+    const press = (target: unknown) => ({ ...altUp, target }) as unknown as KeyboardEvent
+    expect(registry.commandFor(press(new FakeElement()), true)).toBe('previousThread')
+    expect(registry.commandFor(press(new FakeTextArea()), true)).toBeUndefined()
+  })
+
   it('leaves ⌘K to a focused terminal, which clears with it', () => {
     expect(registry.commandFor(key('k', new FakeElement('.xterm')), true)).toBeUndefined()
     expect(registry.commandFor(key('k', new FakeElement()), true)).toBe('palette')

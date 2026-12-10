@@ -11,3 +11,16 @@ export function ago(then: number, now: number): string {
   const days = Math.floor(ms / DAY_MS)
   return days === 1 ? 'yesterday' : `${days} days ago`
 }
+
+const WHEN = new Intl.DateTimeFormat(undefined, {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+/** The exact time, for a tooltip under a relative one: "Tue 10 Dec, 14:07". */
+export function when(at: number): string {
+  return WHEN.format(at)
+}

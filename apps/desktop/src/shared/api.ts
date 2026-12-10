@@ -25,7 +25,23 @@ export const IpcChannel = {
   fullScreenChanged: 'window:full-screen-changed',
   fullScreen: 'window:full-screen',
   copyText: 'clipboard:copy-text',
+  revealPath: 'shell:reveal-path',
+  editors: 'shell:editors',
+  openInEditor: 'shell:open-in-editor',
 } as const
+
+/** Code editors Ferro can open a worktree in, by the URL scheme each registers. */
+export const EDITORS = {
+  cursor: { name: 'Cursor', scheme: 'cursor' },
+  vscode: { name: 'VS Code', scheme: 'vscode' },
+  zed: { name: 'Zed', scheme: 'zed' },
+} as const
+
+export type EditorId = keyof typeof EDITORS
+
+export function isEditorId(value: unknown): value is EditorId {
+  return typeof value === 'string' && Object.hasOwn(EDITORS, value)
+}
 
 /** Where a new version is; `off` in builds with no feed to update from, such as dev builds. */
 export type UpdateStatus =
@@ -51,6 +67,12 @@ export const WINDOW_METHODS = [
   'thread.list',
   'thread.create',
   'thread.events',
+  'thread.rename',
+  'thread.pin',
+  'thread.archive',
+  'thread.unarchive',
+  'thread.archived',
+  'thread.delete',
   'turn.send',
   'turn.interrupt',
   'request.answer',
@@ -71,6 +93,7 @@ export const WINDOW_METHODS = [
   'task.start',
   'task.discard',
   'goal.approveAll',
+  'goal.interrupt',
   'issue.list',
   'project.setup',
   'project.setTrust',
@@ -111,4 +134,9 @@ export interface FerroApi {
   isFullScreen(): Promise<boolean>
   onFullScreen(listener: (fullScreen: boolean) => void): () => void
   copyText(text: string): Promise<void>
+  /** Shows a file or folder in Finder. */
+  revealPath(path: string): Promise<void>
+  /** The editors installed on this Mac, in `EDITORS` order. */
+  editors(): Promise<EditorId[]>
+  openInEditor(editor: EditorId, path: string): Promise<void>
 }

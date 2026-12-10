@@ -66,9 +66,12 @@ export function threadStatus(thread: Thread): Status {
     case 'needsYou':
       return { column: 'needsYou', text: gateText(line?.gate ?? null) }
     case 'idle':
-      if (line?.stage === 'done') return { column: 'done', text: 'Merged' }
+      // Done needs no word for itself; only an outcome worth reading, such as a merge.
+      if (line?.stage === 'done') {
+        return { column: 'done', text: line.pr ? `Merged #${line.pr.number}` : 'Merged' }
+      }
       if (line?.pr) return { column: 'working', text: `PR #${line.pr.number} · CI` }
-      return { column: 'done', text: 'Finished' }
+      return { column: 'done', text: '' }
   }
 }
 

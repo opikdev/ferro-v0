@@ -7,12 +7,12 @@ import { cn } from '@/lib/utils'
 
 import { COMMANDS, type CommandId, formatChord, toAriaKeys } from '../../../shared/commands'
 
-const ICON_PX = { sm: 14, md: 16, lg: 18 } as const
-type IconSize = keyof typeof ICON_PX
+const ICON_PX = { xs: 12, sm: 14, md: 16, lg: 18 } as const
+export type IconSize = keyof typeof ICON_PX
 
 interface IconProps {
   icon: IconSvgElement
-  size?: IconSize
+  size?: IconSize | undefined
   className?: string
 }
 

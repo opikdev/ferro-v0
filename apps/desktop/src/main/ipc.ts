@@ -1,6 +1,24 @@
-import { BrowserWindow, clipboard, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { isAbsolute } from 'node:path'
 
-import { IpcChannel, type Outcome, WINDOW_METHODS, type WindowMethod } from '../shared/api'
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  ipcMain,
+  type IpcMainInvokeEvent,
+  shell,
+} from 'electron'
+
+import {
+  EDITORS,
+  type EditorId,
+  IpcChannel,
+  isEditorId,
+  type Outcome,
+  WINDOW_METHODS,
+  type WindowMethod,
+} from '../shared/api'
 import type { Daemon } from './daemon'
 import { isSystemNote, notify, setBadge } from './notifications'
 import { isTrustedSender } from './security'
@@ -10,6 +28,11 @@ function trusted(event: IpcMainInvokeEvent): void {
   if (!isTrustedSender(event.sender, event.senderFrame?.url)) {
     throw new Error(`refused IPC from ${event.senderFrame?.url ?? 'an unknown frame'}`)
   }
+}
+
+function absolutePath(path: unknown): string {
+  if (typeof path !== 'string' || !isAbsolute(path)) throw new Error('expected an absolute path')
+  return path
 }
 
 function isWindowMethod(method: unknown): method is WindowMethod {
@@ -84,6 +107,22 @@ export function registerIpc(daemon: Daemon, updates: Updates): void {
     trusted(event)
     if (typeof text !== 'string') throw new Error('only text can be copied')
     await clipboard.writeText(text)
+  })
+  ipcMain.handle(IpcChannel.revealPath, (event, path: unknown) => {
+    trusted(event)
+    shell.showItemInFolder(absolutePath(path))
+  })
+  ipcMain.handle(IpcChannel.editors, (event): EditorId[] => {
+    trusted(event)
+    return Object.entries(EDITORS)
+      .filter(([, { scheme }]) => app.getApplicationNameForProtocol(`${scheme}://`) !== '')
+      .map(([id]) => id)
+      .filter(isEditorId)
+  })
+  ipcMain.handle(IpcChannel.openInEditor, async (event, editor: unknown, path: unknown) => {
+    trusted(event)
+    if (!isEditorId(editor)) throw new Error(`unknown editor ${String(editor)}`)
+    await shell.openExternal(`${EDITORS[editor].scheme}://file${encodeURI(absolutePath(path))}`)
   })
   updates.onStatus((status) => broadcast(IpcChannel.updateStatusChanged, status))
   daemon.onStatus((status) => broadcast(IpcChannel.daemonStatusChanged, status))

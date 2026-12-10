@@ -1,7 +1,7 @@
 import type { Line, Task, Thread } from '@ferro/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { goalSummary, type Piece, pieceStatus, piecesOf } from './progress'
+import { goalSummary, type Piece, pieceStatus, piecesOf, threadStatus } from './progress'
 
 const GOAL = 'goal'
 
@@ -104,5 +104,27 @@ describe('piecesOf', () => {
     const pieces = piecesOf(goal, [started, other], [thread('t', 'running', {})])
 
     expect(pieces.map((piece) => [piece.task.id, piece.thread?.id])).toEqual([['a', 't']])
+  })
+})
+
+describe('threadStatus', () => {
+  it('names the merge a finished line ended in', () => {
+    const pr = { number: 42, url: 'https://example.com/pr/42', head: 'h', ci: 'passed' as const }
+    expect(threadStatus(thread('t', 'idle', { stage: 'done', pr }))).toEqual({
+      column: 'done',
+      text: 'Merged #42',
+    })
+  })
+
+  it('keeps a thread with an open pull request working while CI runs', () => {
+    const pr = { number: 7, url: 'https://example.com/pr/7', head: 'h', ci: 'pending' as const }
+    expect(threadStatus(thread('t', 'idle', { stage: 'ship', pr }))).toEqual({
+      column: 'working',
+      text: 'PR #7 · CI',
+    })
+  })
+
+  it('says nothing for a plain thread that finished', () => {
+    expect(threadStatus(thread('t', 'idle', null))).toEqual({ column: 'done', text: '' })
   })
 })

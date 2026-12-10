@@ -1,16 +1,16 @@
 # Ferro
 
-Ferro is a macOS agent development environment and software factory: you drive coding agents (Claude Code, Codex) and see every step. A Rust daemon, `ferrod`, owns the work and outlives the window; an Electron app shows it. See [docs/architecture.md](docs/architecture.md).
+Ferro is a macOS agent development environment and software factory: you drive coding agents (Claude Code, Codex, Antigravity) and see every step. A Rust daemon, `ferrod`, owns the work and outlives the window; an Electron app shows it. See [docs/architecture.md](docs/architecture.md).
 
 ## Layout
 
-| Path                    | What                                                                                             |
-| ----------------------- | ------------------------------------------------------------------------------------------------ |
-| `crates/ferrod`         | The daemon: JSON-RPC over a unix socket in `~/.ferro`                                            |
-| `crates/ferro-agents`   | Drives the agent CLIs (Claude Code) and reports what they do as protocol items                   |
-| `crates/ferro-protocol` | Methods and types shared by the daemon and the app; generates the TypeScript bindings            |
-| `packages/protocol`     | The TypeScript client; `src/generated` comes from `ferro-protocol`                               |
-| `apps/desktop`          | The Electron app: `src/main` (process, ferrod supervisor), `src/preload`, `src/renderer` (React) |
+| Path                    | What                                                                                               |
+| ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `crates/ferrod`         | The daemon: JSON-RPC over a unix socket in `~/.ferro`                                              |
+| `crates/ferro-agents`   | Drives the agent CLIs (Claude Code, Codex, Antigravity) and reports what they do as protocol items |
+| `crates/ferro-protocol` | Methods and types shared by the daemon and the app; generates the TypeScript bindings              |
+| `packages/protocol`     | The TypeScript client; `src/generated` comes from `ferro-protocol`                                 |
+| `apps/desktop`          | The Electron app: `src/main` (process, ferrod supervisor), `src/preload`, `src/renderer` (React)   |
 
 ## Commands
 

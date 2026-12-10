@@ -6,6 +6,8 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { DaemonNotice } from './features/daemon/daemon-notice'
 import { Workspace } from './features/layout/workspace'
 import { ToastView } from './features/notifications/toast-view'
+import { PaletteView } from './features/palette/palette-view'
+import { openNextWaiting, togglePalette } from './features/palette/store'
 import { SettingsView } from './features/settings/settings-view'
 import { openSettings, useSettings } from './features/settings/store'
 import { Sidebar, SidebarToggle } from './features/sidebar/sidebar'
@@ -25,6 +27,15 @@ export function App() {
       if (event.metaKey && event.key === ',') {
         event.preventDefault()
         openSettings()
+      }
+      // A terminal keeps ⌘K, which clears it there.
+      if (event.metaKey && event.key.toLowerCase() === 'k' && !inTerminal(event.target)) {
+        event.preventDefault()
+        togglePalette()
+      }
+      if (event.metaKey && event.key.toLowerCase() === 'j') {
+        event.preventDefault()
+        openNextWaiting()
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -46,9 +57,14 @@ export function App() {
         </ErrorBoundary>
       </div>
       <SidebarToggle />
+      <PaletteView />
       <ToastView />
       <ErrorNotice />
       <DaemonNotice />
     </TooltipProvider>
   )
+}
+
+function inTerminal(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('.xterm') !== null
 }

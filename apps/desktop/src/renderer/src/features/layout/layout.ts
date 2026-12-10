@@ -1,0 +1,139 @@
+import {
+  type CardKind,
+  closeTab as closeStripTab,
+  createStrip,
+  insertTab,
+  moveTab as moveStripTab,
+  selectTab as selectStripTab,
+  setTabKind,
+  type Tab,
+  type TabId,
+  type TabStrip,
+  tabId,
+} from './tabs'
+import {
+  type Axis,
+  type CardId,
+  type CardTree,
+  cardIds,
+  closeCard as closeTreeCard,
+  createTree,
+  evenDivider,
+  moveDivider,
+  splitCard as splitTreeCard,
+} from './tree'
+
+/** The cards on screen: how they split the space, each card's tabs, and the maximized one. */
+export interface Layout {
+  readonly tree: CardTree
+  readonly strips: Readonly<Partial<Record<CardId, TabStrip>>>
+  readonly maximized: CardId | null
+  readonly nextTabId: number
+}
+
+/** One card showing the thread. */
+export function createLayout(): Layout {
+  const tree = createTree()
+  const [first] = cardIds(tree.root)
+  if (first === undefined) throw new Error('a new card tree always has a card')
+  return {
+    tree,
+    strips: { [first]: createStrip({ id: tabId(0), kind: 'thread' }) },
+    maximized: null,
+    nextTabId: 1,
+  }
+}
+
+export function stripOf(layout: Layout, card: CardId): TabStrip | undefined {
+  return layout.strips[card]
+}
+
+export function cardOfTab(layout: Layout, tab: TabId): CardId | undefined {
+  return cardIds(layout.tree.root).find((card) =>
+    stripOf(layout, card)?.tabs.some((each) => each.id === tab),
+  )
+}
+
+function newTab(layout: Layout): [Tab, Layout] {
+  return [
+    { id: tabId(layout.nextTabId), kind: null },
+    { ...layout, nextTabId: layout.nextTabId + 1 },
+  ]
+}
+
+function withStrip(layout: Layout, card: CardId, strip: TabStrip): Layout {
+  return { ...layout, strips: { ...layout.strips, [card]: strip } }
+}
+
+/** Opens a card beside `card` that offers the picker. */
+export function splitCard(layout: Layout, card: CardId, axis: Axis): Layout {
+  const result = splitTreeCard(layout.tree, card, axis)
+  if (!result) return layout
+  const [tab, next] = newTab(layout)
+  return withStrip({ ...next, tree: result.tree, maximized: null }, result.card, createStrip(tab))
+}
+
+export function closeCard(layout: Layout, card: CardId): Layout {
+  const tree = closeTreeCard(layout.tree, card)
+  if (!tree) return layout
+  const { [card]: _closed, ...strips } = layout.strips
+  return { ...layout, tree, strips, maximized: layout.maximized === card ? null : layout.maximized }
+}
+
+export function openTab(layout: Layout, card: CardId): Layout {
+  const strip = stripOf(layout, card)
+  if (!strip) return layout
+  const [tab, next] = newTab(layout)
+  return withStrip(next, card, insertTab(strip, tab))
+}
+
+export function selectTab(layout: Layout, card: CardId, tab: TabId): Layout {
+  const strip = stripOf(layout, card)
+  return strip ? withStrip(layout, card, selectStripTab(strip, tab)) : layout
+}
+
+export function chooseKind(layout: Layout, card: CardId, tab: TabId, kind: CardKind): Layout {
+  const strip = stripOf(layout, card)
+  return strip ? withStrip(layout, card, setTabKind(strip, tab, kind)) : layout
+}
+
+/** Closes a tab; closing a card's last tab closes the card, unless it is the only one. */
+export function closeTab(layout: Layout, card: CardId, tab: TabId): Layout {
+  const strip = stripOf(layout, card)
+  if (!strip) return layout
+  const remaining = closeStripTab(strip, tab)
+  return remaining ? withStrip(layout, card, remaining) : closeCard(layout, card)
+}
+
+/** Moves a tab to slot `index` of `target`'s strip, closing the card it leaves if it was its last. */
+export function moveTab(layout: Layout, tab: TabId, target: CardId, index: number): Layout {
+  const source = cardOfTab(layout, tab)
+  const from = source === undefined ? undefined : stripOf(layout, source)
+  const to = stripOf(layout, target)
+  const moving = from?.tabs.find((each) => each.id === tab)
+  if (source === undefined || !from || !to || !moving) return layout
+  if (source === target) return withStrip(layout, target, moveStripTab(to, tab, index))
+
+  const left = closeStripTab(from, tab)
+  const moved = withStrip(layout, target, insertTab(to, moving, index))
+  return left ? withStrip(moved, source, left) : closeCard(moved, source)
+}
+
+export function resizeSplit(
+  layout: Layout,
+  path: readonly number[],
+  divider: number,
+  boundary: number,
+  min: number,
+): Layout {
+  return { ...layout, tree: moveDivider(layout.tree, path, divider, boundary, min) }
+}
+
+export function evenSplit(layout: Layout, path: readonly number[], divider: number): Layout {
+  return { ...layout, tree: evenDivider(layout.tree, path, divider) }
+}
+
+export function toggleMaximized(layout: Layout, card: CardId): Layout {
+  if (cardIds(layout.tree.root).length < 2) return layout
+  return { ...layout, maximized: layout.maximized === card ? null : card }
+}

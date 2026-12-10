@@ -18,6 +18,7 @@ export const IpcChannel = {
 export const WINDOW_METHODS = [
   'project.add',
   'project.list',
+  'agent.list',
   'thread.list',
   'thread.create',
   'thread.events',

@@ -1,11 +1,10 @@
 import type {
   AgentRequest,
   Answer,
-  Effort,
+  CreateThread,
   Notice,
   Project,
   ProjectId,
-  Runtime,
   Thread,
   ThreadId,
 } from '@ferro/protocol'
@@ -112,17 +111,10 @@ export function addProject(): Promise<Project | undefined> {
   })
 }
 
-/** Which agent a new thread runs on; `null` model and effort leave the agent's defaults. */
-export interface AgentChoice {
-  runtime: Runtime
-  model: string | null
-  effort: Effort | null
-}
-
 export async function createThread(
   project: ProjectId,
   prompt: string,
-  choice: AgentChoice,
+  choice: Pick<CreateThread, 'runtime' | 'model' | 'effort'>,
 ): Promise<boolean> {
   const thread = await attempt(() =>
     window.ferro.request('thread.create', { project, prompt, ...choice }),

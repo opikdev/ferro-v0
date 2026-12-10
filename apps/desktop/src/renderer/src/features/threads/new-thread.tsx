@@ -4,10 +4,14 @@ import { useEffect, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/components/ui/menu'
+import { ModelPicker } from '@/features/agents/model-picker'
+import { choose, resolve, useAgents } from '@/features/agents/store'
 
 import { Composer } from './composer'
 import { ProjectTile } from './project-tile'
 import { addProject, closeNewThread, createThread, useThreads } from './store'
+
+const DEFAULT_AGENT = { runtime: 'claude', model: null, effort: null } as const
 
 /** Starts a thread: what to do, and in which project. */
 export function NewThread() {
@@ -15,6 +19,9 @@ export function NewThread() {
   const lastUsed = useThreads(
     (state) => state.threads.toSorted((a, b) => b.createdAt - a.createdAt).at(0)?.project,
   )
+  const agents = useAgents((state) => state.agents)
+  const storedChoice = useAgents((state) => state.choice)
+  const agentChoice = agents ? resolve(agents, storedChoice) : storedChoice
   const [chosen, setChosen] = useState<Project['id'] | null>(null)
   const project =
     projects.find((each) => each.id === chosen) ??
@@ -37,9 +44,9 @@ export function NewThread() {
 
   const start = async (prompt: string) => {
     const target = project ?? (await add())
-    return target
-      ? createThread(target.id, prompt, { runtime: 'claude', model: null, effort: null })
-      : false
+    if (!target) return false
+    // Before the agents are listed, the agent's own defaults stand in.
+    return createThread(target.id, prompt, agentChoice ?? DEFAULT_AGENT)
   }
 
   return (
@@ -49,7 +56,15 @@ export function NewThread() {
     >
       <h2 className="text-[20px] font-medium tracking-[-0.02em]">What should we work on?</h2>
       <div className="w-[min(680px,100%)]">
-        <Composer placeholder="Describe the work…" onSend={start} focusOnShow>
+        <Composer
+          placeholder="Describe the work…"
+          onSend={start}
+          focusOnShow
+          controls={
+            agents &&
+            agentChoice && <ModelPicker agents={agents} choice={agentChoice} onChoose={choose} />
+          }
+        >
           <div className="flex flex-wrap items-center gap-0.5 px-1 pt-1.5 text-[12.5px] text-muted-foreground">
             <Menu>
               <MenuTrigger className="inline-flex h-6.5 items-center gap-1.5 rounded-md px-1.5 whitespace-nowrap outline-none hover:bg-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring data-popup-open:bg-hover data-popup-open:text-foreground">

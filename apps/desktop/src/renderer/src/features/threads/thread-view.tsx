@@ -2,6 +2,8 @@ import type { AgentRequest, Thread } from '@ferro/protocol'
 import { GitBranchIcon } from '@hugeicons/core-free-icons'
 
 import { Icon } from '@/components/icon'
+import { AgentLabel } from '@/features/agents/agent-label'
+import { AGENT_NAMES } from '@/features/agents/names'
 
 import { Composer } from './composer'
 import { ProjectTile } from './project-tile'
@@ -18,6 +20,7 @@ export function ThreadView({ thread }: { thread: Thread }) {
   const { scroller, content } = useStickToBottom<HTMLDivElement, HTMLDivElement>()
   const waiting = transcript && waitingRequest(transcript)
   const running = transcript?.turns.at(-1)?.status === 'running'
+  const agent = AGENT_NAMES[thread.runtime]
 
   return (
     <div role="tabpanel" className="flex min-h-0 flex-1 flex-col">
@@ -36,17 +39,18 @@ export function ThreadView({ thread }: { thread: Thread }) {
               <span className="truncate">{thread.worktree.branch}</span>
             </span>
           </header>
-          {transcript && <TranscriptView transcript={transcript} />}
+          {transcript && <TranscriptView transcript={transcript} agent={agent} />}
         </div>
       </div>
       <div className="flex-none px-4 pb-3.5">
         <div className="mx-auto max-w-190">
           {waiting ? (
-            <RequestDock key={waiting.id} thread={thread.id} request={waiting} />
+            <RequestDock key={waiting.id} thread={thread.id} agent={agent} request={waiting} />
           ) : (
             <Composer
               key={thread.id}
-              placeholder={running ? 'Claude is working. Stop it to change course.' : 'Reply…'}
+              placeholder={running ? `${agent} is working. Stop it to change course.` : 'Reply…'}
+              controls={<AgentLabel thread={thread} />}
               running={running}
               context={transcript?.context ?? null}
               onSend={(prompt) => sendTurn(thread.id, prompt)}
@@ -59,7 +63,7 @@ export function ThreadView({ thread }: { thread: Thread }) {
   )
 }
 
-/** The request Claude is blocked on, if any: unanswered, in the running turn. */
+/** The request the agent is blocked on, if any: unanswered, in the running turn. */
 function waitingRequest(transcript: Transcript): AgentRequest | undefined {
   const turn = transcript.turns.at(-1)
   if (turn?.status !== 'running') return undefined

@@ -9,17 +9,25 @@ import { cn } from '@/lib/utils'
 import { Markdown } from './markdown'
 import { answerRequest } from './store'
 
-/** Claude marks the option it suggests this way; Ferro shows it as a badge instead. */
+/** An agent marks the option it suggests this way; Ferro shows it as a badge instead. */
 const RECOMMENDED = ' (Recommended)'
 
-/** Takes the composer's place while Claude waits on the user. */
-export function RequestDock({ thread, request }: { thread: ThreadId; request: AgentRequest }) {
+/** Takes the composer's place while the agent, named `agent`, waits on the user. */
+export function RequestDock({
+  thread,
+  agent,
+  request,
+}: {
+  thread: ThreadId
+  agent: string
+  request: AgentRequest
+}) {
   const answer = (given: Answer) => answerRequest(thread, request, given)
   const { kind } = request
   switch (kind.type) {
     case 'approval':
       return (
-        <Dock icon={Shield01Icon} label="Claude wants approval" title={kind.summary}>
+        <Dock icon={Shield01Icon} label={`${agent} wants approval`} title={kind.summary}>
           {kind.detail && (
             <div className="mt-0.5 mb-1 rounded-lg bg-card px-3 py-2.5 font-mono text-[12px] tracking-normal break-all whitespace-pre-wrap select-text">
               {kind.detail}
@@ -39,16 +47,18 @@ export function RequestDock({ thread, request }: { thread: ThreadId; request: Ag
         </Dock>
       )
     case 'question':
-      return <Questions questions={kind.questions} onAnswer={answer} />
+      return <Questions agent={agent} questions={kind.questions} onAnswer={answer} />
     case 'planReview':
-      return <PlanReview markdown={kind.markdown} onAnswer={answer} />
+      return <PlanReview agent={agent} markdown={kind.markdown} onAnswer={answer} />
   }
 }
 
 function Questions({
+  agent,
   questions,
   onAnswer,
 }: {
+  agent: string
   questions: Question[]
   onAnswer: (answer: Answer) => void
 }) {
@@ -73,7 +83,7 @@ function Questions({
   return (
     <Dock
       icon={HelpCircleIcon}
-      label="Claude asks"
+      label={`${agent} asks`}
       title={
         questions.length === 1 ? (questions[0]?.prompt ?? '') : `${questions.length} questions`
       }
@@ -143,16 +153,18 @@ function Questions({
 }
 
 function PlanReview({
+  agent,
   markdown,
   onAnswer,
 }: {
+  agent: string
   markdown: string
   onAnswer: (answer: Answer) => void
 }) {
   const [feedback, setFeedback] = useState('')
   const changes = feedback.trim()
   return (
-    <Dock icon={CheckListIcon} label="Claude made a plan" title="Start on this plan?">
+    <Dock icon={CheckListIcon} label={`${agent} made a plan`} title="Start on this plan?">
       <div className="max-h-64 overflow-auto rounded-lg bg-card px-3 py-2.5 text-[13px] select-text">
         <Markdown text={markdown} />
       </div>

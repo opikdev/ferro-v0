@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { App } from './app'
+import { syncAgents } from './features/agents/store'
 import { watchDaemonStatus } from './features/daemon/status'
 import { syncThreads } from './features/threads/store'
 
@@ -11,6 +12,7 @@ if (!root) throw new Error('index.html is missing #root')
 
 watchDaemonStatus()
 syncThreads()
+syncAgents()
 createRoot(root).render(
   <StrictMode>
     <App />

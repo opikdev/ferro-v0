@@ -13,6 +13,8 @@ interface ComposerProps {
   /** Resolves `true` once sent, which clears the text. */
   onSend: (prompt: string) => Promise<boolean>
   onStop?: () => void
+  /** Pickers on the button row, such as the model. */
+  controls?: ReactNode
   /** Takes the focus when shown, for a view opened to write in. */
   focusOnShow?: boolean
   /** Shown under the box, such as where new work will run. */
@@ -25,6 +27,7 @@ export function Composer({
   context = null,
   onSend,
   onStop,
+  controls,
   focusOnShow = false,
   children,
 }: ComposerProps) {
@@ -66,6 +69,7 @@ export function Composer({
           className="h-11 w-full resize-none border-0 bg-transparent text-[14px] leading-normal text-foreground outline-none placeholder:text-muted-foreground"
         />
         <div className="flex items-center gap-1">
+          {controls}
           <span className="flex-1" />
           {context && <ContextRing usage={context} />}
           {running && onStop ? (

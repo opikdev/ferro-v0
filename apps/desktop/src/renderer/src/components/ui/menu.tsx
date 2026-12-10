@@ -40,8 +40,21 @@ function MenuItem({ className, ...props }: MenuPrimitive.Item.Props) {
   )
 }
 
+function MenuGroup(props: MenuPrimitive.Group.Props) {
+  return <MenuPrimitive.Group {...props} />
+}
+
+function MenuLabel({ className, ...props }: MenuPrimitive.GroupLabel.Props) {
+  return (
+    <MenuPrimitive.GroupLabel
+      className={cn('px-2.5 pt-1.5 pb-0.5 text-[11.5px] text-muted-foreground', className)}
+      {...props}
+    />
+  )
+}
+
 function MenuSeparator() {
   return <MenuPrimitive.Separator className="mx-1.5 my-1 h-px bg-border" />
 }
 
-export { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger }
+export { Menu, MenuContent, MenuGroup, MenuItem, MenuLabel, MenuSeparator, MenuTrigger }

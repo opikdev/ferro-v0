@@ -27,11 +27,12 @@ import type { Transcript, Turn } from './transcript'
 
 const CLOCK_TICK_MS = 1000
 
-export function TranscriptView({ transcript }: { transcript: Transcript }) {
-  return transcript.turns.map((turn) => <TurnView key={turn.id} turn={turn} />)
+/** The thread's turns; `agent` names who did the work. */
+export function TranscriptView({ transcript, agent }: { transcript: Transcript; agent: string }) {
+  return transcript.turns.map((turn) => <TurnView key={turn.id} turn={turn} agent={agent} />)
 }
 
-function TurnView({ turn }: { turn: Turn }) {
+function TurnView({ turn, agent }: { turn: Turn; agent: string }) {
   return (
     <>
       <UserMessage text={turn.prompt} />
@@ -39,7 +40,7 @@ function TurnView({ turn }: { turn: Turn }) {
         block.type === 'steps' ? (
           <StepsFold key={block.items[0]?.id} items={block.items} />
         ) : (
-          <ItemView key={block.item.id} item={block.item} />
+          <ItemView key={block.item.id} item={block.item} agent={agent} />
         ),
       )}
       {turn.status === 'running' ? <LiveLine turn={turn} /> : <TurnEnd turn={turn} />}
@@ -136,7 +137,7 @@ function Step({ item }: { item: Item }) {
   )
 }
 
-function ItemView({ item }: { item: Item }) {
+function ItemView({ item, agent }: { item: Item; agent: string }) {
   const { kind } = item
   switch (kind.type) {
     case 'userMessage':
@@ -180,7 +181,7 @@ function ItemView({ item }: { item: Item }) {
         </Stamp>
       )
     case 'error':
-      return <Problem title="Claude hit an error" detail={kind.message} />
+      return <Problem title={`${agent} hit an error`} detail={kind.message} />
     case 'reasoning':
     case 'tool':
       return null

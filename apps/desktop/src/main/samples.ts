@@ -1,5 +1,7 @@
 import type { Line, Notice, Project, Task, Thread } from '@ferro/protocol'
 
+import { sampleEvents } from './sample-events'
+
 /*
  * Dev only: with FERRO_SAMPLES=1, the window sees these threads instead of ferrod's, one for
  * every case the sidebar draws, and the sidebar's own actions change them in memory. Everything
@@ -271,12 +273,24 @@ add(
   thread('Prototype voice input', 12 * DAY, { archivedAt: now - 10 * DAY, project: 'p-otto' }),
 )
 
+/** Every sample thread's worktree, enough for links in its messages to open. */
+const SAMPLE_FILES = [
+  'README.md',
+  'src/settings/theme.ts',
+  'src/settings/theme-picker.tsx',
+  'src/settings/store.ts',
+  'src/auth/refresh.ts',
+  'src/session.ts',
+]
+
 const SAMPLE_METHODS = new Set([
   'project.list',
   'thread.list',
   'thread.archived',
   'task.list',
   'thread.events',
+  'files.list',
+  'files.read',
   'thread.rename',
   'thread.pin',
   'thread.archive',
@@ -324,8 +338,19 @@ export function callSample(method: string, params: unknown): unknown {
       return threads.filter((each) => each.archivedAt !== null)
     case 'task.list':
       return tasks
-    case 'thread.events':
-      return []
+    case 'thread.events': {
+      const after = Number(field(params, 'after') ?? 0)
+      return sampleEvents(find(params), now).filter((event) => event.seq > after)
+    }
+    case 'files.list':
+      return SAMPLE_FILES.map((path) => ({
+        path,
+        status: path.startsWith('src/settings/') ? 'modified' : null,
+      }))
+    case 'files.read': {
+      const path = String(field(params, 'path'))
+      return { type: 'text', text: `// ${path}\nexport {}\n`, truncated: false }
+    }
     case 'thread.rename':
       return change(params, { title: String(field(params, 'title')).trim() })
     case 'thread.pin':

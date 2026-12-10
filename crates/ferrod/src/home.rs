@@ -47,6 +47,17 @@ impl Home {
         self.root.join("logs")
     }
 
+    #[must_use]
+    pub fn database(&self) -> PathBuf {
+        self.root.join("ferro.db")
+    }
+
+    /// Where each thread's checkout lives, under its project's name.
+    #[must_use]
+    pub fn worktrees(&self) -> PathBuf {
+        self.root.join("worktrees")
+    }
+
     /// Creates the folder readable only by the user, since it holds the socket.
     pub fn prepare(&self) -> io::Result<()> {
         fs::create_dir_all(&self.root)?;

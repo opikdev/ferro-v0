@@ -1,0 +1,307 @@
+use std::error::Error;
+use std::ffi::OsString;
+use std::os::unix::ffi::{OsStrExt as _, OsStringExt as _};
+use std::path::{Path, PathBuf};
+use std::str::FromStr;
+use std::sync::{Mutex, MutexGuard};
+
+use ferro_protocol::{
+    EventBody, Millis, Project, ProjectId, Thread, ThreadEvent, ThreadId, ThreadState, TurnId,
+    Worktree,
+};
+use rusqlite::types::Type;
+use rusqlite::{Connection, OptionalExtension as _, Row, params};
+use rusqlite_migration::{M, Migrations};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+
+/// Applied in order; append new ones, never edit one that has shipped.
+const MIGRATIONS: [&str; 1] = [include_str!("store/001-threads.sql")];
+const THREAD_COLUMNS: &str =
+    "id, project, title, state, worktree_path, branch, base, created_at, updated_at";
+const PROJECT_COLUMNS: &str = "id, name, path, default_branch, added_at";
+
+#[derive(Debug, thiserror::Error)]
+pub enum StoreError {
+    #[error("opening Ferro's database: {0}")]
+    Open(#[from] rusqlite::Error),
+    #[error("updating Ferro's database: {0}")]
+    Migrate(#[from] rusqlite_migration::Error),
+}
+
+/// Projects, threads and each thread's event log, in one SQLite file. Queries are short, so they
+/// run on the caller's thread behind a lock.
+pub(crate) struct Store {
+    db: Mutex<Connection>,
+}
+
+impl Store {
+    pub(crate) fn open(path: &Path) -> Result<Self, StoreError> {
+        let mut db = Connection::open(path)?;
+        db.pragma_update_and_check(None, "journal_mode", "WAL", |_| Ok(()))?;
+        // Safe with WAL: a crash can lose the last commits but never corrupts the file.
+        db.pragma_update(None, "synchronous", "NORMAL")?;
+        db.pragma_update(None, "foreign_keys", true)?;
+        let migrations: Migrations<'_> = MIGRATIONS.into_iter().map(M::up).collect();
+        migrations.to_latest(&mut db)?;
+        Ok(Self { db: Mutex::new(db) })
+    }
+
+    fn db(&self) -> MutexGuard<'_, Connection> {
+        self.db.lock().expect("lock poisoned")
+    }
+
+    pub(crate) fn insert_project(&self, project: &Project) -> rusqlite::Result<()> {
+        self.db().execute(
+            "INSERT INTO projects (id, name, path, default_branch, added_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                project.id.to_string(),
+                project.name,
+                project.path.as_os_str().as_bytes(),
+                project.default_branch,
+                project.added_at.0,
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub(crate) fn project(&self, id: ProjectId) -> rusqlite::Result<Option<Project>> {
+        self.db()
+            .query_row(
+                &format!("SELECT {PROJECT_COLUMNS} FROM projects WHERE id = ?1"),
+                [id.to_string()],
+                project,
+            )
+            .optional()
+    }
+
+    pub(crate) fn project_at(&self, path: &Path) -> rusqlite::Result<Option<Project>> {
+        self.db()
+            .query_row(
+                &format!("SELECT {PROJECT_COLUMNS} FROM projects WHERE path = ?1"),
+                [path.as_os_str().as_bytes()],
+                project,
+            )
+            .optional()
+    }
+
+    pub(crate) fn projects(&self) -> rusqlite::Result<Vec<Project>> {
+        let db = self.db();
+        let mut statement = db.prepare(&format!(
+            "SELECT {PROJECT_COLUMNS} FROM projects ORDER BY added_at"
+        ))?;
+        statement.query_map([], project)?.collect()
+    }
+
+    pub(crate) fn insert_thread(&self, thread: &Thread) -> rusqlite::Result<()> {
+        self.db().execute(
+            "INSERT INTO threads
+               (id, project, title, state, worktree_path, branch, base, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                thread.id.to_string(),
+                thread.project.to_string(),
+                thread.title,
+                text(thread.state),
+                thread.worktree.path.as_os_str().as_bytes(),
+                thread.worktree.branch,
+                thread.worktree.base,
+                thread.created_at.0,
+                thread.updated_at.0,
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub(crate) fn thread(&self, id: ThreadId) -> rusqlite::Result<Option<Thread>> {
+        self.db()
+            .query_row(
+                &format!("SELECT {THREAD_COLUMNS} FROM threads WHERE id = ?1"),
+                [id.to_string()],
+                thread,
+            )
+            .optional()
+    }
+
+    /// Most recently updated first.
+    pub(crate) fn threads(&self) -> rusqlite::Result<Vec<Thread>> {
+        let db = self.db();
+        let mut statement = db.prepare(&format!(
+            "SELECT {THREAD_COLUMNS} FROM threads ORDER BY updated_at DESC"
+        ))?;
+        statement.query_map([], thread)?.collect()
+    }
+
+    /// Returns the updated thread, or `None` if there's no such thread.
+    pub(crate) fn set_state(
+        &self,
+        id: ThreadId,
+        state: ThreadState,
+        at: Millis,
+    ) -> rusqlite::Result<Option<Thread>> {
+        self.db()
+            .query_row(
+                &format!(
+                    "UPDATE threads SET state = ?2, updated_at = ?3 WHERE id = ?1
+                     RETURNING {THREAD_COLUMNS}"
+                ),
+                params![id.to_string(), text(state), at.0],
+                thread,
+            )
+            .optional()
+    }
+
+    pub(crate) fn agent_session(&self, id: ThreadId) -> rusqlite::Result<Option<String>> {
+        self.db()
+            .query_row(
+                "SELECT agent_session FROM threads WHERE id = ?1",
+                [id.to_string()],
+                |row| row.get(0),
+            )
+            .optional()
+            .map(Option::flatten)
+    }
+
+    pub(crate) fn set_agent_session(
+        &self,
+        id: ThreadId,
+        session: Option<&str>,
+    ) -> rusqlite::Result<()> {
+        self.db().execute(
+            "UPDATE threads SET agent_session = ?2 WHERE id = ?1",
+            params![id.to_string(), session],
+        )?;
+        Ok(())
+    }
+
+    /// Adds an event at the end of the thread's log.
+    pub(crate) fn append(
+        &self,
+        thread: ThreadId,
+        at: Millis,
+        body: EventBody,
+    ) -> rusqlite::Result<ThreadEvent> {
+        let mut db = self.db();
+        let transaction = db.transaction()?;
+        let seq: u64 = transaction.query_row(
+            "SELECT COALESCE(MAX(seq), 0) + 1 FROM events WHERE thread = ?1",
+            [thread.to_string()],
+            |row| row.get(0),
+        )?;
+        transaction.execute(
+            "INSERT INTO events (thread, seq, at, body) VALUES (?1, ?2, ?3, ?4)",
+            params![
+                thread.to_string(),
+                seq,
+                at.0,
+                serde_json::to_string(&body).expect("events always serialize"),
+            ],
+        )?;
+        transaction.commit()?;
+        Ok(ThreadEvent {
+            thread,
+            seq,
+            at,
+            body,
+        })
+    }
+
+    /// The thread's events with a `seq` above `after`, in order.
+    pub(crate) fn events(
+        &self,
+        thread: ThreadId,
+        after: u64,
+    ) -> rusqlite::Result<Vec<ThreadEvent>> {
+        let db = self.db();
+        let mut statement = db.prepare(
+            "SELECT seq, at, body FROM events WHERE thread = ?1 AND seq > ?2 ORDER BY seq",
+        )?;
+        statement
+            .query_map(params![thread.to_string(), after], |row| {
+                Ok(ThreadEvent {
+                    thread,
+                    seq: row.get(0)?,
+                    at: Millis(row.get(1)?),
+                    body: json(row, 2)?,
+                })
+            })?
+            .collect()
+    }
+
+    /// The turn the thread started last, ended or not.
+    pub(crate) fn last_turn(&self, thread: ThreadId) -> rusqlite::Result<Option<TurnId>> {
+        self.db()
+            .query_row(
+                "SELECT json_extract(body, '$.turn') FROM events
+                 WHERE thread = ?1 AND json_extract(body, '$.type') = 'turnStarted'
+                 ORDER BY seq DESC LIMIT 1",
+                [thread.to_string()],
+                |row| parsed(row, 0),
+            )
+            .optional()
+    }
+}
+
+fn project(row: &Row<'_>) -> rusqlite::Result<Project> {
+    Ok(Project {
+        id: parsed(row, 0)?,
+        name: row.get(1)?,
+        path: path(row, 2)?,
+        default_branch: row.get(3)?,
+        added_at: Millis(row.get(4)?),
+    })
+}
+
+fn thread(row: &Row<'_>) -> rusqlite::Result<Thread> {
+    Ok(Thread {
+        id: parsed(row, 0)?,
+        project: parsed(row, 1)?,
+        title: row.get(2)?,
+        state: from_text(row, 3)?,
+        worktree: Worktree {
+            path: path(row, 4)?,
+            branch: row.get(5)?,
+            base: row.get(6)?,
+        },
+        created_at: Millis(row.get(7)?),
+        updated_at: Millis(row.get(8)?),
+    })
+}
+
+fn path(row: &Row<'_>, column: usize) -> rusqlite::Result<PathBuf> {
+    let bytes: Vec<u8> = row.get(column)?;
+    Ok(OsString::from_vec(bytes).into())
+}
+
+fn parsed<T>(row: &Row<'_>, column: usize) -> rusqlite::Result<T>
+where
+    T: FromStr,
+    T::Err: Error + Send + Sync + 'static,
+{
+    let text: String = row.get(column)?;
+    text.parse().map_err(|error| conversion(column, error))
+}
+
+fn json<T: DeserializeOwned>(row: &Row<'_>, column: usize) -> rusqlite::Result<T> {
+    let text: String = row.get(column)?;
+    serde_json::from_str(&text).map_err(|error| conversion(column, error))
+}
+
+/// A unit enum as the plain name it serializes to, such as `needsYou`.
+fn text(value: impl Serialize) -> String {
+    match serde_json::to_value(value).expect("unit enums always serialize") {
+        Value::String(name) => name,
+        other => unreachable!("not a unit enum: {other}"),
+    }
+}
+
+fn from_text<T: DeserializeOwned>(row: &Row<'_>, column: usize) -> rusqlite::Result<T> {
+    let name: String = row.get(column)?;
+    serde_json::from_value(Value::String(name)).map_err(|error| conversion(column, error))
+}
+
+fn conversion(column: usize, error: impl Error + Send + Sync + 'static) -> rusqlite::Error {
+    rusqlite::Error::FromSqlConversionFailure(column, Type::Text, Box::new(error))
+}

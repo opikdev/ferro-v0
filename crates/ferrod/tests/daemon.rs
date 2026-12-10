@@ -1,102 +1,30 @@
+mod common;
+
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
-use std::time::Duration;
+use std::os::unix::fs::PermissionsExt as _;
 
-use ferro_protocol::{Outcome, PROTOCOL_VERSION, Request, RequestId, Response, RpcError};
-use ferrod::{Home, Options, RunError};
-use futures_util::{SinkExt, StreamExt};
+use ferro_protocol::{Outcome, PROTOCOL_VERSION, RequestId, Response, RpcError};
+use ferrod::{Options, RunError};
 use serde_json::{Value, json};
-use tempfile::TempDir;
 use tokio::net::UnixStream;
-use tokio::task::JoinHandle;
-use tokio_tungstenite::tungstenite::Message;
-use tokio_tungstenite::tungstenite::client::IntoClientRequest;
-use tokio_tungstenite::{WebSocketStream, client_async};
+use tokio_tungstenite::client_async;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest as _;
 
-const LONG_IDLE: Duration = Duration::from_secs(60);
-const SHORT_IDLE: Duration = Duration::from_millis(100);
-const WAIT: Duration = Duration::from_secs(5);
+use self::common::{Client, LONG_IDLE, SHORT_IDLE, spawn, start, stopped, temp_home};
 
-type Client = WebSocketStream<UnixStream>;
-
-struct Running {
-    _dir: TempDir,
-    home: Home,
-    task: JoinHandle<Result<(), RunError>>,
-}
-
-fn temp_home() -> (TempDir, Home) {
-    let dir = tempfile::Builder::new()
-        .prefix("ferrod")
-        .tempdir()
-        .expect("temp dir");
-    let home = Home::new(dir.path().join("home"));
-    (dir, home)
-}
-
-async fn start(idle_timeout: Duration) -> Running {
-    let (dir, home) = temp_home();
-    spawn(dir, home, idle_timeout).await
-}
-
-async fn spawn(dir: TempDir, home: Home, idle_timeout: Duration) -> Running {
-    let task = tokio::spawn({
-        let home = home.clone();
-        async move { ferrod::run(&home, Options { idle_timeout }).await }
-    });
-    tokio::time::timeout(WAIT, async {
-        while UnixStream::connect(home.socket()).await.is_err() {
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    })
-    .await
-    .expect("daemon starts listening");
-    Running {
-        _dir: dir,
-        home,
-        task,
+fn idle_after(idle_timeout: std::time::Duration) -> Options {
+    Options {
+        idle_timeout,
+        ..Options::default()
     }
-}
-
-async fn connect(home: &Home) -> Client {
-    let stream = UnixStream::connect(home.socket()).await.expect("socket");
-    let (client, _) = client_async("ws://localhost/", stream)
-        .await
-        .expect("handshake");
-    client
-}
-
-async fn send_text(client: &mut Client, text: String) -> Response {
-    client.send(Message::Text(text.into())).await.expect("send");
-    loop {
-        match client.next().await.expect("reply").expect("frame") {
-            Message::Text(reply) => return serde_json::from_str(&reply).expect("response"),
-            Message::Ping(_) | Message::Pong(_) => {}
-            other => panic!("unexpected frame: {other:?}"),
-        }
-    }
-}
-
-async fn call(client: &mut Client, method: &str) -> Response {
-    let request = Request::new(RequestId::Number(1), method, Value::Null);
-    send_text(client, serde_json::to_string(&request).expect("request")).await
-}
-
-async fn stopped(running: Running) -> Home {
-    let outcome = tokio::time::timeout(WAIT, running.task)
-        .await
-        .expect("daemon stops in time")
-        .expect("daemon task");
-    outcome.expect("daemon exits cleanly");
-    running.home
 }
 
 #[tokio::test]
 async fn answers_version_over_the_socket() {
-    let running = start(LONG_IDLE).await;
-    let mut client = connect(&running.home).await;
+    let running = start(idle_after(LONG_IDLE)).await;
+    let mut client = Client::connect(&running.home).await;
 
-    let response = call(&mut client, "daemon.version").await;
+    let response = client.call("daemon.version", Value::Null).await;
 
     assert_eq!(response.id, Some(RequestId::Number(1)));
     let Outcome::Result(info) = response.outcome else {
@@ -109,7 +37,7 @@ async fn answers_version_over_the_socket() {
 
 #[tokio::test]
 async fn refuses_a_second_instance() {
-    let running = start(LONG_IDLE).await;
+    let running = start(idle_after(LONG_IDLE)).await;
 
     let second = ferrod::run(&running.home, Options::default()).await;
 
@@ -121,7 +49,7 @@ async fn refuses_a_second_instance() {
 
 #[tokio::test]
 async fn refuses_connections_with_an_origin_header() {
-    let running = start(LONG_IDLE).await;
+    let running = start(idle_after(LONG_IDLE)).await;
     let stream = UnixStream::connect(running.home.socket())
         .await
         .expect("socket");
@@ -138,7 +66,7 @@ async fn refuses_connections_with_an_origin_header() {
 
 #[tokio::test]
 async fn keeps_its_folder_and_socket_private() {
-    let running = start(LONG_IDLE).await;
+    let running = start(idle_after(LONG_IDLE)).await;
 
     let mode = |path| fs::metadata(path).expect("metadata").permissions().mode() & 0o777;
 
@@ -148,12 +76,14 @@ async fn keeps_its_folder_and_socket_private() {
 
 #[tokio::test]
 async fn reports_malformed_requests() {
-    let running = start(LONG_IDLE).await;
-    let mut client = connect(&running.home).await;
+    let running = start(idle_after(LONG_IDLE)).await;
+    let mut client = Client::connect(&running.home).await;
 
-    let unreadable = send_text(&mut client, "{not json".into()).await;
-    let wrong_shape = send_text(&mut client, json!({"id": 4, "method": 1}).to_string()).await;
-    let unknown = call(&mut client, "daemon.explode").await;
+    let unreadable = client.send_text("{not json".into()).await;
+    let wrong_shape = client
+        .send_text(json!({"id": 4, "method": 1}).to_string())
+        .await;
+    let unknown = client.call("daemon.explode", Value::Null).await;
 
     let code = |response: &Response| match &response.outcome {
         Outcome::Error(error) => error.code,
@@ -172,20 +102,20 @@ async fn reports_malformed_requests() {
 
 #[tokio::test]
 async fn shuts_down_on_request_and_removes_its_socket() {
-    let running = start(LONG_IDLE).await;
-    let mut client = connect(&running.home).await;
+    let running = start(idle_after(LONG_IDLE)).await;
+    let mut client = Client::connect(&running.home).await;
 
-    let response = call(&mut client, "daemon.shutdown").await;
+    let response = client.call("daemon.shutdown", Value::Null).await;
 
     assert_eq!(response.outcome, Outcome::Result(Value::Null));
-    let home = stopped(running).await;
+    let (_dir, home) = stopped(running).await;
     assert!(!home.socket().exists());
 }
 
 #[tokio::test]
 async fn exits_once_idle_and_not_while_a_client_is_connected() {
-    let running = start(SHORT_IDLE).await;
-    let mut client = connect(&running.home).await;
+    let running = start(idle_after(SHORT_IDLE)).await;
+    let client = Client::connect(&running.home).await;
 
     tokio::time::sleep(SHORT_IDLE * 3).await;
     assert!(
@@ -193,7 +123,7 @@ async fn exits_once_idle_and_not_while_a_client_is_connected() {
         "a connected client keeps it alive"
     );
 
-    client.close(None).await.expect("close");
+    client.close().await;
     stopped(running).await;
 }
 
@@ -203,11 +133,11 @@ async fn replaces_a_socket_left_by_a_dead_daemon() {
     home.prepare().expect("home");
     fs::write(home.socket(), "stale").expect("stale socket");
 
-    let running = spawn(dir, home, LONG_IDLE).await;
+    let running = spawn(dir, home, idle_after(LONG_IDLE)).await;
 
-    let mut client = connect(&running.home).await;
+    let mut client = Client::connect(&running.home).await;
     assert!(matches!(
-        call(&mut client, "daemon.version").await.outcome,
+        client.call("daemon.version", Value::Null).await.outcome,
         Outcome::Result(_)
     ));
 }

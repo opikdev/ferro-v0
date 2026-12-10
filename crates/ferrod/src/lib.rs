@@ -3,45 +3,58 @@
 
 mod connection;
 mod daemon;
+mod git;
 mod home;
 mod lifecycle;
 mod lock;
 mod logging;
+mod store;
+mod threads;
 
 use std::fs::{self, Permissions};
 use std::io;
 use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Router;
 use axum::routing::get;
 use tokio::net::UnixListener;
+use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
 
 use crate::daemon::Daemon;
+use crate::lifecycle::Activity;
 use crate::lock::InstanceLock;
+use crate::store::Store;
+use crate::threads::Threads;
 
 pub use home::Home;
 pub use logging::init_logging;
+pub use store::StoreError;
 
 /// `sun_path` on macOS holds 104 bytes including the trailing NUL.
 const MAX_SOCKET_PATH_BYTES: usize = 103;
 const SOCKET_MODE: u32 = 0o600;
 /// How long running connections get to finish their last reply once shutdown starts.
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(2);
+/// Notifications a slow client may fall behind by before it's disconnected to catch up.
+const NOTICE_BUFFER: usize = 4096;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Options {
-    /// The daemon exits after this long with no client connected.
+    /// The daemon exits after this long with no client connected and no agent working.
     pub idle_timeout: Duration,
+    /// The `claude` to run; `None` finds it on the user's `PATH`.
+    pub claude: Option<PathBuf>,
 }
 
 impl Default for Options {
     fn default() -> Self {
         Self {
             idle_timeout: Duration::from_secs(30),
+            claude: None,
         }
     }
 }
@@ -52,6 +65,8 @@ pub enum RunError {
     AlreadyRunning { pid: String },
     #[error("socket path is longer than {MAX_SOCKET_PATH_BYTES} bytes: {0}")]
     SocketPathTooLong(String),
+    #[error(transparent)]
+    Store(#[from] StoreError),
     #[error(transparent)]
     Io(#[from] io::Error),
 }
@@ -64,11 +79,28 @@ pub async fn run(home: &Home, options: Options) -> Result<(), RunError> {
     let listener = bind(&socket)?;
     tracing::info!(socket = %socket.display(), pid = std::process::id(), "listening");
 
+    let store = Store::open(&home.database())?;
+    let activity = Arc::new(watch::Sender::new(Activity::default()));
+    let (notices, _) = broadcast::channel(NOTICE_BUFFER);
+    let threads = Threads::open(
+        store,
+        home.worktrees(),
+        options.claude,
+        notices,
+        Arc::clone(&activity),
+    )
+    .map_err(StoreError::from)?;
+    let threads = Arc::new(threads);
+
     let shutdown = CancellationToken::new();
-    let daemon = Arc::new(Daemon::new(shutdown.clone()));
-    let mut clients = daemon.clients();
+    let daemon = Arc::new(Daemon::new(
+        shutdown.clone(),
+        Arc::clone(&activity),
+        Arc::clone(&threads),
+    ));
+    let mut clients = activity.subscribe();
     tokio::spawn(lifecycle::exit_when_idle(
-        daemon.clients(),
+        activity.subscribe(),
         options.idle_timeout,
         shutdown.clone(),
     ));
@@ -82,7 +114,12 @@ pub async fn run(home: &Home, options: Options) -> Result<(), RunError> {
         .await;
     shutdown.cancel();
 
-    let drained = tokio::time::timeout(SHUTDOWN_GRACE, clients.wait_for(|&count| count == 0));
+    threads.stop_all().await;
+
+    let drained = tokio::time::timeout(
+        SHUTDOWN_GRACE,
+        clients.wait_for(|activity| activity.clients == 0),
+    );
     if drained.await.is_err() {
         tracing::warn!("clients still connected after the shutdown grace period");
     }

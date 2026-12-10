@@ -1,8 +1,11 @@
 use serde_json::Value;
 
-use crate::RpcError;
 use crate::daemon::VersionInfo;
 use crate::typescript::Binding;
+use crate::{
+    AddProject, AnswerRequest, CreateThread, InterruptTurn, Project, RpcError, SendTurn, Thread,
+    ThreadEvent, ThreadEvents,
+};
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
 /// function that routes a request to it, and the method table the TypeScript client is typed by.
@@ -47,6 +50,18 @@ methods! {
     daemon_version: "daemon.version" (()) -> VersionInfo;
     /// Stops the daemon after this reply is sent.
     daemon_shutdown: "daemon.shutdown" (()) -> ();
+    /// Adds the git repository at a path, or returns it if it was already added.
+    project_add: "project.add" (AddProject) -> Project;
+    project_list: "project.list" (()) -> Vec<Project>;
+    /// Every thread, most recently updated first.
+    thread_list: "thread.list" (()) -> Vec<Thread>;
+    /// Makes a worktree for a new thread and starts its first turn there.
+    thread_create: "thread.create" (CreateThread) -> Thread;
+    thread_events: "thread.events" (ThreadEvents) -> Vec<ThreadEvent>;
+    /// Starts a turn on a thread that isn't running.
+    turn_send: "turn.send" (SendTurn) -> ();
+    turn_interrupt: "turn.interrupt" (InterruptTurn) -> ();
+    request_answer: "request.answer" (AnswerRequest) -> ();
 }
 
 #[cfg(test)]
@@ -72,6 +87,45 @@ mod tests {
         fn daemon_shutdown(&self, (): ()) -> impl Future<Output = Result<(), RpcError>> {
             ready(Err(RpcError::new(1, "refused")))
         }
+
+        fn project_add(&self, _: AddProject) -> impl Future<Output = Result<Project, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn project_list(&self, (): ()) -> impl Future<Output = Result<Vec<Project>, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn thread_list(&self, (): ()) -> impl Future<Output = Result<Vec<Thread>, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn thread_create(&self, _: CreateThread) -> impl Future<Output = Result<Thread, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn thread_events(
+            &self,
+            _: ThreadEvents,
+        ) -> impl Future<Output = Result<Vec<ThreadEvent>, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn turn_send(&self, _: SendTurn) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn turn_interrupt(&self, _: InterruptTurn) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn request_answer(&self, _: AnswerRequest) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+    }
+
+    fn unused() -> RpcError {
+        RpcError::new(0, "not used by these tests")
     }
 
     #[tokio::test]

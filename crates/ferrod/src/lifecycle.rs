@@ -1,19 +1,71 @@
+use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
-/// Stops the daemon once no client has been connected for `timeout`.
+/// What keeps the daemon running.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Activity {
+    pub(crate) clients: usize,
+    /// Agent turns in progress, which carry on with no client watching.
+    pub(crate) turns: usize,
+}
+
+impl Activity {
+    fn idle(self) -> bool {
+        self.clients == 0 && self.turns == 0
+    }
+
+    fn count(&mut self, counter: Counter) -> &mut usize {
+        match counter {
+            Counter::Clients => &mut self.clients,
+            Counter::Turns => &mut self.turns,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Counter {
+    Clients,
+    Turns,
+}
+
+/// Counts toward `Activity` until dropped.
+#[derive(Debug)]
+pub(crate) struct Hold {
+    activity: Arc<watch::Sender<Activity>>,
+    counter: Counter,
+}
+
+impl Hold {
+    pub(crate) fn new(activity: &Arc<watch::Sender<Activity>>, counter: Counter) -> Self {
+        activity.send_modify(|activity| *activity.count(counter) += 1);
+        Self {
+            activity: Arc::clone(activity),
+            counter,
+        }
+    }
+}
+
+impl Drop for Hold {
+    fn drop(&mut self) {
+        self.activity
+            .send_modify(|activity| *activity.count(self.counter) -= 1);
+    }
+}
+
+/// Stops the daemon once it has had no client and no running turn for `timeout`.
 pub(crate) async fn exit_when_idle(
-    mut clients: watch::Receiver<usize>,
+    mut activity: watch::Receiver<Activity>,
     timeout: Duration,
     shutdown: CancellationToken,
 ) {
     loop {
         tokio::select! {
             () = shutdown.cancelled() => return,
-            idle = clients.wait_for(|&count| count == 0) => if idle.is_err() { return },
+            idle = activity.wait_for(|activity| activity.idle()) => if idle.is_err() { return },
         }
         tokio::select! {
             () = shutdown.cancelled() => return,
@@ -22,7 +74,7 @@ pub(crate) async fn exit_when_idle(
                 shutdown.cancel();
                 return;
             }
-            busy = clients.wait_for(|&count| count > 0) => if busy.is_err() { return },
+            busy = activity.wait_for(|activity| !activity.idle()) => if busy.is_err() { return },
         }
     }
 }

@@ -4,8 +4,9 @@ use axum::extract::State;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response as HttpResponse};
-use ferro_protocol::{Request, Response, RpcError, dispatch};
+use ferro_protocol::{Notice, Notification, Request, Response, RpcError, dispatch};
 use serde_json::Value;
+use tokio::sync::broadcast::error::RecvError;
 
 use crate::daemon::Daemon;
 
@@ -24,11 +25,27 @@ pub(crate) async fn upgrade(
 
 async fn serve(mut socket: WebSocket, daemon: Arc<Daemon>) {
     let _client = daemon.connect();
+    let mut notices = daemon.notices();
     tracing::debug!("client connected");
 
     loop {
         let message = tokio::select! {
             () = daemon.shutdown.cancelled() => break,
+            notice = notices.recv() => match notice {
+                Ok(notice) => {
+                    if let Err(error) = notify(&mut socket, &notice).await {
+                        tracing::debug!(%error, "client went away before a notification");
+                        break;
+                    }
+                    continue;
+                }
+                // Closing makes the client reconnect and catch up from the thread logs.
+                Err(RecvError::Lagged(missed)) => {
+                    tracing::warn!(missed, "client fell behind; disconnecting it");
+                    break;
+                }
+                Err(RecvError::Closed) => break,
+            },
             message = socket.recv() => message,
         };
         let text = match message {
@@ -57,6 +74,12 @@ async fn serve(mut socket: WebSocket, daemon: Arc<Daemon>) {
         tracing::debug!(%error, "client was gone before close");
     }
     tracing::debug!("client disconnected");
+}
+
+async fn notify(socket: &mut WebSocket, notice: &Notice) -> Result<(), axum::Error> {
+    let text =
+        serde_json::to_string(&Notification::from(notice)).expect("notifications always serialize");
+    socket.send(Message::Text(text.into())).await
 }
 
 async fn respond(daemon: &Daemon, text: &str) -> Response {

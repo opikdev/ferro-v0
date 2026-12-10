@@ -1,0 +1,464 @@
+mod title;
+
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use ferro_agents::{AgentEvent, ClaudeSession, Mode, SessionError, SessionParams};
+use ferro_protocol::{
+    AgentRequest, Answer, EventBody, Item, ItemDelta, ItemKind, ItemStatus, Millis, Notice,
+    Project, ProjectId, RpcError, Thread, ThreadEvent, ThreadId, ThreadState, TurnId, TurnStatus,
+    Worktree,
+};
+use tokio::sync::{Mutex, broadcast, mpsc, watch};
+
+use self::title::title;
+use crate::git::{self, GitError};
+use crate::lifecycle::{Activity, Counter, Hold};
+use crate::store::Store;
+
+const CLAUDE: &str = "claude";
+const BRANCH_PREFIX: &str = "ferro/";
+/// Enough of a thread's id to name its branch and folder without clashing.
+const SHORT_ID_CHARS: usize = 8;
+const STOPPED: &str = "Ferro stopped while this was running.";
+const EXITED: &str = "Claude Code stopped.";
+
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum ThreadError {
+    #[error("there's no project {0}")]
+    NoProject(ProjectId),
+    #[error("there's no thread {0}")]
+    NoThread(ThreadId),
+    #[error("the thread is already running")]
+    Busy,
+    #[error("the agent isn't waiting on that request")]
+    NotWaiting,
+    #[error("Claude Code isn't installed: there's no `claude` on your PATH")]
+    NoClaude,
+    #[error(transparent)]
+    Git(#[from] GitError),
+    #[error("making the worktree's folder: {0}")]
+    Io(#[from] io::Error),
+    #[error(transparent)]
+    Session(#[from] SessionError),
+    #[error(transparent)]
+    Store(#[from] rusqlite::Error),
+}
+
+impl From<ThreadError> for RpcError {
+    fn from(error: ThreadError) -> Self {
+        match error {
+            ThreadError::Store(error) => Self::internal(&error),
+            other => Self::server(other.to_string()),
+        }
+    }
+}
+
+/// Projects and their threads, and the agents running them. Every change to a thread is logged
+/// as an event and sent to every client.
+pub(crate) struct Threads {
+    store: Store,
+    worktrees: PathBuf,
+    /// `None` finds `claude` on the user's `PATH`.
+    claude: Option<PathBuf>,
+    notices: broadcast::Sender<Notice>,
+    activity: Arc<watch::Sender<Activity>>,
+    runs: Mutex<HashMap<ThreadId, Run>>,
+    next_run: AtomicU64,
+}
+
+/// A live agent session for a thread. It outlives its turns, so a follow-up starts at once.
+struct Run {
+    /// Tells this run's events from a later run's on the same thread.
+    id: u64,
+    session: ClaudeSession,
+    turn: Option<ActiveTurn>,
+    /// Requests the agent is waiting on, by their id.
+    waiting: HashMap<String, Waiting>,
+}
+
+struct ActiveTurn {
+    id: TurnId,
+    /// Keeps the daemon from idling out mid-turn.
+    _busy: Hold,
+}
+
+struct Waiting {
+    turn: TurnId,
+    item: String,
+    request: AgentRequest,
+}
+
+impl Threads {
+    pub(crate) fn open(
+        store: Store,
+        worktrees: PathBuf,
+        claude: Option<PathBuf>,
+        notices: broadcast::Sender<Notice>,
+        activity: Arc<watch::Sender<Activity>>,
+    ) -> rusqlite::Result<Self> {
+        let threads = Self {
+            store,
+            worktrees,
+            claude,
+            notices,
+            activity,
+            runs: Mutex::default(),
+            next_run: AtomicU64::default(),
+        };
+        threads.end_orphaned_turns()?;
+        Ok(threads)
+    }
+
+    /// Ends the turns a previous daemon left running: their agents went with it.
+    fn end_orphaned_turns(&self) -> rusqlite::Result<()> {
+        for thread in self.store.threads()? {
+            if !matches!(thread.state, ThreadState::Running | ThreadState::NeedsYou) {
+                continue;
+            }
+            if let Some(turn) = self.store.last_turn(thread.id)? {
+                self.store.append(
+                    thread.id,
+                    Millis::now(),
+                    EventBody::TurnEnded {
+                        turn,
+                        status: TurnStatus::Interrupted,
+                        error: Some(STOPPED.to_owned()),
+                    },
+                )?;
+            }
+            self.store
+                .set_state(thread.id, ThreadState::Idle, Millis::now())?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn subscribe(&self) -> broadcast::Receiver<Notice> {
+        self.notices.subscribe()
+    }
+
+    pub(crate) async fn add_project(&self, path: &Path) -> Result<Project, ThreadError> {
+        let root = git::toplevel(path).await?;
+        if let Some(project) = self.store.project_at(&root)? {
+            return Ok(project);
+        }
+        let project = Project {
+            id: ProjectId::new(),
+            name: root.file_name().map_or_else(
+                || root.display().to_string(),
+                |name| name.to_string_lossy().into_owned(),
+            ),
+            default_branch: git::default_branch(&root).await?,
+            path: root,
+            added_at: Millis::now(),
+        };
+        self.store.insert_project(&project)?;
+        tracing::info!(project = %project.id, "added a project");
+        Ok(project)
+    }
+
+    pub(crate) fn projects(&self) -> Result<Vec<Project>, ThreadError> {
+        Ok(self.store.projects()?)
+    }
+
+    pub(crate) fn threads(&self) -> Result<Vec<Thread>, ThreadError> {
+        Ok(self.store.threads()?)
+    }
+
+    pub(crate) fn events(
+        &self,
+        thread: ThreadId,
+        after: u64,
+    ) -> Result<Vec<ThreadEvent>, ThreadError> {
+        Ok(self.store.events(thread, after)?)
+    }
+
+    /// Makes the thread's worktree on a branch of its own, then starts its first turn.
+    pub(crate) async fn create(
+        self: &Arc<Self>,
+        project: ProjectId,
+        prompt: String,
+    ) -> Result<Thread, ThreadError> {
+        let project = self
+            .store
+            .project(project)?
+            .ok_or(ThreadError::NoProject(project))?;
+        let id = ThreadId::new();
+        let short = &id.to_string()[..SHORT_ID_CHARS];
+        let folder = self.worktrees.join(&project.name);
+        tokio::fs::create_dir_all(&folder).await?;
+        let path = folder.join(short);
+        let branch = format!("{BRANCH_PREFIX}{short}");
+        let base =
+            git::add_worktree(&project.path, &path, &branch, &project.default_branch).await?;
+
+        let now = Millis::now();
+        let thread = Thread {
+            id,
+            project: project.id,
+            title: title(&prompt),
+            // Its first turn starts next.
+            state: ThreadState::Running,
+            worktree: Worktree { path, branch, base },
+            created_at: now,
+            updated_at: now,
+        };
+        self.store.insert_thread(&thread)?;
+        tracing::info!(thread = %id, project = %project.id, "created a thread");
+        self.notify(Notice::ThreadUpdated(thread));
+        self.send(id, prompt).await?;
+        self.store.thread(id)?.ok_or(ThreadError::NoThread(id))
+    }
+
+    /// Starts a turn. When the agent can't take it, the turn ends at once as failed and says why.
+    pub(crate) async fn send(
+        self: &Arc<Self>,
+        thread: ThreadId,
+        prompt: String,
+    ) -> Result<(), ThreadError> {
+        let record = self
+            .store
+            .thread(thread)?
+            .ok_or(ThreadError::NoThread(thread))?;
+        let mut runs = self.runs.lock().await;
+        if runs.get(&thread).is_some_and(|run| run.turn.is_some()) {
+            return Err(ThreadError::Busy);
+        }
+        let turn = TurnId::new();
+        self.append(
+            thread,
+            EventBody::TurnStarted {
+                turn,
+                prompt: prompt.clone(),
+            },
+        )?;
+
+        let run = match runs.entry(thread) {
+            Entry::Occupied(run) => run.into_mut(),
+            Entry::Vacant(slot) => match self.start(&record).await {
+                Ok(run) => slot.insert(run),
+                Err(error) => return Ok(self.fail(thread, turn, &error)?),
+            },
+        };
+        if let Err(error) = run.session.send(&prompt) {
+            runs.remove(&thread);
+            return Ok(self.fail(thread, turn, &error)?);
+        }
+        run.turn = Some(ActiveTurn {
+            id: turn,
+            _busy: Hold::new(&self.activity, Counter::Turns),
+        });
+        self.set_state(thread, ThreadState::Running)?;
+        Ok(())
+    }
+
+    pub(crate) async fn interrupt(&self, thread: ThreadId) -> Result<(), ThreadError> {
+        let mut runs = self.runs.lock().await;
+        match runs.get_mut(&thread) {
+            Some(run) if run.turn.is_some() => Ok(run.session.interrupt()?),
+            _ if self.store.thread(thread)?.is_none() => Err(ThreadError::NoThread(thread)),
+            _ => Ok(()),
+        }
+    }
+
+    pub(crate) async fn answer(
+        &self,
+        thread: ThreadId,
+        request: &str,
+        answer: Answer,
+    ) -> Result<(), ThreadError> {
+        let mut runs = self.runs.lock().await;
+        let run = runs.get_mut(&thread).ok_or(ThreadError::NotWaiting)?;
+        let Waiting {
+            turn,
+            item,
+            mut request,
+        } = run.waiting.remove(request).ok_or(ThreadError::NotWaiting)?;
+        run.session.answer(&request, &answer)?;
+        request.answer = Some(answer);
+        let still_waiting = !run.waiting.is_empty();
+        self.append(
+            thread,
+            EventBody::Item {
+                turn,
+                item: Item {
+                    id: item,
+                    status: ItemStatus::Done,
+                    kind: ItemKind::Request(request),
+                },
+            },
+        )?;
+        if !still_waiting {
+            self.set_state(thread, ThreadState::Running)?;
+        }
+        Ok(())
+    }
+
+    /// Stops every agent, ending their turns as interrupted.
+    pub(crate) async fn stop_all(&self) {
+        let runs = std::mem::take(&mut *self.runs.lock().await);
+        for (thread, run) in runs {
+            let Some(turn) = run.turn else { continue };
+            let ended = self.end_turn(
+                thread,
+                turn.id,
+                TurnStatus::Interrupted,
+                Some(STOPPED.to_owned()),
+            );
+            if let Err(error) = ended {
+                tracing::error!(%thread, %error, "couldn't record a stopped turn");
+            }
+        }
+    }
+
+    async fn start(self: &Arc<Self>, thread: &Thread) -> Result<Run, ThreadError> {
+        let program = match &self.claude {
+            Some(program) => program.clone(),
+            None => tokio::task::spawn_blocking(|| ferro_agents::find(CLAUDE))
+                .await
+                .map_err(io::Error::other)?
+                .ok_or(ThreadError::NoClaude)?,
+        };
+        let (events, received) = mpsc::unbounded_channel();
+        let params = SessionParams {
+            program,
+            cwd: thread.worktree.path.clone(),
+            mode: Mode::Auto,
+            model: None,
+            resume: self.store.agent_session(thread.id)?,
+        };
+        let session = ClaudeSession::start(params, events).await?;
+        let id = self.next_run.fetch_add(1, Ordering::Relaxed);
+        tokio::spawn(Arc::clone(self).follow(thread.id, id, received));
+        Ok(Run {
+            id,
+            session,
+            turn: None,
+            waiting: HashMap::new(),
+        })
+    }
+
+    /// Records what a run's agent does until it exits.
+    async fn follow(
+        self: Arc<Self>,
+        thread: ThreadId,
+        run: u64,
+        mut events: mpsc::UnboundedReceiver<AgentEvent>,
+    ) {
+        while let Some(event) = events.recv().await {
+            if let Err(error) = self.apply(thread, run, event).await {
+                tracing::error!(%thread, %error, "couldn't record the agent's work");
+            }
+        }
+    }
+
+    async fn apply(
+        &self,
+        thread: ThreadId,
+        run_id: u64,
+        event: AgentEvent,
+    ) -> rusqlite::Result<()> {
+        let mut runs = self.runs.lock().await;
+        let Some(run) = runs.get_mut(&thread).filter(|run| run.id == run_id) else {
+            return Ok(());
+        };
+        let turn = run.turn.as_ref().map(|turn| turn.id);
+        match event {
+            AgentEvent::Session(session) => self.store.set_agent_session(thread, Some(&session))?,
+            AgentEvent::SessionLost => self.store.set_agent_session(thread, None)?,
+            AgentEvent::Item(item) => {
+                let Some(turn) = turn else { return Ok(()) };
+                let asks = match &item.kind {
+                    ItemKind::Request(request) if request.answer.is_none() => Some(request.clone()),
+                    _ => None,
+                };
+                if let Some(request) = asks.clone() {
+                    let waiting = Waiting {
+                        turn,
+                        item: item.id.clone(),
+                        request,
+                    };
+                    run.waiting.insert(waiting.request.id.clone(), waiting);
+                }
+                self.append(thread, EventBody::Item { turn, item })?;
+                if asks.is_some() {
+                    self.set_state(thread, ThreadState::NeedsYou)?;
+                }
+            }
+            AgentEvent::Delta { item, text } => {
+                if let Some(turn) = turn {
+                    self.notify(Notice::ItemDelta(ItemDelta {
+                        thread,
+                        turn,
+                        item,
+                        text,
+                    }));
+                }
+            }
+            AgentEvent::Context(usage) => self.append(thread, EventBody::Context { usage })?,
+            AgentEvent::TurnEnded { status, error } => {
+                run.waiting.clear();
+                if let Some(turn) = run.turn.take() {
+                    self.end_turn(thread, turn.id, status, error)?;
+                }
+            }
+            AgentEvent::Exited { error } => {
+                let run = runs.remove(&thread).expect("found above");
+                if let Some(turn) = run.turn {
+                    let error = error.unwrap_or_else(|| EXITED.to_owned());
+                    self.end_turn(thread, turn.id, TurnStatus::Failed, Some(error))?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn fail(&self, thread: ThreadId, turn: TurnId, error: &impl ToString) -> rusqlite::Result<()> {
+        self.end_turn(thread, turn, TurnStatus::Failed, Some(error.to_string()))
+    }
+
+    fn end_turn(
+        &self,
+        thread: ThreadId,
+        turn: TurnId,
+        status: TurnStatus,
+        error: Option<String>,
+    ) -> rusqlite::Result<()> {
+        self.append(
+            thread,
+            EventBody::TurnEnded {
+                turn,
+                status,
+                error,
+            },
+        )?;
+        let state = if status == TurnStatus::Failed {
+            ThreadState::Failed
+        } else {
+            ThreadState::Idle
+        };
+        self.set_state(thread, state)
+    }
+
+    fn append(&self, thread: ThreadId, body: EventBody) -> rusqlite::Result<()> {
+        let event = self.store.append(thread, Millis::now(), body)?;
+        self.notify(Notice::ThreadEvent(event));
+        Ok(())
+    }
+
+    fn set_state(&self, thread: ThreadId, state: ThreadState) -> rusqlite::Result<()> {
+        if let Some(updated) = self.store.set_state(thread, state, Millis::now())? {
+            self.notify(Notice::ThreadUpdated(updated));
+        }
+        Ok(())
+    }
+
+    fn notify(&self, notice: Notice) {
+        // Fails only when no client is connected, and they catch up from the log.
+        self.notices.send(notice).ok();
+    }
+}

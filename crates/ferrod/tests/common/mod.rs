@@ -1,0 +1,220 @@
+//! A daemon in a temp folder, and a client that keeps notifications apart from replies.
+
+#![allow(dead_code, reason = "each test file uses part of it")]
+
+use std::collections::VecDeque;
+use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+
+use ferro_protocol::{Notification, Outcome, Request, RequestId, Response};
+use ferrod::{Home, Options, RunError};
+use futures_util::{SinkExt as _, StreamExt as _};
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+use tempfile::TempDir;
+use tokio::net::UnixStream;
+use tokio::task::JoinHandle;
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::{WebSocketStream, client_async};
+
+pub const LONG_IDLE: Duration = Duration::from_secs(60);
+pub const SHORT_IDLE: Duration = Duration::from_millis(100);
+pub const WAIT: Duration = Duration::from_secs(10);
+const POLL: Duration = Duration::from_millis(10);
+
+pub struct Running {
+    pub dir: TempDir,
+    pub home: Home,
+    pub task: JoinHandle<Result<(), RunError>>,
+}
+
+pub fn temp_home() -> (TempDir, Home) {
+    let dir = tempfile::Builder::new()
+        .prefix("ferrod")
+        .tempdir()
+        .expect("temp dir");
+    let home = Home::new(dir.path().join("home"));
+    (dir, home)
+}
+
+pub async fn start(options: Options) -> Running {
+    let (dir, home) = temp_home();
+    spawn(dir, home, options).await
+}
+
+pub async fn spawn(dir: TempDir, home: Home, options: Options) -> Running {
+    let task = tokio::spawn({
+        let home = home.clone();
+        async move { ferrod::run(&home, options).await }
+    });
+    tokio::time::timeout(WAIT, async {
+        while UnixStream::connect(home.socket()).await.is_err() {
+            tokio::time::sleep(POLL).await;
+        }
+    })
+    .await
+    .expect("daemon starts listening");
+    Running { dir, home, task }
+}
+
+pub async fn stopped(running: Running) -> (TempDir, Home) {
+    let outcome = tokio::time::timeout(WAIT, running.task)
+        .await
+        .expect("daemon stops in time")
+        .expect("daemon task");
+    outcome.expect("daemon exits cleanly");
+    (running.dir, running.home)
+}
+
+pub struct Client {
+    socket: WebSocketStream<UnixStream>,
+    notifications: VecDeque<Notification>,
+    next_id: i64,
+}
+
+impl Client {
+    pub async fn connect(home: &Home) -> Self {
+        let stream = UnixStream::connect(home.socket()).await.expect("socket");
+        let (socket, _) = client_async("ws://localhost/", stream)
+            .await
+            .expect("handshake");
+        Self {
+            socket,
+            notifications: VecDeque::new(),
+            next_id: 0,
+        }
+    }
+
+    pub async fn close(mut self) {
+        self.socket.close(None).await.expect("close");
+    }
+
+    /// Sends raw text and returns the next reply, keeping notifications that arrive first.
+    pub async fn send_text(&mut self, text: String) -> Response {
+        self.socket
+            .send(Message::Text(text.into()))
+            .await
+            .expect("send");
+        loop {
+            let message = self.read().await;
+            if message.get("method").is_some() {
+                self.keep(message);
+            } else {
+                return serde_json::from_value(message).expect("a response");
+            }
+        }
+    }
+
+    pub async fn call(&mut self, method: &str, params: Value) -> Response {
+        self.next_id += 1;
+        let request = Request::new(RequestId::Number(self.next_id), method, params);
+        self.send_text(serde_json::to_string(&request).expect("request"))
+            .await
+    }
+
+    /// Calls `method` and returns its result, failing the test on an error.
+    pub async fn result<T: DeserializeOwned>(&mut self, method: &str, params: Value) -> T {
+        match self.call(method, params).await.outcome {
+            Outcome::Result(value) => serde_json::from_value(value).expect("the result's type"),
+            Outcome::Error(error) => panic!("{method} failed: {error:?}"),
+        }
+    }
+
+    /// Waits for a notification `method` whose params satisfy `wanted`, dropping others.
+    pub async fn notification<T: DeserializeOwned>(
+        &mut self,
+        method: &str,
+        wanted: impl Fn(&T) -> bool,
+    ) -> T {
+        tokio::time::timeout(WAIT, async {
+            loop {
+                let notification = if let Some(kept) = self.notifications.pop_front() {
+                    kept
+                } else {
+                    serde_json::from_value(self.read().await).expect("a notification")
+                };
+                if notification.method == method
+                    && let Ok(params) = serde_json::from_value::<T>(notification.params)
+                    && wanted(&params)
+                {
+                    return params;
+                }
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("no {method} notification in time"))
+    }
+
+    fn keep(&mut self, message: Value) {
+        self.notifications
+            .push_back(serde_json::from_value(message).expect("a notification"));
+    }
+
+    async fn read(&mut self) -> Value {
+        loop {
+            match self
+                .socket
+                .next()
+                .await
+                .expect("a message")
+                .expect("a frame")
+            {
+                Message::Text(text) => return serde_json::from_str(&text).expect("JSON"),
+                Message::Ping(_) | Message::Pong(_) => {}
+                other => panic!("unexpected frame: {other:?}"),
+            }
+        }
+    }
+}
+
+/// A git repository on `main` with one commit.
+pub fn git_repo(dir: &Path) -> PathBuf {
+    let repo = dir.join("repo");
+    fs::create_dir_all(&repo).expect("repo folder");
+    fs::write(repo.join("README.md"), "hello\n").expect("a file");
+    for args in [
+        &["init", "--quiet", "--initial-branch", "main"][..],
+        &["add", "README.md"],
+        &[
+            "-c",
+            "user.name=Ferro",
+            "-c",
+            "user.email=ferro@example.com",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "--quiet",
+            "-m",
+            "first",
+        ],
+    ] {
+        git(&repo, args);
+    }
+    repo
+}
+
+pub fn git(dir: &Path, args: &[&str]) -> String {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .output()
+        .expect("git runs");
+    assert!(
+        output.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8_lossy(&output.stdout).trim().to_owned()
+}
+
+/// Writes an executable script to stand in for `claude`.
+pub fn fake_claude(dir: &Path, script: &str) -> PathBuf {
+    let program = dir.join("claude");
+    fs::write(&program, script).expect("writes the script");
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("marks it runnable");
+    program
+}

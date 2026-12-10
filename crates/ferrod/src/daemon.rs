@@ -1,40 +1,43 @@
 use std::future::ready;
+use std::sync::Arc;
 
-use ferro_protocol::{Handler, PROTOCOL_VERSION, RpcError, VersionInfo};
-use tokio::sync::watch;
+use ferro_protocol::{
+    AddProject, AnswerRequest, CreateThread, Handler, InterruptTurn, Notice, PROTOCOL_VERSION,
+    Project, RpcError, SendTurn, Thread, ThreadEvent, ThreadEvents, VersionInfo,
+};
+use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
 
+use crate::lifecycle::{Activity, Counter, Hold};
+use crate::threads::Threads;
+
 /// The state every connection shares, and the RPC handler.
-#[derive(Debug)]
 pub(crate) struct Daemon {
     pub(crate) shutdown: CancellationToken,
-    clients: watch::Sender<usize>,
+    activity: Arc<watch::Sender<Activity>>,
+    pub(crate) threads: Arc<Threads>,
 }
 
 impl Daemon {
-    pub(crate) fn new(shutdown: CancellationToken) -> Self {
+    pub(crate) fn new(
+        shutdown: CancellationToken,
+        activity: Arc<watch::Sender<Activity>>,
+        threads: Arc<Threads>,
+    ) -> Self {
         Self {
             shutdown,
-            clients: watch::Sender::new(0),
+            activity,
+            threads,
         }
     }
 
-    pub(crate) fn clients(&self) -> watch::Receiver<usize> {
-        self.clients.subscribe()
+    /// Counts a client as connected until the returned hold drops.
+    pub(crate) fn connect(&self) -> Hold {
+        Hold::new(&self.activity, Counter::Clients)
     }
 
-    /// Counts a client as connected until the returned guard drops.
-    pub(crate) fn connect(&self) -> ClientGuard<'_> {
-        self.clients.send_modify(|count| *count += 1);
-        ClientGuard(&self.clients)
-    }
-}
-
-pub(crate) struct ClientGuard<'a>(&'a watch::Sender<usize>);
-
-impl Drop for ClientGuard<'_> {
-    fn drop(&mut self) {
-        self.0.send_modify(|count| *count -= 1);
+    pub(crate) fn notices(&self) -> broadcast::Receiver<Notice> {
+        self.threads.subscribe()
     }
 }
 
@@ -51,5 +54,47 @@ impl Handler for Daemon {
         tracing::info!("shutdown requested");
         self.shutdown.cancel();
         ready(Ok(()))
+    }
+
+    async fn project_add(&self, params: AddProject) -> Result<Project, RpcError> {
+        Ok(self.threads.add_project(&params.path).await?)
+    }
+
+    fn project_list(&self, (): ()) -> impl Future<Output = Result<Vec<Project>, RpcError>> {
+        ready(self.threads.projects().map_err(RpcError::from))
+    }
+
+    fn thread_list(&self, (): ()) -> impl Future<Output = Result<Vec<Thread>, RpcError>> {
+        ready(self.threads.threads().map_err(RpcError::from))
+    }
+
+    async fn thread_create(&self, params: CreateThread) -> Result<Thread, RpcError> {
+        Ok(self.threads.create(params.project, params.prompt).await?)
+    }
+
+    fn thread_events(
+        &self,
+        params: ThreadEvents,
+    ) -> impl Future<Output = Result<Vec<ThreadEvent>, RpcError>> {
+        ready(
+            self.threads
+                .events(params.thread, params.after)
+                .map_err(RpcError::from),
+        )
+    }
+
+    async fn turn_send(&self, params: SendTurn) -> Result<(), RpcError> {
+        Ok(self.threads.send(params.thread, params.prompt).await?)
+    }
+
+    async fn turn_interrupt(&self, params: InterruptTurn) -> Result<(), RpcError> {
+        Ok(self.threads.interrupt(params.thread).await?)
+    }
+
+    async fn request_answer(&self, params: AnswerRequest) -> Result<(), RpcError> {
+        Ok(self
+            .threads
+            .answer(params.thread, &params.request, params.answer)
+            .await?)
     }
 }

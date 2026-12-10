@@ -7,6 +7,7 @@ Ferro is a macOS agent development environment and software factory: you drive c
 | Path                    | What                                                                                             |
 | ----------------------- | ------------------------------------------------------------------------------------------------ |
 | `crates/ferrod`         | The daemon: JSON-RPC over a unix socket in `~/.ferro`                                            |
+| `crates/ferro-agents`   | Drives the agent CLIs (Claude Code) and reports what they do as protocol items                   |
 | `crates/ferro-protocol` | Methods and types shared by the daemon and the app; generates the TypeScript bindings            |
 | `packages/protocol`     | The TypeScript client; `src/generated` comes from `ferro-protocol`                               |
 | `apps/desktop`          | The Electron app: `src/main` (process, ferrod supervisor), `src/preload`, `src/renderer` (React) |
@@ -26,7 +27,7 @@ Ferro is a macOS agent development environment and software factory: you drive c
 - Comments only for a why or a gotcha. Named constants, typed IDs (Rust newtypes, branded TS types), no glob imports, one concern per file.
 - Rust lints are warnings-as-errors; silence one with `#[expect(lint, reason = "…")]` on the narrowest item.
 - `oxfmt` also sorts Tailwind classes: run `pnpm format` rather than hand-ordering them.
-- Protocol changes start in `crates/ferro-protocol/src/methods.rs`. `cargo test -p ferro-protocol` regenerates `packages/protocol/src/generated`; commit it, since CI fails on drift. Bump `PROTOCOL_VERSION` on a breaking change.
+- Protocol changes start in `crates/ferro-protocol/src/methods.rs` (requests) or `notifications.rs` (pushed to clients). `cargo test -p ferro-protocol` regenerates `packages/protocol/src/generated`; commit it, since CI fails on drift. Bump `PROTOCOL_VERSION` on a breaking change.
 - UI matches the agreed prototype exactly: its sizes, icons and layout. Hide an action that can't run; never disable it. Settings hold configuration; screens show only what the user acts on.
 - Check UI changes in the running app with real clicks, not only tests.
 - Commits: one line, `type(scope): description`, no body.

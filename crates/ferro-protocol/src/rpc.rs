@@ -125,6 +125,8 @@ impl RpcError {
     pub const METHOD_NOT_FOUND: i32 = -32601;
     pub const INVALID_PARAMS: i32 = -32602;
     pub const INTERNAL_ERROR: i32 = -32603;
+    /// The request was valid but the daemon couldn't do it; the message says why.
+    pub const SERVER_ERROR: i32 = -32000;
 
     #[must_use]
     pub fn new(code: i32, message: impl Into<String>) -> Self {
@@ -133,6 +135,11 @@ impl RpcError {
             message: message.into(),
             data: None,
         }
+    }
+
+    #[must_use]
+    pub fn server(message: impl Into<String>) -> Self {
+        Self::new(Self::SERVER_ERROR, message)
     }
 
     #[must_use]

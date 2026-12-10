@@ -1,6 +1,9 @@
 import { Icon } from '@/components/icon'
 import { ChangesView } from '@/features/changes/changes-view'
 import { FilesView } from '@/features/files/files-view'
+import { DevServerView } from '@/features/terminals/dev-server-view'
+import { PreviewView } from '@/features/terminals/preview-view'
+import { ShellView } from '@/features/terminals/shell-view'
 import { useCurrentThread } from '@/features/threads/store'
 import { ThreadView } from '@/features/threads/thread-view'
 
@@ -25,8 +28,12 @@ function CurrentThreadBody({ kind }: { kind: CardKind }) {
       return <ChangesView key={thread.id} thread={thread} />
     case 'files':
       return <FilesView key={thread.id} thread={thread} />
-    case 'terminal':
-      return <EmptyCard kind={kind} />
+    case 'shell':
+      return <ShellView key={thread.id} thread={thread} />
+    case 'devServer':
+      return <DevServerView key={thread.id} thread={thread} />
+    case 'preview':
+      return <PreviewView key={thread.id} thread={thread} />
   }
 }
 
@@ -53,7 +60,7 @@ function KindPicker({ card, tab }: { card: CardId; tab: Tab }) {
         <h2 id={`picker-${tab.id}`} className="mb-3 text-center text-xs text-muted-foreground">
           Open in this card
         </h2>
-        <ul aria-labelledby={`picker-${tab.id}`} className="grid grid-cols-[repeat(2,96px)] gap-2">
+        <ul aria-labelledby={`picker-${tab.id}`} className="grid grid-cols-[repeat(3,96px)] gap-2">
           {CARD_KINDS.map((kind) => {
             const info = KIND_INFO[kind]
             return (

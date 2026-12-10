@@ -55,7 +55,7 @@ function afterPaint(run: () => void): void {
 
 const STORAGE_KEY = 'ferro.layout'
 /** Bump when `Layout` changes shape, so a stored layout of the old shape is dropped. */
-const STORAGE_VERSION = 1
+const STORAGE_VERSION = 2
 
 export const useLayout = create<LayoutStore>()(
   persist(

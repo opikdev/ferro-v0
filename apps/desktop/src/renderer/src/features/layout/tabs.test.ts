@@ -78,8 +78,8 @@ describe('tab strip', () => {
   })
 
   it('sets the kind of only that tab', () => {
-    const tabs = setTabKind(strip(2), tabId(0), 'terminal')
+    const tabs = setTabKind(strip(2), tabId(0), 'shell')
 
-    expect(tabs.tabs.map((each) => each.kind)).toEqual(['terminal', null])
+    expect(tabs.tabs.map((each) => each.kind)).toEqual(['shell', null])
   })
 })

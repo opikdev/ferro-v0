@@ -206,6 +206,9 @@ function receive(notice: Notice): void {
       if (transcript) setTranscript(thread, applyDelta(transcript, notice.params))
       return
     }
+    case 'terminal.output':
+    case 'terminal.updated':
+      return
   }
 }
 

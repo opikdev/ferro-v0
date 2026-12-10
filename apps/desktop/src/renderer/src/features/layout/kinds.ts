@@ -1,8 +1,10 @@
 import {
+  BrowserIcon,
   CommandLineIcon,
   FileDiffIcon,
   FolderTreeIcon,
   Message01Icon,
+  ServerStack01Icon,
 } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
 
@@ -16,7 +18,14 @@ interface KindInfo {
   empty: { title: string; hint: string }
 }
 
-export const CARD_KINDS: readonly CardKind[] = ['thread', 'changes', 'files', 'terminal']
+export const CARD_KINDS: readonly CardKind[] = [
+  'thread',
+  'changes',
+  'files',
+  'shell',
+  'devServer',
+  'preview',
+]
 
 export const KIND_INFO: Readonly<Record<CardKind, KindInfo>> = {
   thread: {
@@ -37,10 +46,22 @@ export const KIND_INFO: Readonly<Record<CardKind, KindInfo>> = {
     purpose: 'Browse the worktree',
     empty: { title: 'No worktree yet', hint: 'A thread working on a task gets one.' },
   },
-  terminal: {
-    label: 'Terminal',
+  shell: {
+    label: 'Shell',
     icon: CommandLineIcon,
     purpose: 'Run commands in the worktree',
     empty: { title: 'No shell yet', hint: "Opens in the thread's worktree." },
+  },
+  devServer: {
+    label: 'Dev server',
+    icon: ServerStack01Icon,
+    purpose: "Run the project's dev script",
+    empty: { title: 'No dev server yet', hint: 'Runs on its own port for each thread.' },
+  },
+  preview: {
+    label: 'Preview',
+    icon: BrowserIcon,
+    purpose: "See the thread's app",
+    empty: { title: 'Nothing to preview', hint: "Shows the thread's dev server." },
   },
 }

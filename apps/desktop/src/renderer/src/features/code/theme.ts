@@ -57,3 +57,28 @@ export const FERRO_THEME: ThemeRegistration = {
     { scope: ['markup.italic'], settings: { fontStyle: 'italic' } },
   ],
 }
+
+/** The same colours for terminals, on the card's background. */
+export const TERMINAL_THEME = {
+  background: '#151514',
+  foreground: '#cfd0ca',
+  cursor: '#c3ee70',
+  cursorAccent: '#151514',
+  selectionBackground: '#3a3a37',
+  black: '#262624',
+  red: '#ef8d84',
+  green: '#a5d6a7',
+  yellow: '#ecb45f',
+  blue: '#8cc4ee',
+  magenta: '#c69df0',
+  cyan: '#7fd1c7',
+  white: '#cfd0ca',
+  brightBlack: '#6c6d68',
+  brightRed: '#f4aba4',
+  brightGreen: '#c3ee70',
+  brightYellow: '#f2c983',
+  brightBlue: '#acd5f3',
+  brightMagenta: '#d7b8f5',
+  brightCyan: '#a3e0d8',
+  brightWhite: '#ededea',
+} as const

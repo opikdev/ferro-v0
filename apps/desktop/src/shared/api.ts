@@ -28,6 +28,12 @@ export const WINDOW_METHODS = [
   'changes.get',
   'files.list',
   'files.read',
+  'terminal.open',
+  'terminal.list',
+  'terminal.scrollback',
+  'terminal.write',
+  'terminal.resize',
+  'terminal.close',
 ] as const satisfies readonly Method[]
 
 export type WindowMethod = (typeof WINDOW_METHODS)[number]

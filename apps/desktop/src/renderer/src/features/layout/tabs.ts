@@ -1,5 +1,5 @@
 export type TabId = number & { readonly brand: 'TabId' }
-export type CardKind = 'thread' | 'changes' | 'files' | 'terminal'
+export type CardKind = 'thread' | 'changes' | 'files' | 'shell' | 'devServer' | 'preview'
 
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the one place a number becomes a TabId
 export const tabId = (id: number) => id as TabId

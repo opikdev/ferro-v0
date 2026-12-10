@@ -16,9 +16,7 @@ import { AgentLabel } from '@/features/agents/agent-label'
 import { AGENT_NAMES } from '@/features/agents/names'
 import { CommentChips } from '@/features/changes/comment-chips'
 import { clearComments, useComments, withComments } from '@/features/changes/comments'
-import { LineBar } from '@/features/line/line-bar'
-import { LineWork } from '@/features/line/line-work'
-import { StageRail } from '@/features/line/stage-rail'
+import { LineWidget } from '@/features/line/line-widget'
 import { GoalTasks } from '@/features/tasks/goal-tasks'
 
 import { Composer } from './composer'
@@ -80,7 +78,6 @@ export function ThreadView({ thread }: { thread: Thread }) {
                   transcript={transcript}
                   agent={agent}
                 />
-                {line && <StageRail line={line} state={thread.state} />}
                 {transcript ? (
                   <TranscriptView
                     transcript={transcript}
@@ -98,9 +95,6 @@ export function ThreadView({ thread }: { thread: Thread }) {
                   </p>
                 )}
                 {goal && <GoalTasks goal={thread} />}
-                {line && thread.state === 'running' && !turnRunning && (
-                  <LineWork stage={line.stage} />
-                )}
               </MessageScrollerContent>
             </FadedViewport>
             {transcript && (
@@ -109,8 +103,15 @@ export function ThreadView({ thread }: { thread: Thread }) {
           </MessageScroller>
           <div className="flex-none px-4 pb-3.5">
             <div className="mx-auto max-w-190">
-              {line && project && !waiting && (
-                <LineBar thread={thread} line={line} base={project.defaultBranch} />
+              {line && project && (
+                <LineWidget
+                  thread={thread}
+                  line={line}
+                  base={project.defaultBranch}
+                  agent={agent}
+                  transcript={transcript}
+                  waiting={waiting !== undefined}
+                />
               )}
               {merged ? null : waiting ? (
                 <RequestDock key={waiting.id} thread={thread.id} agent={agent} request={waiting} />

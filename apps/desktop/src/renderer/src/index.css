@@ -197,6 +197,16 @@
   animation: none;
 }
 
+/* A gate opening on the line widget: one amber ring that fades. */
+@keyframes gate-pulse {
+  from {
+    box-shadow: 0 0 0 1px color-mix(in oklch, var(--attention) 60%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 1px transparent;
+  }
+}
+
 @keyframes shimmer {
   from {
     background-position: 100% 0;

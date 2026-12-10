@@ -1,4 +1,5 @@
 import { Icon } from '@/components/icon'
+import { ChangesView } from '@/features/changes/changes-view'
 import { useCurrentThread } from '@/features/threads/store'
 import { ThreadView } from '@/features/threads/thread-view'
 
@@ -9,13 +10,22 @@ import type { CardId } from './tree'
 
 export function CardBody({ card, tab }: { card: CardId; tab: Tab }) {
   if (tab.kind === null) return <KindPicker card={card} tab={tab} />
-  if (tab.kind === 'thread') return <ThreadCardBody />
-  return <EmptyCard kind={tab.kind} />
+  return <CurrentThreadBody kind={tab.kind} />
 }
 
-function ThreadCardBody() {
+/** The kinds that show the open thread, or their empty state when none is open. */
+function CurrentThreadBody({ kind }: { kind: CardKind }) {
   const thread = useCurrentThread()
-  return thread ? <ThreadView key={thread.id} thread={thread} /> : <EmptyCard kind="thread" />
+  if (!thread) return <EmptyCard kind={kind} />
+  switch (kind) {
+    case 'thread':
+      return <ThreadView key={thread.id} thread={thread} />
+    case 'changes':
+      return <ChangesView key={thread.id} thread={thread} />
+    case 'files':
+    case 'terminal':
+      return <EmptyCard kind={kind} />
+  }
 }
 
 function EmptyCard({ kind }: { kind: CardKind }) {

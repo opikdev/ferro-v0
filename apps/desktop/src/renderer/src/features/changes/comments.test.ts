@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest'
+
+import { type LineComment, withComments } from './comments'
+
+const COMMENT: LineComment = {
+  id: '1',
+  path: 'src/calc.py',
+  line: 5,
+  side: 'new',
+  code: '    return a - b',
+  text: 'Handle floats too. ',
+}
+
+describe('withComments', () => {
+  it('leaves a message without comments as it is', () => {
+    expect(withComments('Thanks', [])).toBe('Thanks')
+  })
+
+  it('sends comments alone as a request to address them', () => {
+    expect(withComments('', [COMMENT])).toBe(
+      'Please address my review comments:\n\nsrc/calc.py:5\n> return a - b\nHandle floats too.',
+    )
+  })
+
+  it('adds comments after the message and marks removed lines', () => {
+    expect(withComments('Also rename it.', [{ ...COMMENT, side: 'old', line: 9 }])).toBe(
+      'Also rename it.\n\nReview comments:\n\nsrc/calc.py:9 (removed line)\n> return a - b\nHandle floats too.',
+    )
+  })
+})

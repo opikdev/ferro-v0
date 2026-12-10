@@ -4,6 +4,8 @@ import { GitBranchIcon } from '@hugeicons/core-free-icons'
 import { Icon } from '@/components/icon'
 import { AgentLabel } from '@/features/agents/agent-label'
 import { AGENT_NAMES } from '@/features/agents/names'
+import { CommentChips } from '@/features/changes/comment-chips'
+import { clearComments, useComments, withComments } from '@/features/changes/comments'
 
 import { Composer } from './composer'
 import { ProjectTile } from './project-tile'
@@ -21,6 +23,12 @@ export function ThreadView({ thread }: { thread: Thread }) {
   const waiting = transcript && waitingRequest(transcript)
   const running = transcript?.turns.at(-1)?.status === 'running'
   const agent = AGENT_NAMES[thread.runtime]
+  const comments = useComments(thread.id)
+  const send = async (prompt: string) => {
+    const sent = await sendTurn(thread.id, withComments(prompt, comments))
+    if (sent) clearComments(thread.id)
+    return sent
+  }
 
   return (
     <div role="tabpanel" className="flex min-h-0 flex-1 flex-col">
@@ -53,7 +61,10 @@ export function ThreadView({ thread }: { thread: Thread }) {
               controls={<AgentLabel thread={thread} />}
               running={running}
               context={transcript?.context ?? null}
-              onSend={(prompt) => sendTurn(thread.id, prompt)}
+              onSend={send}
+              attachments={
+                comments.length > 0 && <CommentChips thread={thread.id} comments={comments} />
+              }
               onStop={() => interruptTurn(thread.id)}
             />
           )}

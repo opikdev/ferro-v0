@@ -13,6 +13,8 @@ interface ComposerProps {
   /** Resolves `true` once sent, which clears the text. */
   onSend: (prompt: string) => Promise<boolean>
   onStop?: () => void
+  /** Shown above the text, such as review comments that go with the message. */
+  attachments?: ReactNode
   /** Pickers on the button row, such as the model. */
   controls?: ReactNode
   /** Takes the focus when shown, for a view opened to write in. */
@@ -27,6 +29,7 @@ export function Composer({
   context = null,
   onSend,
   onStop,
+  attachments,
   controls,
   focusOnShow = false,
   children,
@@ -59,6 +62,7 @@ export function Composer({
   return (
     <div>
       <div className="rounded-[14px] bg-raised pt-3 pr-3 pb-2 pl-3.5 ring-1 ring-border ring-inset">
+        {attachments}
         <textarea
           ref={input}
           value={text}

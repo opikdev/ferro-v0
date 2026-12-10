@@ -83,8 +83,8 @@ describe('layout', () => {
     ])
   })
 
-  it('maximizes only when there is more than one card, and forgets a closed card', () => {
-    expect(toggleMaximized(createLayout(), first).maximized).toBeNull()
+  it('maximizes any card, a lone one too, and forgets a closed card', () => {
+    expect(toggleMaximized(createLayout(), first).maximized).toBe(first)
 
     const maximized = toggleMaximized(splitCard(createLayout(), first, 'row'), second)
     expect(maximized.maximized).toBe(second)

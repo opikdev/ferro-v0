@@ -1,7 +1,7 @@
 import {
-  ArrowExpandIcon,
-  ArrowShrinkIcon,
   Cancel01Icon,
+  CollapseIcon,
+  ExpandIcon,
   LayoutTwoColumnIcon,
   LayoutTwoRowIcon,
   PlusSignIcon,
@@ -62,13 +62,11 @@ export function CardView({ card }: { card: CardId }) {
               onClick={() => split(card, 'column')}
             />
           )}
-          {!alone && (
-            <IconAction
-              icon={maximized ? ArrowShrinkIcon : ArrowExpandIcon}
-              label={maximized ? 'Restore' : 'Maximize'}
-              onClick={() => toggleMaximized(card)}
-            />
-          )}
+          <IconAction
+            icon={maximized ? CollapseIcon : ExpandIcon}
+            label={maximized ? 'Restore' : 'Maximize'}
+            onClick={() => toggleMaximized(card)}
+          />
           {!alone && (
             <IconAction icon={Cancel01Icon} label="Close card" onClick={() => close(card)} />
           )}

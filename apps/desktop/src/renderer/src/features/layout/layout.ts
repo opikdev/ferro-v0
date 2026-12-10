@@ -134,6 +134,5 @@ export function evenSplit(layout: Layout, path: readonly number[], divider: numb
 }
 
 export function toggleMaximized(layout: Layout, card: CardId): Layout {
-  if (cardIds(layout.tree.root).length < 2) return layout
   return { ...layout, maximized: layout.maximized === card ? null : card }
 }

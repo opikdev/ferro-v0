@@ -7,6 +7,7 @@ import { Daemon } from './daemon'
 import { registerIpc } from './ipc'
 import { askBeforeQuitting } from './quit'
 import { harden, registerAppScheme, serveRenderer } from './security'
+import { Updates } from './updates'
 import { createMainWindow } from './window'
 
 const HOME_DIR = '.ferro'
@@ -70,9 +71,11 @@ if (!app.requestSingleInstanceLock()) {
     if (!app.isPackaged) app.dock?.setIcon(join(app.getAppPath(), DEV_ICON))
     harden()
     serveRenderer(join(import.meta.dirname, '../renderer'))
-    registerIpc(daemon)
+    const updates = new Updates()
+    registerIpc(daemon, updates)
     daemon.start()
     createMainWindow()
+    updates.start()
   }
   start().catch((error: unknown) => {
     console.error('Ferro failed to start:', error)

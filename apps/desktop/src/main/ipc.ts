@@ -4,6 +4,7 @@ import { IpcChannel, type Outcome, WINDOW_METHODS, type WindowMethod } from '../
 import type { Daemon } from './daemon'
 import { isSystemNote, notify, setBadge } from './notifications'
 import { isTrustedSender } from './security'
+import type { Updates } from './updates'
 
 function trusted(event: IpcMainInvokeEvent): void {
   if (!isTrustedSender(event.sender, event.senderFrame?.url)) {
@@ -21,7 +22,7 @@ function broadcast(channel: string, payload: unknown): void {
   }
 }
 
-export function registerIpc(daemon: Daemon): void {
+export function registerIpc(daemon: Daemon, updates: Updates): void {
   ipcMain.handle(IpcChannel.daemonStatus, (event) => {
     trusted(event)
     return daemon.status
@@ -63,6 +64,19 @@ export function registerIpc(daemon: Daemon): void {
     }
     setBadge(count)
   })
+  ipcMain.handle(IpcChannel.updateStatus, (event) => {
+    trusted(event)
+    return updates.status
+  })
+  ipcMain.handle(IpcChannel.updateCheck, (event) => {
+    trusted(event)
+    updates.check()
+  })
+  ipcMain.handle(IpcChannel.updateInstall, (event) => {
+    trusted(event)
+    updates.install()
+  })
+  updates.onStatus((status) => broadcast(IpcChannel.updateStatusChanged, status))
   daemon.onStatus((status) => broadcast(IpcChannel.daemonStatusChanged, status))
   daemon.onNotice((notice) => broadcast(IpcChannel.notice, notice))
 }

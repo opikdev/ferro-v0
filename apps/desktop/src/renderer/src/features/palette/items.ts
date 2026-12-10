@@ -5,6 +5,7 @@ import {
   LayoutLeftIcon,
   Notification01Icon,
   PencilEdit02Icon,
+  Refresh01Icon,
   Settings01Icon,
   Wallet01Icon,
 } from '@hugeicons/core-free-icons'
@@ -13,6 +14,7 @@ import type { IconSvgElement } from '@hugeicons/react'
 import { openSettings } from '@/features/settings/store'
 import { toggleSidebar } from '@/features/sidebar/store'
 import { addProject, newThread, openThread, projectOf } from '@/features/threads/store'
+import { checkForUpdates } from '@/features/updates/store'
 
 import { ranked } from './rank'
 import { openNextWaiting } from './store'
@@ -34,7 +36,15 @@ const RECENT_THREADS = 8
 /** Starts a search for actions alone. */
 export const ACTIONS_PREFIX = '>'
 
-function actions(threads: readonly Thread[]): Item[] {
+/** What the palette searches besides its query. */
+export interface Context {
+  threads: readonly Thread[]
+  projects: readonly Project[]
+  /** Whether this build can update itself. */
+  updatable: boolean
+}
+
+function actions({ threads, updatable }: Context): Item[] {
   const waiting = threads.some((thread) => thread.state === 'needsYou')
   const all: (Item | false)[] = [
     {
@@ -89,6 +99,13 @@ function actions(threads: readonly Thread[]): Item[] {
       icon: Notification01Icon,
       run: () => openSettings('notifications'),
     },
+    updatable && {
+      id: 'update',
+      group: 'Actions',
+      label: 'Check for updates',
+      icon: Refresh01Icon,
+      run: checkForUpdates,
+    },
   ]
   return all.filter((item) => item !== false)
 }
@@ -107,18 +124,14 @@ function threadItems(threads: readonly Thread[], projects: readonly Project[]): 
 }
 
 /** What the palette lists for `query`: recent threads first, or matches, then actions. */
-export function search(
-  query: string,
-  threads: readonly Thread[],
-  projects: readonly Project[],
-): Item[] {
+export function search(query: string, context: Context): Item[] {
   const label = (item: Item) => item.label
   if (query.startsWith(ACTIONS_PREFIX)) {
-    return ranked(query.slice(ACTIONS_PREFIX.length), actions(threads), label)
+    return ranked(query.slice(ACTIONS_PREFIX.length), actions(context), label)
   }
-  const found = ranked(query, threadItems(threads, projects), label)
+  const found = ranked(query, threadItems(context.threads, context.projects), label)
   return [
     ...(query.trim() === '' ? found.slice(0, RECENT_THREADS) : found),
-    ...ranked(query, actions(threads), label),
+    ...ranked(query, actions(context), label),
   ]
 }

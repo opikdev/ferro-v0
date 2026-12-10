@@ -15,7 +15,20 @@ export const IpcChannel = {
   notify: 'notification:show',
   notificationOpened: 'notification:opened',
   setBadge: 'dock:set-badge',
+  updateStatus: 'update:status',
+  updateStatusChanged: 'update:status-changed',
+  updateCheck: 'update:check',
+  updateInstall: 'update:install',
 } as const
+
+/** Where a new version is; `off` in builds with no feed to update from, such as dev builds. */
+export type UpdateStatus =
+  | { state: 'off' }
+  | { state: 'idle' }
+  | { state: 'checking' }
+  | { state: 'downloading'; percent: number }
+  | { state: 'ready'; version: string }
+  | { state: 'failed'; message: string }
 
 /** A system notification about a thread. */
 export interface SystemNote {
@@ -80,4 +93,11 @@ export interface FerroApi {
   /** Called with a thread's id when the user clicks its system notification. */
   onNotificationOpened(listener: (thread: string) => void): () => void
   setBadge(count: number): Promise<void>
+  updates: {
+    status(): Promise<UpdateStatus>
+    onStatus(listener: (status: UpdateStatus) => void): () => void
+    check(): Promise<void>
+    /** Restarts into the downloaded version. */
+    install(): Promise<void>
+  }
 }

@@ -12,7 +12,7 @@ const labels = (items: { label: string }[]) => items.map((item) => item.label)
 describe('search', () => {
   it('lists the newest threads before the actions when empty', () => {
     const threads = Array.from({ length: 10 }, (_, at) => thread(`t${at}`, `Thread ${at}`, at))
-    const found = search('', threads, [])
+    const found = search('', { threads, projects: [], updatable: false })
 
     expect(labels(found.filter((item) => item.group === 'Threads'))).toEqual([
       'Thread 9',
@@ -28,14 +28,34 @@ describe('search', () => {
   })
 
   it('searches only actions after >', () => {
-    const found = search('>set', [thread('a', 'Settle the reset bug', 1)], [])
+    const found = search('>set', {
+      threads: [thread('a', 'Settle the reset bug', 1)],
+      projects: [],
+      updatable: false,
+    })
     expect(labels(found)).toEqual(['Settings', 'Settings: budgets', 'Settings: notifications'])
   })
 
-  it('offers the next waiting thread only when one waits', () => {
-    expect(labels(search('>next', [thread('a', 'A', 1)], []))).toEqual([])
-    expect(labels(search('>next', [thread('a', 'A', 1, 'needsYou')], []))).toEqual([
-      'Next thread that needs you',
+  it('offers to check for updates only in a build that can update', () => {
+    const context = { threads: [], projects: [] }
+    expect(labels(search('>update', { ...context, updatable: false }))).toEqual([])
+    expect(labels(search('>update', { ...context, updatable: true }))).toEqual([
+      'Check for updates',
     ])
+  })
+
+  it('offers the next waiting thread only when one waits', () => {
+    expect(
+      labels(search('>next', { threads: [thread('a', 'A', 1)], projects: [], updatable: false })),
+    ).toEqual([])
+    expect(
+      labels(
+        search('>next', {
+          threads: [thread('a', 'A', 1, 'needsYou')],
+          projects: [],
+          updatable: false,
+        }),
+      ),
+    ).toEqual(['Next thread that needs you'])
   })
 })

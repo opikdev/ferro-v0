@@ -10,6 +10,7 @@ import { syncSettings } from './features/settings/store'
 import { syncTasks } from './features/tasks/store'
 import { syncTerminals } from './features/terminals/store'
 import { syncThreads } from './features/threads/store'
+import { syncUpdates } from './features/updates/store'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html is missing #root')
@@ -21,6 +22,7 @@ syncTerminals()
 syncTasks()
 syncSettings()
 startNotifications()
+syncUpdates()
 createRoot(root).render(
   <StrictMode>
     <App />

@@ -15,6 +15,7 @@ import type { ReactNode } from 'react'
 import { Icon } from '@/components/icon'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useThreads } from '@/features/threads/store'
+import { UpdatePill } from '@/features/updates/update-pill'
 import { cn } from '@/lib/utils'
 
 import { dollars } from './money'
@@ -55,6 +56,7 @@ export function SettingsNav() {
 export function SidebarFoot() {
   return (
     <div className="flex flex-none flex-col gap-px border-t border-border p-2">
+      <UpdatePill />
       <TrustReview />
       <SpendMeter />
       <NavRow icon={Settings01Icon} onClick={() => openSettings()}>

@@ -1,7 +1,13 @@
 import type { Notice, ResultOf } from '@ferro/protocol'
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 
-import { type DaemonStatus, type FerroApi, IpcChannel, type Outcome } from '../shared/api'
+import {
+  type DaemonStatus,
+  type FerroApi,
+  IpcChannel,
+  type Outcome,
+  type UpdateStatus,
+} from '../shared/api'
 
 const api: FerroApi = {
   daemon: {
@@ -32,6 +38,16 @@ const api: FerroApi = {
     return () => ipcRenderer.off(IpcChannel.notificationOpened, forward)
   },
   setBadge: (count) => ipcRenderer.invoke(IpcChannel.setBadge, count),
+  updates: {
+    status: () => ipcRenderer.invoke(IpcChannel.updateStatus),
+    onStatus(listener) {
+      const forward = (_event: IpcRendererEvent, status: UpdateStatus) => listener(status)
+      ipcRenderer.on(IpcChannel.updateStatusChanged, forward)
+      return () => ipcRenderer.off(IpcChannel.updateStatusChanged, forward)
+    },
+    check: () => ipcRenderer.invoke(IpcChannel.updateCheck),
+    install: () => ipcRenderer.invoke(IpcChannel.updateInstall),
+  },
 }
 
 contextBridge.exposeInMainWorld('ferro', api)

@@ -6,6 +6,7 @@ import { type RefObject, useRef, useState } from 'react'
 import { Icon } from '@/components/icon'
 import { Kbd } from '@/features/settings/parts'
 import { useThreads } from '@/features/threads/store'
+import { useUpdates } from '@/features/updates/store'
 
 import { type Group, type Item, search } from './items'
 import { setPaletteOpen, usePalette } from './store'
@@ -41,8 +42,9 @@ function run(item: Item): void {
 function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
   const threads = useThreads((state) => state.threads)
   const projects = useThreads((state) => state.projects)
+  const updatable = useUpdates((state) => state.status.state !== 'off')
   const [query, setQuery] = useState('')
-  const found = search(query, threads, projects)
+  const found = search(query, { threads, projects, updatable })
   const groups = GROUPS.map((group) => ({
     value: group,
     items: found.filter((item) => item.group === group),

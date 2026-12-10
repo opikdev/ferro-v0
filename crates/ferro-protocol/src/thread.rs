@@ -1,0 +1,42 @@
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::{Millis, ProjectId, ThreadId};
+
+/// A task: work in a checkout of its own that ends in a change to the project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Thread {
+    pub id: ThreadId,
+    pub project: ProjectId,
+    pub title: String,
+    pub state: ThreadState,
+    pub worktree: Worktree,
+    pub created_at: Millis,
+    pub updated_at: Millis,
+}
+
+/// What the thread is doing, which decides where the sidebar lists it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ThreadState {
+    /// Waiting for the user's next message.
+    Idle,
+    Running,
+    /// The agent can't go on until the user answers it.
+    NeedsYou,
+    /// The last turn failed or the agent stopped.
+    Failed,
+}
+
+/// A git worktree on a branch of its own, made for one thread.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Worktree {
+    pub path: PathBuf,
+    pub branch: String,
+    /// The commit it started from, which its changes are measured against.
+    pub base: String,
+}

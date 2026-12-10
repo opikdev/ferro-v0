@@ -1,2 +1,4 @@
 [env]
 TS_RS_EXPORT_DIR = { value = "packages/protocol/src/generated", relative = true }
+# JSON numbers, not bigint: every 64-bit value Ferro sends (times, counts) fits in a double.
+TS_RS_LARGE_INT = "number"

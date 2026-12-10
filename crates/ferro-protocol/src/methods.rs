@@ -2,7 +2,7 @@ use serde_json::Value;
 
 use crate::RpcError;
 use crate::daemon::VersionInfo;
-use crate::typescript::MethodBinding;
+use crate::typescript::Binding;
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
 /// function that routes a request to it, and the method table the TypeScript client is typed by.
@@ -36,8 +36,8 @@ macro_rules! methods {
             }
         }
 
-        pub(crate) fn bindings() -> Vec<MethodBinding> {
-            vec![$( MethodBinding::new::<$params, $result>($name), )+]
+        pub(crate) fn bindings() -> Vec<Binding> {
+            vec![$( Binding::method::<$params, $result>($name), )+]
         }
     };
 }

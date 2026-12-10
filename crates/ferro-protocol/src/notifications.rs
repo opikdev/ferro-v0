@@ -1,0 +1,102 @@
+use serde_json::Value;
+
+use crate::typescript::Binding;
+use crate::{ItemDelta, Notification, Thread, ThreadEvent};
+
+/// Declares every notification once: the `Notice` enum ferrod sends and the table the
+/// TypeScript client is typed by.
+macro_rules! notifications {
+    ($( $(#[$doc:meta])* $variant:ident: $name:literal ($params:ty); )+) => {
+        /// What the daemon tells every client without being asked.
+        #[derive(Debug, Clone, PartialEq)]
+        pub enum Notice {
+            $( $(#[$doc])* $variant($params), )+
+        }
+
+        impl Notice {
+            #[must_use]
+            pub fn method(&self) -> &'static str {
+                match self {
+                    $( Self::$variant(_) => $name, )+
+                }
+            }
+
+            fn params(&self) -> Value {
+                let params = match self {
+                    $( Self::$variant(params) => serde_json::to_value(params), )+
+                };
+                params.expect("notification params always serialize")
+            }
+        }
+
+        pub(crate) fn bindings() -> Vec<Binding> {
+            vec![$( Binding::new::<$params>($name), )+]
+        }
+    };
+}
+
+notifications! {
+    /// An event appended to a thread's log.
+    ThreadEvent: "thread.event" (ThreadEvent);
+    /// Text streaming onto an item.
+    ItemDelta: "thread.delta" (ItemDelta);
+    /// A thread's title, state or times changed.
+    ThreadUpdated: "thread.updated" (Thread);
+}
+
+impl From<&Notice> for Notification {
+    fn from(notice: &Notice) -> Self {
+        Self::new(notice.method(), notice.params())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::{EventBody, Item, ItemKind, ItemStatus, Millis, ThreadId, TurnId};
+
+    #[test]
+    fn a_thread_event_goes_out_as_a_json_rpc_notification() {
+        let thread = ThreadId::new();
+        let turn = TurnId::new();
+        let notice = Notice::ThreadEvent(ThreadEvent {
+            thread,
+            seq: 3,
+            at: Millis(1_700_000_000_000),
+            body: EventBody::Item {
+                turn,
+                item: Item {
+                    id: "m1:0".into(),
+                    status: ItemStatus::Done,
+                    kind: ItemKind::AssistantMessage {
+                        text: "done".into(),
+                    },
+                },
+            },
+        });
+
+        assert_eq!(
+            serde_json::to_value(Notification::from(&notice)).expect("serializes"),
+            json!({
+                "jsonrpc": "2.0",
+                "method": "thread.event",
+                "params": {
+                    "thread": thread.to_string(),
+                    "seq": 3,
+                    "at": 1_700_000_000_000_i64,
+                    "body": {
+                        "type": "item",
+                        "turn": turn.to_string(),
+                        "item": {
+                            "id": "m1:0",
+                            "status": "done",
+                            "kind": {"type": "assistantMessage", "text": "done"},
+                        },
+                    },
+                },
+            })
+        );
+    }
+}

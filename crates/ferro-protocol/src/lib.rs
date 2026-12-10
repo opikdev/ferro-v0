@@ -1,11 +1,28 @@
 //! The JSON-RPC 2.0 contract between `ferrod` and its clients, with TypeScript bindings for the app.
 
 mod daemon;
+mod events;
+mod ids;
 mod methods;
+mod notifications;
+mod project;
 mod rpc;
+mod thread;
+mod time;
+mod transcript;
 mod typescript;
 
 pub use daemon::{PROTOCOL_VERSION, VersionInfo};
+pub use events::{EventBody, ItemDelta, ThreadEvent};
+pub use ids::{ProjectId, ThreadId, TurnId};
 pub use methods::{Handler, dispatch};
-pub use rpc::{JsonRpcVersion, Outcome, Request, RequestId, Response, RpcError};
+pub use notifications::Notice;
+pub use project::Project;
+pub use rpc::{JsonRpcVersion, Notification, Outcome, Request, RequestId, Response, RpcError};
+pub use thread::{Thread, ThreadState, Worktree};
+pub use time::Millis;
+pub use transcript::{
+    AgentRequest, Answer, ContextUsage, Item, ItemKind, ItemStatus, PlanStep, Question,
+    QuestionOption, RequestKind, StepStatus, Tool, ToolKind, TurnStatus,
+};
 pub use typescript::{BindingsError, export_typescript};

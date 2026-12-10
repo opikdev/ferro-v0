@@ -1,7 +1,7 @@
 import { Cancel01Icon, PlusSignIcon } from '@hugeicons/core-free-icons'
 import { type DragEvent, useState } from 'react'
 
-import { Icon, IconAction } from '@/components/icon'
+import { Icon } from '@/components/icon'
 import { cn } from '@/lib/utils'
 
 import { KIND_INFO } from './kinds'
@@ -24,7 +24,6 @@ interface TabStripViewProps {
 
 /** The card's tabs; drag one to reorder it or onto another card's tabs to move it there. */
 export function TabStripView({ card, strip }: TabStripViewProps) {
-  const openTab = useLayout((layout) => layout.openTab)
   const moveTab = useLayout((layout) => layout.moveTab)
   const [dropIndex, setDropIndex] = useState<number | null>(null)
   const active = activeTab(strip).id
@@ -68,12 +67,6 @@ export function TabStripView({ card, strip }: TabStripViewProps) {
           />
         ))}
       </div>
-      <IconAction
-        icon={PlusSignIcon}
-        label="New tab"
-        onClick={() => openTab(card)}
-        className="text-muted-foreground no-drag-region"
-      />
     </div>
   )
 }
@@ -126,7 +119,7 @@ function TabButton({
         onClick={() => selectTab(card, tab.id)}
         className="flex h-full min-w-0 items-center gap-1.5 px-2.5 outline-none focus-visible:underline"
       >
-        {info && <Icon icon={info.icon} />}
+        <Icon icon={info?.icon ?? PlusSignIcon} />
         <span className="truncate">{label}</span>
       </button>
       {closable && (
@@ -140,7 +133,7 @@ function TabButton({
             selected ? 'bg-raised' : 'bg-hover',
           )}
         >
-          <Icon icon={Cancel01Icon} className="size-3.5" />
+          <Icon icon={Cancel01Icon} className="size-3" />
         </button>
       )}
     </div>

@@ -4,6 +4,7 @@ import {
   Cancel01Icon,
   LayoutTwoColumnIcon,
   LayoutTwoRowIcon,
+  PlusSignIcon,
 } from '@hugeicons/core-free-icons'
 
 import { IconAction } from '@/components/icon'
@@ -23,6 +24,7 @@ export function CardView({ card }: { card: CardId }) {
   const split = useLayout((layout) => layout.split)
   const close = useLayout((layout) => layout.close)
   const toggleMaximized = useLayout((layout) => layout.toggleMaximized)
+  const openTab = useLayout((layout) => layout.openTab)
   const sidebarOpen = useSidebar((sidebar) => sidebar.open)
   if (!strip) return null
 
@@ -39,23 +41,26 @@ export function CardView({ card }: { card: CardId }) {
       <header
         className={cn(
           'flex h-10 flex-none items-center gap-0.5 px-1.5 drag-region',
-          firstInRow && 'pl-[116px]',
+          firstInRow && 'pl-[118px]',
         )}
       >
         <TabStripView card={card} strip={strip} />
         <div className="flex gap-px opacity-0 transition-opacity no-drag-region group-hover/card:opacity-100 group-has-focus-visible/card:opacity-100">
-          <IconAction
-            icon={LayoutTwoColumnIcon}
-            label="Split right"
-            disabled={!canSplit(tree, card, 'row')}
-            onClick={() => split(card, 'row')}
-          />
-          <IconAction
-            icon={LayoutTwoRowIcon}
-            label="Split down"
-            disabled={!canSplit(tree, card, 'column')}
-            onClick={() => split(card, 'column')}
-          />
+          <IconAction icon={PlusSignIcon} label="New tab" onClick={() => openTab(card)} />
+          {canSplit(tree, card, 'row') && (
+            <IconAction
+              icon={LayoutTwoColumnIcon}
+              label="Split right"
+              onClick={() => split(card, 'row')}
+            />
+          )}
+          {canSplit(tree, card, 'column') && (
+            <IconAction
+              icon={LayoutTwoRowIcon}
+              label="Split down"
+              onClick={() => split(card, 'column')}
+            />
+          )}
           {!alone && (
             <IconAction
               icon={maximized ? ArrowShrinkIcon : ArrowExpandIcon}

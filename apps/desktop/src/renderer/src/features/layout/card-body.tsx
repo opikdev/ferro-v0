@@ -25,28 +25,23 @@ function KindPicker({ card, tab }: { card: CardId; tab: Tab }) {
 
   return (
     <div role="tabpanel" className="grid flex-1 place-items-center p-5">
-      <div className="w-full max-w-64">
-        <h2 id={`picker-${tab.id}`} className="px-2 pb-1.5 text-xs text-muted-foreground">
-          Open in this tab
+      <div>
+        <h2 id={`picker-${tab.id}`} className="mb-3 text-center text-xs text-muted-foreground">
+          Open in this card
         </h2>
-        <ul aria-labelledby={`picker-${tab.id}`} className="grid gap-px">
+        <ul aria-labelledby={`picker-${tab.id}`} className="grid grid-cols-[repeat(2,96px)] gap-2">
           {CARD_KINDS.map((kind) => {
             const info = KIND_INFO[kind]
             return (
               <li key={kind}>
                 <button
                   type="button"
+                  title={info.purpose}
                   onClick={() => chooseKind(card, tab.id, kind)}
-                  className="group/kind flex w-full items-start gap-2.5 rounded-md px-2 py-1.5 text-left outline-none hover:bg-hover focus-visible:bg-hover"
+                  className="flex h-20 w-full flex-col items-center justify-center gap-2 rounded-lg bg-raised text-[12.5px] text-subtle-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
                 >
-                  <Icon
-                    icon={info.icon}
-                    className="mt-0.5 text-subtle-foreground group-hover/kind:text-foreground"
-                  />
-                  <span className="grid">
-                    <span className="text-foreground">{info.label}</span>
-                    <span className="text-xs text-muted-foreground">{info.purpose}</span>
-                  </span>
+                  <Icon icon={info.icon} size="lg" />
+                  {info.label}
                 </button>
               </li>
             )

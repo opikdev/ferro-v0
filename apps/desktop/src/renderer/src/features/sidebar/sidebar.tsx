@@ -1,11 +1,11 @@
-import { SidebarLeftIcon } from '@hugeicons/core-free-icons'
+import { LayoutAlignLeftIcon, LayoutLeftIcon } from '@hugeicons/core-free-icons'
 
 import { IconAction } from '@/components/icon'
 
 import { useSidebar } from './store'
 
 /** The traffic lights sit at the window's top-left; the toggle sits just right of them. */
-const TOGGLE_LEFT_PX = 84
+const TOGGLE_LEFT_PX = 86
 
 export function Sidebar() {
   const open = useSidebar((sidebar) => sidebar.open)
@@ -18,7 +18,11 @@ export function Sidebar() {
         className="fixed top-3 z-10 flex items-center gap-0.5 no-drag-region"
         style={{ left: TOGGLE_LEFT_PX }}
       >
-        <IconAction icon={SidebarLeftIcon} label={label} onClick={toggle} />
+        <IconAction
+          icon={open ? LayoutLeftIcon : LayoutAlignLeftIcon}
+          label={label}
+          onClick={toggle}
+        />
       </div>
       {open && (
         <nav

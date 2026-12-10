@@ -1,0 +1,28 @@
+{
+  "name": "ferro",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "cargo build -p ferrod && pnpm --filter @ferro/desktop dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "check:rust": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace",
+    "check:ts": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
+    "check": "pnpm check:rust && pnpm check:ts"
+  },
+  "devDependencies": {
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "packageManager": "pnpm@12.28.0"
+}

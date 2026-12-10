@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "singleQuote": true,
+  "semi": false,
+  "sortImports": {},
+  "sortTailwindcss": {
+    "stylesheet": "apps/desktop/src/renderer/src/index.css",
+    "functions": ["cn", "cva"]
+  },
+  "ignorePatterns": ["packages/protocol/src/generated/**", "pnpm-lock.yaml"]
+}

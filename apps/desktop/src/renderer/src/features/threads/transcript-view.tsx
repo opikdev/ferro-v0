@@ -60,6 +60,7 @@ const SENT_BACK: Record<Exclude<PromptSource, 'user'>, string> = {
   checks: 'the failing checks',
   review: "the Reviewer's notes",
   ci: 'the CI failure',
+  conflict: 'the conflict with the base branch',
 }
 
 /** A fix round: what Ferro sent the agent, folded, since the note above already says why. */

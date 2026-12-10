@@ -37,6 +37,12 @@ export const WINDOW_METHODS = [
   'line.ship',
   'line.merge',
   'line.setMergeWhenGreen',
+  'task.list',
+  'task.approve',
+  'task.start',
+  'task.discard',
+  'goal.approveAll',
+  'issue.list',
 ] as const satisfies readonly Method[]
 
 export type WindowMethod = (typeof WINDOW_METHODS)[number]

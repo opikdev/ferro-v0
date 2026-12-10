@@ -3,10 +3,11 @@ use serde_json::Value;
 use crate::daemon::VersionInfo;
 use crate::typescript::Binding;
 use crate::{
-    AddProject, Agent, AnswerRequest, CreateThread, FileChange, FileContent, GetChanges,
-    InterruptTurn, LineAction, ListFiles, ListTerminals, OpenTerminal, Project, ReadFile,
-    ResizeTerminal, RpcError, SendTurn, SetMergeWhenGreen, Terminal, TerminalRef,
-    TerminalScrollback, Thread, ThreadEvent, ThreadEvents, WorktreeFile, WriteTerminal,
+    AddProject, Agent, AnswerRequest, CreateThread, FileChange, FileContent, GetChanges, GoalRef,
+    InterruptTurn, Issue, LineAction, ListFiles, ListTerminals, OpenTerminal, Project, ProjectRef,
+    ReadFile, ResizeTerminal, RpcError, SendTurn, SetMergeWhenGreen, Task, TaskRef, Terminal,
+    TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents, WorktreeFile,
+    WriteTerminal,
 };
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
@@ -85,6 +86,17 @@ methods! {
     /// Merges the thread's change into its base branch and removes its worktree.
     line_merge: "line.merge" (LineAction) -> ();
     line_set_merge_when_green: "line.setMergeWhenGreen" (SetMergeWhenGreen) -> ();
+    /// Every goal's tasks.
+    task_list: "task.list" (()) -> Vec<Task>;
+    /// Lets a draft start once its blockers merge and a slot frees up.
+    task_approve: "task.approve" (TaskRef) -> ();
+    /// Starts an unblocked task now, past the limit on how many run at once.
+    task_start: "task.start" (TaskRef) -> ();
+    task_discard: "task.discard" (TaskRef) -> ();
+    /// Approves every draft of a goal.
+    goal_approve_all: "goal.approveAll" (GoalRef) -> ();
+    /// The project's open issues on GitHub, newest first.
+    issue_list: "issue.list" (ProjectRef) -> Vec<Issue>;
 }
 
 #[cfg(test)]
@@ -213,6 +225,30 @@ mod tests {
             &self,
             _: SetMergeWhenGreen,
         ) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn task_list(&self, (): ()) -> impl Future<Output = Result<Vec<Task>, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn task_approve(&self, _: TaskRef) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn task_start(&self, _: TaskRef) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn task_discard(&self, _: TaskRef) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn goal_approve_all(&self, _: GoalRef) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn issue_list(&self, _: ProjectRef) -> impl Future<Output = Result<Vec<Issue>, RpcError>> {
             ready(Err(unused()))
         }
     }

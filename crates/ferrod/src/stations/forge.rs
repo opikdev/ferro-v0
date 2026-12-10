@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
+use ferro_protocol::Issue;
 use serde::Deserialize;
 use tokio::process::Command;
 
@@ -12,6 +13,8 @@ use crate::git;
 const GITHUB_HOST: &str = "github.com";
 /// Lines of a failed CI job's log sent to the agent, from its end.
 const LOG_LINES: usize = 150;
+/// Open issues listed to start work from, newest first.
+const ISSUE_LIMIT: &str = "30";
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum ForgeError {
@@ -145,6 +148,25 @@ impl GitHub {
         )
         .await?;
         Ok(())
+    }
+
+    pub(crate) async fn issues(&self, dir: &Path) -> Result<Vec<Issue>, ForgeError> {
+        let json = self
+            .run(
+                dir,
+                &[
+                    "issue",
+                    "list",
+                    "--state",
+                    "open",
+                    "--limit",
+                    ISSUE_LIMIT,
+                    "--json",
+                    "number,title,body,url",
+                ],
+            )
+            .await?;
+        serde_json::from_str(&json).map_err(|error| ForgeError::Unreadable(error.to_string()))
     }
 
     /// The end of the log of the failed job behind a check's URL, when it's a GitHub Actions run.

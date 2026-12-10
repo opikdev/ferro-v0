@@ -74,7 +74,17 @@ pub async fn create_on(
     client
         .result(
             "thread.create",
-            json!({ "project": project.id, "prompt": prompt, "runtime": "claude", "model": null, "effort": null, "workflow": workflow }),
+            json!({ "project": project.id, "prompt": prompt, "runtime": "claude", "model": null, "effort": null, "workflow": workflow, "kind": "task" }),
+        )
+        .await
+}
+
+/// Creates a goal for the Planner to split into tasks.
+pub async fn create_goal(client: &mut Client, project: &Project, prompt: &str) -> Thread {
+    client
+        .result(
+            "thread.create",
+            json!({ "project": project.id, "prompt": prompt, "runtime": "claude", "model": null, "effort": null, "workflow": null, "kind": "goal" }),
         )
         .await
 }

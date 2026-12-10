@@ -3,15 +3,19 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Effort, Line, Millis, ProjectId, Runtime, ThreadId};
+use crate::{Effort, Line, Millis, ProjectId, Runtime, ThreadId, ThreadKind};
 
-/// A task: work in a checkout of its own that ends in a change to the project.
+/// Work with an agent in a checkout of its own: a task that ends in a change, or a goal the
+/// Planner splits into tasks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Thread {
     pub id: ThreadId,
     pub project: ProjectId,
     pub title: String,
+    pub kind: ThreadKind,
+    /// The goal whose task this thread works on.
+    pub goal: Option<ThreadId>,
     pub runtime: Runtime,
     /// The agent's default when `None`.
     pub model: Option<String>,

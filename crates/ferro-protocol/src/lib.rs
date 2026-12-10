@@ -12,6 +12,7 @@ mod notifications;
 mod params;
 mod project;
 mod rpc;
+mod task;
 mod terminal;
 mod thread;
 mod time;
@@ -23,7 +24,7 @@ pub use changes::{ChangeScope, DiffLine, FileChange, FileStatus, GetChanges, Hun
 pub use daemon::{PROTOCOL_VERSION, VersionInfo};
 pub use events::{EventBody, ItemDelta, ThreadEvent};
 pub use files::{FileContent, ListFiles, ReadFile, WorktreeFile};
-pub use ids::{ProjectId, TerminalId, ThreadId, TurnId};
+pub use ids::{ProjectId, TaskId, TerminalId, ThreadId, TurnId};
 pub use line::{
     CheckResult, CiCheck, CiState, Gate, Line, LineAction, PromptSource, PullRequest,
     SetMergeWhenGreen, Stage, Verdict, Workflow,
@@ -33,6 +34,7 @@ pub use notifications::Notice;
 pub use params::{AddProject, AnswerRequest, CreateThread, InterruptTurn, SendTurn, ThreadEvents};
 pub use project::Project;
 pub use rpc::{JsonRpcVersion, Notification, Outcome, Request, RequestId, Response, RpcError};
+pub use task::{GoalRef, Issue, ProjectRef, Task, TaskRef, TaskState, ThreadKind};
 pub use terminal::{
     ListTerminals, OpenTerminal, ResizeTerminal, Terminal, TerminalOutput, TerminalPurpose,
     TerminalRef, TerminalScrollback, TerminalSize, WriteTerminal,

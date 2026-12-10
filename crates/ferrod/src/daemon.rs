@@ -2,11 +2,11 @@ use std::future::ready;
 use std::sync::Arc;
 
 use ferro_protocol::{
-    AddProject, Agent, AnswerRequest, CreateThread, FileChange, FileContent, GetChanges, Handler,
-    InterruptTurn, LineAction, ListFiles, ListTerminals, Notice, OpenTerminal, PROTOCOL_VERSION,
-    Project, ReadFile, ResizeTerminal, RpcError, SendTurn, SetMergeWhenGreen, Terminal,
-    TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents, VersionInfo, WorktreeFile,
-    WriteTerminal,
+    AddProject, Agent, AnswerRequest, CreateThread, FileChange, FileContent, GetChanges, GoalRef,
+    Handler, InterruptTurn, Issue, LineAction, ListFiles, ListTerminals, Notice, OpenTerminal,
+    PROTOCOL_VERSION, Project, ProjectRef, ReadFile, ResizeTerminal, RpcError, SendTurn,
+    SetMergeWhenGreen, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread,
+    ThreadEvent, ThreadEvents, VersionInfo, WorktreeFile, WriteTerminal,
 };
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
@@ -165,6 +165,42 @@ impl Handler for Daemon {
 
     async fn agent_list(&self, (): ()) -> Result<Vec<Agent>, RpcError> {
         Ok(self.threads.agents().await)
+    }
+
+    fn task_list(&self, (): ()) -> impl Future<Output = Result<Vec<Task>, RpcError>> {
+        ready(self.threads.tasks().map_err(RpcError::from))
+    }
+
+    fn task_approve(&self, params: TaskRef) -> impl Future<Output = Result<(), RpcError>> {
+        ready(
+            self.threads
+                .approve_task(params.task)
+                .map_err(RpcError::from),
+        )
+    }
+
+    async fn task_start(&self, params: TaskRef) -> Result<(), RpcError> {
+        Ok(self.threads.start_task_now(params.task).await?)
+    }
+
+    fn task_discard(&self, params: TaskRef) -> impl Future<Output = Result<(), RpcError>> {
+        ready(
+            self.threads
+                .discard_task(params.task)
+                .map_err(RpcError::from),
+        )
+    }
+
+    fn goal_approve_all(&self, params: GoalRef) -> impl Future<Output = Result<(), RpcError>> {
+        ready(
+            self.threads
+                .approve_goal(params.goal)
+                .map_err(RpcError::from),
+        )
+    }
+
+    async fn issue_list(&self, params: ProjectRef) -> Result<Vec<Issue>, RpcError> {
+        Ok(self.threads.issues(params.project).await?)
     }
 
     fn thread_list(&self, (): ()) -> impl Future<Output = Result<Vec<Thread>, RpcError>> {

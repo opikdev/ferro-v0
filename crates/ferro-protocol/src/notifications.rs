@@ -1,7 +1,9 @@
 use serde_json::Value;
 
 use crate::typescript::Binding;
-use crate::{ItemDelta, Notification, Terminal, TerminalOutput, Thread, ThreadEvent};
+use crate::{
+    ItemDelta, Notification, Task, TaskRef, Terminal, TerminalOutput, Thread, ThreadEvent,
+};
 
 /// Declares every notification once: the `Notice` enum ferrod sends and the table the
 /// TypeScript client is typed by.
@@ -45,6 +47,10 @@ notifications! {
     TerminalOutput: "terminal.output" (TerminalOutput);
     /// A terminal started, ended, or printed its web address.
     TerminalUpdated: "terminal.updated" (Terminal);
+    /// A task was proposed, approved or started.
+    TaskUpdated: "task.updated" (Task);
+    /// A task was discarded, or replaced when the Planner planned again.
+    TaskRemoved: "task.removed" (TaskRef);
 }
 
 impl From<&Notice> for Notification {

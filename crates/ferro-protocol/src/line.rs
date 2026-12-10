@@ -153,8 +153,10 @@ pub enum PromptSource {
     Checks,
     /// Ferro, sending the Reviewer's notes back.
     Review,
-    /// Ferro, sending failed CI or a conflict back.
+    /// Ferro, sending failed CI back.
     Ci,
+    /// Ferro, asking for the change to be rebased onto a base branch it conflicts with.
+    Conflict,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

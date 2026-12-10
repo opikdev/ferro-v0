@@ -3,4 +3,4 @@
 /**
  * Who wrote a turn's prompt.
  */
-export type PromptSource = "user" | "checks" | "review" | "ci";
+export type PromptSource = "user" | "checks" | "review" | "ci" | "conflict";

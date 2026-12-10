@@ -267,6 +267,45 @@ pub(crate) async fn squash_merge(
     Ok(commit)
 }
 
+/// Replays the worktree's commits onto `onto`. On a conflict it puts everything back as it was.
+pub(crate) async fn rebase(dir: &Path, onto: &str) -> Result<(), GitError> {
+    let rebased = run(dir, ["rebase", "--quiet", onto], [("GIT_EDITOR", "true")]).await;
+    if rebased.is_err() {
+        git(dir, ["rebase", "--abort"]).await?;
+    }
+    rebased.map(drop)
+}
+
+/// The commit the worktree's change grew from on `branch`, or on its copy on `origin` when that's
+/// newer, as after a rebase onto either.
+pub(crate) async fn fork_point(dir: &Path, branch: &str) -> Result<String, GitError> {
+    let remote = format!("{REMOTE_PREFIX}{branch}");
+    let mut args = vec!["merge-base", "HEAD", branch];
+    if resolve(dir, &remote).await.is_ok() {
+        args.push(&remote);
+    }
+    git(dir, args).await
+}
+
+/// Where a new worktree should start: `branch`, or its copy on `origin` when that has moved on,
+/// as when a pull request merged there. Falls back to `branch` when the remote can't be reached.
+pub(crate) async fn freshest(repo: &Path, branch: &str) -> String {
+    if origin(repo).await.is_none() {
+        return branch.to_owned();
+    }
+    let fetched = run(
+        repo,
+        ["fetch", "--quiet", "origin", branch],
+        [("GIT_TERMINAL_PROMPT", "0")],
+    )
+    .await;
+    let remote = format!("{REMOTE_PREFIX}{branch}");
+    match fetched {
+        Ok(_) if is_ancestor(repo, branch, &remote).await.unwrap_or(false) => remote,
+        _ => branch.to_owned(),
+    }
+}
+
 /// Whether `commit` is `of` or comes before it; false for a commit this repository lacks.
 pub(crate) async fn is_ancestor(dir: &Path, commit: &str, of: &str) -> Result<bool, GitError> {
     Ok(Command::new("git")

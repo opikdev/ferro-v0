@@ -49,7 +49,11 @@ export function NewThread() {
     const target = project ?? (await add())
     if (!target) return false
     // Before the agents are listed, the agent's own defaults stand in.
-    return createThread(target.id, prompt, { ...(agentChoice ?? DEFAULT_AGENT), workflow })
+    return createThread(target.id, prompt, {
+      ...(agentChoice ?? DEFAULT_AGENT),
+      workflow,
+      kind: 'task',
+    })
   }
 
   return (

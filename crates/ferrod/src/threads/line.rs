@@ -13,7 +13,7 @@ use ferro_protocol::{
 };
 use tokio_util::sync::CancellationToken;
 
-use super::{ThreadError, Threads};
+use super::{HEAD, ThreadError, Threads};
 use crate::git;
 use crate::lifecycle::{Counter, Hold};
 use crate::stations::forge::{CiRun, GitHub, Outcome, PrState, PrStatus};
@@ -59,20 +59,8 @@ impl Threads {
             line.stage = Stage::Checks;
             line.gate = None;
         })?;
-        let record = self.record(thread)?;
-        let worktree = record.worktree.path.clone();
-
-        let mut results = Vec::new();
-        for check in checks::detect(&worktree) {
-            results.push(checks::run(&worktree, &check).await);
-        }
-        self.append(
-            thread,
-            EventBody::ChecksRan {
-                round: line.rounds,
-                results: results.clone(),
-            },
-        )?;
+        let record = self.rebased(thread).await?;
+        let results = self.run_checks(&record, line.rounds).await?;
         let failed: Vec<&CheckResult> = results.iter().filter(|check| !check.passed).collect();
         if !failed.is_empty() {
             return self
@@ -107,6 +95,47 @@ impl Threads {
         Ok(())
     }
 
+    async fn run_checks(
+        &self,
+        record: &Thread,
+        round: u32,
+    ) -> Result<Vec<CheckResult>, ThreadError> {
+        let worktree = &record.worktree.path;
+        let mut results = Vec::new();
+        for check in checks::detect(worktree) {
+            results.push(checks::run(worktree, &check).await);
+        }
+        self.append(
+            record.id,
+            EventBody::ChecksRan {
+                round,
+                results: results.clone(),
+            },
+        )?;
+        Ok(results)
+    }
+
+    /// The thread, with its base moved up if its change was rebased, so its diff stays its own.
+    async fn rebased(&self, thread: ThreadId) -> Result<Thread, ThreadError> {
+        let record = self.record(thread)?;
+        let project = self
+            .store
+            .project(record.project)?
+            .ok_or(ThreadError::NoProject(record.project))?;
+        let Ok(fork) = git::fork_point(&record.worktree.path, &project.default_branch).await else {
+            return Ok(record);
+        };
+        if fork == record.worktree.base {
+            return Ok(record);
+        }
+        let updated = self
+            .store
+            .set_base(thread, &fork)?
+            .ok_or(ThreadError::NoThread(thread))?;
+        self.notify(Notice::ThreadUpdated(updated.clone()));
+        Ok(updated)
+    }
+
     async fn review(
         &self,
         record: &Thread,
@@ -120,7 +149,7 @@ impl Threads {
             &git::snapshot(worktree, None).await?,
         )
         .await?;
-        let task = self.task(record.id)?;
+        let task = self.first_prompt(record.id)?;
         let params = SessionParams {
             program,
             cwd: worktree.clone(),
@@ -149,6 +178,7 @@ impl Threads {
             let what = match source {
                 PromptSource::Review => "The Reviewer still wants changes",
                 PromptSource::Ci => "CI still fails",
+                PromptSource::Conflict => "The change still conflicts with its base branch",
                 PromptSource::Checks | PromptSource::User => "The checks still fail",
             };
             return Err(ThreadError::OutOfRounds(format!(
@@ -326,7 +356,25 @@ impl Threads {
             .store
             .project(record.project)?
             .ok_or(ThreadError::NoProject(record.project))?;
-        let subject = git::recent_subjects(&record.worktree.path, 1).await?;
+        let worktree = &record.worktree.path;
+        if !git::is_ancestor(worktree, base, HEAD).await? {
+            // Another change landed first: catch up, and check the two together before landing.
+            if git::rebase(worktree, base).await.is_err() {
+                return self
+                    .fix(thread, PromptSource::Conflict, &local_conflict_prompt(base))
+                    .await;
+            }
+            let record = self.rebased(thread).await?;
+            let rounds = record.line.as_ref().map_or_default(|line| line.rounds);
+            let results = self.run_checks(&record, rounds).await?;
+            let failed: Vec<&CheckResult> = results.iter().filter(|check| !check.passed).collect();
+            if !failed.is_empty() {
+                return self
+                    .fix(thread, PromptSource::Checks, &checks_prompt(&failed))
+                    .await;
+            }
+        }
+        let subject = git::recent_subjects(worktree, 1).await?;
         git::squash_merge(&project.path, base, &record.worktree.branch, &subject).await?;
         self.finish(thread, record, base, false).await
     }
@@ -495,7 +543,11 @@ impl Threads {
         if status.conflicting && pr.ci != CiState::Failed {
             self.set_ci(thread, CiState::Failed)?;
             return self
-                .fix_or_stop(thread, &conflict_prompt(&project.default_branch))
+                .fix_or_stop(
+                    thread,
+                    PromptSource::Conflict,
+                    &conflict_prompt(&project.default_branch),
+                )
                 .await;
         }
         if status
@@ -566,15 +618,17 @@ impl Threads {
             };
             logs.push((check.name.as_str(), log));
         }
-        self.fix_or_stop(thread, &ci_prompt(&logs)).await
+        self.fix_or_stop(thread, PromptSource::Ci, &ci_prompt(&logs))
+            .await
     }
 
     async fn fix_or_stop(
         self: &Arc<Self>,
         thread: ThreadId,
+        source: PromptSource,
         prompt: &str,
     ) -> Result<(), ThreadError> {
-        if let Err(error) = self.fix(thread, PromptSource::Ci, prompt).await {
+        if let Err(error) = self.fix(thread, source, prompt).await {
             self.stop_line(thread, &error.to_string());
         }
         Ok(())
@@ -653,7 +707,7 @@ impl Threads {
         });
     }
 
-    fn begin_line_work(&self, thread: ThreadId) -> Option<CancellationToken> {
+    pub(super) fn begin_line_work(&self, thread: ThreadId) -> Option<CancellationToken> {
         let mut work = self.line_work.lock().expect("lock poisoned");
         if work.contains_key(&thread) {
             return None;
@@ -663,7 +717,7 @@ impl Threads {
         Some(cancel)
     }
 
-    fn end_line_work(&self, thread: ThreadId) {
+    pub(super) fn end_line_work(&self, thread: ThreadId) {
         self.line_work
             .lock()
             .expect("lock poisoned")
@@ -719,14 +773,14 @@ impl Threads {
         Ok(line)
     }
 
-    fn record(&self, thread: ThreadId) -> Result<Thread, ThreadError> {
+    pub(super) fn record(&self, thread: ThreadId) -> Result<Thread, ThreadError> {
         self.store
             .thread(thread)?
             .ok_or(ThreadError::NoThread(thread))
     }
 
     /// What the user first asked for, which the line judges the change against.
-    fn task(&self, thread: ThreadId) -> Result<String, ThreadError> {
+    pub(super) fn first_prompt(&self, thread: ThreadId) -> Result<String, ThreadError> {
         Ok(self
             .store
             .events(thread, 0)?
@@ -834,6 +888,14 @@ fn ci_prompt(logs: &[(&str, Option<String>)]) -> String {
         );
     }
     prompt
+}
+
+fn local_conflict_prompt(base: &str) -> String {
+    format!(
+        "{base} has moved on since this change started, and the two conflict. Run `git rebase \
+         {base}`, resolve the conflicts so both changes keep working, then stop: Ferro checks the \
+         result again."
+    )
 }
 
 fn conflict_prompt(base: &str) -> String {

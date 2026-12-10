@@ -1,3 +1,5 @@
+mod tasks;
+
 use std::error::Error;
 use std::ffi::OsString;
 use std::os::unix::ffi::{OsStrExt as _, OsStringExt as _};
@@ -17,14 +19,15 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// Applied in order; append new ones, never edit one that has shipped.
-const MIGRATIONS: [&str; 4] = [
+const MIGRATIONS: [&str; 5] = [
     include_str!("store/001-threads.sql"),
     include_str!("store/002-runtimes.sql"),
     include_str!("store/003-snapshots.sql"),
     include_str!("store/004-line.sql"),
+    include_str!("store/005-tasks.sql"),
 ];
 const THREAD_COLUMNS: &str = "id, project, title, state, worktree_path, branch, base, created_at, \
-                              updated_at, runtime, model, effort, line";
+                              updated_at, runtime, model, effort, line, kind, goal";
 const PROJECT_COLUMNS: &str = "id, name, path, default_branch, added_at";
 
 #[derive(Debug, thiserror::Error)]
@@ -104,8 +107,8 @@ impl Store {
         self.db().execute(
             "INSERT INTO threads
                (id, project, title, state, worktree_path, branch, base, created_at, updated_at,
-                runtime, model, effort, line)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                runtime, model, effort, line, kind, goal)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
             params![
                 thread.id.to_string(),
                 thread.project.to_string(),
@@ -120,6 +123,8 @@ impl Store {
                 thread.model,
                 thread.effort.map(text),
                 thread.line.as_ref().map(to_json),
+                text(thread.kind),
+                thread.goal.map(|goal| goal.to_string()),
             ],
         )?;
         Ok(())
@@ -178,6 +183,17 @@ impl Store {
                      RETURNING {THREAD_COLUMNS}"
                 ),
                 params![id.to_string(), to_json(line), text(state), at.0],
+                thread,
+            )
+            .optional()
+    }
+
+    /// Moves the commit the thread's change is measured against, as after a rebase.
+    pub(crate) fn set_base(&self, id: ThreadId, base: &str) -> rusqlite::Result<Option<Thread>> {
+        self.db()
+            .query_row(
+                &format!("UPDATE threads SET base = ?2 WHERE id = ?1 RETURNING {THREAD_COLUMNS}"),
+                params![id.to_string(), base],
                 thread,
             )
             .optional()
@@ -343,6 +359,8 @@ fn thread(row: &Row<'_>) -> rusqlite::Result<Thread> {
         model: row.get(10)?,
         effort: optional_text(row, 11)?,
         line: optional_json(row, 12)?,
+        kind: from_text(row, 13)?,
+        goal: optional_parsed(row, 14)?,
     })
 }
 
@@ -358,6 +376,16 @@ where
 {
     let text: String = row.get(column)?;
     text.parse().map_err(|error| conversion(column, error))
+}
+
+fn optional_parsed<T>(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<T>>
+where
+    T: FromStr,
+    T::Err: Error + Send + Sync + 'static,
+{
+    let text: Option<String> = row.get(column)?;
+    text.map(|text| text.parse().map_err(|error| conversion(column, error)))
+        .transpose()
 }
 
 fn json<T: DeserializeOwned>(row: &Row<'_>, column: usize) -> rusqlite::Result<T> {

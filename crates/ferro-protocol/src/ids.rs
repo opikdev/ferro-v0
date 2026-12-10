@@ -47,4 +47,6 @@ ids! {
     TurnId;
     /// A shell or dev server running in a thread's worktree.
     TerminalId;
+    /// A piece of a goal.
+    TaskId;
 }

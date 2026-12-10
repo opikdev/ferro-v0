@@ -1,4 +1,6 @@
+mod goals;
 mod line;
+mod tasks;
 mod title;
 
 use std::collections::hash_map::Entry;
@@ -12,8 +14,8 @@ use ferro_agents::{AgentEvent, Mode, Session, SessionError, SessionParams};
 use ferro_protocol::{
     Agent, AgentRequest, Answer, ChangeScope, CreateThread, EventBody, FileChange, FileContent,
     GetChanges, Item, ItemDelta, ItemKind, ItemStatus, Line, Millis, Notice, Project, ProjectId,
-    PromptSource, RpcError, Runtime, Stage, Thread, ThreadEvent, ThreadId, ThreadState, TurnId,
-    TurnStatus, Worktree, WorktreeFile,
+    PromptSource, RpcError, Runtime, Stage, TaskId, Thread, ThreadEvent, ThreadId, ThreadKind,
+    ThreadState, TurnId, TurnStatus, Worktree, WorktreeFile,
 };
 use tokio::sync::{Mutex, broadcast, mpsc, watch};
 use tokio_util::sync::CancellationToken;
@@ -26,6 +28,7 @@ use crate::files::{self, FileError};
 use crate::git::{self, GitError};
 use crate::lifecycle::{Activity, Counter, Hold};
 use crate::stations::forge::ForgeError;
+use crate::stations::planner::PlanError;
 use crate::stations::review::ReviewError;
 use crate::store::Store;
 use crate::terminals::Terminals;
@@ -53,6 +56,14 @@ pub(crate) enum ThreadError {
     Busy,
     #[error("the thread has no workflow")]
     NoLine,
+    #[error("there's no task {0}")]
+    NoTask(TaskId),
+    #[error("the task has already started")]
+    TaskStarted,
+    #[error("the task waits for others to merge first")]
+    Blocked,
+    #[error(transparent)]
+    Plan(#[from] PlanError),
     #[error("the thread isn't ready to {0}")]
     NotReady(&'static str),
     #[error("You stopped it.")]
@@ -99,6 +110,15 @@ impl From<ThreadError> for RpcError {
     }
 }
 
+/// Which copy of the default branch a new worktree starts from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Start {
+    /// The local branch, as the user has it: quick, and includes their unpushed work.
+    Local,
+    /// The remote's copy when it's ahead, as when a blocker merged on GitHub.
+    Fresh,
+}
+
 /// Projects and their threads, and the agents running them. Every change to a thread is logged
 /// as an event and sent to every client.
 pub(crate) struct Threads {
@@ -115,6 +135,8 @@ pub(crate) struct Threads {
     line_work: std::sync::Mutex<HashMap<ThreadId, CancellationToken>>,
     /// Threads whose pull request is being watched.
     watching: std::sync::Mutex<HashSet<ThreadId>>,
+    /// Held while deciding which tasks start, so two decisions can't start the same one.
+    scheduling: Mutex<()>,
 }
 
 /// A live agent session for a thread. It outlives its turns, so a follow-up starts at once.
@@ -161,6 +183,7 @@ impl Threads {
             next_run: AtomicU64::default(),
             line_work: std::sync::Mutex::default(),
             watching: std::sync::Mutex::default(),
+            scheduling: Mutex::default(),
         };
         threads.end_orphaned_turns()?;
         Ok(threads)
@@ -245,6 +268,7 @@ impl Threads {
             model,
             effort,
             workflow,
+            kind,
         }: CreateThread,
     ) -> Result<Thread, ThreadError> {
         let project = self
@@ -252,26 +276,36 @@ impl Threads {
             .project(project)?
             .ok_or(ThreadError::NoProject(project))?;
         let id = ThreadId::new();
-        let short = &id.to_string()[..SHORT_ID_CHARS];
-        let folder = self.worktrees.join(&project.name);
-        tokio::fs::create_dir_all(&folder).await?;
-        let path = folder.join(short);
-        let branch = format!("{BRANCH_PREFIX}{short}");
-        let base =
-            git::add_worktree(&project.path, &path, &branch, &project.default_branch).await?;
+        let (worktree, line) = match kind {
+            ThreadKind::Task => (
+                self.new_worktree(&project, id, Start::Local).await?,
+                workflow.map(Line::new),
+            ),
+            // The Planner only reads, so it reads the project's own checkout.
+            ThreadKind::Goal => (
+                Worktree {
+                    base: git::head(&project.path).await?,
+                    path: project.path.clone(),
+                    branch: project.default_branch.clone(),
+                },
+                None,
+            ),
+        };
 
         let now = Millis::now();
         let thread = Thread {
             id,
             project: project.id,
             title: title(&prompt),
+            kind,
+            goal: None,
             runtime,
             model,
             effort,
             // Its first turn starts next.
             state: ThreadState::Running,
-            worktree: Worktree { path, branch, base },
-            line: workflow.map(Line::new),
+            worktree,
+            line,
             created_at: now,
             updated_at: now,
         };
@@ -291,8 +325,31 @@ impl Threads {
         if self.line_working(thread) {
             return Err(ThreadError::Busy);
         }
+        if self.record(thread)?.kind == ThreadKind::Goal {
+            return self.plan(thread, prompt);
+        }
         self.user_wrote(thread)?;
         self.send_as(thread, prompt, PromptSource::User).await
+    }
+
+    /// Makes a thread's worktree on a branch of its own, from the project's default branch.
+    async fn new_worktree(
+        &self,
+        project: &Project,
+        id: ThreadId,
+        start: Start,
+    ) -> Result<Worktree, ThreadError> {
+        let short = &id.to_string()[..SHORT_ID_CHARS];
+        let folder = self.worktrees.join(&project.name);
+        tokio::fs::create_dir_all(&folder).await?;
+        let path = folder.join(short);
+        let branch = format!("{BRANCH_PREFIX}{short}");
+        let from = match start {
+            Start::Local => project.default_branch.clone(),
+            Start::Fresh => git::freshest(&project.path, &project.default_branch).await,
+        };
+        let base = git::add_worktree(&project.path, &path, &branch, &from).await?;
+        Ok(Worktree { path, branch, base })
     }
 
     /// Starts a turn. When the agent can't take it, the turn ends at once as failed and says why.

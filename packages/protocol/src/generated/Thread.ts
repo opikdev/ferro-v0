@@ -5,13 +5,19 @@ import type { Millis } from "./Millis";
 import type { ProjectId } from "./ProjectId";
 import type { Runtime } from "./Runtime";
 import type { ThreadId } from "./ThreadId";
+import type { ThreadKind } from "./ThreadKind";
 import type { ThreadState } from "./ThreadState";
 import type { Worktree } from "./Worktree";
 
 /**
- * A task: work in a checkout of its own that ends in a change to the project.
+ * Work with an agent in a checkout of its own: a task that ends in a change, or a goal the
+ * Planner splits into tasks.
  */
-export type Thread = { id: ThreadId, project: ProjectId, title: string, runtime: Runtime, 
+export type Thread = { id: ThreadId, project: ProjectId, title: string, kind: ThreadKind, 
+/**
+ * The goal whose task this thread works on.
+ */
+goal: ThreadId | null, runtime: Runtime, 
 /**
  * The agent's default when `None`.
  */

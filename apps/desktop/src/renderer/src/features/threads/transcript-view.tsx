@@ -4,11 +4,11 @@ import {
   ArrowRight01Icon,
   Cancel01Icon,
   CheckListIcon,
-  Copy01Icon,
   HandPointingRight01Icon,
   Loading03Icon,
-  StopCircleIcon,
+  RepeatIcon,
   Tick02Icon,
+  StopCircleIcon,
 } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
 import { type ReactNode, useState } from 'react'
@@ -22,18 +22,16 @@ import { useAgents } from '@/features/agents/store'
 import { LineNoteView } from '@/features/line/line-note'
 import { cn } from '@/lib/utils'
 
-import { when } from './ago'
 import { cost, duration, seconds } from './durations'
 import { Markdown } from './markdown'
 import { useClock } from './now'
 import { blocks } from './steps'
 import { HelperBlock, StepsBlock, ThinkingRow, type TraceContext } from './trace-steps'
 import type { Transcript, Turn } from './transcript'
+import { CopyText, type MessageActions, UserMessage } from './user-message'
 
-const TIME = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
 const DAY = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
 const DAY_MS = 86_400_000
-const COPIED_MS = 1200
 
 interface TranscriptProps {
   transcript: Transcript
@@ -44,12 +42,27 @@ interface TranscriptProps {
   root: string
   /** Asks the agent to pick up a turn the user stopped; missing where it can't. */
   onContinue: (() => void) | null
+  /** Taking turns back and resending them; missing while the thread can't go back. */
+  rewind: TurnRewind | null
+}
+
+export interface TurnRewind {
+  rewind: (turn: Turn) => void
+  resend: (turn: Turn, prompt: string) => void
 }
 
 /** The thread's turns, each prompt an anchor the scroller can bring to the top. */
-export function TranscriptView({ transcript, agent, runtime, root, onContinue }: TranscriptProps) {
+export function TranscriptView({
+  transcript,
+  agent,
+  runtime,
+  root,
+  onContinue,
+  rewind,
+}: TranscriptProps) {
   const { turns } = transcript
   return turns.map((turn, index) => {
+    const later = turns.slice(index + 1).filter((each) => each.source === 'user').length
     const previous = turns[index - 1]
     const day = dayLabel(turn.startedAt, previous?.startedAt ?? null)
     const last = index === turns.length - 1
@@ -63,6 +76,13 @@ export function TranscriptView({ transcript, agent, runtime, root, onContinue }:
         runtime={runtime}
         root={root}
         onContinue={last ? onContinue : null}
+        actions={
+          rewind && {
+            later,
+            rewind: () => rewind.rewind(turn),
+            resend: (prompt) => rewind.resend(turn, prompt),
+          }
+        }
       />
     )
   })
@@ -76,6 +96,7 @@ function TurnView({
   runtime,
   root,
   onContinue,
+  actions,
 }: {
   turn: Turn
   day: string | null
@@ -84,6 +105,7 @@ function TurnView({
   runtime: Runtime
   root: string
   onContinue: (() => void) | null
+  actions: MessageActions | null
 }) {
   const running = turn.status === 'running'
   const turnBlocks = blocks(turn.items)
@@ -108,7 +130,7 @@ function TurnView({
           </Marker>
         )}
         {turn.source === 'user' ? (
-          <UserMessage text={turn.prompt} at={turn.startedAt} />
+          <UserMessage text={turn.prompt} at={turn.startedAt} actions={actions} />
         ) : (
           <FerroPrompt source={turn.source} prompt={turn.prompt} agent={agent} />
         )}
@@ -144,7 +166,16 @@ function TurnView({
           tail?.item.status !== 'running' &&
           !streaming &&
           !waiting && <LoneThinking since={lastEnd} />}
-        <TurnEnd turn={turn} last={last} runtime={runtime} onContinue={onContinue} />
+        <TurnEnd
+          turn={turn}
+          last={last}
+          runtime={runtime}
+          onContinue={onContinue}
+          // Trying again only makes sense for the latest turn, with the user's own words.
+          onRetry={
+            last && actions && turn.source === 'user' ? () => actions.resend(turn.prompt) : null
+          }
+        />
         {turn.after.map((note, index) => (
           <LineNoteView
             key={`${note.type}:${note.at}`}
@@ -211,33 +242,11 @@ function FerroPrompt({
 }
 
 /** What the user sent, with when and a way to copy it, shown on hover so the thread stays quiet. */
-function UserMessage({ text, at }: { text: string; at: number | null }) {
-  return (
-    <div className="group/message relative mt-2.5 mb-1.5 flex flex-col items-end">
-      <div className="max-w-[82%] rounded-3xl bg-raised px-3.25 py-2.25 text-[13.5px] leading-[1.55] whitespace-pre-wrap">
-        {text}
-      </div>
-      <div className="absolute top-full right-0 z-10 flex h-6 items-center gap-0.5 opacity-0 transition-opacity duration-(--duration-base) group-focus-within/message:opacity-100 group-hover/message:opacity-100">
-        {at !== null && (
-          <time
-            dateTime={new Date(at).toISOString()}
-            title={when(at)}
-            className="mr-1 text-[11.5px] text-muted-foreground tabular-nums"
-          >
-            {TIME.format(at)}
-          </time>
-        )}
-        <CopyText text={text} label="Copy message" />
-      </div>
-    </div>
-  )
-}
-
 function ItemView({ item, agent }: { item: Item; agent: string }) {
   const { kind } = item
   switch (kind.type) {
     case 'userMessage':
-      return <UserMessage text={kind.text} at={null} />
+      return <UserMessage text={kind.text} at={null} actions={null} />
     case 'assistantMessage':
       return kind.text === '' ? null : (
         <div className="text-[14px] leading-[1.62] text-foreground">
@@ -281,7 +290,7 @@ function ItemView({ item, agent }: { item: Item; agent: string }) {
         </Stamp>
       )
     case 'error':
-      return <Problem title={`${agent} hit an error`} detail={kind.message} />
+      return <Problem title={`${agent} hit an error`} detail={kind.message} onRetry={null} />
     case 'tool':
     case 'reasoning':
       return null
@@ -341,11 +350,13 @@ function TurnEnd({
   last,
   runtime,
   onContinue,
+  onRetry,
 }: {
   turn: Turn
   last: boolean
   runtime: Runtime
   onContinue: (() => void) | null
+  onRetry: (() => void) | null
 }) {
   const models = useAgents(
     (state) => state.agents?.find((agent) => agent.runtime === runtime)?.models,
@@ -355,7 +366,7 @@ function TurnEnd({
     case 'running':
       return null
     case 'failed':
-      return <Problem title="Stopped with an error" detail={turn.error} />
+      return <Problem title="Stopped with an error" detail={turn.error} onRetry={onRetry} />
     case 'interrupted':
       return (
         <Marker className="mt-3 mb-1.5">
@@ -379,17 +390,25 @@ function TurnEnd({
         turn.totals.model && modelName(turn.totals.model, models ?? []),
         turn.totals.costMicros !== null && cost(turn.totals.costMicros),
       ].filter(Boolean)
-      if (parts.length === 0) return null
+      if (parts.length === 0 && !onRetry) return null
       return (
         <div
           className={cn(
-            'mt-2 mb-1 text-[12px] text-muted-foreground tabular-nums',
+            'mt-2 mb-1 flex h-6 items-center gap-2 text-[12px] text-muted-foreground tabular-nums',
             // Older turns keep it out of the way until the pointer comes by.
             !last &&
               'opacity-0 transition-opacity duration-(--duration-base) group-hover/turn:opacity-100',
           )}
         >
           {parts.join(' · ')}
+          {onRetry && (
+            <IconAction
+              icon={RepeatIcon}
+              label="Try again"
+              className="size-6 opacity-0 transition-opacity duration-(--duration-base) group-hover/turn:opacity-100 focus-visible:opacity-100"
+              onClick={onRetry}
+            />
+          )}
         </div>
       )
     }
@@ -416,7 +435,15 @@ function Stamp({
 /** Past this many lines an error folds, with a way to read all of it. */
 const ERROR_LINES = 6
 
-function Problem({ title, detail }: { title: string; detail: string | null }) {
+function Problem({
+  title,
+  detail,
+  onRetry,
+}: {
+  title: string
+  detail: string | null
+  onRetry: (() => void) | null
+}) {
   const [all, setAll] = useState(false)
   const long = (detail?.split('\n').length ?? 0) > ERROR_LINES
   return (
@@ -446,26 +473,15 @@ function Problem({ title, detail }: { title: string; detail: string | null }) {
             Show all
           </button>
         )}
+        {onRetry && (
+          <div className="mt-2.5">
+            <Button variant="secondary" onClick={onRetry} className="h-7">
+              Try again
+            </Button>
+          </div>
+        )}
       </div>
     </div>
-  )
-}
-
-function CopyText({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <IconAction
-      icon={copied ? Tick02Icon : Copy01Icon}
-      label={copied ? 'Copied' : label}
-      className="-my-1 size-6"
-      onClick={() => {
-        void navigator.clipboard.writeText(text).then(() => {
-          setCopied(true)
-          setTimeout(() => setCopied(false), COPIED_MS)
-          return undefined
-        })
-      }}
-    />
   )
 }
 

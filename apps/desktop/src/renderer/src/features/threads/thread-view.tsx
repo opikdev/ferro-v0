@@ -21,6 +21,7 @@ import { GoalTasks } from '@/features/tasks/goal-tasks'
 
 import { Composer } from './composer'
 import { RequestDock } from './request-dock'
+import { resend, rewindTo } from './rewind'
 import { interruptTurn, projectOf, sendTurn, useThreads } from './store'
 import { ThreadFilesProvider } from './thread-files'
 import { ThreadHeader } from './thread-header'
@@ -61,6 +62,9 @@ export function ThreadView({ thread }: { thread: Thread }) {
 
   const lastTurn = transcript?.turns.at(-1)
   const canContinue = lastTurn?.status === 'interrupted' && !running && !merged
+  // Going back needs the thread still, with a worktree whose change hasn't left it.
+  const shipped = line?.stage === 'merge' || line?.stage === 'done'
+  const rewindable = !running && !goal && !shipped && thread.archivedAt === null
 
   return (
     <ThreadFilesProvider thread={thread} version={transcript?.seq ?? 0}>
@@ -86,6 +90,14 @@ export function ThreadView({ thread }: { thread: Thread }) {
                     runtime={thread.runtime}
                     root={thread.worktree.path}
                     onContinue={canContinue ? () => void send(CONTINUE_PROMPT) : null}
+                    rewind={
+                      rewindable
+                        ? {
+                            rewind: (turn) => void rewindTo(thread.id, turn.id),
+                            resend: (turn, prompt) => void resend(thread.id, turn.id, prompt),
+                          }
+                        : null
+                    }
                   />
                 ) : (
                   <Loading />

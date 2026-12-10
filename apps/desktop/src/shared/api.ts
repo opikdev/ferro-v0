@@ -74,6 +74,7 @@ export const WINDOW_METHODS = [
   'thread.archived',
   'thread.delete',
   'turn.send',
+  'turn.rewind',
   'turn.interrupt',
   'request.answer',
   'changes.get',

@@ -1,6 +1,6 @@
 import type { Line, Notice, Project, Task, Thread } from '@ferro/protocol'
 
-import { sampleEvents } from './sample-events'
+import { appendSample, sampleEvents } from './sample-events'
 
 /*
  * Dev only: with FERRO_SAMPLES=1, the window sees these threads instead of ferrod's, one for
@@ -297,6 +297,7 @@ const SAMPLE_METHODS = new Set([
   'thread.unarchive',
   'thread.delete',
   'turn.interrupt',
+  'turn.rewind',
   'goal.interrupt',
   'task.approve',
   'task.start',
@@ -365,6 +366,15 @@ export function callSample(method: string, params: unknown): unknown {
       const gone = find(params)
       threads.splice(threads.indexOf(gone), 1)
       return null
+    }
+    case 'turn.rewind': {
+      const event = appendSample(find(params), Date.now(), {
+        type: 'turnsRewound',
+        from: String(field(params, 'turn')),
+      })
+      // After the reply, as ferrod's notice follows its answer.
+      setTimeout(() => send?.({ method: 'thread.event', params: event }), 0)
+      return change(params, { state: 'idle' })
     }
     case 'turn.interrupt':
     case 'goal.interrupt':

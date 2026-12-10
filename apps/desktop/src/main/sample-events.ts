@@ -449,6 +449,14 @@ const LOGS: Record<string, (thread: Thread, now: number) => ThreadEvent[]> = {
 
 const cache = new Map<string, ThreadEvent[]>()
 
+/** Adds an event to a sample thread's log, as ferrod would append it. */
+export function appendSample(thread: Thread, at: number, body: ThreadEvent['body']): ThreadEvent {
+  const events = sampleEvents(thread, at)
+  const event: ThreadEvent = { thread: thread.id, seq: events.length + 1, at, body }
+  events.push(event)
+  return event
+}
+
 /** A sample thread's log, made once per launch; empty for threads without one. */
 export function sampleEvents(thread: Thread, now: number): ThreadEvent[] {
   const known = cache.get(thread.id)

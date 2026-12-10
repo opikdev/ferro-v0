@@ -9,7 +9,7 @@ use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use ferro_protocol::{AgentRequest, Answer, RequestKind};
+use ferro_protocol::{AgentRequest, Answer, RequestKind, TurnStatus};
 use nix::sys::signal::{Signal, killpg};
 use nix::unistd::Pid;
 use serde_json::{Value, json};
@@ -255,6 +255,20 @@ async fn supervise(mut child: Child, group: Pid, exited: Arc<AtomicBool>) {
     exited.store(true, Ordering::Release);
 }
 
+/// Claude ends an interrupted turn as failed, with a diagnostic meant for its own logs.
+fn stopped(end: AgentEvent) -> AgentEvent {
+    match end {
+        AgentEvent::TurnEnded {
+            status: TurnStatus::Failed,
+            ..
+        } => AgentEvent::TurnEnded {
+            status: TurnStatus::Interrupted,
+            error: None,
+        },
+        other => other,
+    }
+}
+
 fn stop(group: Pid) {
     // Fails only when the group has already gone.
     killpg(group, Signal::SIGKILL).ok();
@@ -279,6 +293,7 @@ impl Reader {
                         let end = lock(&self.steering).turn_ended();
                         match end {
                             TurnEnd::Ends => self.emit(event),
+                            TurnEnd::Stopped => self.emit(stopped(event)),
                             TurnEnd::Continues => {}
                             TurnEnd::Cancel => {
                                 // Fails only once Claude has exited, which ends this loop.

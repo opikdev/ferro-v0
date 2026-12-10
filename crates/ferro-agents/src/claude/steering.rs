@@ -12,6 +12,8 @@ pub(super) struct Steering {
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum TurnEnd {
     Ends,
+    /// The user stopped the turn, which Claude reports as an error.
+    Stopped,
     /// A steer Claude hasn't taken yet carries the turn on.
     Continues,
     /// The user stopped, so the steer about to run must be interrupted too. The
@@ -35,8 +37,11 @@ impl Steering {
     /// What Claude ending a turn means for Ferro's turn.
     pub(super) fn turn_ended(&mut self) -> TurnEnd {
         if self.unechoed.is_empty() {
-            self.stopping = false;
-            TurnEnd::Ends
+            if std::mem::take(&mut self.stopping) {
+                TurnEnd::Stopped
+            } else {
+                TurnEnd::Ends
+            }
         } else if self.stopping {
             self.unechoed.clear();
             TurnEnd::Cancel
@@ -71,10 +76,18 @@ mod tests {
         steering.sent("s3".into());
         steering.stop();
         assert_eq!(steering.turn_ended(), TurnEnd::Cancel);
-        assert_eq!(steering.turn_ended(), TurnEnd::Ends);
+        assert_eq!(steering.turn_ended(), TurnEnd::Stopped);
 
         // The next turn starts unstopped.
         steering.sent("s4".into());
         assert_eq!(steering.turn_ended(), TurnEnd::Continues);
+    }
+
+    #[test]
+    fn a_stopped_turn_ends_stopped_once() {
+        let mut steering = Steering::default();
+        steering.stop();
+        assert_eq!(steering.turn_ended(), TurnEnd::Stopped);
+        assert_eq!(steering.turn_ended(), TurnEnd::Ends);
     }
 }

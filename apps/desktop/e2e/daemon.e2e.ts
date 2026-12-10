@@ -62,7 +62,8 @@ test('starts ferrod and connects to it', async () => {
   const pid = await connectedPid(page)
 
   expect(pid).toBeGreaterThan(0)
-  await expect(page.getByRole('tab', { name: 'Thread' })).toBeVisible()
+  // With no threads yet, the window opens on starting one.
+  await expect(page.getByRole('region', { name: 'New thread' })).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 

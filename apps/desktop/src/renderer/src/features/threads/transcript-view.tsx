@@ -49,8 +49,13 @@ function TurnView({ turn, agent }: { turn: Turn; agent: string }) {
         ),
       )}
       {turn.status === 'running' ? <LiveLine turn={turn} /> : <TurnEnd turn={turn} />}
-      {turn.after.map((note) => (
-        <LineNoteView key={`${note.type}:${note.at}`} note={note} />
+      {turn.after.map((note, index) => (
+        <LineNoteView
+          key={`${note.type}:${note.at}`}
+          note={note}
+          // Checks after a local commit ran on the change caught up with what landed first.
+          caughtUp={turn.after.slice(0, index).some((each) => each.type === 'shipped')}
+        />
       ))}
     </>
   )

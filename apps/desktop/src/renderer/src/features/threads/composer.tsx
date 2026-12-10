@@ -21,6 +21,8 @@ interface ComposerProps {
   focusOnShow?: boolean
   /** Shown under the box, such as where new work will run. */
   children?: ReactNode
+  /** What the box starts with, such as an issue to work on. */
+  initialText?: string
 }
 
 export function Composer({
@@ -33,8 +35,9 @@ export function Composer({
   controls,
   focusOnShow = false,
   children,
+  initialText = '',
 }: ComposerProps) {
-  const [text, setText] = useState('')
+  const [text, setText] = useState(initialText)
   const [sending, setSending] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {

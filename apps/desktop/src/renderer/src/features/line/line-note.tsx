@@ -21,10 +21,10 @@ import { PROJECT_FILE } from './project-file'
 const SHORT_COMMIT = 7
 
 /** What the line did after a turn, as one row in the transcript. */
-export function LineNoteView({ note }: { note: LineNote }) {
+export function LineNoteView({ note, caughtUp }: { note: LineNote; caughtUp: boolean }) {
   switch (note.type) {
     case 'checksRan':
-      return <ChecksNote results={note.results} round={note.round} />
+      return <ChecksNote results={note.results} round={note.round} caughtUp={caughtUp} />
     case 'reviewed':
       return <ReviewNote verdict={note.verdict} />
     case 'shipped':
@@ -54,7 +54,15 @@ export function LineNoteView({ note }: { note: LineNote }) {
   }
 }
 
-function ChecksNote({ results, round }: { results: CheckResult[]; round: number }) {
+function ChecksNote({
+  results,
+  round,
+  caughtUp,
+}: {
+  results: CheckResult[]
+  round: number
+  caughtUp: boolean
+}) {
   const failed = results.filter((result) => !result.passed)
   const title =
     results.length === 0
@@ -70,13 +78,16 @@ function ChecksNote({ results, round }: { results: CheckResult[]; round: number 
           <code className="font-mono text-[11.5px]">{PROJECT_FILE}</code>.
         </Detail>
       ) : (
-        <Chips>
-          {results.map((result) => (
-            <Chip key={result.name} passed={result.passed} title={result.command}>
-              {result.name} · {seconds(result.durationMs)}
-            </Chip>
-          ))}
-        </Chips>
+        <>
+          {caughtUp && <Detail>Ran again with the changes that landed first.</Detail>}
+          <Chips>
+            {results.map((result) => (
+              <Chip key={result.name} passed={result.passed} title={result.command}>
+                {result.name} · {seconds(result.durationMs)}
+              </Chip>
+            ))}
+          </Chips>
+        </>
       )}
       {failed.map((result) => (
         <details key={result.name} className="mt-2 text-[12px]">

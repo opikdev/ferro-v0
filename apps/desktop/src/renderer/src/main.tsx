@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from './app'
 import { syncAgents } from './features/agents/store'
 import { watchDaemonStatus } from './features/daemon/status'
+import { syncTasks } from './features/tasks/store'
 import { syncTerminals } from './features/terminals/store'
 import { syncThreads } from './features/threads/store'
 
@@ -15,6 +16,7 @@ watchDaemonStatus()
 syncThreads()
 syncAgents()
 syncTerminals()
+syncTasks()
 createRoot(root).render(
   <StrictMode>
     <App />

@@ -9,6 +9,8 @@ import { clearComments, useComments, withComments } from '@/features/changes/com
 import { LineBar } from '@/features/line/line-bar'
 import { LineWork } from '@/features/line/line-work'
 import { StageRail } from '@/features/line/stage-rail'
+import { GoalChip } from '@/features/tasks/goal-chip'
+import { GoalTasks } from '@/features/tasks/goal-tasks'
 
 import { Composer } from './composer'
 import { ProjectTile } from './project-tile'
@@ -29,7 +31,8 @@ export function ThreadView({ thread }: { thread: Thread }) {
   const running = turnRunning || thread.state === 'running'
   const { line } = thread
   const merged = line?.stage === 'done' && transcript?.turns.at(-1)?.after.some(isMerge)
-  const agent = AGENT_NAMES[thread.runtime]
+  const goal = thread.kind === 'goal'
+  const agent = goal ? PLANNER : AGENT_NAMES[thread.runtime]
   const comments = useComments(thread.id)
   const send = async (prompt: string) => {
     const sent = await sendTurn(thread.id, withComments(prompt, comments))
@@ -46,16 +49,21 @@ export function ThreadView({ thread }: { thread: Thread }) {
             <h1 className="flex-1 truncate text-[16px] leading-5.5 font-medium tracking-[-0.015em]">
               {thread.title}
             </h1>
-            <span
-              title="Branch"
-              className="inline-flex h-6 max-w-[45%] items-center gap-1.5 rounded-full bg-raised px-2.25 font-mono text-[12px] tracking-normal text-subtle-foreground"
-            >
-              <Icon icon={GitBranchIcon} />
-              <span className="truncate">{thread.worktree.branch}</span>
-            </span>
+            {goal ? (
+              <GoalChip goal={thread} />
+            ) : (
+              <span
+                title="Branch"
+                className="inline-flex h-6 max-w-[45%] items-center gap-1.5 rounded-full bg-raised px-2.25 font-mono text-[12px] tracking-normal text-subtle-foreground"
+              >
+                <Icon icon={GitBranchIcon} />
+                <span className="truncate">{thread.worktree.branch}</span>
+              </span>
+            )}
           </header>
           {line && <StageRail line={line} state={thread.state} />}
           {transcript && <TranscriptView transcript={transcript} agent={agent} />}
+          {goal && <GoalTasks goal={thread} />}
           {line && thread.state === 'running' && !turnRunning && <LineWork stage={line.stage} />}
         </div>
       </div>
@@ -74,7 +82,9 @@ export function ThreadView({ thread }: { thread: Thread }) {
                   ? `${agent} is working. Stop it to change course.`
                   : running
                     ? 'Ferro is working. Stop it to change course.'
-                    : 'Reply…'
+                    : goal
+                      ? 'Ask the Planner to change the plan…'
+                      : 'Reply…'
               }
               controls={<AgentLabel thread={thread} />}
               running={running}
@@ -91,6 +101,9 @@ export function ThreadView({ thread }: { thread: Thread }) {
     </div>
   )
 }
+
+/** Who answers on a goal: Ferro's read-only Planner, on the goal's agent. */
+const PLANNER = 'Planner'
 
 function isMerge(note: LineNote): boolean {
   return note.type === 'merged'

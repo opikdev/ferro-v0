@@ -1,0 +1,106 @@
+import type { Line, Task, Thread } from '@ferro/protocol'
+import { describe, expect, it } from 'vitest'
+
+import { goalSummary, type Piece, pieceStatus, piecesOf } from './progress'
+
+const GOAL = 'goal'
+
+function task(id: string, state: Task['state'], extra: Partial<Task> = {}): Task {
+  return {
+    id: id,
+    goal: GOAL,
+    project: 'p',
+    title: `Task ${id}`,
+    prompt: '',
+    criteria: [],
+    blockedBy: [],
+    state,
+    thread: null,
+    createdAt: 0,
+    ...extra,
+  }
+}
+
+function thread(id: string, state: Thread['state'], line: Partial<Line> | null): Thread {
+  return {
+    id: id,
+    project: 'p',
+    title: id,
+    kind: 'task',
+    goal: GOAL,
+    runtime: 'claude',
+    model: null,
+    effort: null,
+    state,
+    worktree: { path: '/w', branch: 'b', base: 'c' },
+    line: line && {
+      workflow: 'ship',
+      stage: 'build',
+      rounds: 0,
+      gate: null,
+      pr: null,
+      mergeWhenGreen: false,
+      ...line,
+    },
+    createdAt: 0,
+    updatedAt: 0,
+  }
+}
+
+describe('pieceStatus', () => {
+  it('says what an approved task waits for', () => {
+    const first = task('a', 'approved')
+    const second = task('b', 'approved', { blockedBy: [first.id] })
+    const tasks = [first, second]
+
+    expect(pieceStatus({ task: second, thread: undefined }, tasks)).toEqual({
+      column: 'drafts',
+      text: 'Waits for Task a',
+    })
+    expect(pieceStatus({ task: first, thread: undefined }, tasks).text).toBe(
+      'Starts when a slot frees up',
+    )
+  })
+
+  it("follows a started task's thread down its line", () => {
+    const started = task('a', 'started')
+    const at = (state: Thread['state'], line: Partial<Line>) =>
+      pieceStatus({ task: started, thread: thread('t', state, line) }, [started])
+
+    expect(at('running', { stage: 'review' })).toEqual({ column: 'working', text: 'Review' })
+    expect(at('needsYou', { gate: { type: 'merge' } })).toEqual({
+      column: 'needsYou',
+      text: 'Ready to merge',
+    })
+    expect(at('idle', { stage: 'done' })).toEqual({ column: 'done', text: 'Merged' })
+  })
+})
+
+describe('goalSummary', () => {
+  it('leads with what needs the user', () => {
+    const waiting = task('a', 'started', { thread: 't' })
+    const pieces: Piece[] = [
+      { task: waiting, thread: thread('t', 'needsYou', {}) },
+      { task: task('b', 'draft'), thread: undefined },
+    ]
+    expect(goalSummary(pieces, [waiting]).text).toBe('2 tasks · 1 needs you')
+    expect(goalSummary(pieces.slice(1), []).text).toBe('1 task · 1 to approve')
+  })
+
+  it('counts a goal done once every task merged', () => {
+    const merged = task('a', 'started')
+    const pieces = [{ task: merged, thread: thread('t', 'idle', { stage: 'done' }) }]
+    expect(goalSummary(pieces, [merged])).toEqual({ column: 'done', text: '1 task · all done' })
+  })
+})
+
+describe('piecesOf', () => {
+  it("pairs a goal's tasks with their threads", () => {
+    const goal = thread('goal', 'idle', null)
+    const started = task('a', 'started', { thread: 't' })
+    const other = task('b', 'draft', { goal: 'other' })
+    const pieces = piecesOf(goal, [started, other], [thread('t', 'running', {})])
+
+    expect(pieces.map((piece) => [piece.task.id, piece.thread?.id])).toEqual([['a', 't']])
+  })
+})

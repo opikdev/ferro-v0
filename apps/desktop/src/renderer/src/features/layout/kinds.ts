@@ -3,6 +3,7 @@ import {
   CommandLineIcon,
   FileDiffIcon,
   FolderTreeIcon,
+  KanbanIcon,
   Message01Icon,
   ServerStack01Icon,
 } from '@hugeicons/core-free-icons'
@@ -18,8 +19,18 @@ interface KindInfo {
   empty: { title: string; hint: string }
 }
 
+/** Kinds that show a thread's worktree, which a goal doesn't have: its tasks each do. */
+export const WORKTREE_KINDS: ReadonlySet<CardKind> = new Set([
+  'changes',
+  'files',
+  'shell',
+  'devServer',
+  'preview',
+])
+
 export const CARD_KINDS: readonly CardKind[] = [
   'thread',
+  'board',
   'changes',
   'files',
   'shell',
@@ -33,6 +44,12 @@ export const KIND_INFO: Readonly<Record<CardKind, KindInfo>> = {
     icon: Message01Icon,
     purpose: 'Talk to your agents',
     empty: { title: 'No thread open', hint: 'Threads you start or open show here.' },
+  },
+  board: {
+    label: 'Board',
+    icon: KanbanIcon,
+    purpose: "Follow a goal's tasks, or a project's work",
+    empty: { title: 'Nothing on the board', hint: "A thread's goal or project shows here." },
   },
   changes: {
     label: 'Changes',

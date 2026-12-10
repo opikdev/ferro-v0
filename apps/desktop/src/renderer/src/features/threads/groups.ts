@@ -22,9 +22,12 @@ export function groupOf(state: ThreadState): Group {
 }
 
 /** Threads by group, most recently updated first. */
-export function grouped(threads: readonly Thread[]): Record<Group, Thread[]> {
+export function grouped(
+  threads: readonly Thread[],
+  groupFor: (thread: Thread) => Group = (thread) => groupOf(thread.state),
+): Record<Group, Thread[]> {
   const groups: Record<Group, Thread[]> = { needsYou: [], working: [], done: [] }
   const recentFirst = threads.toSorted((a, b) => b.updatedAt - a.updatedAt)
-  for (const thread of recentFirst) groups[groupOf(thread.state)].push(thread)
+  for (const thread of recentFirst) groups[groupFor(thread)].push(thread)
   return groups
 }

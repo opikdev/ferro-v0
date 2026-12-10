@@ -1,5 +1,9 @@
-import type { Workflow } from '@ferro/protocol'
-import { ArrowDown01Icon, Message01Icon, Tick02Icon } from '@hugeicons/core-free-icons'
+import {
+  ArrowDown01Icon,
+  Message01Icon,
+  Target02Icon,
+  Tick02Icon,
+} from '@hugeicons/core-free-icons'
 
 import { Icon } from '@/components/icon'
 import {
@@ -11,8 +15,14 @@ import {
   MenuTrigger,
 } from '@/components/ui/menu'
 
-import { chooseWorkflow, useLineChoice } from './store'
+import { type Approach, chooseApproach, useLineChoice } from './store'
 import { STAGE_NAMES, WORKFLOW_ORDER, WORKFLOWS } from './workflows'
+
+const GOAL = {
+  name: 'Plan a goal',
+  icon: Target02Icon,
+  detail: 'The Planner splits it into tasks for you to approve',
+}
 
 const BUILD_ONLY = {
   name: 'Build only',
@@ -20,12 +30,12 @@ const BUILD_ONLY = {
   detail: 'The agent works; checking and shipping are yours',
 }
 
-/** The new-thread composer's chip for how far Ferro takes the change on its own. */
+/** The new-thread composer's chip for how far Ferro takes the work on its own. */
 export function WorkflowPicker() {
-  const chosen = useLineChoice((state) => state.workflow)
-  const current = chosen ? WORKFLOWS[chosen] : BUILD_ONLY
+  const chosen = useLineChoice((state) => state.approach)
+  const current = chosen === 'goal' ? GOAL : chosen ? WORKFLOWS[chosen] : BUILD_ONLY
   const options: {
-    id: Workflow | null
+    id: Approach
     name: string
     icon: typeof current.icon
     detail: string
@@ -36,6 +46,7 @@ export function WorkflowPicker() {
       icon: WORKFLOWS[id].icon,
       detail: WORKFLOWS[id].stages.map((stage) => STAGE_NAMES[stage]).join(' › '),
     })),
+    { id: 'goal', ...GOAL },
     { id: null, ...BUILD_ONLY },
   ]
 
@@ -55,7 +66,7 @@ export function WorkflowPicker() {
           {options.map((option) => (
             <MenuItem
               key={option.id ?? 'none'}
-              onClick={() => chooseWorkflow(option.id)}
+              onClick={() => chooseApproach(option.id)}
               className="h-auto items-start py-1.75"
             >
               <Icon icon={option.icon} className="mt-0.5" />

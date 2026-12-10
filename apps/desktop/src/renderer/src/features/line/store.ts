@@ -4,19 +4,21 @@ import { persist } from 'zustand/middleware'
 
 import { attempt } from '@/features/threads/store'
 
+/** How the next thread is handled: down a workflow's line, planned as a goal, or neither. */
+export type Approach = Workflow | 'goal' | null
+
 interface LineChoice {
-  /** The workflow the next thread runs down; `null` for none. */
-  workflow: Workflow | null
+  approach: Approach
 }
 
 const STORAGE_KEY = 'ferro.line'
 
 export const useLineChoice = create<LineChoice>()(
-  persist((): LineChoice => ({ workflow: 'ship' }), { name: STORAGE_KEY }),
+  persist((): LineChoice => ({ approach: 'ship' }), { name: STORAGE_KEY }),
 )
 
-export function chooseWorkflow(workflow: Workflow | null): void {
-  useLineChoice.setState({ workflow })
+export function chooseApproach(approach: Approach): void {
+  useLineChoice.setState({ approach })
 }
 
 export function ship(thread: ThreadId): void {

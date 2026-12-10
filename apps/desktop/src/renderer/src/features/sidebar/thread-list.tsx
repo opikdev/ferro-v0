@@ -1,17 +1,28 @@
-import type { Thread } from '@ferro/protocol'
-import { ArrowDown01Icon, Loading03Icon } from '@hugeicons/core-free-icons'
-import { useState } from 'react'
+import type { Task, Thread } from '@ferro/protocol'
+import { ArrowDown01Icon, CheckListIcon, Loading03Icon } from '@hugeicons/core-free-icons'
+import { type ReactNode, useState } from 'react'
 
 import { Icon } from '@/components/icon'
+import {
+  goalSummary,
+  type Piece,
+  pieceStatus,
+  piecesOf,
+  type Status,
+} from '@/features/tasks/progress'
+import { StatusIcon } from '@/features/tasks/status-icon'
+import { useTasks } from '@/features/tasks/store'
 import { ago } from '@/features/threads/ago'
-import { type Group, GROUPS, grouped } from '@/features/threads/groups'
+import { type Group, GROUPS, groupOf, grouped } from '@/features/threads/groups'
 import { ProjectTile } from '@/features/threads/project-tile'
 import { openThread, projectOf, useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
 
-/** Threads by what they need from the user; finished ones start folded away. */
+/** Threads by what they need from the user; finished ones start folded away. A goal's tasks sit
+ * under it. */
 export function ThreadList() {
   const threads = useThreads((state) => state.threads)
+  const tasks = useTasks((state) => state.tasks)
   const [folded, setFolded] = useState<Record<Group, boolean>>({
     needsYou: false,
     working: false,
@@ -27,7 +38,11 @@ export function ThreadList() {
     )
   }
 
-  const groups = grouped(threads)
+  const groups = grouped(
+    threads.filter((thread) => thread.goal === null),
+    (thread) =>
+      thread.kind === 'goal' ? goalGroup(thread, tasks, threads) : groupOf(thread.state),
+  )
   return GROUPS.filter(({ id }) => groups[id].length > 0).map(({ id, label }) => (
     <section key={id} aria-label={label} className="mt-2.5 first:mt-0">
       <button
@@ -45,16 +60,126 @@ export function ThreadList() {
           className={cn('ml-auto transition-transform duration-200', folded[id] && '-rotate-90')}
         />
       </button>
-      {!folded[id] && groups[id].map((thread) => <ThreadRow key={thread.id} thread={thread} />)}
+      {!folded[id] &&
+        groups[id].map((thread) =>
+          thread.kind === 'goal' ? (
+            <GoalRow key={thread.id} goal={thread} />
+          ) : (
+            <ThreadRow key={thread.id} thread={thread} />
+          ),
+        )}
     </section>
   ))
 }
 
+/** A goal waits on the user while it or a task does, and is done once every task is. */
+function goalGroup(goal: Thread, tasks: readonly Task[], threads: readonly Thread[]): Group {
+  if (goal.state !== 'idle') return groupOf(goal.state)
+  switch (goalSummary(piecesOf(goal, tasks, threads), tasks).column) {
+    case 'needsYou':
+      return 'needsYou'
+    case 'drafts':
+    case 'working':
+      return 'working'
+    case 'done':
+      return 'done'
+  }
+}
+
 function ThreadRow({ thread }: { thread: Thread }) {
+  const attention = thread.state === 'needsYou' || thread.state === 'failed'
+
+  return (
+    <Row thread={thread} attention={attention}>
+      {threadText(thread)}
+    </Row>
+  )
+}
+
+/** A goal, with its tasks listed under it while it or one of them is open. */
+function GoalRow({ goal }: { goal: Thread }) {
+  const tasks = useTasks((state) => state.tasks)
+  const threads = useThreads((state) => state.threads)
+  const current = useThreads((state) => (state.composing ? null : state.current))
+  const pieces = piecesOf(goal, tasks, threads)
+  const summary = goalSummary(pieces, tasks)
+  const open = current === goal.id || pieces.some((piece) => piece.thread?.id === current)
+
+  return (
+    <>
+      <Row thread={goal} attention={summary.column === 'needsYou' || goal.state === 'failed'}>
+        <span className="inline-flex items-center gap-1.5">
+          <Icon icon={CheckListIcon} />
+          {goal.state === 'running' ? 'Planning' : summary.text}
+        </span>
+      </Row>
+      {open && pieces.length > 0 && (
+        <ul
+          aria-label={`Tasks of ${goal.title}`}
+          className="mb-1 ml-4.25 border-l border-border pl-1.5"
+        >
+          {pieces.map((piece) => (
+            <li key={piece.task.id}>
+              <PieceRow
+                piece={piece}
+                status={pieceStatus(piece, tasks)}
+                current={piece.thread !== undefined && piece.thread.id === current}
+                goal={goal}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
+}
+
+function PieceRow({
+  piece,
+  status,
+  current,
+  goal,
+}: {
+  piece: Piece
+  status: Status
+  current: boolean
+  goal: Thread
+}) {
+  return (
+    <button
+      type="button"
+      aria-current={current ? 'page' : undefined}
+      onClick={() => openThread(piece.thread?.id ?? goal.id)}
+      className={cn(
+        'grid w-full grid-cols-[14px_1fr] items-center gap-x-2 rounded-md px-2 py-1.25 text-left text-[13px] text-subtle-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring',
+        current && 'bg-selected text-foreground hover:bg-selected',
+      )}
+    >
+      <span className="flex justify-center">
+        <StatusIcon column={status.column} />
+      </span>
+      <span className="truncate leading-4.5">{piece.task.title}</span>
+      {status.column === 'needsYou' && (
+        <span className="col-start-2 truncate text-[12px] leading-4 text-attention">
+          {status.text}
+        </span>
+      )}
+    </button>
+  )
+}
+
+function Row({
+  thread,
+  attention,
+  children,
+}: {
+  thread: Thread
+  attention: boolean
+  children: ReactNode
+}) {
   const project = useThreads((state) => projectOf(state.projects, thread.project))
   const current = useThreads((state) => !state.composing && state.current === thread.id)
   const unseen = useThreads((state) => thread.updatedAt > (state.seen[thread.id] ?? 0))
-  const attention = thread.state === 'needsYou' || thread.state === 'failed'
 
   return (
     <button
@@ -70,10 +195,10 @@ function ThreadRow({ thread }: { thread: Thread }) {
       <span className="truncate leading-4.5">{thread.title}</span>
       <span className="flex self-center">
         {attention && <span className="size-1.75 rounded-full bg-attention" />}
-        {thread.state === 'running' && (
+        {!attention && thread.state === 'running' && (
           <Icon icon={Loading03Icon} className="animate-spin text-subtle-foreground" />
         )}
-        {thread.state === 'idle' && unseen && !current && (
+        {!attention && thread.state === 'idle' && unseen && !current && (
           <span
             aria-label="New since you looked"
             className="size-1.75 rounded-full bg-foreground"
@@ -86,13 +211,13 @@ function ThreadRow({ thread }: { thread: Thread }) {
           attention ? 'text-attention' : 'text-muted-foreground',
         )}
       >
-        {status(thread)}
+        {children}
       </span>
     </button>
   )
 }
 
-function status(thread: Thread): string {
+function threadText(thread: Thread): string {
   switch (thread.state) {
     case 'needsYou':
       return 'Waiting for you'

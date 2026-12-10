@@ -1,4 +1,4 @@
-import type { Project } from '@ferro/protocol'
+import type { Issue, Project } from '@ferro/protocol'
 import { ArrowDown01Icon, FolderAddIcon, GitBranchIcon } from '@hugeicons/core-free-icons'
 import { useEffect, useState } from 'react'
 
@@ -8,6 +8,7 @@ import { ModelPicker } from '@/features/agents/model-picker'
 import { choose, resolve, useAgents } from '@/features/agents/store'
 import { useLineChoice } from '@/features/line/store'
 import { WorkflowPicker } from '@/features/line/workflow-picker'
+import { IssueList, issuePrompt } from '@/features/tasks/issue-list'
 
 import { Composer } from './composer'
 import { ProjectTile } from './project-tile'
@@ -24,8 +25,9 @@ export function NewThread() {
   const agents = useAgents((state) => state.agents)
   const storedChoice = useAgents((state) => state.choice)
   const agentChoice = agents ? resolve(agents, storedChoice) : storedChoice
-  const workflow = useLineChoice((state) => state.workflow)
+  const approach = useLineChoice((state) => state.approach)
   const [chosen, setChosen] = useState<Project['id'] | null>(null)
+  const [issue, setIssue] = useState<Issue | null>(null)
   const project =
     projects.find((each) => each.id === chosen) ??
     projects.find((each) => each.id === lastUsed) ??
@@ -51,8 +53,8 @@ export function NewThread() {
     // Before the agents are listed, the agent's own defaults stand in.
     return createThread(target.id, prompt, {
       ...(agentChoice ?? DEFAULT_AGENT),
-      workflow,
-      kind: 'task',
+      kind: approach === 'goal' ? 'goal' : 'task',
+      workflow: approach === 'goal' ? null : approach,
     })
   }
 
@@ -64,7 +66,10 @@ export function NewThread() {
       <h2 className="text-[20px] font-medium tracking-[-0.02em]">What should we work on?</h2>
       <div className="w-[min(680px,100%)]">
         <Composer
-          placeholder="Describe the work…"
+          // A picked issue starts the text over.
+          key={issue?.number ?? 'blank'}
+          initialText={issue ? issuePrompt(issue) : ''}
+          placeholder={approach === 'goal' ? 'Describe the goal…' : 'Describe the work…'}
           onSend={start}
           focusOnShow
           controls={
@@ -106,12 +111,15 @@ export function NewThread() {
             {project && (
               <span className="inline-flex h-6.5 items-center gap-1.5 px-1.5 whitespace-nowrap">
                 <Icon icon={GitBranchIcon} />
-                New worktree from {project.defaultBranch}
+                {approach === 'goal'
+                  ? `Plans from ${project.defaultBranch}`
+                  : `New worktree from ${project.defaultBranch}`}
               </span>
             )}
           </div>
         </Composer>
       </div>
+      {project && <IssueList project={project} onPick={setIssue} />}
     </section>
   )
 }

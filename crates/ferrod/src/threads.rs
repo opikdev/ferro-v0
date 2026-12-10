@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use ferro_agents::{AgentEvent, Mode, Session, SessionError, SessionParams};
 use ferro_protocol::{
-    Access, Agent, AgentRequest, Answer, ChangeScope, CreateThread, EventBody, FileChange,
+    Access, Agent, AgentRequest, Answer, Ask, ChangeScope, CreateThread, EventBody, FileChange,
     FileContent, GetChanges, Item, ItemDelta, ItemKind, ItemStatus, Line, Millis, Notice,
     ProjectId, PromptSource, RpcError, Runtime, Stage, TaskId, Thread, ThreadEvent, ThreadId,
     ThreadKind, ThreadState, TurnId, TurnStatus, Worktree, WorktreeFile,
@@ -223,7 +223,7 @@ impl Threads {
                 )?;
             }
             self.store
-                .set_state(thread.id, ThreadState::Idle, Millis::now())?;
+                .set_state(thread.id, ThreadState::Idle, None, Millis::now())?;
         }
         Ok(())
     }
@@ -300,6 +300,7 @@ impl Threads {
             updated_at: now,
             archived_at: None,
             pinned_at: None,
+            asks: None,
         };
         self.store.insert_thread(&thread)?;
         tracing::info!(thread = %id, project = %project.id, "created a thread");
@@ -430,7 +431,6 @@ impl Threads {
         } = run.waiting.remove(request).ok_or(ThreadError::NotWaiting)?;
         run.session.answer(&request, &answer)?;
         request.answer = Some(answer);
-        let still_waiting = !run.waiting.is_empty();
         self.append(
             thread,
             EventBody::Item {
@@ -442,8 +442,10 @@ impl Threads {
                 },
             },
         )?;
-        if !still_waiting {
-            self.set_state(thread, ThreadState::Running)?;
+        // With several open at once, the list says the next one still waiting.
+        match run.waiting.values().next() {
+            Some(next) => self.set_asking(thread, &next.request)?,
+            None => self.set_state(thread, ThreadState::Running)?,
         }
         Ok(())
     }
@@ -612,8 +614,8 @@ impl Threads {
                     run.waiting.insert(waiting.request.id.clone(), waiting);
                 }
                 self.append(thread, EventBody::Item { turn, item })?;
-                if asks.is_some() {
-                    self.set_state(thread, ThreadState::NeedsYou)?;
+                if let Some(request) = &asks {
+                    self.set_asking(thread, request)?;
                 }
             }
             AgentEvent::Delta { item, text } => {
@@ -700,7 +702,19 @@ impl Threads {
     }
 
     fn set_state(&self, thread: ThreadId, state: ThreadState) -> rusqlite::Result<()> {
-        if let Some(updated) = self.store.set_state(thread, state, Millis::now())? {
+        if let Some(updated) = self.store.set_state(thread, state, None, Millis::now())? {
+            self.notify(Notice::ThreadUpdated(updated));
+        }
+        Ok(())
+    }
+
+    /// The thread waits on the user to answer `request`.
+    fn set_asking(&self, thread: ThreadId, request: &AgentRequest) -> rusqlite::Result<()> {
+        let asks = Ask::from(&request.kind);
+        let updated =
+            self.store
+                .set_state(thread, ThreadState::NeedsYou, Some(&asks), Millis::now())?;
+        if let Some(updated) = updated {
             self.notify(Notice::ThreadUpdated(updated));
         }
         Ok(())

@@ -9,7 +9,7 @@ use std::str::FromStr;
 use std::sync::{Mutex, MutexGuard};
 
 use ferro_protocol::{
-    EventBody, Line, Millis, ProjectId, ProjectSetup, TaskId, Thread, ThreadEvent, ThreadId,
+    Ask, EventBody, Line, Millis, ProjectId, ProjectSetup, TaskId, Thread, ThreadEvent, ThreadId,
     ThreadState, TurnId, Worktree,
 };
 use rusqlite::types::Type;
@@ -20,7 +20,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// Applied in order; append new ones, never edit one that has shipped.
-const MIGRATIONS: [&str; 7] = [
+const MIGRATIONS: [&str; 8] = [
     include_str!("store/001-threads.sql"),
     include_str!("store/002-runtimes.sql"),
     include_str!("store/003-snapshots.sql"),
@@ -28,10 +28,11 @@ const MIGRATIONS: [&str; 7] = [
     include_str!("store/005-tasks.sql"),
     include_str!("store/006-settings.sql"),
     include_str!("store/007-archive-pin.sql"),
+    include_str!("store/008-asks.sql"),
 ];
 const THREAD_COLUMNS: &str = "id, project, title, state, worktree_path, branch, base, created_at, \
                               updated_at, runtime, model, effort, line, kind, goal, archived_at, \
-                              pinned_at";
+                              pinned_at, asks";
 const PROJECT_COLUMNS: &str = "id, name, path, default_branch, added_at, trusted_setup";
 
 #[derive(Debug, thiserror::Error)]
@@ -265,20 +266,22 @@ impl Store {
         Ok(DeletedThread { turns, tasks })
     }
 
-    /// Returns the updated thread, or `None` if there's no such thread.
+    /// Sets what the thread is doing and what, if anything, it asks the user. Returns the
+    /// updated thread, or `None` if there's no such thread.
     pub(crate) fn set_state(
         &self,
         id: ThreadId,
         state: ThreadState,
+        asks: Option<&Ask>,
         at: Millis,
     ) -> rusqlite::Result<Option<Thread>> {
         self.db()
             .query_row(
                 &format!(
-                    "UPDATE threads SET state = ?2, updated_at = ?3 WHERE id = ?1
+                    "UPDATE threads SET state = ?2, asks = ?3, updated_at = ?4 WHERE id = ?1
                      RETURNING {THREAD_COLUMNS}"
                 ),
-                params![id.to_string(), text(state), at.0],
+                params![id.to_string(), text(state), asks.map(to_json), at.0],
                 thread,
             )
             .optional()
@@ -295,7 +298,7 @@ impl Store {
         self.db()
             .query_row(
                 &format!(
-                    "UPDATE threads SET line = ?2, state = ?3, updated_at = ?4 WHERE id = ?1
+                    "UPDATE threads SET line = ?2, state = ?3, asks = NULL, updated_at = ?4 WHERE id = ?1
                      RETURNING {THREAD_COLUMNS}"
                 ),
                 params![id.to_string(), to_json(line), text(state), at.0],
@@ -480,6 +483,7 @@ fn thread(row: &Row<'_>) -> rusqlite::Result<Thread> {
         goal: optional_parsed(row, 14)?,
         archived_at: row.get::<_, Option<i64>>(15)?.map(Millis),
         pinned_at: row.get::<_, Option<i64>>(16)?.map(Millis),
+        asks: optional_json(row, 17)?,
     })
 }
 

@@ -15,6 +15,8 @@ const UNREAD_AFTER_MS = 1500
 const OLD_MERGES = 14
 
 const now = Date.now()
+/** Fresh ids each launch, so what the window remembers as seen never matches a new sample. */
+const LAUNCH = now.toString(36)
 
 const project = (id: string, name: string): Project => ({
   id,
@@ -51,7 +53,7 @@ const pr = (number: number, ci: 'pending' | 'passed' | 'failed' = 'passed') => (
 let serial = 0
 const thread = (title: string, ago: number, more: Partial<Thread> = {}): Thread => {
   serial += 1
-  const id = `s-${serial}`
+  const id = `s-${LAUNCH}-${serial}`
   return {
     id,
     project: 'p-ferro',
@@ -68,6 +70,7 @@ const thread = (title: string, ago: number, more: Partial<Thread> = {}): Thread 
     updatedAt: now - ago,
     archivedAt: null,
     pinnedAt: null,
+    asks: null,
     ...more,
   }
 }
@@ -75,7 +78,7 @@ const thread = (title: string, ago: number, more: Partial<Thread> = {}): Thread 
 const task = (goal: Thread, title: string, more: Partial<Task> = {}): Task => {
   serial += 1
   return {
-    id: `t-${serial}`,
+    id: `t-${LAUNCH}-${serial}`,
     goal: goal.id,
     project: goal.project,
     title,
@@ -99,14 +102,46 @@ const threads: Thread[] = []
 const tasks: Task[] = []
 const add = (...list: Thread[]) => threads.push(...list)
 
-// Needs you
+// Needs you: one row for every reason a thread waits
 add(
-  thread('Add retry to webhook sender', 4 * MINUTE, {
+  thread('Backfill invoice totals', 2 * MINUTE, {
     state: 'needsYou',
-    line: line('ship', { gate: { type: 'ship' } }),
+    line: line('build'),
+    asks: { type: 'approval', summary: 'Run the migrations' },
     pinnedAt: now - DAY,
   }),
-  thread('Fix token refresh race', 12 * MINUTE, {
+  thread('Set up the docs site', 5 * MINUTE, {
+    state: 'needsYou',
+    runtime: 'codex',
+    project: 'p-web',
+    asks: { type: 'approval', summary: 'Install dependencies with pnpm' },
+  }),
+  thread('Add retry to webhook sender', 8 * MINUTE, {
+    state: 'needsYou',
+    line: line('build'),
+    asks: {
+      type: 'question',
+      prompts: ['Should retries back off exponentially or at a fixed interval?'],
+    },
+  }),
+  thread('Pick a search backend', 11 * MINUTE, {
+    state: 'needsYou',
+    project: 'p-otto',
+    asks: {
+      type: 'question',
+      prompts: ['Which index?', 'Hosted or local?', 'Index archived threads?'],
+    },
+  }),
+  thread('Split the settings store', 14 * MINUTE, {
+    state: 'needsYou',
+    line: line('build'),
+    asks: { type: 'planReview' },
+  }),
+  thread('Dark mode for the editor', 18 * MINUTE, {
+    state: 'needsYou',
+    line: line('ship', { gate: { type: 'ship' } }),
+  }),
+  thread('Fix token refresh race', 25 * MINUTE, {
     state: 'needsYou',
     project: 'p-otto',
     line: line('merge', { gate: { type: 'merge' }, pr: pr(142) }),
@@ -114,21 +149,32 @@ add(
   thread('Migrate billing to Stripe v2', 40 * MINUTE, {
     state: 'needsYou',
     runtime: 'codex',
-    line: line('checks', { gate: { type: 'stuck', reason: 'Checks failed three times' } }),
+    line: line('merge', {
+      gate: { type: 'stuck', reason: 'The pull request was closed without merging.' },
+      pr: pr(139, 'failed'),
+    }),
   }),
   thread('Explain the auth flow', HOUR, { state: 'failed', project: 'p-web' }),
   thread(
     'Refactor the session store so reconnecting after sleep never drops unsent drafts or duplicates messages',
     2 * HOUR,
-    { state: 'needsYou' },
+    { state: 'needsYou', asks: { type: 'question', prompts: ['Keep drafts per device?'] } },
   ),
+)
+const proposals = thread('Team billing', 30 * MINUTE, { kind: 'goal', project: 'p-otto' })
+add(proposals)
+tasks.push(
+  task(proposals, 'Seats on the plan', { state: 'draft', thread: null }),
+  task(proposals, 'Invite flow', { state: 'draft', thread: null }),
+  task(proposals, 'Usage per member', { state: 'draft', thread: null }),
 )
 const onboarding = thread('Onboarding revamp', 20 * MINUTE, { kind: 'goal', project: 'p-web' })
 add(onboarding)
 {
   const [waits, waitsTask] = piece(onboarding, 'Welcome screen copy', {
     state: 'needsYou',
-    line: line('ship', { gate: { type: 'ship' } }),
+    line: line('build'),
+    asks: { type: 'question', prompts: ['Friendly or formal?'] },
   })
   const [runs, runsTask] = piece(onboarding, 'Invite teammates step', {
     state: 'running',

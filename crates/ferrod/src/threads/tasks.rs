@@ -254,6 +254,7 @@ impl Threads {
             updated_at: now,
             archived_at: None,
             pinned_at: None,
+            asks: None,
         };
         self.store.insert_thread(&thread)?;
         self.notify(Notice::ThreadUpdated(thread));

@@ -22,6 +22,7 @@ function thread(id: string, extra: Partial<Thread> = {}): Thread {
     updatedAt: 0,
     archivedAt: null,
     pinnedAt: null,
+    asks: null,
     ...extra,
   }
 }

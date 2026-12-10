@@ -1,4 +1,4 @@
-import type { Gate, Task, Thread } from '@ferro/protocol'
+import type { Ask, Gate, Task, Thread } from '@ferro/protocol'
 
 import { STAGE_NAMES } from '@/features/line/workflows'
 
@@ -64,7 +64,10 @@ export function threadStatus(thread: Thread): Status {
     case 'failed':
       return { column: 'needsYou', text: 'Stopped with an error' }
     case 'needsYou':
-      return { column: 'needsYou', text: gateText(line?.gate ?? null) }
+      return {
+        column: 'needsYou',
+        text: thread.asks ? askText(thread.asks) : gateText(line?.gate ?? null),
+      }
     case 'idle':
       // Done needs no word for itself; only an outcome worth reading, such as a merge.
       if (line?.stage === 'done') {
@@ -82,10 +85,40 @@ function gateText(gate: Gate | null): string {
     case 'merge':
       return 'Ready to merge'
     case 'stuck':
-      return 'Stopped'
+      return sentence(gate.reason) || 'Stopped'
     case undefined:
       return 'Waiting for you'
   }
+}
+
+/** Why the agent waits, in words that fit one line: "Wants to run the migrations". */
+function askText(ask: Ask): string {
+  switch (ask.type) {
+    case 'approval':
+      return `Wants to ${lowerFirst(sentence(ask.summary))}`
+    case 'question': {
+      const [only] = ask.prompts
+      return ask.prompts.length === 1 && only
+        ? `Asks: ${sentence(only)}`
+        : `Asks ${ask.prompts.length} questions`
+    }
+    case 'planReview':
+      return 'Plan to review'
+  }
+}
+
+/** One line of `text`, without the full stop a list doesn't need. */
+function sentence(text: string): string {
+  const line = text.trim().split('\n')[0] ?? ''
+  return line.endsWith('.') ? line.slice(0, -1) : line
+}
+
+/** "Run the tests" reads on after "Wants to"; "CI" keeps its capitals. */
+function lowerFirst(text: string): string {
+  const [first = '', second = ''] = text
+  return second === second.toUpperCase() && second !== second.toLowerCase()
+    ? text
+    : first.toLowerCase() + text.slice(1)
 }
 
 /** A goal's one-line progress, such as "4 tasks · 1 needs you". */

@@ -3,7 +3,7 @@ mod common;
 use std::path::Path;
 
 use ferro_protocol::{
-    EventBody, FileChange, Project, Runtime, Thread, ThreadEvent, ThreadState, TurnId,
+    Ask, EventBody, FileChange, Project, Runtime, Thread, ThreadEvent, ThreadState, TurnId,
 };
 use ferrod::Options;
 use serde_json::{Value, json};
@@ -35,6 +35,21 @@ while IFS= read -r line; do
       echo note >> notes.txt
       echo '{"type":"system","subtype":"init","session_id":"s-1"}'
       echo '{"type":"result","subtype":"success","is_error":false,"result":"noted","session_id":"s-1"}'
+      ;;
+  esac
+done
+"#;
+
+/// Asks to run the migrations, then finishes once answered.
+const ASKS: &str = r#"#!/bin/sh
+while IFS= read -r line; do
+  case "$line" in
+    *'"control_response"'*)
+      echo '{"type":"result","subtype":"success","is_error":false,"result":"done","session_id":"s-1"}'
+      ;;
+    *'"type":"user"'*)
+      echo '{"type":"system","subtype":"init","session_id":"s-1"}'
+      echo '{"type":"control_request","request_id":"r-1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"pnpm db:migrate","description":"Run the migrations"}}}'
       ;;
   esac
 done
@@ -331,4 +346,31 @@ async fn changes_show_each_turn_what_is_uncommitted_and_the_whole_branch() {
         "notes",
         "the branch holds only the user's commit"
     );
+}
+
+#[tokio::test]
+async fn a_waiting_thread_says_what_it_asks_until_answered() {
+    let running = daemon(Some(ASKS), LONG_IDLE).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    let thread = create(&mut client, &project, "Migrate").await;
+
+    let waiting = settled(&mut client, &thread, ThreadState::NeedsYou).await;
+    assert_eq!(
+        waiting.asks,
+        Some(Ask::Approval {
+            summary: "Run the migrations".into()
+        })
+    );
+    let listed: Vec<Thread> = client.result("thread.list", Value::Null).await;
+    assert_eq!(listed[0].asks, waiting.asks, "the list says it too");
+
+    client
+        .result::<Value>(
+            "request.answer",
+            json!({ "thread": thread.id, "request": "r-1", "answer": { "type": "allow" } }),
+        )
+        .await;
+    let answered = settled(&mut client, &thread, ThreadState::Idle).await;
+    assert_eq!(answered.asks, None);
 }

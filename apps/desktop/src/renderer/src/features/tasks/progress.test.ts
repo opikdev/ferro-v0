@@ -46,6 +46,7 @@ function thread(id: string, state: Thread['state'], line: Partial<Line> | null):
     updatedAt: 0,
     archivedAt: null,
     pinnedAt: null,
+    asks: null,
   }
 }
 
@@ -107,6 +108,10 @@ describe('piecesOf', () => {
   })
 })
 
+function asking(asks: Thread['asks']) {
+  return threadStatus({ ...thread('t', 'needsYou', null), asks })
+}
+
 describe('threadStatus', () => {
   it('names the merge a finished line ended in', () => {
     const pr = { number: 42, url: 'https://example.com/pr/42', head: 'h', ci: 'passed' as const }
@@ -122,6 +127,25 @@ describe('threadStatus', () => {
       column: 'working',
       text: 'PR #7 · CI',
     })
+  })
+
+  it('says what a waiting agent asks', () => {
+    expect(asking({ type: 'approval', summary: 'Run the migrations.' }).text).toBe(
+      'Wants to run the migrations',
+    )
+    expect(asking({ type: 'approval', summary: 'CI rerun' }).text).toBe('Wants to CI rerun')
+    expect(asking({ type: 'question', prompts: ['Which database?'] }).text).toBe(
+      'Asks: Which database?',
+    )
+    expect(asking({ type: 'question', prompts: ['One?', 'Two?'] }).text).toBe('Asks 2 questions')
+    expect(asking({ type: 'planReview' }).text).toBe('Plan to review')
+  })
+
+  it('says why a stopped line stopped', () => {
+    const gate = { type: 'stuck' as const, reason: 'The pull request was closed without merging.' }
+    expect(threadStatus(thread('t', 'needsYou', { gate })).text).toBe(
+      'The pull request was closed without merging',
+    )
   })
 
   it('says nothing for a plain thread that finished', () => {

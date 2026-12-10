@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Effort, Line, Millis, ProjectId, Runtime, ThreadId, ThreadKind};
+use crate::{Effort, Line, Millis, ProjectId, RequestKind, Runtime, ThreadId, ThreadKind};
 
 /// Work with an agent in a checkout of its own: a task that ends in a change, or a goal the
 /// Planner splits into tasks.
@@ -30,6 +30,40 @@ pub struct Thread {
     pub archived_at: Option<Millis>,
     /// Listed first in its group of the sidebar.
     pub pinned_at: Option<Millis>,
+    /// What its agent is waiting on the user to answer; `None` unless it asked something.
+    pub asks: Option<Ask>,
+}
+
+/// An agent's open request in brief: enough for a list to say why the thread waits.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "type", rename_all = "camelCase")]
+pub enum Ask {
+    /// Wants permission to do something.
+    Approval {
+        /// What will happen, as an imperative sentence: "Run the migrations".
+        summary: String,
+    },
+    /// Asks one or more questions.
+    Question { prompts: Vec<String> },
+    /// Wrote a plan and waits for it to be approved.
+    PlanReview,
+}
+
+impl From<&RequestKind> for Ask {
+    fn from(kind: &RequestKind) -> Self {
+        match kind {
+            RequestKind::Approval { summary, .. } => Self::Approval {
+                summary: summary.clone(),
+            },
+            RequestKind::Question { questions } => Self::Question {
+                prompts: questions
+                    .iter()
+                    .map(|question| question.prompt.clone())
+                    .collect(),
+            },
+            RequestKind::PlanReview { .. } => Self::PlanReview,
+        }
+    }
 }
 
 /// What the thread is doing, which decides where the sidebar lists it.

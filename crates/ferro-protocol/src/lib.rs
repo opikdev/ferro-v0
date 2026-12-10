@@ -44,7 +44,7 @@ pub use terminal::{
     ListTerminals, OpenTerminal, ResizeTerminal, Terminal, TerminalOutput, TerminalPurpose,
     TerminalRef, TerminalScrollback, TerminalSize, WriteTerminal,
 };
-pub use thread::{Thread, ThreadState, Worktree};
+pub use thread::{Ask, Thread, ThreadState, Worktree};
 pub use time::Millis;
 pub use transcript::{
     AgentRequest, Answer, ContextUsage, Item, ItemKind, ItemStatus, PlanStep, Question,

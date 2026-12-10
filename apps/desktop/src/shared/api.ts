@@ -26,6 +26,8 @@ export const WINDOW_METHODS = [
   'turn.interrupt',
   'request.answer',
   'changes.get',
+  'files.list',
+  'files.read',
 ] as const satisfies readonly Method[]
 
 export type WindowMethod = (typeof WINDOW_METHODS)[number]

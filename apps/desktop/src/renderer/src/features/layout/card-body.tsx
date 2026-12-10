@@ -1,5 +1,6 @@
 import { Icon } from '@/components/icon'
 import { ChangesView } from '@/features/changes/changes-view'
+import { FilesView } from '@/features/files/files-view'
 import { useCurrentThread } from '@/features/threads/store'
 import { ThreadView } from '@/features/threads/thread-view'
 
@@ -23,6 +24,7 @@ function CurrentThreadBody({ kind }: { kind: CardKind }) {
     case 'changes':
       return <ChangesView key={thread.id} thread={thread} />
     case 'files':
+      return <FilesView key={thread.id} thread={thread} />
     case 'terminal':
       return <EmptyCard kind={kind} />
   }

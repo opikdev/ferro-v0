@@ -3,13 +3,15 @@ use std::sync::Arc;
 
 use ferro_protocol::{
     AddProject, Agent, AnswerRequest, CreateThread, FileChange, FileContent, GetChanges, Handler,
-    InterruptTurn, ListFiles, Notice, PROTOCOL_VERSION, Project, ReadFile, RpcError, SendTurn,
-    Thread, ThreadEvent, ThreadEvents, VersionInfo, WorktreeFile,
+    InterruptTurn, ListFiles, ListTerminals, Notice, OpenTerminal, PROTOCOL_VERSION, Project,
+    ReadFile, ResizeTerminal, RpcError, SendTurn, Terminal, TerminalRef, TerminalScrollback,
+    Thread, ThreadEvent, ThreadEvents, VersionInfo, WorktreeFile, WriteTerminal,
 };
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
 
 use crate::lifecycle::{Activity, Counter, Hold};
+use crate::terminals::Terminals;
 use crate::threads::Threads;
 
 /// The state every connection shares, and the RPC handler.
@@ -17,6 +19,7 @@ pub(crate) struct Daemon {
     pub(crate) shutdown: CancellationToken,
     activity: Arc<watch::Sender<Activity>>,
     pub(crate) threads: Arc<Threads>,
+    terminals: Arc<Terminals>,
 }
 
 impl Daemon {
@@ -24,11 +27,13 @@ impl Daemon {
         shutdown: CancellationToken,
         activity: Arc<watch::Sender<Activity>>,
         threads: Arc<Threads>,
+        terminals: Arc<Terminals>,
     ) -> Self {
         Self {
             shutdown,
             activity,
             threads,
+            terminals,
         }
     }
 
@@ -75,6 +80,67 @@ impl Handler for Daemon {
 
     async fn files_read(&self, params: ReadFile) -> Result<FileContent, RpcError> {
         Ok(self.threads.read_file(params.thread, &params.path).await?)
+    }
+
+    fn terminal_open(
+        &self,
+        params: OpenTerminal,
+    ) -> impl Future<Output = Result<Terminal, RpcError>> {
+        let opened = self
+            .threads
+            .worktree(params.thread)
+            .map_err(RpcError::from)
+            .and_then(|worktree| {
+                self.terminals
+                    .open(params.thread, &worktree, params.purpose, params.size)
+                    .map_err(RpcError::from)
+            });
+        ready(opened)
+    }
+
+    fn terminal_list(
+        &self,
+        params: ListTerminals,
+    ) -> impl Future<Output = Result<Vec<Terminal>, RpcError>> {
+        ready(Ok(self.terminals.list(params.thread)))
+    }
+
+    fn terminal_scrollback(
+        &self,
+        params: TerminalRef,
+    ) -> impl Future<Output = Result<TerminalScrollback, RpcError>> {
+        ready(
+            self.terminals
+                .scrollback(params.terminal)
+                .map_err(RpcError::from),
+        )
+    }
+
+    fn terminal_write(&self, params: WriteTerminal) -> impl Future<Output = Result<(), RpcError>> {
+        ready(
+            self.terminals
+                .write(params.terminal, &params.data)
+                .map_err(RpcError::from),
+        )
+    }
+
+    fn terminal_resize(
+        &self,
+        params: ResizeTerminal,
+    ) -> impl Future<Output = Result<(), RpcError>> {
+        ready(
+            self.terminals
+                .resize(params.terminal, params.size)
+                .map_err(RpcError::from),
+        )
+    }
+
+    fn terminal_close(&self, params: TerminalRef) -> impl Future<Output = Result<(), RpcError>> {
+        ready(
+            self.terminals
+                .close(params.terminal)
+                .map_err(RpcError::from),
+        )
     }
 
     async fn agent_list(&self, (): ()) -> Result<Vec<Agent>, RpcError> {

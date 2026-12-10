@@ -12,6 +12,7 @@ mod lifecycle;
 mod lock;
 mod logging;
 mod store;
+mod terminals;
 mod threads;
 
 use std::collections::HashMap;
@@ -34,6 +35,7 @@ use crate::daemon::Daemon;
 use crate::lifecycle::Activity;
 use crate::lock::InstanceLock;
 use crate::store::Store;
+use crate::terminals::Terminals;
 use crate::threads::Threads;
 
 pub use home::Home;
@@ -88,6 +90,7 @@ pub async fn run(home: &Home, options: Options) -> Result<(), RunError> {
     let store = Store::open(&home.database())?;
     let activity = Arc::new(watch::Sender::new(Activity::default()));
     let (notices, _) = broadcast::channel(NOTICE_BUFFER);
+    let terminals = Arc::new(Terminals::new(notices.clone()));
     let threads = Threads::open(
         store,
         home.worktrees(),
@@ -103,6 +106,7 @@ pub async fn run(home: &Home, options: Options) -> Result<(), RunError> {
         shutdown.clone(),
         Arc::clone(&activity),
         Arc::clone(&threads),
+        terminals,
     ));
     let mut clients = activity.subscribe();
     tokio::spawn(lifecycle::exit_when_idle(

@@ -417,7 +417,7 @@ impl Threads {
         Ok(files::read(&self.worktree(thread)?, path).await?)
     }
 
-    fn worktree(&self, thread: ThreadId) -> Result<PathBuf, ThreadError> {
+    pub(crate) fn worktree(&self, thread: ThreadId) -> Result<PathBuf, ThreadError> {
         let record = self
             .store
             .thread(thread)?

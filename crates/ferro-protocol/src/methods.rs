@@ -4,8 +4,9 @@ use crate::daemon::VersionInfo;
 use crate::typescript::Binding;
 use crate::{
     AddProject, Agent, AnswerRequest, CreateThread, FileChange, FileContent, GetChanges,
-    InterruptTurn, ListFiles, Project, ReadFile, RpcError, SendTurn, Thread, ThreadEvent,
-    ThreadEvents, WorktreeFile,
+    InterruptTurn, ListFiles, ListTerminals, OpenTerminal, Project, ReadFile, ResizeTerminal,
+    RpcError, SendTurn, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent,
+    ThreadEvents, WorktreeFile, WriteTerminal,
 };
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
@@ -70,6 +71,15 @@ methods! {
     /// Every file in a thread's worktree, ignored ones left out.
     files_list: "files.list" (ListFiles) -> Vec<WorktreeFile>;
     files_read: "files.read" (ReadFile) -> FileContent;
+    /// Starts a thread's shell or dev server in its worktree, or returns the one running already.
+    terminal_open: "terminal.open" (OpenTerminal) -> Terminal;
+    /// A thread's terminals, oldest first.
+    terminal_list: "terminal.list" (ListTerminals) -> Vec<Terminal>;
+    terminal_scrollback: "terminal.scrollback" (TerminalRef) -> TerminalScrollback;
+    terminal_write: "terminal.write" (WriteTerminal) -> ();
+    terminal_resize: "terminal.resize" (ResizeTerminal) -> ();
+    /// Stops what the terminal runs and forgets it.
+    terminal_close: "terminal.close" (TerminalRef) -> ();
 }
 
 #[cfg(test)]
@@ -150,6 +160,39 @@ mod tests {
         }
 
         fn files_read(&self, _: ReadFile) -> impl Future<Output = Result<FileContent, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn terminal_open(
+            &self,
+            _: OpenTerminal,
+        ) -> impl Future<Output = Result<Terminal, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn terminal_list(
+            &self,
+            _: ListTerminals,
+        ) -> impl Future<Output = Result<Vec<Terminal>, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn terminal_scrollback(
+            &self,
+            _: TerminalRef,
+        ) -> impl Future<Output = Result<TerminalScrollback, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn terminal_write(&self, _: WriteTerminal) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn terminal_resize(&self, _: ResizeTerminal) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn terminal_close(&self, _: TerminalRef) -> impl Future<Output = Result<(), RpcError>> {
             ready(Err(unused()))
         }
     }

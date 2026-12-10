@@ -45,4 +45,6 @@ ids! {
     ThreadId;
     /// One request from the user and everything the agent did to answer it.
     TurnId;
+    /// A shell or dev server running in a thread's worktree.
+    TerminalId;
 }

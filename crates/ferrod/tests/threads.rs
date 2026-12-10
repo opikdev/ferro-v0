@@ -2,7 +2,6 @@ mod common;
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::time::Duration;
 
 use ferro_protocol::{
     EventBody, FileChange, ItemKind, Project, Runtime, Thread, ThreadEvent, ThreadState, TurnId,
@@ -11,7 +10,8 @@ use ferrod::Options;
 use serde_json::{Value, json};
 
 use self::common::{
-    Client, LONG_IDLE, Running, SHORT_IDLE, fake_claude, git, git_repo, spawn, stopped,
+    Client, LONG_IDLE, Running, SHORT_IDLE, add_project, create, daemon, git, settled, spawn,
+    stopped,
 };
 
 /// Notes where it runs, then answers each message with one reply.
@@ -45,47 +45,6 @@ done
 const WORKS: &str = r"#!/bin/sh
 while IFS= read -r line; do :; done
 ";
-
-async fn daemon(claude: Option<&str>, idle_timeout: Duration) -> Running {
-    let (dir, home) = common::temp_home();
-    let agents = claude
-        .map(|script| (Runtime::Claude, fake_claude(dir.path(), script)))
-        .into_iter()
-        .collect();
-    spawn(
-        dir,
-        home,
-        Options {
-            idle_timeout,
-            agents,
-        },
-    )
-    .await
-}
-
-async fn add_project(client: &mut Client, dir: &Path) -> Project {
-    let repo = git_repo(dir);
-    client
-        .result("project.add", json!({ "path": repo.join(".") }))
-        .await
-}
-
-async fn create(client: &mut Client, project: &Project, prompt: &str) -> Thread {
-    client
-        .result(
-            "thread.create",
-            json!({ "project": project.id, "prompt": prompt, "runtime": "claude", "model": null, "effort": null }),
-        )
-        .await
-}
-
-async fn settled(client: &mut Client, thread: &Thread, state: ThreadState) -> Thread {
-    client
-        .notification("thread.updated", |updated: &Thread| {
-            updated.id == thread.id && updated.state == state
-        })
-        .await
-}
 
 /// The thread's log, one line per event.
 async fn log(client: &mut Client, thread: &Thread) -> Vec<String> {

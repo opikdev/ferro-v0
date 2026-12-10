@@ -9,11 +9,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use ferro_protocol::{Notification, Outcome, Request, RequestId, Response};
+use ferro_protocol::{
+    Notification, Outcome, Project, Request, RequestId, Response, Runtime, Thread, ThreadState,
+};
 use ferrod::{Home, Options, RunError};
 use futures_util::{SinkExt as _, StreamExt as _};
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::net::UnixStream;
 use tokio::task::JoinHandle;
@@ -29,6 +31,48 @@ pub struct Running {
     pub dir: TempDir,
     pub home: Home,
     pub task: JoinHandle<Result<(), RunError>>,
+}
+
+/// A daemon with Claude Code replaced by `claude`, a shell script, when given.
+pub async fn daemon(claude: Option<&str>, idle_timeout: Duration) -> Running {
+    let (dir, home) = temp_home();
+    let agents = claude
+        .map(|script| (Runtime::Claude, fake_claude(dir.path(), script)))
+        .into_iter()
+        .collect();
+    spawn(
+        dir,
+        home,
+        Options {
+            idle_timeout,
+            agents,
+        },
+    )
+    .await
+}
+
+pub async fn add_project(client: &mut Client, dir: &Path) -> Project {
+    let repo = git_repo(dir);
+    client
+        .result("project.add", json!({ "path": repo.join(".") }))
+        .await
+}
+
+pub async fn create(client: &mut Client, project: &Project, prompt: &str) -> Thread {
+    client
+        .result(
+            "thread.create",
+            json!({ "project": project.id, "prompt": prompt, "runtime": "claude", "model": null, "effort": null }),
+        )
+        .await
+}
+
+pub async fn settled(client: &mut Client, thread: &Thread, state: ThreadState) -> Thread {
+    client
+        .notification("thread.updated", |updated: &Thread| {
+            updated.id == thread.id && updated.state == state
+        })
+        .await
 }
 
 pub fn temp_home() -> (TempDir, Home) {

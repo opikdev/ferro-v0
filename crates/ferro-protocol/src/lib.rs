@@ -11,6 +11,7 @@ mod notifications;
 mod params;
 mod project;
 mod rpc;
+mod terminal;
 mod thread;
 mod time;
 mod transcript;
@@ -21,12 +22,16 @@ pub use changes::{ChangeScope, DiffLine, FileChange, FileStatus, GetChanges, Hun
 pub use daemon::{PROTOCOL_VERSION, VersionInfo};
 pub use events::{EventBody, ItemDelta, ThreadEvent};
 pub use files::{FileContent, ListFiles, ReadFile, WorktreeFile};
-pub use ids::{ProjectId, ThreadId, TurnId};
+pub use ids::{ProjectId, TerminalId, ThreadId, TurnId};
 pub use methods::{Handler, dispatch};
 pub use notifications::Notice;
 pub use params::{AddProject, AnswerRequest, CreateThread, InterruptTurn, SendTurn, ThreadEvents};
 pub use project::Project;
 pub use rpc::{JsonRpcVersion, Notification, Outcome, Request, RequestId, Response, RpcError};
+pub use terminal::{
+    ListTerminals, OpenTerminal, ResizeTerminal, Terminal, TerminalOutput, TerminalPurpose,
+    TerminalRef, TerminalScrollback, TerminalSize, WriteTerminal,
+};
 pub use thread::{Thread, ThreadState, Worktree};
 pub use time::Millis;
 pub use transcript::{

@@ -1,7 +1,7 @@
 use serde_json::Value;
 
 use crate::typescript::Binding;
-use crate::{ItemDelta, Notification, Thread, ThreadEvent};
+use crate::{ItemDelta, Notification, Terminal, TerminalOutput, Thread, ThreadEvent};
 
 /// Declares every notification once: the `Notice` enum ferrod sends and the table the
 /// TypeScript client is typed by.
@@ -42,6 +42,9 @@ notifications! {
     ItemDelta: "thread.delta" (ItemDelta);
     /// A thread's title, state or times changed.
     ThreadUpdated: "thread.updated" (Thread);
+    TerminalOutput: "terminal.output" (TerminalOutput);
+    /// A terminal started, ended, or printed its web address.
+    TerminalUpdated: "terminal.updated" (Terminal);
 }
 
 impl From<&Notice> for Notification {

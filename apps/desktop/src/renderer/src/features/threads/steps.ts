@@ -1,6 +1,6 @@
 import type { Item, ToolKind } from '@ferro/protocol'
 
-/** What a turn shows: runs of tool calls fold into one line, everything else stands alone. */
+/** What a turn shows: runs of tool calls fold into one line; helpers and everything else stand alone. */
 export type Block = { type: 'steps'; items: Item[] } | { type: 'item'; item: Item }
 
 const FOLDED = new Set<Item['kind']['type']>(['tool', 'reasoning'])
@@ -9,11 +9,15 @@ export function blocks(items: readonly Item[]): Block[] {
   const result: Block[] = []
   for (const item of items) {
     const last = result.at(-1)
-    if (!FOLDED.has(item.kind.type)) result.push({ type: 'item', item })
+    if (!FOLDED.has(item.kind.type) || isHelper(item)) result.push({ type: 'item', item })
     else if (last?.type === 'steps') last.items.push(item)
     else result.push({ type: 'steps', items: [item] })
   }
   return result
+}
+
+export function isHelper(item: Item): boolean {
+  return item.kind.type === 'tool' && item.kind.kind.type === 'agent'
 }
 
 type Tally = Record<ToolKind['type'] | 'thought', number>
@@ -55,13 +59,12 @@ export function summary(items: readonly Item[]): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-const VERBS: Record<ToolKind['type'], string> = {
+const VERBS: Record<Exclude<ToolKind['type'], 'agent'>, string> = {
   command: 'Running',
   read: 'Reading',
   edit: 'Editing',
   search: 'Searching',
   web: 'Browsing',
-  agent: 'Delegating',
   other: 'Using',
 }
 
@@ -69,6 +72,8 @@ const VERBS: Record<ToolKind['type'], string> = {
 export function activity(items: readonly Item[]): { verb: string; target: string } {
   const running = items.findLast((item) => item.status === 'running' && item.kind.type === 'tool')
   if (running?.kind.type !== 'tool') return { verb: 'Thinking', target: '' }
+  // The helper's own row already says what it was asked.
+  if (running.kind.kind.type === 'agent') return { verb: 'Waiting for the helper', target: '' }
   return { verb: VERBS[running.kind.kind.type], target: running.kind.target }
 }
 

@@ -238,10 +238,86 @@ function ItemView({ item, agent }: { item: Item; agent: string }) {
       )
     case 'error':
       return <Problem title={`${agent} hit an error`} detail={kind.message} />
-    case 'reasoning':
     case 'tool':
+      return kind.kind.type === 'agent' ? (
+        <Helper
+          task={kind.target}
+          steps={kind.kind.steps}
+          report={kind.report}
+          status={item.status}
+        />
+      ) : null
+    case 'reasoning':
       return null
   }
+}
+
+/** A subagent the agent handed part of the work to: what it was asked, how far it got, what it found. */
+function Helper({
+  task,
+  steps,
+  report,
+  status,
+}: {
+  task: string
+  steps: number
+  report: string | undefined
+  status: Item['status']
+}) {
+  const [open, setOpen] = useState(false)
+  const icon =
+    status === 'running' ? Loading03Icon : status === 'failed' ? Cancel01Icon : AiBrain01Icon
+  const row = (
+    <>
+      <Icon
+        icon={icon}
+        className={cn(
+          status === 'running' && 'animate-spin',
+          status === 'failed' && 'text-destructive',
+        )}
+      />
+      <span className="flex-none text-subtle-foreground">Helper</span>
+      <span className="truncate">{task}</span>
+      {steps > 0 && (
+        <span className="ml-auto flex-none tabular-nums">
+          {steps} {steps === 1 ? 'step' : 'steps'}
+        </span>
+      )}
+      {report && (
+        <Icon
+          icon={ArrowRight01Icon}
+          className={cn(
+            'flex-none transition-transform duration-150',
+            steps === 0 && 'ml-auto',
+            open && 'rotate-90',
+          )}
+        />
+      )}
+    </>
+  )
+  const rowClass =
+    'mt-3 mb-2 flex w-full min-w-0 items-center gap-2 text-left text-[12.5px] text-muted-foreground'
+  if (!report) return <div className={rowClass}>{row}</div>
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={cn(
+          rowClass,
+          'outline-none hover:text-subtle-foreground focus-visible:text-subtle-foreground',
+        )}
+      >
+        {row}
+      </button>
+      {open && (
+        <div className="mb-2.5 ml-1.5 border-l-[1.5px] border-border pl-4 text-[13px] leading-[1.55] text-subtle-foreground">
+          <Markdown text={report} />
+        </div>
+      )}
+    </>
+  )
 }
 
 function AnsweredStamp({ request }: { request: AgentRequest }) {

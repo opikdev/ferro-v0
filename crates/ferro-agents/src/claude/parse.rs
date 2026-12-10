@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use ferro_protocol::{
     AgentModel, AgentRequest, ContextUsage, Effort, Item, ItemKind, ItemStatus, RequestKind,
-    TurnStatus,
+    ToolKind, TurnStatus,
 };
 
 use super::tools::{self, ToolUse};
@@ -69,7 +69,7 @@ impl Parser {
         let Ok(message) = serde_json::from_str::<Value>(line) else {
             return Vec::new();
         };
-        // Subagents' work belongs to the tool call that started them.
+        // A helper's own messages show only as its progress, from the `task_*` notes.
         if message
             .get("parent_tool_use_id")
             .is_some_and(|parent| !parent.is_null())
@@ -123,8 +123,38 @@ impl Parser {
                 events.extend(self.context());
                 events
             }
+            "task_progress" | "task_notification" => self.helper(message).into_iter().collect(),
             _ => Vec::new(),
         }
+    }
+
+    /// A helper's progress, and once it's done its status and report. Its tool result says
+    /// nothing useful: it points at a handback message instead.
+    fn helper(&mut self, message: &Value) -> Option<AgentEvent> {
+        let tool_id = str_at(message, "tool_use_id");
+        let mut item = self.tools.get(tool_id)?.clone();
+        let ItemKind::Tool(tool) = &mut item.kind else {
+            return None;
+        };
+        let ToolKind::Agent { steps } = &mut tool.kind else {
+            return None;
+        };
+        if let Some(uses) = message.pointer("/usage/tool_uses").and_then(Value::as_u64) {
+            *steps = u32::try_from(uses).unwrap_or(u32::MAX);
+        }
+        if str_at(message, "subtype") == "task_notification" {
+            let report = str_at(message, "/handback_report/text").trim();
+            tool.report = (!report.is_empty()).then(|| report.to_string());
+            item.status = if str_at(message, "status") == "completed" {
+                ItemStatus::Done
+            } else {
+                ItemStatus::Failed
+            };
+            self.tools.remove(tool_id);
+        } else {
+            self.tools.insert(tool_id.to_string(), item.clone());
+        }
+        Some(AgentEvent::Item(item))
     }
 
     fn compaction(&self, status: ItemStatus) -> AgentEvent {
@@ -499,11 +529,12 @@ pub(super) fn models(list: &Value) -> Vec<AgentModel> {
 
 #[cfg(test)]
 mod tests {
-    use ferro_protocol::ToolKind;
+    use ferro_protocol::Tool;
 
     use super::*;
 
     const RECORDING: &str = include_str!("../../tests/fixtures/claude-approval-compact.jsonl");
+    const HELPER_RECORDING: &str = include_str!("../../tests/fixtures/claude-helper.jsonl");
 
     /// Replays a recorded session the way ferrod applies it to a turn's items.
     fn replay() -> (Vec<Item>, Vec<AgentEvent>, Vec<PendingRequest>) {
@@ -536,6 +567,47 @@ mod tests {
             }
         }
         (items, events, pending)
+    }
+
+    #[test]
+    fn a_helper_shows_its_steps_and_report() {
+        let mut parser = Parser::default();
+        let helpers: Vec<(u32, ItemStatus, Option<String>)> = HELPER_RECORDING
+            .lines()
+            .flat_map(|line| parser.line(line))
+            .filter_map(|output| match output {
+                Output::Event(AgentEvent::Item(Item {
+                    kind:
+                        ItemKind::Tool(Tool {
+                            kind: ToolKind::Agent { steps },
+                            report,
+                            ..
+                        }),
+                    status,
+                    ..
+                })) => Some((steps, status, report)),
+                _ => None,
+            })
+            .collect();
+        let progress: Vec<(u32, ItemStatus)> = helpers
+            .iter()
+            .map(|(steps, status, _)| (*steps, *status))
+            .collect();
+        assert_eq!(
+            progress,
+            [
+                (0, ItemStatus::Running),
+                (1, ItemStatus::Running),
+                (2, ItemStatus::Running),
+                (2, ItemStatus::Running),
+                (2, ItemStatus::Done),
+            ]
+        );
+        let report = helpers.last().and_then(|(_, _, report)| report.as_deref());
+        assert!(
+            report.is_some_and(|report| report.starts_with("Found 8 Python files")),
+            "the report is the helper's handback, got {report:?}"
+        );
     }
 
     #[test]

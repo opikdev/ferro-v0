@@ -30,18 +30,22 @@ pub(super) fn item(value: &Value, finished: bool) -> Option<Item> {
         "mcpToolCall" => ItemKind::Tool(Tool {
             kind: ToolKind::Other,
             target: format!("{}.{}", text("server"), text("tool")),
+            report: None,
         }),
         "dynamicToolCall" => ItemKind::Tool(Tool {
             kind: ToolKind::Other,
             target: text("tool"),
+            report: None,
         }),
         "webSearch" => ItemKind::Tool(Tool {
             kind: ToolKind::Web,
             target: text("query"),
+            report: None,
         }),
         "collabAgentToolCall" => ItemKind::Tool(Tool {
-            kind: ToolKind::Agent,
+            kind: ToolKind::Agent { steps: 0 },
             target: text("prompt"),
+            report: None,
         }),
         "contextCompaction" => ItemKind::Compaction,
         _ => return None,
@@ -101,16 +105,19 @@ fn command(value: &Value) -> Tool {
         Some((Some("read"), action)) => Tool {
             kind: ToolKind::Read,
             target: field(action, "path").unwrap_or(command),
+            report: None,
         },
         Some((Some("search" | "listFiles"), action)) => Tool {
             kind: ToolKind::Search,
             target: field(action, "query")
                 .or_else(|| field(action, "path"))
                 .unwrap_or(command),
+            report: None,
         },
         _ => Tool {
             kind: ToolKind::Command,
             target: command,
+            report: None,
         },
     }
 }
@@ -133,6 +140,7 @@ fn file_change(changes: &Value) -> Tool {
     Tool {
         kind: ToolKind::Edit { added, removed },
         target,
+        report: None,
     }
 }
 

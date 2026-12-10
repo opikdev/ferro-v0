@@ -305,7 +305,11 @@ fn tool(call: &Value) -> Tool {
         Some("fetch") => (ToolKind::Web, title),
         _ => (ToolKind::Other, title),
     };
-    Tool { kind, target }
+    Tool {
+        kind,
+        target,
+        report: None,
+    }
 }
 
 /// Lines added and removed across a tool call's diff content.
@@ -425,6 +429,7 @@ mod tests {
                             removed: 0
                         },
                         target: "/work/hello.txt".into(),
+                        report: None,
                     },
                     ItemStatus::Done,
                 ),
@@ -432,6 +437,7 @@ mod tests {
                     Tool {
                         kind: ToolKind::Command,
                         target: "ls".into(),
+                        report: None,
                     },
                     ItemStatus::Done,
                 ),
@@ -479,6 +485,7 @@ mod tests {
                     kind: ItemKind::Tool(Tool {
                         kind: ToolKind::Command,
                         target: "sleep 9".into(),
+                        report: None,
                     }),
                 }),
                 AgentEvent::TurnEnded {

@@ -38,6 +38,10 @@ pub struct Tool {
     pub kind: ToolKind,
     /// What the tool acted on: a command, a path, a pattern.
     pub target: String,
+    /// What a helper sent back once it finished.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub report: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -45,10 +49,18 @@ pub struct Tool {
 pub enum ToolKind {
     Command,
     Read,
-    Edit { added: u32, removed: u32 },
+    Edit {
+        added: u32,
+        removed: u32,
+    },
     Search,
     Web,
-    Agent,
+    /// A helper: a subagent the agent hands part of the work to.
+    Agent {
+        /// Tool calls the helper has made so far.
+        #[serde(default)]
+        steps: u32,
+    },
     Other,
 }
 

@@ -283,7 +283,7 @@ mod tests {
         )));
         assert!(items.iter().any(|(kind, status)| matches!(
             kind,
-            ItemKind::Tool(Tool { kind: ToolKind::Command, target }) if target == "printf 'yo' > c.txt"
+            ItemKind::Tool(Tool { kind: ToolKind::Command, target, .. }) if target == "printf 'yo' > c.txt"
         ) && *status == ItemStatus::Done));
         assert!(items.iter().any(|(kind, _)| matches!(
             kind,

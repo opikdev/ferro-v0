@@ -5,4 +5,8 @@ export type Tool = { kind: ToolKind,
 /**
  * What the tool acted on: a command, a path, a pattern.
  */
-target: string, };
+target: string, 
+/**
+ * What a helper sent back once it finished.
+ */
+report?: string, };

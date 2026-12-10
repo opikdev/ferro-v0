@@ -23,6 +23,12 @@ describe('blocks', () => {
 
     expect(blocks(items).map((block) => block.type)).toEqual(['steps', 'item', 'steps'])
   })
+
+  it('keeps a helper apart from the steps around it', () => {
+    const items = [read('a.ts'), tool({ type: 'agent', steps: 4 }, 'Find the parser'), read('b.ts')]
+
+    expect(blocks(items).map((block) => block.type)).toEqual(['steps', 'item', 'steps'])
+  })
 })
 
 describe('summary', () => {
@@ -46,5 +52,11 @@ describe('activity', () => {
 
     expect(activity(running)).toEqual({ verb: 'Running', target: 'pnpm test' })
     expect(activity([read('a.ts')])).toEqual({ verb: 'Thinking', target: '' })
+  })
+
+  it('waits on a running helper without repeating its task', () => {
+    const items = [tool({ type: 'agent', steps: 2 }, 'Find the parser', 'running')]
+
+    expect(activity(items)).toEqual({ verb: 'Waiting for the helper', target: '' })
   })
 })

@@ -20,6 +20,7 @@ use crate::{AgentEvent, Mode, SessionError, SessionParams, stderr};
 /// Set by a Claude Code that runs Ferro, which would make the agent's `claude` think it's nested.
 const HOST_VARIABLES: [&str; 2] = ["CLAUDECODE", "CLAUDE_CODE_SESSION_ID"];
 const CANCEL_REQUEST: &str = "ferro-cancel";
+const NO_BACKGROUND_TASKS: &str = "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS";
 
 type Pending = Arc<Mutex<HashMap<String, PendingRequest>>>;
 
@@ -81,6 +82,8 @@ impl ClaudeSession {
         for variable in HOST_VARIABLES {
             command.env_remove(variable);
         }
+        // A helper left running past its turn would keep editing while the line runs checks.
+        command.env(NO_BACKGROUND_TASKS, "1");
         command.current_dir(&params.cwd);
         let (process, pipes) = Process::spawn(command).await?;
         let input = json_lines(pipes.stdin);

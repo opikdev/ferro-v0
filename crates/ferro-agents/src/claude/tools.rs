@@ -16,6 +16,7 @@ pub(super) fn classify(name: &str, input: &Value) -> ToolUse {
         ToolUse::Tool(Tool {
             kind,
             target: target.to_string(),
+            report: None,
         })
     };
     match name {
@@ -60,7 +61,7 @@ pub(super) fn classify(name: &str, input: &Value) -> ToolUse {
         "Grep" | "Glob" => tool(ToolKind::Search, text("pattern")),
         "WebFetch" => tool(ToolKind::Web, text("url")),
         "WebSearch" => tool(ToolKind::Web, text("query")),
-        "Task" | "Agent" => tool(ToolKind::Agent, text("description")),
+        "Task" | "Agent" => tool(ToolKind::Agent { steps: 0 }, text("description")),
         "TodoWrite" => ToolUse::Plan(todos(input)),
         "AskUserQuestion" | "ExitPlanMode" => ToolUse::AsRequest,
         other => tool(ToolKind::Other, other),

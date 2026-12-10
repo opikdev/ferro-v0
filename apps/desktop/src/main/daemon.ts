@@ -5,7 +5,13 @@ import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-import { FerroClient, PROTOCOL_VERSION, type VersionInfo } from '@ferro/protocol'
+import {
+  FerroClient,
+  type Method,
+  type Notice,
+  PROTOCOL_VERSION,
+  type VersionInfo,
+} from '@ferro/protocol'
 
 import type { DaemonStatus } from '../shared/api'
 
@@ -28,11 +34,13 @@ export interface DaemonOptions {
 }
 
 type Listener = (status: DaemonStatus) => void
+type NoticeListener = (notice: Notice) => void
 
 /** Keeps the app connected to ferrod: starts it when it isn't running and reconnects when it goes away. */
 export class Daemon {
   readonly #options: DaemonOptions
   readonly #listeners = new Set<Listener>()
+  readonly #noticeListeners = new Set<NoticeListener>()
   #status: DaemonStatus = { state: 'starting' }
   #client: FerroClient | undefined
   #replaceRunning: boolean
@@ -51,6 +59,18 @@ export class Daemon {
   onStatus(listener: Listener): () => void {
     this.#listeners.add(listener)
     return () => this.#listeners.delete(listener)
+  }
+
+  /** Every notification from whichever ferrod is connected. */
+  onNotice(listener: NoticeListener): () => void {
+    this.#noticeListeners.add(listener)
+    return () => this.#noticeListeners.delete(listener)
+  }
+
+  /** Forwards a request to ferrod. */
+  call(method: Method, params: unknown): Promise<unknown> {
+    if (!this.#client) return Promise.reject(new Error("Ferro isn't connected to its daemon yet"))
+    return this.#client.call(method, params)
   }
 
   start(): void {
@@ -77,8 +97,12 @@ export class Daemon {
         const { client, info } = await this.#connect()
         failures = 0
         this.#client = client
+        const stopForwarding = client.onNotice((notice) => {
+          for (const listener of this.#noticeListeners) listener(notice)
+        })
         this.#setStatus({ state: 'connected', version: info.version, pid: info.pid })
         await client.closed
+        stopForwarding()
         this.#client = undefined
         if (!this.#stopped) this.#setStatus({ state: 'starting' })
       } catch (error) {

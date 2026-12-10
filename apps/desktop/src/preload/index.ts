@@ -1,6 +1,7 @@
+import type { Notice, ResultOf } from '@ferro/protocol'
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 
-import { type DaemonStatus, type FerroApi, IpcChannel } from '../shared/api'
+import { type DaemonStatus, type FerroApi, IpcChannel, type Outcome } from '../shared/api'
 
 const api: FerroApi = {
   daemon: {
@@ -12,6 +13,18 @@ const api: FerroApi = {
       return () => ipcRenderer.off(IpcChannel.daemonStatusChanged, forward)
     },
   },
+  async request(method, params) {
+    const outcome: Outcome = await ipcRenderer.invoke(IpcChannel.request, method, params)
+    if (!outcome.ok) throw new Error(outcome.message)
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the generated Methods table is the contract for what ferrod returns
+    return outcome.result as ResultOf<typeof method>
+  },
+  onNotice(listener) {
+    const forward = (_event: IpcRendererEvent, notice: Notice) => listener(notice)
+    ipcRenderer.on(IpcChannel.notice, forward)
+    return () => ipcRenderer.off(IpcChannel.notice, forward)
+  },
+  chooseFolder: () => ipcRenderer.invoke(IpcChannel.chooseFolder),
 }
 
 contextBridge.exposeInMainWorld('ferro', api)

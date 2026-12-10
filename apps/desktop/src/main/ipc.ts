@@ -1,12 +1,22 @@
-import { BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
 
-import { IpcChannel } from '../shared/api'
+import { IpcChannel, type Outcome, WINDOW_METHODS, type WindowMethod } from '../shared/api'
 import type { Daemon } from './daemon'
 import { isTrustedSender } from './security'
 
 function trusted(event: IpcMainInvokeEvent): void {
   if (!isTrustedSender(event.sender, event.senderFrame?.url)) {
     throw new Error(`refused IPC from ${event.senderFrame?.url ?? 'an unknown frame'}`)
+  }
+}
+
+function isWindowMethod(method: unknown): method is WindowMethod {
+  return WINDOW_METHODS.some((allowed) => allowed === method)
+}
+
+function broadcast(channel: string, payload: unknown): void {
+  for (const window of BrowserWindow.getAllWindows()) {
+    window.webContents.send(channel, payload)
   }
 }
 
@@ -19,9 +29,27 @@ export function registerIpc(daemon: Daemon): void {
     trusted(event)
     daemon.retry()
   })
-  daemon.onStatus((status) => {
-    for (const window of BrowserWindow.getAllWindows()) {
-      window.webContents.send(IpcChannel.daemonStatusChanged, status)
-    }
+  ipcMain.handle(
+    IpcChannel.request,
+    async (event, method: unknown, params: unknown): Promise<Outcome> => {
+      trusted(event)
+      if (!isWindowMethod(method)) throw new Error(`the window may not call ${String(method)}`)
+      try {
+        return { ok: true, result: await daemon.call(method, params) }
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : String(error) }
+      }
+    },
+  )
+  ipcMain.handle(IpcChannel.chooseFolder, async (event) => {
+    trusted(event)
+    const window = BrowserWindow.fromWebContents(event.sender)
+    const options = { properties: ['openDirectory' as const], buttonLabel: 'Add project' }
+    const chosen = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options)
+    return chosen.canceled ? null : (chosen.filePaths[0] ?? null)
   })
+  daemon.onStatus((status) => broadcast(IpcChannel.daemonStatusChanged, status))
+  daemon.onNotice((notice) => broadcast(IpcChannel.notice, notice))
 }

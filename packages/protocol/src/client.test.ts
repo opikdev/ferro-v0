@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { type RawData, type WebSocket, WebSocketServer } from 'ws'
 
-import { FerroClient, RpcError } from './client'
+import { FerroClient, type Notice, RpcError } from './client'
 
 interface Incoming {
   id: number
@@ -126,6 +126,25 @@ describe('FerroClient', () => {
     const client = await FerroClient.connect(socketPath)
 
     await expect(client.request('daemon.version')).rejects.toThrow(/not a JSON-RPC response/)
+  })
+
+  it('passes notifications to listeners and still pairs replies with requests', async () => {
+    const delta = {
+      method: 'thread.delta',
+      params: { thread: 't1', turn: 'u1', item: 'm1:0', text: 'hi' },
+    } as const
+    await serve((request, socket) => {
+      socket.send(JSON.stringify({ jsonrpc: '2.0', ...delta }))
+      socket.send(JSON.stringify({ jsonrpc: '2.0', id: request.id, result: null }))
+    })
+    const client = await FerroClient.connect(socketPath)
+    const notices: Notice[] = []
+    client.onNotice((notice) => notices.push(notice))
+
+    await expect(client.request('daemon.shutdown')).resolves.toBeNull()
+
+    expect(notices).toEqual([delta])
+    await client.close()
   })
 
   it('fails to connect when no daemon is listening', async () => {

@@ -1,3 +1,5 @@
+import type { Method, Notice, ParamsOf, ResultOf } from '@ferro/protocol'
+
 export type DaemonStatus =
   | { state: 'starting' }
   | { state: 'connected'; version: string; pid: number }
@@ -7,7 +9,27 @@ export const IpcChannel = {
   daemonStatus: 'daemon:status',
   daemonStatusChanged: 'daemon:status-changed',
   daemonRetry: 'daemon:retry',
+  request: 'ferro:request',
+  notice: 'ferro:notice',
+  chooseFolder: 'dialog:choose-folder',
 } as const
+
+/** The ferrod methods the window may call; the rest, such as `daemon.shutdown`, stay with main. */
+export const WINDOW_METHODS = [
+  'project.add',
+  'project.list',
+  'thread.list',
+  'thread.create',
+  'thread.events',
+  'turn.send',
+  'turn.interrupt',
+  'request.answer',
+] as const satisfies readonly Method[]
+
+export type WindowMethod = (typeof WINDOW_METHODS)[number]
+
+/** How main answers a forwarded request: an error crosses IPC as plain text. */
+export type Outcome = { ok: true; result: unknown } | { ok: false; message: string }
 
 /** What the preload script exposes to the window as `window.ferro`. */
 export interface FerroApi {
@@ -16,4 +38,8 @@ export interface FerroApi {
     retry(): Promise<void>
     onStatus(listener: (status: DaemonStatus) => void): () => void
   }
+  request<M extends WindowMethod>(method: M, params: ParamsOf<M>): Promise<ResultOf<M>>
+  onNotice(listener: (notice: Notice) => void): () => void
+  /** Asks for a folder; `null` when the user cancels. */
+  chooseFolder(): Promise<string | null>
 }

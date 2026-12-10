@@ -4,11 +4,11 @@ use std::sync::Arc;
 
 use ferro_agents::{Mode, SessionParams};
 use ferro_protocol::{
-    EventBody, Item, ItemKind, ItemStatus, PromptSource, TaskState, Thread, ThreadId, ThreadState,
-    TurnId, TurnStatus,
+    EventBody, Item, ItemKind, ItemStatus, Millis, PromptSource, TaskState, Thread, ThreadId,
+    ThreadState, TurnId, TurnStatus,
 };
 
-use super::{ThreadError, Threads};
+use super::{ThreadError, Threads, TurnTotals};
 use crate::lifecycle::{Counter, Hold};
 use crate::stations::planner;
 use crate::stations::read_only::Seen;
@@ -38,6 +38,7 @@ impl Threads {
             return Err(error.into());
         }
         let threads = Arc::clone(self);
+        let began = Millis::now();
         tokio::spawn(async move {
             let _busy = Hold::new(&threads.activity, Counter::Turns);
             let outcome = tokio::select! {
@@ -47,14 +48,32 @@ impl Threads {
             threads.end_line_work(goal);
             let ended = match outcome {
                 Ok(()) => threads
-                    .end_turn(goal, turn, TurnStatus::Completed, None)
+                    .end_turn(
+                        goal,
+                        turn,
+                        TurnStatus::Completed,
+                        None,
+                        TurnTotals::since(began),
+                    )
                     .map_err(ThreadError::from)
                     .and_then(|()| threads.settle_goal(goal)),
                 Err(ThreadError::LineStopped) => threads
-                    .end_turn(goal, turn, TurnStatus::Interrupted, None)
+                    .end_turn(
+                        goal,
+                        turn,
+                        TurnStatus::Interrupted,
+                        None,
+                        TurnTotals::since(began),
+                    )
                     .map_err(ThreadError::from),
                 Err(error) => threads
-                    .end_turn(goal, turn, TurnStatus::Failed, Some(error.to_string()))
+                    .end_turn(
+                        goal,
+                        turn,
+                        TurnStatus::Failed,
+                        Some(error.to_string()),
+                        TurnTotals::since(began),
+                    )
                     .map_err(ThreadError::from),
             };
             if let Err(error) = ended {

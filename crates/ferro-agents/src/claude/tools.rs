@@ -4,7 +4,7 @@ use ferro_protocol::{PlanStep, Question, QuestionOption, StepStatus, Tool, ToolK
 
 /// How a Claude tool call shows in a thread.
 pub(super) enum ToolUse {
-    Tool(Tool),
+    Tool(Box<Tool>),
     Plan(Vec<PlanStep>),
     /// Shown through the permission request it raises instead.
     AsRequest,
@@ -12,29 +12,29 @@ pub(super) enum ToolUse {
 
 pub(super) fn classify(name: &str, input: &Value) -> ToolUse {
     let text = |key: &str| input.get(key).and_then(Value::as_str).unwrap_or_default();
-    let tool = |kind, target: &str| {
-        ToolUse::Tool(Tool {
-            kind,
-            target: target.to_string(),
-            report: None,
-        })
+    let tool = |kind, target: &str| ToolUse::Tool(Box::new(Tool::new(kind, target)));
+    // A read or an edit names its one file, so the row can open it.
+    let file = |kind, key: &str| {
+        let mut tool = Tool::new(kind, text(key));
+        tool.path = Some(text(key).to_string()).filter(|path| !path.is_empty());
+        ToolUse::Tool(Box::new(tool))
     };
     match name {
         "Bash" | "PowerShell" => tool(ToolKind::Command, text("command")),
-        "Read" | "NotebookRead" => tool(ToolKind::Read, text("file_path")),
-        "Write" => tool(
+        "Read" | "NotebookRead" => file(ToolKind::Read, "file_path"),
+        "Write" => file(
             ToolKind::Edit {
                 added: line_count(text("content")),
                 removed: 0,
             },
-            text("file_path"),
+            "file_path",
         ),
-        "Edit" => tool(
+        "Edit" => file(
             ToolKind::Edit {
                 added: line_count(text("new_string")),
                 removed: line_count(text("old_string")),
             },
-            text("file_path"),
+            "file_path",
         ),
         "MultiEdit" => {
             let (added, removed) = input
@@ -49,14 +49,14 @@ pub(super) fn classify(name: &str, input: &Value) -> ToolUse {
                         removed + line_count(field("old_string")),
                     )
                 });
-            tool(ToolKind::Edit { added, removed }, text("file_path"))
+            file(ToolKind::Edit { added, removed }, "file_path")
         }
-        "NotebookEdit" => tool(
+        "NotebookEdit" => file(
             ToolKind::Edit {
                 added: 0,
                 removed: 0,
             },
-            text("notebook_path"),
+            "notebook_path",
         ),
         "Grep" | "Glob" => tool(ToolKind::Search, text("pattern")),
         "WebFetch" => tool(ToolKind::Web, text("url")),
@@ -64,7 +64,14 @@ pub(super) fn classify(name: &str, input: &Value) -> ToolUse {
         "Task" | "Agent" => tool(ToolKind::Agent { steps: 0 }, text("description")),
         "TodoWrite" => ToolUse::Plan(todos(input)),
         "AskUserQuestion" | "ExitPlanMode" => ToolUse::AsRequest,
-        other => tool(ToolKind::Other, other),
+        other => match mcp(other) {
+            Some((server, name)) => {
+                let mut tool = Tool::new(ToolKind::Mcp, name);
+                tool.server = Some(server.to_string());
+                ToolUse::Tool(Box::new(tool))
+            }
+            None => tool(ToolKind::Other, other),
+        },
     }
 }
 
@@ -153,6 +160,11 @@ fn todos(input: &Value) -> Vec<PlanStep> {
             }
         })
         .collect()
+}
+
+/// The server and tool of an MCP tool, which Claude names `mcp__{server}__{tool}`.
+fn mcp(name: &str) -> Option<(&str, &str)> {
+    name.strip_prefix("mcp__")?.split_once("__")
 }
 
 fn line_count(text: &str) -> u32 {

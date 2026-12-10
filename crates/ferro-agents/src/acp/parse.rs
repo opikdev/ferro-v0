@@ -198,7 +198,7 @@ impl Parser {
         let item = Item {
             id: id.clone(),
             status,
-            kind: ItemKind::Tool(tool(update)),
+            kind: ItemKind::Tool(Box::new(tool(update))),
         };
         self.tools.insert(id, item.clone());
         Some(item)
@@ -305,11 +305,7 @@ fn tool(call: &Value) -> Tool {
         Some("fetch") => (ToolKind::Web, title),
         _ => (ToolKind::Other, title),
     };
-    Tool {
-        kind,
-        target,
-        report: None,
-    }
+    Tool::new(kind, target)
 }
 
 /// Lines added and removed across a tool call's diff content.
@@ -415,7 +411,7 @@ mod tests {
         let tools: Vec<_> = items
             .iter()
             .filter_map(|item| match &item.kind {
-                ItemKind::Tool(tool) => Some((tool.clone(), item.status)),
+                ItemKind::Tool(tool) => Some((Tool::clone(tool), item.status)),
                 _ => None,
             })
             .collect();
@@ -423,24 +419,16 @@ mod tests {
             tools,
             [
                 (
-                    Tool {
-                        kind: ToolKind::Edit {
+                    Tool::new(
+                        ToolKind::Edit {
                             added: 1,
                             removed: 0
                         },
-                        target: "/work/hello.txt".into(),
-                        report: None,
-                    },
+                        "/work/hello.txt",
+                    ),
                     ItemStatus::Done,
                 ),
-                (
-                    Tool {
-                        kind: ToolKind::Command,
-                        target: "ls".into(),
-                        report: None,
-                    },
-                    ItemStatus::Done,
-                ),
+                (Tool::new(ToolKind::Command, "ls"), ItemStatus::Done,),
             ]
         );
         let answer = items
@@ -482,11 +470,7 @@ mod tests {
                 AgentEvent::Item(Item {
                     id: "t1".into(),
                     status: ItemStatus::Failed,
-                    kind: ItemKind::Tool(Tool {
-                        kind: ToolKind::Command,
-                        target: "sleep 9".into(),
-                        report: None,
-                    }),
+                    kind: ItemKind::Tool(Box::new(Tool::new(ToolKind::Command, "sleep 9"))),
                 }),
                 AgentEvent::TurnEnded {
                     status: TurnStatus::Interrupted,

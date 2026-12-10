@@ -30,6 +30,7 @@ const PHRASES: readonly [keyof Tally, (count: number) => string][] = [
   ['command', (count) => `ran ${plural(count, 'command')}`],
   ['web', (count) => `used the web ${plural(count, 'time')}`],
   ['agent', (count) => `started ${plural(count, 'subagent')}`],
+  ['mcp', (count) => `used ${plural(count, 'tool')}`],
   ['other', (count) => `used ${plural(count, 'tool')}`],
 ]
 
@@ -43,6 +44,7 @@ export function summary(items: readonly Item[]): string {
     command: 0,
     web: 0,
     agent: 0,
+    mcp: 0,
     other: 0,
   }
   const edited = new Set<string>()
@@ -65,6 +67,7 @@ const VERBS: Record<Exclude<ToolKind['type'], 'agent'>, string> = {
   edit: 'Editing',
   search: 'Searching',
   web: 'Browsing',
+  mcp: 'Using',
   other: 'Using',
 }
 

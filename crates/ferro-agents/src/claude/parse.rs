@@ -7,10 +7,12 @@ use ferro_protocol::{
     ToolKind, TurnStatus,
 };
 
+use super::results;
 use super::tools::{self, ToolUse};
 use crate::AgentEvent;
 
 const MICROS_PER_DOLLAR: f64 = 1_000_000.0;
+const HANDBACK: &str = "SubagentHandback";
 
 /// Claude deletes old transcripts, so a thread can outlive its conversation.
 const LOST_SESSION: &str = "Claude no longer has this conversation. Retry to start it over \
@@ -73,12 +75,14 @@ impl Parser {
         let Ok(message) = serde_json::from_str::<Value>(line) else {
             return Vec::new();
         };
-        // A helper's own messages show only as its progress, from the `task_*` notes.
-        if message
-            .get("parent_tool_use_id")
-            .is_some_and(|parent| !parent.is_null())
-        {
-            return Vec::new();
+        // A helper's own messages: only its tool calls show, nested under it.
+        if let Some(parent) = message.get("parent_tool_use_id").and_then(Value::as_str) {
+            let events = match str_at(&message, "type") {
+                "assistant" => self.helper_calls(&message, parent),
+                "user" => self.tool_results(&message),
+                _ => Vec::new(),
+            };
+            return events.into_iter().map(Output::Event).collect();
         }
         let events = match str_at(&message, "type") {
             "system" => self.system(&message),
@@ -159,6 +163,33 @@ impl Parser {
             self.tools.insert(tool_id.to_string(), item.clone());
         }
         Some(AgentEvent::Item(item))
+    }
+
+    /// The tool calls a helper made, each tagged with the helper's item id.
+    fn helper_calls(&mut self, message: &Value, parent: &str) -> Vec<AgentEvent> {
+        message
+            .pointer("/message/content")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter(|block| str_at(block, "type") == "tool_use")
+            // How a helper hands its report back; the report shows on the helper itself.
+            .filter(|block| str_at(block, "name") != HANDBACK)
+            .filter_map(|block| {
+                let input = block.get("input").cloned().unwrap_or(Value::Null);
+                let ToolUse::Tool(mut tool) = tools::classify(str_at(block, "name"), &input) else {
+                    return None;
+                };
+                tool.parent = Some(parent.to_string());
+                let item = Item {
+                    id: str_at(block, "id").to_string(),
+                    status: ItemStatus::Running,
+                    kind: ItemKind::Tool(tool),
+                };
+                self.tools.insert(item.id.clone(), item.clone());
+                Some(AgentEvent::Item(item))
+            })
+            .collect()
     }
 
     fn compaction(&self, status: ItemStatus) -> AgentEvent {
@@ -258,7 +289,12 @@ impl Parser {
 
     fn assistant(&mut self, message: &Value) -> Vec<AgentEvent> {
         let id = str_at(message, "/message/id").to_string();
-        let synthetic = str_at(message, "/message/model") == "<synthetic>";
+        let model = str_at(message, "/message/model");
+        let synthetic = model == "<synthetic>";
+        // A message that wasn't streamed is the only place its model shows.
+        if !synthetic && !model.is_empty() {
+            self.model = Some(model.to_string());
+        }
         let blocks = message
             .pointer("/message/content")
             .and_then(Value::as_array)
@@ -343,6 +379,8 @@ impl Parser {
         else {
             return Vec::new();
         };
+        // What the tool returned in structured form; one per message, as Claude sends results.
+        let structured = message.get("tool_use_result").unwrap_or(&Value::Null);
         blocks
             .iter()
             .filter(|block| str_at(block, "type") == "tool_result")
@@ -357,6 +395,12 @@ impl Parser {
                 } else {
                     ItemStatus::Done
                 };
+                if let ItemKind::Tool(tool) = &mut item.kind {
+                    let interrupted = results::fill(tool, &result_text(block), failed, structured);
+                    if interrupted {
+                        item.status = ItemStatus::Interrupted;
+                    }
+                }
                 Some(AgentEvent::Item(item))
             })
             .collect()
@@ -387,11 +431,12 @@ impl Parser {
             events.push(AgentEvent::Spent(micros as u64));
         }
 
-        // Tools still open when the turn ends never got a result.
+        // Tools still open when the turn ends were cut off: they neither finished nor failed.
         for (_, mut item) in self.tools.drain() {
-            item.status = ItemStatus::Failed;
+            item.status = ItemStatus::Interrupted;
             events.push(AgentEvent::Item(item));
         }
+        events.extend(self.model.clone().map(AgentEvent::Model));
         let failed = str_at(message, "subtype") != "success"
             || message
                 .get("is_error")
@@ -503,6 +548,19 @@ fn prompt_tokens(usage: &Value) -> u64 {
 }
 
 /// A string field, by key or by JSON pointer; empty when absent.
+/// A tool result's text, which Claude sends as a string or as a list of text blocks.
+fn result_text(block: &Value) -> String {
+    match block.get("content") {
+        Some(Value::String(text)) => text.clone(),
+        Some(Value::Array(parts)) => parts
+            .iter()
+            .filter_map(|part| part.get("text").and_then(Value::as_str))
+            .collect::<Vec<_>>()
+            .join("\n"),
+        _ => String::new(),
+    }
+}
+
 fn str_at<'a>(value: &'a Value, path: &str) -> &'a str {
     let field = if path.starts_with('/') {
         value.pointer(path)
@@ -586,6 +644,34 @@ mod tests {
     }
 
     #[test]
+    fn a_helpers_own_commands_nest_under_it_with_their_output() {
+        let mut parser = Parser::default();
+        let mut steps: Vec<Item> = Vec::new();
+        for output in HELPER_RECORDING.lines().flat_map(|line| parser.line(line)) {
+            if let Output::Event(AgentEvent::Item(item)) = output
+                && matches!(&item.kind, ItemKind::Tool(tool) if tool.parent.is_some())
+            {
+                steps.retain(|step| step.id != item.id);
+                steps.push(item);
+            }
+        }
+        let summary: Vec<(ToolKind, ItemStatus, bool)> = steps
+            .iter()
+            .filter_map(|step| match &step.kind {
+                ItemKind::Tool(tool) => Some((tool.kind, step.status, tool.output.is_some())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            summary,
+            [
+                (ToolKind::Command, ItemStatus::Done, true),
+                (ToolKind::Command, ItemStatus::Done, true),
+            ]
+        );
+    }
+
+    #[test]
     fn a_helper_shows_its_steps_and_report() {
         let mut parser = Parser::default();
         let helpers: Vec<(u32, ItemStatus, Option<String>)> = HELPER_RECORDING
@@ -593,15 +679,17 @@ mod tests {
             .flat_map(|line| parser.line(line))
             .filter_map(|output| match output {
                 Output::Event(AgentEvent::Item(Item {
-                    kind:
-                        ItemKind::Tool(Tool {
-                            kind: ToolKind::Agent { steps },
-                            report,
-                            ..
-                        }),
+                    kind: ItemKind::Tool(tool),
                     status,
                     ..
-                })) => Some((steps, status, report)),
+                })) => match *tool {
+                    Tool {
+                        kind: ToolKind::Agent { steps },
+                        report,
+                        ..
+                    } => Some((steps, status, report)),
+                    _ => None,
+                },
                 _ => None,
             })
             .collect();

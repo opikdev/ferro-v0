@@ -165,8 +165,41 @@ struct Run {
 
 struct ActiveTurn {
     id: TurnId,
+    started: Millis,
+    /// What the agent reported the turn cost, when it reports costs.
+    cost: Option<u64>,
+    /// The model answering: the thread's choice until the agent names the one it used.
+    model: Option<String>,
     /// Keeps the daemon from idling out mid-turn.
     _busy: Hold,
+}
+
+impl ActiveTurn {
+    fn totals(&self) -> TurnTotals {
+        TurnTotals {
+            duration_ms: u64::try_from(Millis::now().0 - self.started.0).ok(),
+            cost_micros: self.cost,
+            model: self.model.clone(),
+        }
+    }
+}
+
+/// What a turn took, logged with its end for the turn's footer.
+#[derive(Default)]
+pub(crate) struct TurnTotals {
+    duration_ms: Option<u64>,
+    cost_micros: Option<u64>,
+    model: Option<String>,
+}
+
+impl TurnTotals {
+    /// A turn Ferro ran itself, such as a goal's planning, with no agent to report a cost.
+    pub(crate) fn since(started: Millis) -> Self {
+        Self {
+            duration_ms: u64::try_from(Millis::now().0 - started.0).ok(),
+            ..Self::default()
+        }
+    }
 }
 
 struct Waiting {
@@ -219,6 +252,9 @@ impl Threads {
                         turn,
                         status: TurnStatus::Interrupted,
                         error: Some(STOPPED.to_owned()),
+                        duration_ms: None,
+                        cost_micros: None,
+                        model: None,
                     },
                 )?;
             }
@@ -397,6 +433,9 @@ impl Threads {
         }
         run.turn = Some(ActiveTurn {
             id: turn,
+            started: Millis::now(),
+            cost: None,
+            model: record.model.clone(),
             _busy: Hold::new(&self.activity, Counter::Turns),
         });
         self.set_state(thread, ThreadState::Running)?;
@@ -460,6 +499,7 @@ impl Threads {
                 turn.id,
                 TurnStatus::Interrupted,
                 Some(STOPPED.to_owned()),
+                turn.totals(),
             );
             if let Err(error) = ended {
                 tracing::error!(%thread, %error, "couldn't record a stopped turn");
@@ -629,11 +669,21 @@ impl Threads {
                 }
             }
             AgentEvent::Context(usage) => self.append(thread, EventBody::Context { usage })?,
-            AgentEvent::Spent(micros) => self.record_spend(thread, micros),
+            AgentEvent::Spent(micros) => {
+                if let Some(turn) = &mut run.turn {
+                    turn.cost = Some(turn.cost.unwrap_or_default() + micros);
+                }
+                self.record_spend(thread, micros);
+            }
+            AgentEvent::Model(model) => {
+                if let Some(turn) = &mut run.turn {
+                    turn.model = Some(model);
+                }
+            }
             AgentEvent::TurnEnded { status, error } => {
                 run.waiting.clear();
                 if let Some(turn) = run.turn.take() {
-                    self.end_turn(thread, turn.id, status, error)?;
+                    self.end_turn(thread, turn.id, status, error, turn.totals())?;
                     return Ok(Some((turn.id, status)));
                 }
             }
@@ -644,7 +694,13 @@ impl Threads {
                         Some(error) => error,
                         None => self.stopped_agent(thread)?,
                     };
-                    self.end_turn(thread, turn.id, TurnStatus::Failed, Some(error))?;
+                    self.end_turn(
+                        thread,
+                        turn.id,
+                        TurnStatus::Failed,
+                        Some(error),
+                        turn.totals(),
+                    )?;
                     return Ok(Some((turn.id, TurnStatus::Failed)));
                 }
             }
@@ -662,7 +718,14 @@ impl Threads {
     }
 
     fn fail(&self, thread: ThreadId, turn: TurnId, error: &impl ToString) -> rusqlite::Result<()> {
-        self.end_turn(thread, turn, TurnStatus::Failed, Some(error.to_string()))
+        let totals = TurnTotals::default();
+        self.end_turn(
+            thread,
+            turn,
+            TurnStatus::Failed,
+            Some(error.to_string()),
+            totals,
+        )
     }
 
     fn end_turn(
@@ -671,6 +734,7 @@ impl Threads {
         turn: TurnId,
         status: TurnStatus,
         error: Option<String>,
+        totals: TurnTotals,
     ) -> rusqlite::Result<()> {
         self.append(
             thread,
@@ -678,6 +742,9 @@ impl Threads {
                 turn,
                 status,
                 error,
+                duration_ms: totals.duration_ms,
+                cost_micros: totals.cost_micros,
+                model: totals.model,
             },
         )?;
         // A finished turn on a line goes straight on to its checks.

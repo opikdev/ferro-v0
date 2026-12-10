@@ -17,6 +17,10 @@ pub enum ItemStatus {
     Running,
     Done,
     Failed,
+    /// Still running when its turn was stopped: it neither finished nor failed.
+    Interrupted,
+    /// The user said no when the agent asked to run it.
+    Denied,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -25,7 +29,7 @@ pub enum ItemKind {
     UserMessage { text: String },
     AssistantMessage { text: String },
     Reasoning { text: String },
-    Tool(Tool),
+    Tool(Box<Tool>),
     Plan { steps: Vec<PlanStep> },
     Request(AgentRequest),
     Compaction,
@@ -42,6 +46,76 @@ pub struct Tool {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub report: Option<String>,
+    /// The end of what a command or a lookup printed, at most `OUTPUT_LIMIT` bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub output: Option<String>,
+    /// How a command exited, when the agent says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub exit_code: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "number")]
+    pub duration_ms: Option<u64>,
+    /// An edit as a unified diff.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub diff: Option<String>,
+    /// The one file a read or an edit touched, as the agent named it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub path: Option<String>,
+    /// The MCP server a tool came from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub server: Option<String>,
+    /// The model a helper ran on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub model: Option<String>,
+    /// The helper that made this call, by its item id; a helper's own steps nest under it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub parent: Option<String>,
+}
+
+/// The most of a tool's output a transcript keeps: the end, where results and errors are.
+pub const OUTPUT_LIMIT: usize = 32 * 1024;
+
+impl Tool {
+    #[must_use]
+    pub fn new(kind: ToolKind, target: impl Into<String>) -> Self {
+        Self {
+            kind,
+            target: target.into(),
+            report: None,
+            output: None,
+            exit_code: None,
+            duration_ms: None,
+            diff: None,
+            path: None,
+            server: None,
+            model: None,
+            parent: None,
+        }
+    }
+}
+
+/// The last `OUTPUT_LIMIT` bytes of `text`, cut on a line boundary when one is near.
+#[must_use]
+pub fn output_tail(text: &str) -> String {
+    let text = text.trim_end();
+    if text.len() <= OUTPUT_LIMIT {
+        return text.to_string();
+    }
+    let mut start = text.len() - OUTPUT_LIMIT;
+    while !text.is_char_boundary(start) {
+        start += 1;
+    }
+    let tail = &text[start..];
+    tail.find('\n')
+        .map_or(tail, |newline| &tail[newline + 1..])
+        .to_string()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -55,6 +129,8 @@ pub enum ToolKind {
     },
     Search,
     Web,
+    /// A tool from an MCP server, which `Tool.server` names.
+    Mcp,
     /// A helper: a subagent the agent hands part of the work to.
     Agent {
         /// Tool calls the helper has made so far.
@@ -154,4 +230,20 @@ pub enum TurnStatus {
 pub struct ContextUsage {
     pub used: u64,
     pub window: u64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn long_output_keeps_its_end_from_a_whole_line() {
+        let line = "x".repeat(99);
+        let text = format!("first\n{}last", format!("{line}\n").repeat(400));
+        let tail = output_tail(&text);
+        assert!(tail.len() <= OUTPUT_LIMIT);
+        assert!(tail.starts_with(&line), "starts on a whole line");
+        assert!(tail.ends_with("last"));
+        assert_eq!(output_tail("short\n"), "short");
+    }
 }

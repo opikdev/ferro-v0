@@ -9,4 +9,16 @@ import type { TurnId } from "./TurnId";
 import type { TurnStatus } from "./TurnStatus";
 import type { Verdict } from "./Verdict";
 
-export type EventBody = { "type": "turnStarted", turn: TurnId, prompt: string, source: PromptSource, } | { "type": "item", turn: TurnId, item: Item, } | { "type": "context", usage: ContextUsage, } | { "type": "turnEnded", turn: TurnId, status: TurnStatus, error: string | null, } | { "type": "checksRan", round: number, results: Array<CheckResult>, } | { "type": "reviewed", verdict: Verdict, } | { "type": "shipped", commit: string, pr: PullRequest | null, } | { "type": "ciFinished", head: string, checks: Array<CiCheck>, } | { "type": "merged", into: string, } | { "type": "lineStopped", reason: string, };
+export type EventBody = { "type": "turnStarted", turn: TurnId, prompt: string, source: PromptSource, } | { "type": "item", turn: TurnId, item: Item, } | { "type": "context", usage: ContextUsage, } | { "type": "turnEnded", turn: TurnId, status: TurnStatus, error: string | null, 
+/**
+ * From the turn's start to its end. Missing in logs from before Ferro kept it.
+ */
+durationMs?: number, 
+/**
+ * What the turn cost, in millionths of a US dollar, from agents that report it.
+ */
+costMicros?: number, 
+/**
+ * The model that answered, as the agent names it.
+ */
+model?: string, } | { "type": "checksRan", round: number, results: Array<CheckResult>, } | { "type": "reviewed", verdict: Verdict, } | { "type": "shipped", commit: string, pr: PullRequest | null, } | { "type": "ciFinished", head: string, checks: Array<CiCheck>, } | { "type": "merged", into: string, } | { "type": "lineStopped", reason: string, };

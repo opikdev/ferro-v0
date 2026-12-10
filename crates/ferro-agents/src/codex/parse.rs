@@ -202,8 +202,6 @@ fn question(value: &Value) -> Question {
 
 #[cfg(test)]
 mod tests {
-    use ferro_protocol::Tool;
-
     use super::*;
 
     const RECORDING: &str = include_str!("../../tests/fixtures/codex-approval-compact.jsonl");
@@ -283,7 +281,7 @@ mod tests {
         )));
         assert!(items.iter().any(|(kind, status)| matches!(
             kind,
-            ItemKind::Tool(Tool { kind: ToolKind::Command, target, .. }) if target == "printf 'yo' > c.txt"
+            ItemKind::Tool(tool) if tool.kind == ToolKind::Command && tool.target == "printf 'yo' > c.txt"
         ) && *status == ItemStatus::Done));
         assert!(items.iter().any(|(kind, _)| matches!(
             kind,

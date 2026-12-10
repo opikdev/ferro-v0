@@ -116,4 +116,20 @@ mod tests {
             })
         );
     }
+
+    #[test]
+    fn a_turns_totals_go_out_in_camel_case() {
+        let body = EventBody::TurnEnded {
+            turn: TurnId::new(),
+            status: crate::TurnStatus::Completed,
+            error: None,
+            duration_ms: Some(1200),
+            cost_micros: Some(40_000),
+            model: Some("claude-opus-5-5".into()),
+        };
+        let value = serde_json::to_value(&body).expect("serializes");
+        assert_eq!(value["durationMs"], 1200);
+        assert_eq!(value["costMicros"], 40_000);
+        assert_eq!(value["model"], "claude-opus-5-5");
+    }
 }

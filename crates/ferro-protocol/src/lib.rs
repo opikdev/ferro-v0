@@ -47,7 +47,7 @@ pub use terminal::{
 pub use thread::{Ask, Thread, ThreadState, Worktree};
 pub use time::Millis;
 pub use transcript::{
-    AgentRequest, Answer, ContextUsage, Item, ItemKind, ItemStatus, PlanStep, Question,
-    QuestionOption, RequestKind, StepStatus, Tool, ToolKind, TurnStatus,
+    AgentRequest, Answer, ContextUsage, Item, ItemKind, ItemStatus, OUTPUT_LIMIT, PlanStep,
+    Question, QuestionOption, RequestKind, StepStatus, Tool, ToolKind, TurnStatus, output_tail,
 };
 pub use typescript::{BindingsError, export_typescript};

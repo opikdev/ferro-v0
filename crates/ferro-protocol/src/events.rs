@@ -18,7 +18,11 @@ pub struct ThreadEvent {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[serde(tag = "type", rename_all = "camelCase")]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
 pub enum EventBody {
     TurnStarted {
         turn: TurnId,
@@ -38,6 +42,18 @@ pub enum EventBody {
         turn: TurnId,
         status: TurnStatus,
         error: Option<String>,
+        /// From the turn's start to its end. Missing in logs from before Ferro kept it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "number")]
+        duration_ms: Option<u64>,
+        /// What the turn cost, in millionths of a US dollar, from agents that report it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "number")]
+        cost_micros: Option<u64>,
+        /// The model that answered, as the agent names it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        model: Option<String>,
     },
     /// Ferro ran the project's checks; `round` counts the fix rounds before this run.
     ChecksRan {

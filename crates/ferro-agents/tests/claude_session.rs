@@ -96,6 +96,10 @@ async fn a_turn_reports_the_session_the_reply_and_its_end() {
     );
     assert_eq!(
         next(&mut events).await,
+        AgentEvent::Model("claude-sonnet-5-5".into())
+    );
+    assert_eq!(
+        next(&mut events).await,
         AgentEvent::TurnEnded {
             status: TurnStatus::Completed,
             error: None

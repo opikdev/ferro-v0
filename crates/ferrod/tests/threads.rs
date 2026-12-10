@@ -55,6 +55,19 @@ while IFS= read -r line; do
 done
 "#;
 
+/// Replies on a named model and reports what the turn cost.
+const COSTS: &str = r#"#!/bin/sh
+while IFS= read -r line; do
+  case "$line" in
+    *'"type":"user"'*)
+      echo '{"type":"system","subtype":"init","session_id":"s-1"}'
+      echo '{"type":"assistant","message":{"id":"m1","model":"claude-opus-5-5","content":[{"type":"text","text":"done"}]}}'
+      echo '{"type":"result","subtype":"success","is_error":false,"result":"done","session_id":"s-1","total_cost_usd":0.04}'
+      ;;
+  esac
+done
+"#;
+
 /// Takes a message and works on it until stopped.
 const WORKS: &str = r"#!/bin/sh
 while IFS= read -r line; do :; done
@@ -373,4 +386,30 @@ async fn a_waiting_thread_says_what_it_asks_until_answered() {
         .await;
     let answered = settled(&mut client, &thread, ThreadState::Idle).await;
     assert_eq!(answered.asks, None);
+}
+
+#[tokio::test]
+async fn a_finished_turn_says_how_long_it_took_what_it_cost_and_which_model_answered() {
+    let running = daemon(Some(COSTS), LONG_IDLE).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    let thread = create(&mut client, &project, "Do it").await;
+    settled(&mut client, &thread, ThreadState::Idle).await;
+
+    let events: Vec<ThreadEvent> = client
+        .result("thread.events", json!({ "thread": thread.id, "after": 0 }))
+        .await;
+    let ended = events.iter().find_map(|event| match &event.body {
+        EventBody::TurnEnded {
+            duration_ms,
+            cost_micros,
+            model,
+            ..
+        } => Some((duration_ms.is_some(), *cost_micros, model.clone())),
+        _ => None,
+    });
+    assert_eq!(
+        ended,
+        Some((true, Some(40_000), Some("claude-opus-5-5".to_owned())))
+    );
 }

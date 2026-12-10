@@ -2,6 +2,7 @@ use serde_json::Value;
 
 use ferro_protocol::{
     AgentRequest, Item, ItemKind, ItemStatus, PlanStep, RequestKind, StepStatus, Tool, ToolKind,
+    output_tail,
 };
 
 /// Codex's `ThreadItem` in Ferro's terms; `None` for items the thread doesn't show,
@@ -25,33 +26,21 @@ pub(super) fn item(value: &Value, finished: bool) -> Option<Item> {
                 .or_else(|| joined(&value["content"]))
                 .unwrap_or_default(),
         },
-        "commandExecution" => ItemKind::Tool(command(value)),
-        "fileChange" => ItemKind::Tool(file_change(&value["changes"])),
-        "mcpToolCall" => ItemKind::Tool(Tool {
-            kind: ToolKind::Other,
-            target: format!("{}.{}", text("server"), text("tool")),
-            report: None,
-        }),
-        "dynamicToolCall" => ItemKind::Tool(Tool {
-            kind: ToolKind::Other,
-            target: text("tool"),
-            report: None,
-        }),
-        "webSearch" => ItemKind::Tool(Tool {
-            kind: ToolKind::Web,
-            target: text("query"),
-            report: None,
-        }),
-        "collabAgentToolCall" => ItemKind::Tool(Tool {
-            kind: ToolKind::Agent { steps: 0 },
-            target: text("prompt"),
-            report: None,
-        }),
+        "commandExecution" => ItemKind::Tool(Box::new(command(value))),
+        "fileChange" => ItemKind::Tool(Box::new(file_change(&value["changes"]))),
+        "mcpToolCall" => ItemKind::Tool(Box::new(mcp(value))),
+        "dynamicToolCall" => ItemKind::Tool(Box::new(Tool::new(ToolKind::Other, text("tool")))),
+        "webSearch" => ItemKind::Tool(Box::new(Tool::new(ToolKind::Web, text("query")))),
+        "collabAgentToolCall" => ItemKind::Tool(Box::new(Tool::new(
+            ToolKind::Agent { steps: 0 },
+            text("prompt"),
+        ))),
         "contextCompaction" => ItemKind::Compaction,
         _ => return None,
     };
     let status = match value["status"].as_str() {
-        Some("failed" | "declined") => ItemStatus::Failed,
+        Some("declined") => ItemStatus::Denied,
+        Some("failed") => ItemStatus::Failed,
         _ if finished => ItemStatus::Done,
         _ => ItemStatus::Running,
     };
@@ -101,25 +90,42 @@ fn command(value: &Value) -> Tool {
         .filter(|actions| actions.len() == 1)
         .map(|actions| &actions[0]);
     let field = |action: &Value, key: &str| action[key].as_str().map(str::to_string);
-    match single.map(|action| (action["type"].as_str(), action)) {
-        Some((Some("read"), action)) => Tool {
-            kind: ToolKind::Read,
-            target: field(action, "path").unwrap_or(command),
-            report: None,
-        },
-        Some((Some("search" | "listFiles"), action)) => Tool {
-            kind: ToolKind::Search,
-            target: field(action, "query")
+    let mut tool = match single.map(|action| (action["type"].as_str(), action)) {
+        Some((Some("read"), action)) => {
+            let mut tool = Tool::new(ToolKind::Read, field(action, "path").unwrap_or(command));
+            tool.path = field(action, "path");
+            return tool;
+        }
+        Some((Some("search" | "listFiles"), action)) => Tool::new(
+            ToolKind::Search,
+            field(action, "query")
                 .or_else(|| field(action, "path"))
                 .unwrap_or(command),
-            report: None,
-        },
-        _ => Tool {
-            kind: ToolKind::Command,
-            target: command,
-            report: None,
-        },
-    }
+        ),
+        _ => Tool::new(ToolKind::Command, command),
+    };
+    tool.output = value["aggregatedOutput"]
+        .as_str()
+        .filter(|output| !output.trim().is_empty())
+        .map(output_tail);
+    tool.exit_code = value["exitCode"]
+        .as_i64()
+        .and_then(|code| i32::try_from(code).ok());
+    tool.duration_ms = value["durationMs"].as_u64();
+    tool
+}
+
+/// A tool call to an MCP server, with what it returned or the error it gave.
+fn mcp(value: &Value) -> Tool {
+    let mut tool = Tool::new(ToolKind::Mcp, value["tool"].as_str().unwrap_or_default());
+    tool.server = value["server"].as_str().map(str::to_string);
+    tool.output = value["error"]["message"]
+        .as_str()
+        .map(str::to_string)
+        .or_else(|| joined(&value["result"]["content"]))
+        .map(|output| output_tail(&output));
+    tool.duration_ms = value["durationMs"].as_u64();
+    tool
 }
 
 fn file_change(changes: &Value) -> Tool {
@@ -137,11 +143,25 @@ fn file_change(changes: &Value) -> Tool {
             rest.len()
         ),
     };
-    Tool {
-        kind: ToolKind::Edit { added, removed },
-        target,
-        report: None,
+    let mut tool = Tool::new(ToolKind::Edit { added, removed }, target);
+    let diffs: Vec<String> = changes
+        .iter()
+        .filter_map(|change| {
+            let diff = change["diff"].as_str()?;
+            let path = change["path"].as_str().unwrap_or_default();
+            // Codex sends each file's hunks without the header naming the file.
+            Some(if diff.starts_with("---") || changes.len() == 1 {
+                diff.to_string()
+            } else {
+                format!("--- a/{path}\n+++ b/{path}\n{diff}")
+            })
+        })
+        .collect();
+    tool.diff = (!diffs.is_empty()).then(|| diffs.join("\n"));
+    if let [only] = changes {
+        tool.path = only["path"].as_str().map(str::to_string);
     }
+    tool
 }
 
 /// Lines added and removed in a unified diff.

@@ -148,6 +148,7 @@ const STEP: Record<ToolKind['type'], { icon: IconSvgElement; verb: string }> = {
   search: { icon: Search01Icon, verb: 'Searched' },
   web: { icon: Globe02Icon, verb: 'Looked up' },
   agent: { icon: AiBrain01Icon, verb: 'Delegated' },
+  mcp: { icon: ToolsIcon, verb: 'Used' },
   other: { icon: ToolsIcon, verb: 'Used' },
 }
 

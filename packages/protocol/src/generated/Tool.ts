@@ -9,4 +9,32 @@ target: string,
 /**
  * What a helper sent back once it finished.
  */
-report?: string, };
+report?: string, 
+/**
+ * The end of what a command or a lookup printed, at most `OUTPUT_LIMIT` bytes.
+ */
+output?: string, 
+/**
+ * How a command exited, when the agent says.
+ */
+exitCode?: number, durationMs?: number, 
+/**
+ * An edit as a unified diff.
+ */
+diff?: string, 
+/**
+ * The one file a read or an edit touched, as the agent named it.
+ */
+path?: string, 
+/**
+ * The MCP server a tool came from.
+ */
+server?: string, 
+/**
+ * The model a helper ran on.
+ */
+model?: string, 
+/**
+ * The helper that made this call, by its item id; a helper's own steps nest under it.
+ */
+parent?: string, };

@@ -17,9 +17,10 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// Applied in order; append new ones, never edit one that has shipped.
-const MIGRATIONS: [&str; 2] = [
+const MIGRATIONS: [&str; 3] = [
     include_str!("store/001-threads.sql"),
     include_str!("store/002-runtimes.sql"),
+    include_str!("store/003-snapshots.sql"),
 ];
 const THREAD_COLUMNS: &str = "id, project, title, state, worktree_path, branch, base, created_at, \
                               updated_at, runtime, model, effort";
@@ -169,6 +170,42 @@ impl Store {
             )
             .optional()
             .map(Option::flatten)
+    }
+
+    pub(crate) fn set_turn_start(
+        &self,
+        thread: ThreadId,
+        turn: TurnId,
+        commit: &str,
+    ) -> rusqlite::Result<()> {
+        self.db().execute(
+            "INSERT INTO snapshots (turn, thread, start) VALUES (?1, ?2, ?3)",
+            params![turn.to_string(), thread.to_string(), commit],
+        )?;
+        Ok(())
+    }
+
+    pub(crate) fn set_turn_end(&self, turn: TurnId, commit: &str) -> rusqlite::Result<()> {
+        self.db().execute(
+            "UPDATE snapshots SET end = ?2 WHERE turn = ?1",
+            params![turn.to_string(), commit],
+        )?;
+        Ok(())
+    }
+
+    /// The snapshot commits a turn started from and, once it ended, ended at.
+    pub(crate) fn turn_snapshots(
+        &self,
+        thread: ThreadId,
+        turn: TurnId,
+    ) -> rusqlite::Result<Option<(String, Option<String>)>> {
+        self.db()
+            .query_row(
+                "SELECT start, end FROM snapshots WHERE turn = ?1 AND thread = ?2",
+                [turn.to_string(), thread.to_string()],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()
     }
 
     pub(crate) fn set_agent_session(

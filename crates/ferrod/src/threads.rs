@@ -9,14 +9,15 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use ferro_agents::{AgentEvent, Mode, Session, SessionError, SessionParams};
 use ferro_protocol::{
-    Agent, AgentRequest, Answer, CreateThread, EventBody, Item, ItemDelta, ItemKind, ItemStatus,
-    Millis, Notice, Project, ProjectId, RpcError, Runtime, Thread, ThreadEvent, ThreadId,
-    ThreadState, TurnId, TurnStatus, Worktree,
+    Agent, AgentRequest, Answer, ChangeScope, CreateThread, EventBody, FileChange, GetChanges,
+    Item, ItemDelta, ItemKind, ItemStatus, Millis, Notice, Project, ProjectId, RpcError, Runtime,
+    Thread, ThreadEvent, ThreadId, ThreadState, TurnId, TurnStatus, Worktree,
 };
 use tokio::sync::{Mutex, broadcast, mpsc, watch};
 
 use self::title::title;
 use crate::agents::{Agents, NotInstalled};
+use crate::changes;
 use crate::git::{self, GitError};
 use crate::lifecycle::{Activity, Counter, Hold};
 use crate::store::Store;
@@ -25,6 +26,10 @@ const BRANCH_PREFIX: &str = "ferro/";
 /// Enough of a thread's id to name its branch and folder without clashing.
 const SHORT_ID_CHARS: usize = 8;
 const STOPPED: &str = "Ferro stopped while this was running.";
+/// Where each turn's snapshot commits are kept, as `<turn>/start` and `<turn>/end`.
+const SNAPSHOT_REFS: &str = "refs/ferro/turns/";
+const TURN_START: &str = "start";
+const TURN_END: &str = "end";
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum ThreadError {
@@ -36,6 +41,8 @@ pub(crate) enum ThreadError {
     Busy,
     #[error("the agent isn't waiting on that request")]
     NotWaiting,
+    #[error("Ferro has no record of what that turn changed")]
+    NoSnapshot,
     #[error(transparent)]
     NotInstalled(#[from] NotInstalled),
     #[error(transparent)]
@@ -239,11 +246,12 @@ impl Threads {
             .store
             .thread(thread)?
             .ok_or(ThreadError::NoThread(thread))?;
+        let turn = TurnId::new();
+        let start = snapshot(&record.worktree.path, turn, TURN_START).await;
         let mut runs = self.runs.lock().await;
         if runs.get(&thread).is_some_and(|run| run.turn.is_some()) {
             return Err(ThreadError::Busy);
         }
-        let turn = TurnId::new();
         self.append(
             thread,
             EventBody::TurnStarted {
@@ -251,6 +259,9 @@ impl Threads {
                 prompt: prompt.clone(),
             },
         )?;
+        if let Some(start) = start {
+            self.store.set_turn_start(thread, turn, &start)?;
+        }
 
         let run = match runs.entry(thread) {
             Entry::Occupied(run) => run.into_mut(),
@@ -365,28 +376,79 @@ impl Threads {
         mut events: mpsc::UnboundedReceiver<AgentEvent>,
     ) {
         while let Some(event) = events.recv().await {
-            if let Err(error) = self.apply(thread, run, event).await {
-                tracing::error!(%thread, %error, "couldn't record the agent's work");
+            match self.apply(thread, run, event).await {
+                Ok(Some(ended)) => self.snapshot_end(thread, ended).await,
+                Ok(None) => {}
+                Err(error) => tracing::error!(%thread, %error, "couldn't record the agent's work"),
             }
         }
     }
 
+    async fn snapshot_end(&self, thread: ThreadId, turn: TurnId) {
+        let record = match self.store.thread(thread) {
+            Ok(Some(record)) => record,
+            Ok(None) => return,
+            Err(error) => {
+                tracing::error!(%thread, %error, "couldn't read the thread");
+                return;
+            }
+        };
+        let Some(end) = snapshot(&record.worktree.path, turn, TURN_END).await else {
+            return;
+        };
+        if let Err(error) = self.store.set_turn_end(turn, &end) {
+            tracing::error!(%turn, %error, "couldn't record the turn's snapshot");
+        }
+    }
+
+    /// A thread's diff: one turn's, what isn't committed, or the whole branch's.
+    pub(crate) async fn changes(
+        &self,
+        GetChanges { thread, scope }: GetChanges,
+    ) -> Result<Vec<FileChange>, ThreadError> {
+        let record = self
+            .store
+            .thread(thread)?
+            .ok_or(ThreadError::NoThread(thread))?;
+        let worktree = &record.worktree.path;
+        let (from, to) = match scope {
+            ChangeScope::Turn { turn } => {
+                let (start, end) = self
+                    .store
+                    .turn_snapshots(thread, turn)?
+                    .ok_or(ThreadError::NoSnapshot)?;
+                let end = match end {
+                    Some(end) => end,
+                    None => git::snapshot(worktree, None).await?,
+                };
+                (start, end)
+            }
+            ChangeScope::Uncommitted => (HEAD.to_owned(), git::snapshot(worktree, None).await?),
+            ChangeScope::Branch => (
+                record.worktree.base.clone(),
+                git::snapshot(worktree, None).await?,
+            ),
+        };
+        Ok(changes::parse(&git::diff(worktree, &from, &to).await?))
+    }
+
+    /// Records one thing the agent did; returns the turn it ended, if it ended one.
     async fn apply(
         &self,
         thread: ThreadId,
         run_id: u64,
         event: AgentEvent,
-    ) -> rusqlite::Result<()> {
+    ) -> rusqlite::Result<Option<TurnId>> {
         let mut runs = self.runs.lock().await;
         let Some(run) = runs.get_mut(&thread).filter(|run| run.id == run_id) else {
-            return Ok(());
+            return Ok(None);
         };
         let turn = run.turn.as_ref().map(|turn| turn.id);
         match event {
             AgentEvent::Session(session) => self.store.set_agent_session(thread, Some(&session))?,
             AgentEvent::SessionLost => self.store.set_agent_session(thread, None)?,
             AgentEvent::Item(item) => {
-                let Some(turn) = turn else { return Ok(()) };
+                let Some(turn) = turn else { return Ok(None) };
                 let asks = match &item.kind {
                     ItemKind::Request(request) if request.answer.is_none() => Some(request.clone()),
                     _ => None,
@@ -419,6 +481,7 @@ impl Threads {
                 run.waiting.clear();
                 if let Some(turn) = run.turn.take() {
                     self.end_turn(thread, turn.id, status, error)?;
+                    return Ok(Some(turn.id));
                 }
             }
             AgentEvent::Exited { error } => {
@@ -429,10 +492,11 @@ impl Threads {
                         None => self.stopped_agent(thread)?,
                     };
                     self.end_turn(thread, turn.id, TurnStatus::Failed, Some(error))?;
+                    return Ok(Some(turn.id));
                 }
             }
         }
-        Ok(())
+        Ok(None)
     }
 
     /// Says which agent stopped, for a turn it left without a reason.
@@ -487,5 +551,20 @@ impl Threads {
     fn notify(&self, notice: Notice) {
         // Fails only when no client is connected, and they catch up from the log.
         self.notices.send(notice).ok();
+    }
+}
+
+const HEAD: &str = "HEAD";
+
+/// Snapshots the worktree at one edge of a turn, for its diff. A failure costs only that diff,
+/// so it's logged rather than failing the turn.
+async fn snapshot(worktree: &Path, turn: TurnId, edge: &str) -> Option<String> {
+    let name = format!("{SNAPSHOT_REFS}{turn}/{edge}");
+    match git::snapshot(worktree, Some(&name)).await {
+        Ok(commit) => Some(commit),
+        Err(error) => {
+            tracing::warn!(%turn, %error, "couldn't snapshot the worktree");
+            None
+        }
     }
 }

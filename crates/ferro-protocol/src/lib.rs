@@ -1,6 +1,7 @@
 //! The JSON-RPC 2.0 contract between `ferrod` and its clients, with TypeScript bindings for the app.
 
 mod agent;
+mod changes;
 mod daemon;
 mod events;
 mod ids;
@@ -15,6 +16,7 @@ mod transcript;
 mod typescript;
 
 pub use agent::{Agent, AgentModel, Effort, Runtime, UnknownName};
+pub use changes::{ChangeScope, DiffLine, FileChange, FileStatus, GetChanges, Hunk, LineKind};
 pub use daemon::{PROTOCOL_VERSION, VersionInfo};
 pub use events::{EventBody, ItemDelta, ThreadEvent};
 pub use ids::{ProjectId, ThreadId, TurnId};

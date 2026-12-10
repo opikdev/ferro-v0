@@ -3,8 +3,8 @@ use serde_json::Value;
 use crate::daemon::VersionInfo;
 use crate::typescript::Binding;
 use crate::{
-    AddProject, Agent, AnswerRequest, CreateThread, InterruptTurn, Project, RpcError, SendTurn,
-    Thread, ThreadEvent, ThreadEvents,
+    AddProject, Agent, AnswerRequest, CreateThread, FileChange, GetChanges, InterruptTurn, Project,
+    RpcError, SendTurn, Thread, ThreadEvent, ThreadEvents,
 };
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
@@ -64,6 +64,8 @@ methods! {
     turn_send: "turn.send" (SendTurn) -> ();
     turn_interrupt: "turn.interrupt" (InterruptTurn) -> ();
     request_answer: "request.answer" (AnswerRequest) -> ();
+    /// A thread's diff, file by file.
+    changes_get: "changes.get" (GetChanges) -> Vec<FileChange>;
 }
 
 #[cfg(test)]
@@ -126,6 +128,13 @@ mod tests {
         }
 
         fn request_answer(&self, _: AnswerRequest) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn changes_get(
+            &self,
+            _: GetChanges,
+        ) -> impl Future<Output = Result<Vec<FileChange>, RpcError>> {
             ready(Err(unused()))
         }
     }

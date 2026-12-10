@@ -2,6 +2,7 @@
 //! Clients speak JSON-RPC 2.0 over a WebSocket on a unix socket in [`Home`].
 
 mod agents;
+mod changes;
 mod connection;
 mod daemon;
 mod git;

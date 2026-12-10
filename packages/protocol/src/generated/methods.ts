@@ -3,6 +3,8 @@ import type { AddProject } from "./AddProject";
 import type { Agent } from "./Agent";
 import type { AnswerRequest } from "./AnswerRequest";
 import type { CreateThread } from "./CreateThread";
+import type { FileChange } from "./FileChange";
+import type { GetChanges } from "./GetChanges";
 import type { InterruptTurn } from "./InterruptTurn";
 import type { Project } from "./Project";
 import type { SendTurn } from "./SendTurn";
@@ -11,7 +13,7 @@ import type { ThreadEvent } from "./ThreadEvent";
 import type { ThreadEvents } from "./ThreadEvents";
 import type { VersionInfo } from "./VersionInfo";
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
 export interface Methods {
   "daemon.version": { params: null; result: VersionInfo };
@@ -25,4 +27,5 @@ export interface Methods {
   "turn.send": { params: SendTurn; result: null };
   "turn.interrupt": { params: InterruptTurn; result: null };
   "request.answer": { params: AnswerRequest; result: null };
+  "changes.get": { params: GetChanges; result: Array<FileChange> };
 }

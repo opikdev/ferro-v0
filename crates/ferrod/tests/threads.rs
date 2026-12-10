@@ -4,7 +4,9 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::time::Duration;
 
-use ferro_protocol::{EventBody, ItemKind, Project, Runtime, Thread, ThreadEvent, ThreadState};
+use ferro_protocol::{
+    EventBody, FileChange, ItemKind, Project, Runtime, Thread, ThreadEvent, ThreadState, TurnId,
+};
 use ferrod::Options;
 use serde_json::{Value, json};
 
@@ -21,6 +23,19 @@ while IFS= read -r line; do
       echo '{"type":"system","subtype":"init","session_id":"s-1"}'
       echo '{"type":"assistant","message":{"id":"m1","model":"claude-sonnet-5-5","content":[{"type":"text","text":"hi there"}]}}'
       echo '{"type":"result","subtype":"success","is_error":false,"result":"hi there","session_id":"s-1"}'
+      ;;
+  esac
+done
+"#;
+
+/// Adds a line to `notes.txt` for each message, then replies.
+const TAKES_NOTES: &str = r#"#!/bin/sh
+while IFS= read -r line; do
+  case "$line" in
+    *'"type":"user"'*)
+      echo note >> notes.txt
+      echo '{"type":"system","subtype":"init","session_id":"s-1"}'
+      echo '{"type":"result","subtype":"success","is_error":false,"result":"noted","session_id":"s-1"}'
       ;;
   esac
 done
@@ -276,5 +291,114 @@ async fn turns_a_crashed_daemon_left_running_end_when_it_restarts() {
             "started: Work",
             "ended interrupted: Ferro stopped while this was running."
         ]
+    );
+}
+
+/// Each changed file as `path status +added -removed`.
+async fn changes(client: &mut Client, thread: &Thread, scope: Value) -> Vec<String> {
+    let files: Vec<FileChange> = client
+        .result(
+            "changes.get",
+            json!({ "thread": thread.id, "scope": scope }),
+        )
+        .await;
+    files
+        .iter()
+        .map(|file| {
+            let status = serde_json::to_value(file.status).expect("serializes");
+            format!(
+                "{} {} +{} -{}",
+                file.path,
+                status.as_str().expect("a name"),
+                file.added,
+                file.removed
+            )
+        })
+        .collect()
+}
+
+async fn turns(client: &mut Client, thread: &Thread) -> Vec<TurnId> {
+    let events: Vec<ThreadEvent> = client
+        .result("thread.events", json!({ "thread": thread.id, "after": 0 }))
+        .await;
+    events
+        .iter()
+        .filter_map(|event| match event.body {
+            EventBody::TurnStarted { turn, .. } => Some(turn),
+            _ => None,
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn changes_show_each_turn_what_is_uncommitted_and_the_whole_branch() {
+    let running = daemon(Some(TAKES_NOTES), LONG_IDLE).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    let thread = create(&mut client, &project, "Take a note").await;
+    settled(&mut client, &thread, ThreadState::Idle).await;
+    let worktree = &thread.worktree.path;
+    git(worktree, &["add", "notes.txt"]);
+    git(
+        worktree,
+        &[
+            "-c",
+            "user.name=Ferro",
+            "-c",
+            "user.email=ferro@example.com",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "--quiet",
+            "-m",
+            "notes",
+        ],
+    );
+
+    client
+        .result::<()>(
+            "turn.send",
+            json!({ "thread": thread.id, "prompt": "Another" }),
+        )
+        .await;
+    settled(&mut client, &thread, ThreadState::Idle).await;
+    let [first, second] = turns(&mut client, &thread).await[..] else {
+        panic!("two turns");
+    };
+
+    assert_eq!(
+        changes(
+            &mut client,
+            &thread,
+            json!({ "type": "turn", "turn": first })
+        )
+        .await,
+        ["notes.txt added +1 -0"]
+    );
+    assert_eq!(
+        changes(
+            &mut client,
+            &thread,
+            json!({ "type": "turn", "turn": second })
+        )
+        .await,
+        ["notes.txt modified +1 -0"]
+    );
+    assert_eq!(
+        changes(&mut client, &thread, json!({ "type": "uncommitted" })).await,
+        ["notes.txt modified +1 -0"]
+    );
+    assert_eq!(
+        changes(&mut client, &thread, json!({ "type": "branch" })).await,
+        ["notes.txt added +2 -0"]
+    );
+    assert!(
+        git(worktree, &["log", "--all", "--oneline"]).contains("Ferro snapshot"),
+        "snapshots are kept under refs, off the branch"
+    );
+    assert_eq!(
+        git(worktree, &["log", "--format=%s", "main..HEAD"]),
+        "notes",
+        "the branch holds only the user's commit"
     );
 }

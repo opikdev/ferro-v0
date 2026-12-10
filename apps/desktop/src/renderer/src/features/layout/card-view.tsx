@@ -8,7 +8,7 @@ import {
 } from '@hugeicons/core-free-icons'
 
 import { IconAction } from '@/components/icon'
-import { useSidebar } from '@/features/sidebar/store'
+import { useSidebarShown } from '@/features/sidebar/store'
 import { cn } from '@/lib/utils'
 
 import { CardBody } from './card-body'
@@ -20,18 +20,19 @@ import { type CardId, canSplit, cardIds } from './tree'
 export function CardView({ card }: { card: CardId }) {
   const strip = useLayout((layout) => layout.strips[card])
   const tree = useLayout((layout) => layout.tree)
-  const maximized = useLayout((layout) => layout.maximized === card)
+  const maximizedCard = useLayout((layout) => layout.maximized)
   const split = useLayout((layout) => layout.split)
   const close = useLayout((layout) => layout.close)
   const toggleMaximized = useLayout((layout) => layout.toggleMaximized)
   const openTab = useLayout((layout) => layout.openTab)
-  const sidebarOpen = useSidebar((sidebar) => sidebar.open)
+  const sidebarShown = useSidebarShown()
   if (!strip) return null
 
+  const maximized = maximizedCard === card
   const ids = cardIds(tree.root)
   const alone = ids.length === 1
   // With the sidebar hidden, the top-left card's header makes room for the traffic lights and toggle.
-  const firstInRow = !sidebarOpen && (maximized || card === ids[0])
+  const firstInRow = !sidebarShown && card === (maximizedCard ?? ids[0])
 
   return (
     <section

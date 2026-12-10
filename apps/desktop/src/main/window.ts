@@ -15,7 +15,7 @@ export function createMainWindow(): BrowserWindow {
     show: false,
     titleBarStyle: 'hiddenInset',
     // Centres the traffic lights on the 40px header row, inside the 6px window inset.
-    trafficLightPosition: { x: 18, y: 20 },
+    trafficLightPosition: { x: 18, y: 19 },
     backgroundColor: CHROME_COLOR,
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),

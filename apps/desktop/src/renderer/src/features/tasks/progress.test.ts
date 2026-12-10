@@ -1,7 +1,15 @@
 import type { Line, Task, Thread } from '@ferro/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { goalSummary, type Piece, pieceStatus, piecesOf, threadStatus } from './progress'
+import {
+  goalNeed,
+  goalSummary,
+  needOf,
+  type Piece,
+  pieceStatus,
+  piecesOf,
+  threadStatus,
+} from './progress'
 
 const GOAL = 'goal'
 
@@ -90,6 +98,16 @@ describe('goalSummary', () => {
     expect(goalSummary(pieces.slice(1), []).text).toBe('1 task · 1 to approve')
   })
 
+  it('names what a waiting goal needs', () => {
+    const waiting = task('a', 'started', { thread: 't' })
+    const pieces: Piece[] = [
+      { task: waiting, thread: thread('t', 'needsYou', {}) },
+      { task: task('b', 'draft'), thread: undefined },
+    ]
+    expect(goalNeed(pieces, [waiting]).label).toBe('1 task waiting')
+    expect(goalNeed(pieces.slice(1), []).label).toBe('Tasks to approve')
+  })
+
   it('counts a goal done once every task merged', () => {
     const merged = task('a', 'started')
     const pieces = [{ task: merged, thread: thread('t', 'idle', { stage: 'done' }) }]
@@ -109,7 +127,7 @@ describe('piecesOf', () => {
 })
 
 function asking(asks: Thread['asks']) {
-  return threadStatus({ ...thread('t', 'needsYou', null), asks })
+  return needOf({ ...thread('t', 'needsYou', null), asks })
 }
 
 describe('threadStatus', () => {
@@ -129,23 +147,26 @@ describe('threadStatus', () => {
     })
   })
 
-  it('says what a waiting agent asks', () => {
-    expect(asking({ type: 'approval', summary: 'Run the migrations.' }).text).toBe(
-      'Wants to run the migrations',
-    )
-    expect(asking({ type: 'approval', summary: 'CI rerun' }).text).toBe('Wants to CI rerun')
-    expect(asking({ type: 'question', prompts: ['Which database?'] }).text).toBe(
-      'Asks: Which database?',
-    )
-    expect(asking({ type: 'question', prompts: ['One?', 'Two?'] }).text).toBe('Asks 2 questions')
-    expect(asking({ type: 'planReview' }).text).toBe('Plan to review')
+  it('names the kind of answer a waiting thread needs', () => {
+    expect(asking({ type: 'approval', summary: 'Run the migrations' })).toEqual({
+      label: 'Approval',
+      tone: 'attention',
+    })
+    expect(asking({ type: 'question', prompts: ['Which database?'] }).label).toBe('Question')
+    expect(asking({ type: 'question', prompts: ['One?', 'Two?'] }).label).toBe('2 questions')
+    expect(asking({ type: 'planReview' }).label).toBe('Plan review')
+    expect(asking(null).label).toBe('Reply')
   })
 
-  it('says why a stopped line stopped', () => {
+  it('tells good news from trouble', () => {
+    const shipping = thread('t', 'needsYou', { gate: { type: 'ship' } })
+    expect(needOf(shipping)).toEqual({ label: 'Ready to ship', tone: 'progress' })
     const gate = { type: 'stuck' as const, reason: 'The pull request was closed without merging.' }
-    expect(threadStatus(thread('t', 'needsYou', { gate })).text).toBe(
-      'The pull request was closed without merging',
-    )
+    expect(needOf(thread('t', 'needsYou', { gate }))).toEqual({
+      label: 'Stopped',
+      tone: 'destructive',
+    })
+    expect(needOf(thread('t', 'failed', null))).toEqual({ label: 'Error', tone: 'destructive' })
   })
 
   it('says nothing for a plain thread that finished', () => {

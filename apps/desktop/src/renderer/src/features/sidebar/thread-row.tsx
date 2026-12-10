@@ -29,7 +29,15 @@ import {
 } from '@/components/ui/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { WORKFLOWS } from '@/features/line/workflows'
-import { goalSummary, pieceStatus, piecesOf, threadStatus } from '@/features/tasks/progress'
+import { NeedBadge } from '@/features/tasks/need-badge'
+import {
+  goalNeed,
+  goalSummary,
+  needOf,
+  pieceStatus,
+  piecesOf,
+  threadStatus,
+} from '@/features/tasks/progress'
 import { StatusIcon } from '@/features/tasks/status-icon'
 import { useTasks } from '@/features/tasks/store'
 import { ago, when } from '@/features/threads/ago'
@@ -100,11 +108,11 @@ function Row({ thread, group, tabStop }: RowProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const project = projectOf(projects, thread.project)
 
-  const status =
-    thread.kind === 'goal' && thread.state === 'idle'
-      ? goalSummary(piecesOf(thread, tasks, threads), tasks)
-      : threadStatus(thread)
+  const pieces = thread.kind === 'goal' ? piecesOf(thread, tasks, threads) : []
+  const goalIdle = thread.kind === 'goal' && thread.state === 'idle'
+  const status = goalIdle ? goalSummary(pieces, tasks) : threadStatus(thread)
   const attention = group === 'needsYou'
+  const need = attention ? (goalIdle ? goalNeed(pieces, tasks) : needOf(thread)) : null
   const sub = subLine(thread, group, status.text)
 
   const body = (
@@ -120,27 +128,31 @@ function Row({ thread, group, tabStop }: RowProps) {
             className="flex-1 group-hover/menu-item:pr-(--row-actions) group-has-focus-visible/menu-item:pr-(--row-actions) group-has-aria-expanded/menu-item:pr-(--row-actions)"
           />
         )}
-        <StatusMark thread={thread} attention={attention} unread={unread && !current} />
+        <StatusMark thread={thread} unread={unread && !current} />
       </span>
-      <span
-        className={cn(
-          'mt-px flex min-w-0 items-center gap-1.5 pl-6.5 text-[12px] leading-4 whitespace-nowrap',
-          attention ? 'text-attention' : 'text-muted-foreground',
-        )}
-      >
-        {thread.kind === 'goal' && <Icon icon={CheckListIcon} size="xs" />}
-        {thread.kind !== 'goal' && thread.line === null && <Icon icon={Message01Icon} size="xs" />}
-        {thread.line && group !== 'done' && <StageBar line={thread.line} attention={attention} />}
-        <span className="truncate">
-          {sub.text}
-          {sub.time !== undefined && (
-            <Tooltip>
-              <TooltipTrigger render={<span />}>{ago(sub.time, now)}</TooltipTrigger>
-              <TooltipContent>{when(sub.time)}</TooltipContent>
-            </Tooltip>
-          )}
+      {need ? (
+        // A waiting row says only which kind of answer it wants; the thread holds the rest.
+        <span className="mt-px flex h-4 items-center pl-6.5">
+          <NeedBadge need={need} />
         </span>
-      </span>
+      ) : (
+        <span className="mt-px flex min-w-0 items-center gap-1.5 pl-6.5 text-[12px] leading-4 whitespace-nowrap text-muted-foreground">
+          {thread.kind === 'goal' && <Icon icon={CheckListIcon} size="xs" />}
+          {thread.kind !== 'goal' && thread.line === null && (
+            <Icon icon={Message01Icon} size="xs" />
+          )}
+          {thread.line && group === 'working' && <StageBar line={thread.line} />}
+          <span className="truncate">
+            {sub.text}
+            {sub.time !== undefined && (
+              <Tooltip>
+                <TooltipTrigger render={<span />}>{ago(sub.time, now)}</TooltipTrigger>
+                <TooltipContent>{when(sub.time)}</TooltipContent>
+              </Tooltip>
+            )}
+          </span>
+        </span>
+      )}
     </>
   )
   const rowClass = cn(
@@ -212,18 +224,9 @@ function subLine(thread: Thread, group: Group, status: string): { text: string; 
 }
 
 /** Takes only its own width, so a row with nothing to say has no gap on the right. */
-function StatusMark({
-  thread,
-  attention,
-  unread,
-}: {
-  thread: Thread
-  attention: boolean
-  unread: boolean
-}) {
+function StatusMark({ thread, unread }: { thread: Thread; unread: boolean }) {
   const hide =
     'group-hover/menu-item:hidden group-has-focus-visible/menu-item:hidden group-has-aria-expanded/menu-item:hidden'
-  if (attention) return <Dot label="Needs you" className={cn('bg-attention', hide)} />
   if (thread.state === 'running') {
     return (
       <span className={cn('flex', hide)}>
@@ -253,8 +256,8 @@ function Dot({ label, className }: { label: string; className: string }) {
   )
 }
 
-/** One short segment per stage: done, the current one (amber when it waits), and those to come. */
-function StageBar({ line, attention }: { line: Line; attention: boolean }) {
+/** One short segment per stage: done, the current one, and those to come. */
+function StageBar({ line }: { line: Line }) {
   const stages = WORKFLOWS[line.workflow].stages
   const at = stages.indexOf(line.stage)
   return (
@@ -265,7 +268,7 @@ function StageBar({ line, attention }: { line: Line; attention: boolean }) {
           className={cn(
             'h-0.75 flex-1 rounded-full',
             index < at && 'bg-muted-foreground',
-            index === at && (attention ? 'bg-attention' : 'bg-primary'),
+            index === at && 'bg-primary',
             index > at && 'bg-selected',
           )}
         />
@@ -396,9 +399,9 @@ function GoalTasks({ goal }: { goal: Thread }) {
                 <StatusIcon column={status.column} size="xs" />
               </span>
               <span className="truncate leading-4.5">{oneLine(piece.task.title)}</span>
-              {status.column === 'needsYou' && (
-                <span className="col-start-2 truncate text-[12px] leading-4 text-attention">
-                  {status.text}
+              {status.column === 'needsYou' && thread && (
+                <span className="col-start-2 flex h-4 items-center">
+                  <NeedBadge need={needOf(thread)} />
                 </span>
               )}
             </SidebarMenuSubButton>

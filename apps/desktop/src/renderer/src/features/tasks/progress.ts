@@ -62,12 +62,8 @@ export function threadStatus(thread: Thread): Status {
     case 'running':
       return { column: 'working', text: line ? STAGE_NAMES[line.stage] : 'Working' }
     case 'failed':
-      return { column: 'needsYou', text: 'Stopped with an error' }
     case 'needsYou':
-      return {
-        column: 'needsYou',
-        text: thread.asks ? askText(thread.asks) : gateText(line?.gate ?? null),
-      }
+      return { column: 'needsYou', text: needOf(thread).label }
     case 'idle':
       // Done needs no word for itself; only an outcome worth reading, such as a merge.
       if (line?.stage === 'done') {
@@ -78,47 +74,59 @@ export function threadStatus(thread: Thread): Status {
   }
 }
 
-function gateText(gate: Gate | null): string {
-  switch (gate?.type) {
-    case 'ship':
-      return 'Ready to ship'
-    case 'merge':
-      return 'Ready to merge'
-    case 'stuck':
-      return sentence(gate.reason) || 'Stopped'
-    case undefined:
-      return 'Waiting for you'
-  }
+/** How a need reads: a decision to make, good news to act on, or something that went wrong. */
+export type NeedTone = 'attention' | 'progress' | 'destructive'
+
+export interface Need {
+  label: string
+  tone: NeedTone
 }
 
-/** Why the agent waits, in words that fit one line: "Wants to run the migrations". */
-function askText(ask: Ask): string {
+/**
+ * What a waiting thread needs from the user, in a word or two. The details are in the thread;
+ * the list only has to say which kind of answer it wants.
+ */
+export function needOf(thread: Thread): Need {
+  if (thread.state === 'failed') return { label: 'Error', tone: 'destructive' }
+  if (thread.asks) return askNeed(thread.asks)
+  return gateNeed(thread.line?.gate ?? null)
+}
+
+function askNeed(ask: Ask): Need {
   switch (ask.type) {
     case 'approval':
-      return `Wants to ${lowerFirst(sentence(ask.summary))}`
-    case 'question': {
-      const [only] = ask.prompts
-      return ask.prompts.length === 1 && only
-        ? `Asks: ${sentence(only)}`
-        : `Asks ${ask.prompts.length} questions`
-    }
+      return { label: 'Approval', tone: 'attention' }
+    case 'question':
+      return {
+        label: ask.prompts.length > 1 ? `${ask.prompts.length} questions` : 'Question',
+        tone: 'attention',
+      }
     case 'planReview':
-      return 'Plan to review'
+      return { label: 'Plan review', tone: 'attention' }
   }
 }
 
-/** One line of `text`, without the full stop a list doesn't need. */
-function sentence(text: string): string {
-  const line = text.trim().split('\n')[0] ?? ''
-  return line.endsWith('.') ? line.slice(0, -1) : line
+function gateNeed(gate: Gate | null): Need {
+  switch (gate?.type) {
+    case 'ship':
+      return { label: 'Ready to ship', tone: 'progress' }
+    case 'merge':
+      return { label: 'Ready to merge', tone: 'progress' }
+    case 'stuck':
+      return { label: 'Stopped', tone: 'destructive' }
+    case undefined:
+      return { label: 'Reply', tone: 'attention' }
+  }
 }
 
-/** "Run the tests" reads on after "Wants to"; "CI" keeps its capitals. */
-function lowerFirst(text: string): string {
-  const [first = '', second = ''] = text
-  return second === second.toUpperCase() && second !== second.toLowerCase()
-    ? text
-    : first.toLowerCase() + text.slice(1)
+/** What a goal in Needs you waits for: tasks to approve, or tasks that wait themselves. */
+export function goalNeed(pieces: readonly Piece[], tasks: readonly Task[]): Need {
+  const drafts = pieces.filter((piece) => piece.task.state === 'draft').length
+  const waiting = pieces.filter((piece) => pieceStatus(piece, tasks).column === 'needsYou').length
+  if (waiting > 0) {
+    return { label: `${waiting} ${waiting === 1 ? 'task' : 'tasks'} waiting`, tone: 'attention' }
+  }
+  return { label: drafts > 0 ? 'Tasks to approve' : 'Reply', tone: 'attention' }
 }
 
 /** A goal's one-line progress, such as "4 tasks · 1 needs you". */

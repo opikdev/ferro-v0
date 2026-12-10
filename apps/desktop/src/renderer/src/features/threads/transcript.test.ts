@@ -1,0 +1,87 @@
+import type { EventBody, Item, ThreadEvent } from '@ferro/protocol'
+import { describe, expect, it } from 'vitest'
+
+import {
+  applyDelta,
+  applyEvent,
+  applyEvents,
+  EMPTY_TRANSCRIPT,
+  type Transcript,
+} from './transcript'
+
+const THREAD = 'thread-1'
+const TURN = 'turn-1'
+
+function event(seq: number, body: EventBody): ThreadEvent {
+  return { thread: THREAD, seq, at: 1000 + seq, body }
+}
+
+function reply(text: string, status: Item['status'] = 'running'): Item {
+  return { id: 'm1:0', status, kind: { type: 'assistantMessage', text } }
+}
+
+function fold(events: ThreadEvent[]): Transcript {
+  const applied = applyEvents(EMPTY_TRANSCRIPT, events)
+  if (typeof applied === 'string') throw new Error(`expected a transcript, got ${applied}`)
+  return applied.transcript
+}
+
+const started = event(1, { type: 'turnStarted', turn: TURN, prompt: 'Say hi' })
+
+describe('applyEvent', () => {
+  it('folds a turn: its prompt, items updated in place, and its end', () => {
+    const transcript = fold([
+      started,
+      event(2, { type: 'item', turn: TURN, item: reply('') }),
+      event(3, { type: 'item', turn: TURN, item: reply('hi there', 'done') }),
+      event(4, { type: 'context', usage: { used: 100, window: 1000 } }),
+      event(5, { type: 'turnEnded', turn: TURN, status: 'completed', error: null }),
+    ])
+
+    expect(transcript).toEqual({
+      seq: 5,
+      context: { used: 100, window: 1000 },
+      turns: [
+        {
+          id: TURN,
+          prompt: 'Say hi',
+          items: [reply('hi there', 'done')],
+          status: 'completed',
+          error: null,
+          startedAt: 1001,
+        },
+      ],
+    })
+  })
+
+  it('ignores an event it has seen and reports one that skips ahead', () => {
+    const transcript = fold([started])
+
+    expect(applyEvent(transcript, started)).toBe('seen')
+    expect(
+      applyEvent(transcript, event(3, { type: 'context', usage: { used: 1, window: 2 } })),
+    ).toBe('gap')
+  })
+})
+
+describe('applyDelta', () => {
+  it('streams text onto the matching message only', () => {
+    const transcript = fold([started, event(2, { type: 'item', turn: TURN, item: reply('hi') })])
+
+    const streamed = applyDelta(transcript, {
+      thread: THREAD,
+      turn: TURN,
+      item: 'm1:0',
+      text: ' there',
+    })
+    const elsewhere = applyDelta(transcript, {
+      thread: THREAD,
+      turn: TURN,
+      item: 'm9:0',
+      text: '!',
+    })
+
+    expect(streamed.turns[0]?.items).toEqual([reply('hi there')])
+    expect(elsewhere).toEqual(transcript)
+  })
+})

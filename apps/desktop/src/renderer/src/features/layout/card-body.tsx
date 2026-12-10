@@ -1,13 +1,25 @@
 import { Icon } from '@/components/icon'
+import { useCurrentThread } from '@/features/threads/store'
+import { ThreadView } from '@/features/threads/thread-view'
 
 import { CARD_KINDS, KIND_INFO } from './kinds'
 import { useLayout } from './store'
-import type { Tab } from './tabs'
+import type { CardKind, Tab } from './tabs'
 import type { CardId } from './tree'
 
 export function CardBody({ card, tab }: { card: CardId; tab: Tab }) {
   if (tab.kind === null) return <KindPicker card={card} tab={tab} />
-  const { icon, empty } = KIND_INFO[tab.kind]
+  if (tab.kind === 'thread') return <ThreadCardBody />
+  return <EmptyCard kind={tab.kind} />
+}
+
+function ThreadCardBody() {
+  const thread = useCurrentThread()
+  return thread ? <ThreadView key={thread.id} thread={thread} /> : <EmptyCard kind="thread" />
+}
+
+function EmptyCard({ kind }: { kind: CardKind }) {
+  const { icon, empty } = KIND_INFO[kind]
 
   return (
     <div role="tabpanel" className="grid flex-1 place-items-center p-5 text-center">

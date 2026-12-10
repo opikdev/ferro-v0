@@ -4,11 +4,13 @@ import { createRoot } from 'react-dom/client'
 
 import { App } from './app'
 import { watchDaemonStatus } from './features/daemon/status'
+import { syncThreads } from './features/threads/store'
 
 const root = document.getElementById('root')
 if (!root) throw new Error('index.html is missing #root')
 
 watchDaemonStatus()
+syncThreads()
 createRoot(root).render(
   <StrictMode>
     <App />

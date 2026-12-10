@@ -1,0 +1,228 @@
+import type {
+  AgentRequest,
+  Answer,
+  Notice,
+  Project,
+  ProjectId,
+  Thread,
+  ThreadId,
+} from '@ferro/protocol'
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+
+import { useDaemonStatus } from '@/features/daemon/status'
+
+import {
+  applyDelta,
+  applyEvent,
+  applyEvents,
+  EMPTY_TRANSCRIPT,
+  type Transcript,
+} from './transcript'
+
+interface ThreadsState {
+  projects: Project[]
+  threads: Thread[]
+  /** Only for threads that have been opened. */
+  transcripts: Partial<Record<ThreadId, Transcript>>
+  /** The thread Thread cards show. */
+  current: ThreadId | null
+  /** The new-thread view replaces the cards. */
+  composing: boolean
+  /** When each thread was last looked at, to mark finished ones the user hasn't seen. */
+  seen: Partial<Record<ThreadId, number>>
+  /** The last request that failed, until the next one succeeds. */
+  error: string | null
+}
+
+const STORAGE_KEY = 'ferro.threads'
+
+export const useThreads = create<ThreadsState>()(
+  persist(
+    (): ThreadsState => ({
+      projects: [],
+      threads: [],
+      transcripts: {},
+      current: null,
+      composing: false,
+      seen: {},
+      error: null,
+    }),
+    // Reopening the window comes back to the thread the user was in.
+    {
+      name: STORAGE_KEY,
+      partialize: ({ current }): Pick<ThreadsState, 'current'> => ({ current }),
+    },
+  ),
+)
+
+export function useCurrentThread(): Thread | undefined {
+  return useThreads((state) => state.threads.find((thread) => thread.id === state.current))
+}
+
+export function projectOf(projects: readonly Project[], id: ProjectId): Project | undefined {
+  return projects.find((project) => project.id === id)
+}
+
+/** Keeps the store in step with ferrod; returns a function that stops. */
+export function syncThreads(): () => void {
+  const stopNotices = window.ferro.onNotice(receive)
+  const stopStatus = useDaemonStatus.subscribe((status, previous) => {
+    if (status.state === 'connected' && previous.state !== 'connected') void attempt(refresh)
+  })
+  if (useDaemonStatus.getState().state === 'connected') void attempt(refresh)
+  return () => {
+    stopNotices()
+    stopStatus()
+  }
+}
+
+export function newThread(): void {
+  useThreads.setState({ composing: true })
+}
+
+/** Back to the cards, if there's a thread for them to show. */
+export function closeNewThread(): void {
+  useThreads.setState((state) => ({
+    composing: state.current === null && state.threads.length === 0,
+  }))
+}
+
+export function openThread(id: ThreadId): void {
+  useThreads.setState((state) => ({
+    current: id,
+    composing: false,
+    seen: { ...state.seen, [id]: Date.now() },
+  }))
+  if (!useThreads.getState().transcripts[id]) void attempt(() => loadEvents(id))
+}
+
+/** Asks for a folder and adds its repository; `undefined` when the user cancels. */
+export function addProject(): Promise<Project | undefined> {
+  return attempt(async () => {
+    const path = await window.ferro.chooseFolder()
+    if (path === null) return undefined
+    const project = await window.ferro.request('project.add', { path })
+    useThreads.setState((state) => ({
+      projects: [...state.projects.filter((each) => each.id !== project.id), project],
+    }))
+    return project
+  })
+}
+
+export async function createThread(project: ProjectId, prompt: string): Promise<boolean> {
+  const thread = await attempt(() => window.ferro.request('thread.create', { project, prompt }))
+  if (!thread) return false
+  upsertThread(thread)
+  openThread(thread.id)
+  return true
+}
+
+export async function sendTurn(thread: ThreadId, prompt: string): Promise<boolean> {
+  const sent = await attempt(() => window.ferro.request('turn.send', { thread, prompt }))
+  return sent !== undefined
+}
+
+export function interruptTurn(thread: ThreadId): void {
+  void attempt(() => window.ferro.request('turn.interrupt', { thread }))
+}
+
+export function answerRequest(thread: ThreadId, request: AgentRequest, answer: Answer): void {
+  void attempt(() =>
+    window.ferro.request('request.answer', { thread, request: request.id, answer }),
+  )
+}
+
+export function dismissError(): void {
+  useThreads.setState({ error: null })
+}
+
+async function refresh(): Promise<void> {
+  const [projects, threads] = await Promise.all([
+    window.ferro.request('project.list', null),
+    window.ferro.request('thread.list', null),
+  ])
+  useThreads.setState((state) => {
+    const current = threads.some((thread) => thread.id === state.current) ? state.current : null
+    return {
+      projects,
+      threads,
+      current,
+      // With nothing to show yet, the first thing to do is start a thread.
+      composing: state.composing || (current === null && threads.length === 0),
+      // Threads from before this session count as seen, so only new finishes stand out.
+      seen: Object.fromEntries(
+        threads.map((thread) => [thread.id, state.seen[thread.id] ?? thread.updatedAt]),
+      ),
+    }
+  })
+  // Other transcripts may have missed events while disconnected; they reload when reopened.
+  const { current } = useThreads.getState()
+  useThreads.setState((state) => {
+    const kept = current === null ? undefined : state.transcripts[current]
+    return { transcripts: current !== null && kept ? { [current]: kept } : {} }
+  })
+  if (current !== null) await loadEvents(current)
+}
+
+/** Fetches what the transcript is missing, or all of it when it has a gap. */
+async function loadEvents(thread: ThreadId): Promise<void> {
+  const known = useThreads.getState().transcripts[thread] ?? EMPTY_TRANSCRIPT
+  const events = await window.ferro.request('thread.events', { thread, after: known.seq })
+  const applied = applyEvents(known, events)
+  if (applied === 'gap') {
+    const all = await window.ferro.request('thread.events', { thread, after: 0 })
+    const fresh = applyEvents(EMPTY_TRANSCRIPT, all)
+    if (fresh !== 'gap' && fresh !== 'seen') setTranscript(thread, fresh.transcript)
+    return
+  }
+  if (applied !== 'seen') setTranscript(thread, applied.transcript)
+}
+
+function receive(notice: Notice): void {
+  switch (notice.method) {
+    case 'thread.updated':
+      upsertThread(notice.params)
+      return
+    case 'thread.event': {
+      const { thread } = notice.params
+      const transcript = useThreads.getState().transcripts[thread]
+      if (!transcript) return
+      const applied = applyEvent(transcript, notice.params)
+      if (applied === 'gap') void attempt(() => loadEvents(thread))
+      else if (applied !== 'seen') setTranscript(thread, applied.transcript)
+      return
+    }
+    case 'thread.delta': {
+      const { thread } = notice.params
+      const transcript = useThreads.getState().transcripts[thread]
+      if (transcript) setTranscript(thread, applyDelta(transcript, notice.params))
+      return
+    }
+  }
+}
+
+function upsertThread(thread: Thread): void {
+  useThreads.setState((state) => {
+    const seen =
+      state.current === thread.id ? { ...state.seen, [thread.id]: thread.updatedAt } : state.seen
+    const others = state.threads.filter((each) => each.id !== thread.id)
+    return { threads: [...others, thread], seen }
+  })
+}
+
+function setTranscript(thread: ThreadId, transcript: Transcript): void {
+  useThreads.setState((state) => ({ transcripts: { ...state.transcripts, [thread]: transcript } }))
+}
+
+/** Runs a request, keeping its error for the window to show instead of throwing. */
+async function attempt<T>(request: () => Promise<T>): Promise<T | undefined> {
+  try {
+    const result = await request()
+    useThreads.setState({ error: null })
+    return result
+  } catch (error) {
+    useThreads.setState({ error: error instanceof Error ? error.message : String(error) })
+    return undefined
+  }
+}

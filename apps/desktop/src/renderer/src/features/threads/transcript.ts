@@ -202,3 +202,18 @@ export function landmarks(transcript: Transcript): number {
   }
   return count
 }
+
+/** The conversation as Markdown: each prompt and the replies to it, without the steps between. */
+export function conversationText(transcript: Transcript, agent: string): string {
+  return transcript.turns
+    .map((turn) => {
+      const replies = turn.items.flatMap((item) =>
+        item.kind.type === 'assistantMessage' && item.kind.text.trim() !== ''
+          ? [item.kind.text.trim()]
+          : [],
+      )
+      const prompt = `**${turn.source === 'user' ? 'You' : 'Ferro'}:** ${turn.prompt.trim()}`
+      return [prompt, ...replies.map((reply) => `**${agent}:** ${reply}`)].join('\n\n')
+    })
+    .join('\n\n---\n\n')
+}

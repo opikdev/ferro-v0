@@ -5,6 +5,7 @@ import {
   applyDelta,
   applyEvent,
   applyEvents,
+  conversationText,
   EMPTY_TRANSCRIPT,
   landmarks,
   type Transcript,
@@ -149,5 +150,26 @@ describe('landmarks', () => {
     ])
 
     expect([landmarks(running), landmarks(replied), landmarks(ended)]).toEqual([0, 1, 2])
+  })
+})
+
+describe('conversationText', () => {
+  it('keeps each prompt and its replies, and leaves out the steps between', () => {
+    const read: Item = {
+      id: 'r1',
+      status: 'done',
+      kind: { type: 'tool', kind: { type: 'read' }, target: 'a.ts' },
+    }
+    const transcript = fold([
+      started,
+      event(2, { type: 'item', turn: TURN, item: read }),
+      event(3, { type: 'item', turn: TURN, item: reply('hi there', 'done') }),
+      event(4, { type: 'turnEnded', turn: TURN, status: 'completed', error: null }),
+      event(5, { type: 'turnStarted', turn: 'turn-2', prompt: 'Checks failed', source: 'checks' }),
+    ])
+
+    expect(conversationText(transcript, 'Claude')).toBe(
+      '**You:** Say hi\n\n**Claude:** hi there\n\n---\n\n**Ferro:** Checks failed',
+    )
   })
 })

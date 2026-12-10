@@ -1,5 +1,5 @@
 import type { AgentRequest, Thread } from '@ferro/protocol'
-import { ArrowDown02Icon, GitBranchIcon } from '@hugeicons/core-free-icons'
+import { ArrowDown02Icon } from '@hugeicons/core-free-icons'
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
 
 import { Icon } from '@/components/icon'
@@ -19,14 +19,13 @@ import { clearComments, useComments, withComments } from '@/features/changes/com
 import { LineBar } from '@/features/line/line-bar'
 import { LineWork } from '@/features/line/line-work'
 import { StageRail } from '@/features/line/stage-rail'
-import { GoalChip } from '@/features/tasks/goal-chip'
 import { GoalTasks } from '@/features/tasks/goal-tasks'
 
 import { Composer } from './composer'
-import { ProjectTile } from './project-tile'
 import { RequestDock } from './request-dock'
 import { interruptTurn, projectOf, sendTurn, useThreads } from './store'
 import { ThreadFilesProvider } from './thread-files'
+import { ThreadHeader } from './thread-header'
 import { landmarks, type LineNote, type Transcript } from './transcript'
 import { TranscriptView } from './transcript-view'
 
@@ -75,23 +74,12 @@ export function ThreadView({ thread }: { thread: Thread }) {
           <MessageScroller className="flex-1">
             <FadedViewport>
               <MessageScrollerContent className="mx-auto w-full max-w-190 px-7 pt-1 pb-6 select-text">
-                <header className="flex items-center gap-2.5 pt-2.5 pb-3.5">
-                  {project && <ProjectTile project={project} />}
-                  <h1 className="flex-1 truncate text-[16px] leading-5.5 font-medium tracking-[-0.015em]">
-                    {thread.title}
-                  </h1>
-                  {goal ? (
-                    <GoalChip goal={thread} />
-                  ) : (
-                    <span
-                      title="Branch"
-                      className="inline-flex h-6 max-w-[45%] items-center gap-1.5 rounded-full bg-raised px-2.25 font-mono text-[12px] tracking-normal text-subtle-foreground"
-                    >
-                      <Icon icon={GitBranchIcon} />
-                      <span className="truncate">{thread.worktree.branch}</span>
-                    </span>
-                  )}
-                </header>
+                <ThreadHeader
+                  thread={thread}
+                  project={project}
+                  transcript={transcript}
+                  agent={agent}
+                />
                 {line && <StageRail line={line} state={thread.state} />}
                 {transcript ? (
                   <TranscriptView

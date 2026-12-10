@@ -28,10 +28,13 @@ export function ThreadMenuItems({
   thread,
   group,
   onDone,
+  onRename,
 }: {
   thread: Thread
   group: Group
   onDone: () => void
+  /** Where the rename happens; the sidebar row by default. */
+  onRename?: (() => void) | undefined
 }) {
   const editors = useEditors()
   const [copied, setCopied] = useState<Copyable | null>(null)
@@ -56,7 +59,7 @@ export function ThreadMenuItems({
 
   return (
     <>
-      <DropdownMenuItem onClick={() => startRename(thread.id)}>
+      <DropdownMenuItem onClick={onRename ?? (() => startRename(thread.id))}>
         Rename
         <DropdownMenuShortcut>F2</DropdownMenuShortcut>
       </DropdownMenuItem>

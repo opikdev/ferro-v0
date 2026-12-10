@@ -1,0 +1,214 @@
+import type { Project, Thread } from '@ferro/protocol'
+import { ArrowLeft01Icon, GitBranchIcon, MoreHorizontalIcon } from '@hugeicons/core-free-icons'
+import { useEffect, useRef, useState } from 'react'
+
+import { Icon } from '@/components/icon'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Input } from '@/components/ui/input'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { groupOf } from '@/features/sidebar/order'
+import { ThreadMenuItems } from '@/features/sidebar/thread-menu'
+import { GoalChip } from '@/features/tasks/goal-chip'
+import { useTasks } from '@/features/tasks/store'
+
+import { renameThread } from './manage'
+import { ProjectTile } from './project-tile'
+import { openThread, useThreads } from './store'
+import { conversationText, type Transcript } from './transcript'
+
+/** How long a copy button says "Copied". */
+const COPIED_MS = 1200
+/** How long a copy item says "Copied" before the menu closes, as in the sidebar's menu. */
+const MENU_COPIED_MS = 700
+/** ferrod's limit; typing simply stops there. */
+const MAX_TITLE_CHARS = 120
+
+/** The thread's name, where it lives, and everything else it offers, in its `⋯` menu. */
+export function ThreadHeader({
+  thread,
+  project,
+  transcript,
+  agent,
+}: {
+  thread: Thread
+  project: Project | undefined
+  transcript: Transcript | undefined
+  agent: string
+}) {
+  const [renaming, setRenaming] = useState(false)
+  const goal = useThreads((state) => state.threads.find((each) => each.id === thread.goal))
+
+  return (
+    <header className="pt-2.5 pb-3.5">
+      {goal && (
+        <button
+          type="button"
+          onClick={() => openThread(goal.id)}
+          className="mb-1.5 -ml-1 flex max-w-full items-center gap-1 rounded-xs px-1 text-[12px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          <Icon icon={ArrowLeft01Icon} className="size-3.5" />
+          <span className="truncate">{goal.title}</span>
+        </button>
+      )}
+      <div className="flex items-center gap-2.5">
+        {project && <ProjectTile project={project} />}
+        {renaming ? (
+          <TitleField thread={thread} onDone={() => setRenaming(false)} />
+        ) : (
+          <h1 className="min-w-0 flex-1 text-[16px] leading-5.5 font-medium tracking-[-0.015em]">
+            <button
+              type="button"
+              title="Double-click to rename"
+              onDoubleClick={() => setRenaming(true)}
+              className="block max-w-full cursor-default truncate rounded-xs text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              {thread.title}
+            </button>
+          </h1>
+        )}
+        {thread.kind === 'goal' ? <GoalChip goal={thread} /> : <BranchChip thread={thread} />}
+        <MoreMenu
+          thread={thread}
+          transcript={transcript}
+          agent={agent}
+          onRename={() => setRenaming(true)}
+        />
+      </div>
+    </header>
+  )
+}
+
+/** In the title's place and type, so nothing moves; Enter or leaving saves, Esc doesn't. */
+function TitleField({ thread, onDone }: { thread: Thread; onDone: () => void }) {
+  const [title, setTitle] = useState(thread.title)
+  // Esc ends the rename too; the blur that follows mustn't save it.
+  const ended = useRef(false)
+  const end = (save: boolean) => {
+    if (ended.current) return
+    ended.current = true
+    onDone()
+    if (save) void renameThread(thread.id, title)
+  }
+  return (
+    <Input
+      // oxlint-disable-next-line jsx-a11y/no-autofocus -- renaming starts on the user's request
+      autoFocus
+      aria-label="Rename thread"
+      value={title}
+      maxLength={MAX_TITLE_CHARS}
+      onFocus={(event) => event.currentTarget.select()}
+      onChange={(event) => setTitle(event.currentTarget.value)}
+      onBlur={() => end(true)}
+      onKeyDown={(event) => {
+        event.stopPropagation()
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          end(true)
+        } else if (event.key === 'Escape') {
+          event.preventDefault()
+          end(false)
+        }
+      }}
+      className="-mx-1 h-5.5 flex-1 rounded-xs border-ring px-0.75 py-0 text-[16px] leading-5.5 font-medium tracking-[-0.015em]"
+    />
+  )
+}
+
+/** Shows `copied` for a moment after `copy` succeeds. */
+function useCopied(): [boolean, (text: string) => void] {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), COPIED_MS)
+    return () => clearTimeout(timer)
+  }, [copied])
+  return [copied, (text) => void window.ferro.copyText(text).then(() => setCopied(true))]
+}
+
+function BranchChip({ thread }: { thread: Thread }) {
+  const [copied, copy] = useCopied()
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            type="button"
+            aria-label={`Copy branch name ${thread.worktree.branch}`}
+            onClick={() => copy(thread.worktree.branch)}
+            className="inline-flex h-6 max-w-[45%] items-center gap-1.5 rounded-full bg-raised px-2.25 font-mono text-[12px] tracking-normal text-subtle-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+          />
+        }
+      >
+        <Icon icon={GitBranchIcon} />
+        <span className="truncate">{thread.worktree.branch}</span>
+      </TooltipTrigger>
+      <TooltipContent>{copied ? 'Copied' : 'Copy branch name'}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+function MoreMenu({
+  thread,
+  transcript,
+  agent,
+  onRename,
+}: {
+  thread: Thread
+  transcript: Transcript | undefined
+  agent: string
+  onRename: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const tasks = useTasks((state) => state.tasks)
+  const threads = useThreads((state) => state.threads)
+  const [copied, copy] = useCopied()
+  const conversation = transcript && transcript.turns.length > 0 ? transcript : null
+  return (
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="More"
+                  className="size-6 text-muted-foreground"
+                />
+              }
+            />
+          }
+        >
+          <Icon icon={MoreHorizontalIcon} />
+        </TooltipTrigger>
+        <TooltipContent>More</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="end">
+        {conversation && (
+          <DropdownMenuItem
+            closeOnClick={false}
+            onClick={() => {
+              copy(conversationText(conversation, agent))
+              setTimeout(() => setOpen(false), MENU_COPIED_MS)
+            }}
+          >
+            {copied ? 'Copied' : 'Copy conversation'}
+          </DropdownMenuItem>
+        )}
+        <ThreadMenuItems
+          thread={thread}
+          group={groupOf(thread, tasks, threads)}
+          onDone={() => setOpen(false)}
+          onRename={onRename}
+        />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}

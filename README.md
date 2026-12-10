@@ -30,7 +30,7 @@ pnpm --filter @ferro/desktop e2e    # the app against a real ferrod
 pnpm package
 ```
 
-This writes `apps/desktop/release/Ferro-<version>-arm64.dmg`. The build is unsigned, so on first launch macOS blocks it: open **System Settings › Privacy & Security** and choose **Open Anyway**.
+This writes `apps/desktop/release/Ferro-<version>-arm64.dmg`, and the zip that updates install from. The build is unsigned, so on first launch macOS blocks it: open **System Settings › Privacy & Security** and choose **Open Anyway**.
 
 ## Read next
 

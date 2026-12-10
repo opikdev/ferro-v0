@@ -8,6 +8,7 @@ import { ModelPicker } from '@/features/agents/model-picker'
 import { choose, resolve, useAgents } from '@/features/agents/store'
 import { useLineChoice } from '@/features/line/store'
 import { WorkflowPicker } from '@/features/line/workflow-picker'
+import { SetupChecklist } from '@/features/setup/setup-checklist'
 import { IssueList, issuePrompt } from '@/features/tasks/issue-list'
 
 import { Composer } from './composer'
@@ -64,6 +65,7 @@ export function NewThread() {
       className="flex min-w-0 flex-1 flex-col items-center justify-center gap-4.5 overflow-auto rounded-lg bg-card p-6"
     >
       <h2 className="text-[20px] font-medium tracking-[-0.02em]">What should we work on?</h2>
+      <SetupChecklist onAddProject={() => void add()} />
       <div className="w-[min(680px,100%)]">
         <Composer
           // A picked issue starts the text over.

@@ -19,15 +19,27 @@ export function useStickToBottom<S extends HTMLElement, C extends HTMLElement>()
     const outer = scroller.current
     const inner = content.current
     if (!outer || !inner) return undefined
+    // Where Ferro last scrolled to. A scroll event can land after the content grew again, as it
+    // does while a card animates its size, so only scrolling above this counts as the user's.
+    let pinnedAt = 0
+    const pin = () => {
+      outer.scrollTop = outer.scrollHeight
+      pinnedAt = outer.scrollTop
+    }
     const onScroll = () => {
-      stuck.current = outer.scrollHeight - outer.scrollTop - outer.clientHeight <= BOTTOM_SLACK_PX
+      if (outer.scrollHeight - outer.scrollTop - outer.clientHeight <= BOTTOM_SLACK_PX) {
+        stuck.current = true
+      } else if (outer.scrollTop < pinnedAt) {
+        stuck.current = false
+      }
     }
     const follow = new ResizeObserver(() => {
-      if (stuck.current) outer.scrollTop = outer.scrollHeight
+      if (stuck.current) pin()
     })
     outer.addEventListener('scroll', onScroll, { passive: true })
     follow.observe(inner)
-    outer.scrollTop = outer.scrollHeight
+    follow.observe(outer)
+    pin()
     return () => {
       outer.removeEventListener('scroll', onScroll)
       follow.disconnect()

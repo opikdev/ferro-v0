@@ -16,7 +16,7 @@ export interface LineComment {
 
 interface CommentsState {
   comments: Partial<Record<ThreadId, LineComment[]>>
-  /** For each thread, the files marked reviewed and what their diff was then. */
+  /** For each thread, the files marked reviewed in each view and what their diff was then. */
   reviewed: Partial<Record<ThreadId, Record<string, string>>>
 }
 
@@ -53,11 +53,11 @@ export function clearComments(thread: ThreadId): void {
   useReview.setState((state) => ({ comments: { ...state.comments, [thread]: [] } }))
 }
 
-export function setReviewed(thread: ThreadId, path: string, fingerprint: string | null): void {
+export function setReviewed(thread: ThreadId, key: string, fingerprint: string | null): void {
   useReview.setState((state) => {
     const files = { ...state.reviewed[thread] }
-    if (fingerprint === null) delete files[path]
-    else files[path] = fingerprint
+    if (fingerprint === null) delete files[key]
+    else files[key] = fingerprint
     return { reviewed: { ...state.reviewed, [thread]: files } }
   })
 }

@@ -68,7 +68,7 @@ export function ChangesView({ thread }: { thread: Thread }) {
                 <FileRow
                   file={each}
                   chosen={each === file}
-                  review={reviewState(each, reviewed?.[each.path])}
+                  review={reviewState(each, reviewed?.[reviewKey(scope, each.path)])}
                   onChoose={() => setChosen(each.path)}
                 />
               </li>
@@ -105,8 +105,10 @@ export function ChangesView({ thread }: { thread: Thread }) {
           )}
           {file && (
             <ReviewButton
-              reviewed={reviewState(file, reviewed?.[file.path]) === 'reviewed'}
-              onToggle={(on) => setReviewed(thread.id, file.path, on ? fingerprint(file) : null)}
+              reviewed={reviewState(file, reviewed?.[reviewKey(scope, file.path)]) === 'reviewed'}
+              onToggle={(on) =>
+                setReviewed(thread.id, reviewKey(scope, file.path), on ? fingerprint(file) : null)
+              }
             />
           )}
         </div>
@@ -116,6 +118,11 @@ export function ChangesView({ thread }: { thread: Thread }) {
 }
 
 type ReviewState = 'unreviewed' | 'reviewed' | 'changedSince'
+
+/** A file reviewed in one view of the changes isn't reviewed in another. */
+function reviewKey(scope: ScopeName, path: string): string {
+  return `${scope}:${path}`
+}
 
 function reviewState(file: FileChange, marked: string | undefined): ReviewState {
   if (marked === undefined) return 'unreviewed'

@@ -1,8 +1,11 @@
 import type { DiffLine, FileChange, ThreadId } from '@ferro/protocol'
 import { Cancel01Icon, Comment01Icon, File01Icon, UserIcon } from '@hugeicons/core-free-icons'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import type { ThemedToken } from 'shiki/core'
 
 import { Icon, IconAction } from '@/components/icon'
+import { CodeTokens } from '@/features/code/code-tokens'
+import { useHighlight } from '@/features/code/use-highlight'
 import { cn } from '@/lib/utils'
 
 import { addComment, type LineComment, removeComment } from './comments'
@@ -26,6 +29,9 @@ interface DiffViewProps {
 export function DiffView({ thread, file, comments }: DiffViewProps) {
   const [drafting, setDrafting] = useState<string | null>(null)
   const status = STATUS_LABELS[file.status]
+  const { before, after, tokensAt } = sides(file)
+  const oldTokens = useHighlight(before, file.oldPath ?? file.path)
+  const newTokens = useHighlight(after, file.path)
 
   return (
     <section
@@ -59,7 +65,11 @@ export function DiffView({ thread, file, comments }: DiffViewProps) {
             )
             return (
               <div key={key}>
-                <Row line={line} onComment={() => setDrafting(key)} />
+                <Row
+                  line={line}
+                  tokens={tokensAt(line, oldTokens, newTokens)}
+                  onComment={() => setDrafting(key)}
+                />
                 {here.map((comment) => (
                   <Comment
                     key={comment.id}
@@ -92,11 +102,49 @@ export function DiffView({ thread, file, comments }: DiffViewProps) {
   )
 }
 
+/**
+ * The file before and after, as far as the diff shows it, so each side highlights with the lines
+ * around it; and a way back from a diff line to its tokens.
+ */
+function sides(file: FileChange) {
+  const beforeLines: string[] = []
+  const afterLines: string[] = []
+  const at = new Map<DiffLine, number>()
+  for (const hunk of file.hunks) {
+    for (const line of hunk.lines) {
+      if (line.kind === 'removed') {
+        at.set(line, beforeLines.push(line.text) - 1)
+      } else {
+        if (line.kind === 'context') beforeLines.push(line.text)
+        at.set(line, afterLines.push(line.text) - 1)
+      }
+    }
+  }
+  const tokensAt = (
+    line: DiffLine,
+    before: ThemedToken[][] | undefined,
+    after: ThemedToken[][] | undefined,
+  ) => {
+    const index = at.get(line)
+    if (index === undefined) return undefined
+    return (line.kind === 'removed' ? before : after)?.[index]
+  }
+  return { before: beforeLines.join('\n'), after: afterLines.join('\n'), tokensAt }
+}
+
 function lineKey(line: DiffLine): string {
   return `${line.old ?? ''}:${line.new ?? ''}`
 }
 
-function Row({ line, onComment }: { line: DiffLine; onComment: () => void }) {
+function Row({
+  line,
+  tokens,
+  onComment,
+}: {
+  line: DiffLine
+  tokens: ThemedToken[] | undefined
+  onComment: () => void
+}) {
   return (
     <div
       className={cn(
@@ -125,7 +173,9 @@ function Row({ line, onComment }: { line: DiffLine; onComment: () => void }) {
       >
         {SIGNS[line.kind]}
       </span>
-      <span className="break-all whitespace-pre-wrap select-text">{line.text}</span>
+      <span className="break-all whitespace-pre-wrap select-text">
+        <CodeTokens tokens={tokens} text={line.text} />
+      </span>
     </div>
   )
 }

@@ -1,5 +1,4 @@
 import type { Project, ProjectSetup } from '@ferro/protocol'
-import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
@@ -7,13 +6,14 @@ import { useFetched } from '@/features/daemon/use-fetched'
 import { addProject, attempt, useThreads } from '@/features/threads/store'
 
 import { Chip, Page, Row, Section } from './parts'
+import { showProject, useSettings } from './store'
 
 const LEAD =
   "Each project's details, and what it runs for agents beyond their own tools. A project's hooks, MCP servers and plugins stay off until you trust them as they are."
 
 export function ProjectsPage() {
   const projects = useThreads((state) => state.projects)
-  const [chosen, choose] = useState<string | null>(null)
+  const chosen = useSettings((state) => state.project)
   const project = projects.find((each) => each.id === chosen) ?? projects[0]
 
   if (!project) {
@@ -36,7 +36,7 @@ export function ProjectsPage() {
           label="Project"
           value={project.id}
           options={projects.map((each) => ({ value: each.id, label: each.name }))}
-          onChange={choose}
+          onChange={showProject}
           className="mb-5"
         />
       )}

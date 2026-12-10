@@ -1,4 +1,4 @@
-import type { Notice, Settings } from '@ferro/protocol'
+import type { Notice, ProjectId, Settings } from '@ferro/protocol'
 import { create } from 'zustand'
 
 import { useDaemonStatus } from '@/features/daemon/status'
@@ -13,16 +13,23 @@ interface SettingsState {
   spentToday: number
   /** The page shown while Settings is open; `null` when it is closed. */
   page: SettingsPage | null
+  /** The project the Projects page shows; the first when unset. */
+  project: ProjectId | null
 }
 
 export const useSettings = create<SettingsState>()(() => ({
   settings: null,
   spentToday: 0,
   page: null,
+  project: null,
 }))
 
 export function openSettings(page: SettingsPage = 'projects'): void {
   useSettings.setState({ page })
+}
+
+export function showProject(project: ProjectId): void {
+  useSettings.setState({ page: 'projects', project })
 }
 
 export function closeSettings(): void {

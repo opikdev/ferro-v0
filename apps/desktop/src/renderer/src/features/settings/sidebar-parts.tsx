@@ -1,5 +1,6 @@
 import {
   AiBrain01Icon,
+  Alert02Icon,
   ArrowLeft01Icon,
   Coins01Icon,
   CommandIcon,
@@ -13,10 +14,11 @@ import type { ReactNode } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
 
 import { dollars } from './money'
-import { closeSettings, openSettings, type SettingsPage, useSettings } from './store'
+import { closeSettings, openSettings, type SettingsPage, showProject, useSettings } from './store'
 
 export const PAGES: readonly { page: SettingsPage; label: string; icon: IconSvgElement }[] = [
   { page: 'projects', label: 'Projects', icon: Folder01Icon },
@@ -53,11 +55,23 @@ export function SettingsNav() {
 export function SidebarFoot() {
   return (
     <div className="flex flex-none flex-col gap-px border-t border-border p-2">
+      <TrustReview />
       <SpendMeter />
       <NavRow icon={Settings01Icon} onClick={() => openSettings()}>
         Settings
       </NavRow>
     </div>
+  )
+}
+
+/** A project whose hooks, MCP servers or plugins wait for the user's trust. */
+function TrustReview() {
+  const project = useThreads((state) => state.projects.find((each) => each.trust === 'review'))
+  if (!project) return null
+  return (
+    <NavRow icon={Alert02Icon} tone="attention" onClick={() => showProject(project.id)}>
+      <span className="truncate">Review {project.name}'s setup</span>
+    </NavRow>
   )
 }
 
@@ -98,11 +112,13 @@ function SpendMeter() {
 function NavRow({
   icon,
   selected = false,
+  tone = 'plain',
   onClick,
   children,
 }: {
   icon: IconSvgElement
   selected?: boolean
+  tone?: 'plain' | 'attention'
   onClick: () => void
   children: ReactNode
 }) {
@@ -112,11 +128,16 @@ function NavRow({
       aria-current={selected ? 'page' : undefined}
       onClick={onClick}
       className={cn(
-        'flex h-7.5 w-full items-center gap-2 rounded-md px-2 text-left text-foreground outline-none hover:bg-hover focus-visible:ring-1 focus-visible:ring-ring',
+        'flex h-7.5 w-full items-center gap-2 rounded-md px-2 text-left outline-none hover:bg-hover focus-visible:ring-1 focus-visible:ring-ring',
+        tone === 'attention' ? 'text-attention' : 'text-foreground',
         selected && 'bg-selected hover:bg-selected',
       )}
     >
-      <Icon icon={icon} size="md" className="text-subtle-foreground" />
+      <Icon
+        icon={icon}
+        size="md"
+        className={tone === 'attention' ? 'text-attention' : 'text-subtle-foreground'}
+      />
       {children}
     </button>
   )

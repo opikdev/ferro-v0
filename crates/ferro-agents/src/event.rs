@@ -13,6 +13,9 @@ pub enum AgentEvent {
         text: String,
     },
     Context(ContextUsage),
+    /// What the turn cost, in millionths of a US dollar at list price. Only agents that report
+    /// a cost send it.
+    Spent(u64),
     /// The agent no longer has the session Ferro asked it to resume, so the next turn has to
     /// start a new one.
     SessionLost,

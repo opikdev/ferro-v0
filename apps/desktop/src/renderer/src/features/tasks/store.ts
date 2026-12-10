@@ -67,6 +67,9 @@ function receive(notice: Notice): void {
     case 'thread.updated':
     case 'terminal.output':
     case 'terminal.updated':
+    case 'project.updated':
+    case 'settings.updated':
+    case 'spend.updated':
       return
   }
 }

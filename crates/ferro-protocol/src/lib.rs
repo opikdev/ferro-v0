@@ -12,6 +12,7 @@ mod notifications;
 mod params;
 mod project;
 mod rpc;
+mod settings;
 mod task;
 mod terminal;
 mod thread;
@@ -32,8 +33,9 @@ pub use line::{
 pub use methods::{Handler, dispatch};
 pub use notifications::Notice;
 pub use params::{AddProject, AnswerRequest, CreateThread, InterruptTurn, SendTurn, ThreadEvents};
-pub use project::Project;
+pub use project::{Hook, McpServer, Project, ProjectSetup, SetTrust, Trust};
 pub use rpc::{JsonRpcVersion, Notification, Outcome, Request, RequestId, Response, RpcError};
+pub use settings::{Access, Settings, Spend};
 pub use task::{GoalRef, Issue, ProjectRef, Task, TaskRef, TaskState, ThreadKind};
 pub use terminal::{
     ListTerminals, OpenTerminal, ResizeTerminal, Terminal, TerminalOutput, TerminalPurpose,

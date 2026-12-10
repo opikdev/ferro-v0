@@ -10,6 +10,8 @@ use ferro_protocol::{
 use super::tools::{self, ToolUse};
 use crate::AgentEvent;
 
+const MICROS_PER_DOLLAR: f64 = 1_000_000.0;
+
 /// Claude deletes old transcripts, so a thread can outlive its conversation.
 const LOST_SESSION: &str = "Claude no longer has this conversation. Retry to start it over \
                             without the earlier turns.";
@@ -49,6 +51,8 @@ pub(super) struct Parser {
     used: Option<u64>,
     window: Option<u64>,
     compactions: usize,
+    /// Claude reports the session's cost so far, so a turn's cost is the difference.
+    session_cost: f64,
 }
 
 struct Block {
@@ -370,6 +374,18 @@ impl Parser {
             self.window = window;
         }
         let mut events: Vec<AgentEvent> = self.context().into_iter().collect();
+        if let Some(total) = message.get("total_cost_usd").and_then(Value::as_f64)
+            && total > self.session_cost
+        {
+            let micros = ((total - self.session_cost) * MICROS_PER_DOLLAR).round();
+            self.session_cost = total;
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "positive and far below u64::MAX"
+            )]
+            events.push(AgentEvent::Spent(micros as u64));
+        }
 
         // Tools still open when the turn ends never got a result.
         for (_, mut item) in self.tools.drain() {
@@ -608,6 +624,25 @@ mod tests {
             report.is_some_and(|report| report.starts_with("Found 8 Python files")),
             "the report is the helper's handback, got {report:?}"
         );
+    }
+
+    #[test]
+    fn each_turn_reports_what_it_added_to_the_session_cost() {
+        let result = |total: &str| {
+            format!(
+                r#"{{"type":"result","subtype":"success","is_error":false,"total_cost_usd":{total}}}"#
+            )
+        };
+        let mut parser = Parser::default();
+        let spent: Vec<u64> = ["0.0025", "0.0040", "0.0040"]
+            .into_iter()
+            .flat_map(|total| parser.line(&result(total)))
+            .filter_map(|output| match output {
+                Output::Event(AgentEvent::Spent(micros)) => Some(micros),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(spent, [2500, 1500]);
     }
 
     #[test]

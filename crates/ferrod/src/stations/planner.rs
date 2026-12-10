@@ -3,10 +3,10 @@
 use std::time::Duration;
 
 use ferro_agents::SessionParams;
-use ferro_protocol::{Item, Runtime};
+use ferro_protocol::Runtime;
 use serde::Deserialize;
 
-use super::read_only::{self, AskError, Asked};
+use super::read_only::{self, AskError, Asked, Seen};
 
 const PLANNER: Asked = Asked {
     who: "Planner",
@@ -56,7 +56,7 @@ pub(crate) async fn plan(
     runtime: Runtime,
     params: SessionParams,
     request: &Request<'_>,
-    seen: impl FnMut(&Item),
+    seen: impl FnMut(Seen<'_>),
 ) -> Result<Plan, PlanError> {
     let answer = read_only::ask(&PLANNER, runtime, params, &prompt(request), seen).await?;
     parse(&answer)

@@ -1,3 +1,4 @@
+mod settings;
 mod tasks;
 
 use std::error::Error;
@@ -8,7 +9,7 @@ use std::str::FromStr;
 use std::sync::{Mutex, MutexGuard};
 
 use ferro_protocol::{
-    EventBody, Line, Millis, Project, ProjectId, Thread, ThreadEvent, ThreadId, ThreadState,
+    EventBody, Line, Millis, ProjectId, ProjectSetup, Thread, ThreadEvent, ThreadId, ThreadState,
     TurnId, Worktree,
 };
 use rusqlite::types::Type;
@@ -19,16 +20,17 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// Applied in order; append new ones, never edit one that has shipped.
-const MIGRATIONS: [&str; 5] = [
+const MIGRATIONS: [&str; 6] = [
     include_str!("store/001-threads.sql"),
     include_str!("store/002-runtimes.sql"),
     include_str!("store/003-snapshots.sql"),
     include_str!("store/004-line.sql"),
     include_str!("store/005-tasks.sql"),
+    include_str!("store/006-settings.sql"),
 ];
 const THREAD_COLUMNS: &str = "id, project, title, state, worktree_path, branch, base, created_at, \
                               updated_at, runtime, model, effort, line, kind, goal";
-const PROJECT_COLUMNS: &str = "id, name, path, default_branch, added_at";
+const PROJECT_COLUMNS: &str = "id, name, path, default_branch, added_at, trusted_setup";
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -36,6 +38,19 @@ pub enum StoreError {
     Open(#[from] rusqlite::Error),
     #[error("updating Ferro's database: {0}")]
     Migrate(#[from] rusqlite_migration::Error),
+}
+
+/// A project as stored. Whether it is trusted depends on its files as well, so a `Project` is
+/// made from it by reading them.
+#[derive(Debug, Clone)]
+pub(crate) struct StoredProject {
+    pub(crate) id: ProjectId,
+    pub(crate) name: String,
+    pub(crate) path: PathBuf,
+    pub(crate) default_branch: String,
+    pub(crate) added_at: Millis,
+    /// The setup the user trusted, if any.
+    pub(crate) trusted_setup: Option<ProjectSetup>,
 }
 
 /// Projects, threads and each thread's event log, in one SQLite file. Queries are short, so they
@@ -60,7 +75,7 @@ impl Store {
         self.db.lock().expect("lock poisoned")
     }
 
-    pub(crate) fn insert_project(&self, project: &Project) -> rusqlite::Result<()> {
+    pub(crate) fn insert_project(&self, project: &StoredProject) -> rusqlite::Result<()> {
         self.db().execute(
             "INSERT INTO projects (id, name, path, default_branch, added_at)
              VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -75,7 +90,7 @@ impl Store {
         Ok(())
     }
 
-    pub(crate) fn project(&self, id: ProjectId) -> rusqlite::Result<Option<Project>> {
+    pub(crate) fn project(&self, id: ProjectId) -> rusqlite::Result<Option<StoredProject>> {
         self.db()
             .query_row(
                 &format!("SELECT {PROJECT_COLUMNS} FROM projects WHERE id = ?1"),
@@ -85,7 +100,7 @@ impl Store {
             .optional()
     }
 
-    pub(crate) fn project_at(&self, path: &Path) -> rusqlite::Result<Option<Project>> {
+    pub(crate) fn project_at(&self, path: &Path) -> rusqlite::Result<Option<StoredProject>> {
         self.db()
             .query_row(
                 &format!("SELECT {PROJECT_COLUMNS} FROM projects WHERE path = ?1"),
@@ -95,7 +110,7 @@ impl Store {
             .optional()
     }
 
-    pub(crate) fn projects(&self) -> rusqlite::Result<Vec<Project>> {
+    pub(crate) fn projects(&self) -> rusqlite::Result<Vec<StoredProject>> {
         let db = self.db();
         let mut statement = db.prepare(&format!(
             "SELECT {PROJECT_COLUMNS} FROM projects ORDER BY added_at"
@@ -332,13 +347,14 @@ impl Store {
     }
 }
 
-fn project(row: &Row<'_>) -> rusqlite::Result<Project> {
-    Ok(Project {
+fn project(row: &Row<'_>) -> rusqlite::Result<StoredProject> {
+    Ok(StoredProject {
         id: parsed(row, 0)?,
         name: row.get(1)?,
         path: path(row, 2)?,
         default_branch: row.get(3)?,
         added_at: Millis(row.get(4)?),
+        trusted_setup: optional_json(row, 5)?,
     })
 }
 

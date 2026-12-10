@@ -5,9 +5,9 @@ use crate::typescript::Binding;
 use crate::{
     AddProject, Agent, AnswerRequest, CreateThread, FileChange, FileContent, GetChanges, GoalRef,
     InterruptTurn, Issue, LineAction, ListFiles, ListTerminals, OpenTerminal, Project, ProjectRef,
-    ReadFile, ResizeTerminal, RpcError, SendTurn, SetMergeWhenGreen, Task, TaskRef, Terminal,
-    TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents, WorktreeFile,
-    WriteTerminal,
+    ProjectSetup, ReadFile, ResizeTerminal, RpcError, SendTurn, SetMergeWhenGreen, SetTrust,
+    Settings, Spend, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent,
+    ThreadEvents, WorktreeFile, WriteTerminal,
 };
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
@@ -56,6 +56,13 @@ methods! {
     /// Adds the git repository at a path, or returns it if it was already added.
     project_add: "project.add" (AddProject) -> Project;
     project_list: "project.list" (()) -> Vec<Project>;
+    /// What the project configures that runs code, as its default branch has it.
+    project_setup: "project.setup" (ProjectRef) -> ProjectSetup;
+    project_set_trust: "project.setTrust" (SetTrust) -> Project;
+
+    settings_get: "settings.get" (()) -> Settings;
+    settings_set: "settings.set" (Settings) -> Settings;
+    spend_today: "spend.today" (()) -> Spend;
     /// The agent CLIs on this machine and their models; slow the first time, then cached.
     agent_list: "agent.list" (()) -> Vec<Agent>;
     /// Every thread, most recently updated first.
@@ -249,6 +256,32 @@ mod tests {
         }
 
         fn issue_list(&self, _: ProjectRef) -> impl Future<Output = Result<Vec<Issue>, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn project_setup(
+            &self,
+            _: ProjectRef,
+        ) -> impl Future<Output = Result<ProjectSetup, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn project_set_trust(
+            &self,
+            _: SetTrust,
+        ) -> impl Future<Output = Result<Project, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn settings_get(&self, (): ()) -> impl Future<Output = Result<Settings, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn settings_set(&self, _: Settings) -> impl Future<Output = Result<Settings, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn spend_today(&self, (): ()) -> impl Future<Output = Result<Spend, RpcError>> {
             ready(Err(unused()))
         }
     }

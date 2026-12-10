@@ -15,7 +15,7 @@ use uuid::Uuid;
 use self::parse::{Output, Parser, PendingRequest};
 use self::steering::{Steering, TurnEnd};
 use crate::process::{Process, json_lines, lock};
-use crate::{AgentEvent, Mode, SessionError, SessionParams, stderr};
+use crate::{AgentEvent, Mode, SessionError, SessionParams, Untrusted, stderr};
 
 /// Set by a Claude Code that runs Ferro, which would make the agent's `claude` think it's nested.
 const HOST_VARIABLES: [&str; 2] = ["CLAUDECODE", "CLAUDE_CODE_SESSION_ID"];
@@ -74,6 +74,9 @@ impl ClaudeSession {
         }
         if let Some(effort) = params.effort {
             command.args(["--effort", effort.as_str()]);
+        }
+        if let Some(untrusted) = &params.untrusted {
+            command.args(["--settings", &untrusted_settings(untrusted).to_string()]);
         }
         match &params.resume {
             Some(id) => command.args(["--resume", id]),
@@ -293,6 +296,22 @@ fn cancel_request() -> Value {
         "type": "control_request",
         "request_id": CANCEL_REQUEST,
         "request": { "subtype": "interrupt" },
+    })
+}
+
+/// Turns hooks off, the user's own included since Claude can't tell them apart, and the
+/// project's MCP servers and plugins.
+fn untrusted_settings(untrusted: &Untrusted) -> Value {
+    let plugins: serde_json::Map<String, Value> = untrusted
+        .plugins
+        .iter()
+        .map(|plugin| (plugin.clone(), Value::Bool(false)))
+        .collect();
+    json!({
+        "disableAllHooks": true,
+        "enableAllProjectMcpServers": false,
+        "disabledMcpjsonServers": untrusted.mcp_servers,
+        "enabledPlugins": plugins,
     })
 }
 

@@ -11,6 +11,7 @@ use ferro_protocol::{
 use super::{ThreadError, Threads};
 use crate::lifecycle::{Counter, Hold};
 use crate::stations::planner;
+use crate::stations::read_only::Seen;
 
 impl Threads {
     /// Has the Planner answer the user's message on a goal: plan it, or plan it again.
@@ -91,13 +92,18 @@ impl Threads {
             model: goal.model.clone(),
             effort: goal.effort,
             resume: None,
+            untrusted: self.untrusted(goal.project, &goal.worktree.path).await?,
         };
         let request = planner::Request {
             goal: &first,
             follow_up: replanning.then_some(message),
             kept: &kept,
         };
-        let plan = planner::plan(goal.runtime, params, &request, |item| {
+        let plan = planner::plan(goal.runtime, params, &request, |seen| {
+            let item = match seen {
+                Seen::Item(item) => item,
+                Seen::Spent(micros) => return self.record_spend(goal.id, micros),
+            };
             // Its reading shows as steps; its answer is the plan, shown below as tasks.
             if matches!(item.kind, ItemKind::Tool(_) | ItemKind::Reasoning { .. })
                 && let Err(error) = self.append(

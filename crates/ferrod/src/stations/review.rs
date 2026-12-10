@@ -6,7 +6,7 @@ use ferro_agents::SessionParams;
 use ferro_protocol::{CheckResult, Runtime, Verdict};
 use serde::Deserialize;
 
-use super::read_only::{self, AskError, Asked};
+use super::read_only::{self, AskError, Asked, Seen};
 
 const REVIEWER: Asked = Asked {
     who: "Reviewer",
@@ -36,8 +36,14 @@ pub(crate) async fn review(
     runtime: Runtime,
     params: SessionParams,
     request: &Request<'_>,
+    mut spent: impl FnMut(u64),
 ) -> Result<Verdict, ReviewError> {
-    let answer = read_only::ask(&REVIEWER, runtime, params, &prompt(request), |_| {}).await?;
+    let answer = read_only::ask(&REVIEWER, runtime, params, &prompt(request), |seen| {
+        if let Seen::Spent(micros) = seen {
+            spent(micros);
+        }
+    })
+    .await?;
     parse(&answer)
 }
 

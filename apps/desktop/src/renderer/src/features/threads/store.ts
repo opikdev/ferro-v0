@@ -206,10 +206,22 @@ function receive(notice: Notice): void {
       if (transcript) setTranscript(thread, applyDelta(transcript, notice.params))
       return
     }
+    case 'project.updated': {
+      const project = notice.params
+      useThreads.setState((state) => {
+        const index = state.projects.findIndex((each) => each.id === project.id)
+        return {
+          projects: index < 0 ? [...state.projects, project] : state.projects.with(index, project),
+        }
+      })
+      return
+    }
     case 'terminal.output':
     case 'terminal.updated':
     case 'task.updated':
     case 'task.removed':
+    case 'settings.updated':
+    case 'spend.updated':
       return
   }
 }

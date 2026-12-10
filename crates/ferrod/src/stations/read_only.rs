@@ -29,14 +29,21 @@ pub(crate) struct Asked {
     pub(crate) limit: Duration,
 }
 
+/// What a read-only session did on the way to its answer.
+pub(crate) enum Seen<'a> {
+    Item(&'a Item),
+    /// What it cost, in millionths of a US dollar.
+    Spent(u64),
+}
+
 /// Runs a read-only session on `prompt` and returns its answer: its last message, or the plan it
-/// hands over. Each item it makes along the way goes to `seen`. Anything but reading is refused.
+/// hands over. What it does along the way goes to `seen`. Anything but reading is refused.
 pub(crate) async fn ask(
     asked: &Asked,
     runtime: Runtime,
     params: SessionParams,
     prompt: &str,
-    mut seen: impl FnMut(&Item),
+    mut seen: impl FnMut(Seen<'_>),
 ) -> Result<String, AskError> {
     let who = asked.who;
     let start = |source| AskError::Start { who, source };
@@ -70,8 +77,9 @@ pub(crate) async fn ask(
                         },
                         _ => {}
                     }
-                    seen(&item);
+                    seen(Seen::Item(&item));
                 }
+                AgentEvent::Spent(micros) => seen(Seen::Spent(micros)),
                 AgentEvent::TurnEnded { error, .. } => {
                     return last.ok_or(AskError::Stopped { who, why: error });
                 }

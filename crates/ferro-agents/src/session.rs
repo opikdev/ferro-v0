@@ -18,6 +18,16 @@ pub struct SessionParams {
     pub effort: Option<Effort>,
     /// The agent's session to carry on, from an earlier `AgentEvent::Session`.
     pub resume: Option<String>,
+    /// What the project configures that the user hasn't trusted, so the agent must not load it.
+    /// Only Claude Code takes it: Codex loads a project's config only for folders it trusts.
+    pub untrusted: Option<Untrusted>,
+}
+
+/// A project's own hooks, MCP servers and plugins, held back from the agent.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Untrusted {
+    pub mcp_servers: Vec<String>,
+    pub plugins: Vec<String>,
 }
 
 #[derive(Debug, thiserror::Error)]

@@ -44,6 +44,7 @@ async fn a_prompt_sent_before_the_session_opens_runs_once_it_does() {
         model: None,
         effort: None,
         resume: None,
+        untrusted: None,
     };
     let mut session = AcpSession::start(params, events).await.expect("starts");
 

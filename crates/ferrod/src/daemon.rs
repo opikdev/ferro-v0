@@ -4,9 +4,10 @@ use std::sync::Arc;
 use ferro_protocol::{
     AddProject, Agent, AnswerRequest, CreateThread, FileChange, FileContent, GetChanges, GoalRef,
     Handler, InterruptTurn, Issue, LineAction, ListFiles, ListTerminals, Notice, OpenTerminal,
-    PROTOCOL_VERSION, Project, ProjectRef, ReadFile, ResizeTerminal, RpcError, SendTurn,
-    SetMergeWhenGreen, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread,
-    ThreadEvent, ThreadEvents, VersionInfo, WorktreeFile, WriteTerminal,
+    PROTOCOL_VERSION, Project, ProjectRef, ProjectSetup, ReadFile, ResizeTerminal, RpcError,
+    SendTurn, SetMergeWhenGreen, SetTrust, Settings, Spend, Task, TaskRef, Terminal, TerminalRef,
+    TerminalScrollback, Thread, ThreadEvent, ThreadEvents, VersionInfo, WorktreeFile,
+    WriteTerminal,
 };
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
@@ -67,8 +68,31 @@ impl Handler for Daemon {
         Ok(self.threads.add_project(&params.path).await?)
     }
 
-    fn project_list(&self, (): ()) -> impl Future<Output = Result<Vec<Project>, RpcError>> {
-        ready(self.threads.projects().map_err(RpcError::from))
+    async fn project_list(&self, (): ()) -> Result<Vec<Project>, RpcError> {
+        Ok(self.threads.projects().await?)
+    }
+
+    async fn project_setup(&self, params: ProjectRef) -> Result<ProjectSetup, RpcError> {
+        Ok(self.threads.project_setup(params.project).await?)
+    }
+
+    async fn project_set_trust(&self, params: SetTrust) -> Result<Project, RpcError> {
+        Ok(self
+            .threads
+            .set_trust(params.project, params.trusted)
+            .await?)
+    }
+
+    fn settings_get(&self, (): ()) -> impl Future<Output = Result<Settings, RpcError>> {
+        ready(self.threads.settings().map_err(RpcError::from))
+    }
+
+    fn settings_set(&self, params: Settings) -> impl Future<Output = Result<Settings, RpcError>> {
+        ready(self.threads.set_settings(params).map_err(RpcError::from))
+    }
+
+    fn spend_today(&self, (): ()) -> impl Future<Output = Result<Spend, RpcError>> {
+        ready(self.threads.spend().map_err(RpcError::from))
     }
 
     async fn changes_get(&self, params: GetChanges) -> Result<Vec<FileChange>, RpcError> {

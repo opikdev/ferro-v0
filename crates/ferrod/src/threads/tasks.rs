@@ -2,6 +2,7 @@
 
 use std::fmt::Write as _;
 use std::sync::Arc;
+use std::time::Duration;
 
 use ferro_protocol::{
     Issue, Line, Millis, Notice, ProjectId, Stage, Task, TaskId, TaskRef, TaskState, Thread,
@@ -17,6 +18,14 @@ use crate::stations::planner::PlannedTask;
 /// Tasks of one project whose agents work at once; the rest wait their turn. A task waiting on
 /// the user, or on CI, doesn't hold a slot.
 const SLOTS_PER_PROJECT: usize = 2;
+/// How often waiting tasks are looked at again, so a new day under the budget starts them.
+const BUDGET_RECHECK: Duration = Duration::from_hours(1);
+
+/// What makes the scheduler look again.
+enum Wake {
+    Project(ProjectId),
+    All,
+}
 
 impl Threads {
     pub(crate) fn tasks(&self) -> Result<Vec<Task>, ThreadError> {
@@ -142,40 +151,41 @@ impl Threads {
         });
     }
 
-    /// Starts waiting tasks now, and again whenever a task's agent stops: that frees a slot, and
-    /// a merge can unblock the tasks after it.
-    pub(crate) fn start_scheduling(self: &Arc<Self>) -> rusqlite::Result<()> {
+    /// Starts waiting tasks now (the first tick is immediate), and again whenever a task's agent stops: that frees a slot, and
+    /// a merge can unblock the tasks after it. A new budget, or a new day under the old one, can
+    /// let waiting tasks start too.
+    pub(crate) fn start_scheduling(self: &Arc<Self>) {
         let mut notices = self.notices.subscribe();
         let threads = Arc::downgrade(self);
         tokio::spawn(async move {
+            let mut ticks = tokio::time::interval(BUDGET_RECHECK);
             loop {
-                let project = match notices.recv().await {
-                    Ok(Notice::ThreadUpdated(thread))
-                        if thread.goal.is_some() && thread.state != ThreadState::Running =>
-                    {
-                        Some(thread.project)
-                    }
-                    Ok(_) => None,
-                    Err(RecvError::Lagged(_)) => {
-                        // Missed some: look at every project instead.
-                        if let Some(threads) = threads.upgrade()
-                            && let Err(error) = threads.resume_tasks()
+                let wake = tokio::select! {
+                    notice = notices.recv() => match notice {
+                        Ok(Notice::ThreadUpdated(thread))
+                            if thread.goal.is_some() && thread.state != ThreadState::Running =>
                         {
-                            tracing::error!(%error, "couldn't look for tasks to start");
+                            Wake::Project(thread.project)
                         }
-                        None
-                    }
-                    Err(RecvError::Closed) => return,
+                        Ok(Notice::SettingsUpdated(_)) | Err(RecvError::Lagged(_)) => Wake::All,
+                        Ok(_) => continue,
+                        Err(RecvError::Closed) => return,
+                    },
+                    _ = ticks.tick() => Wake::All,
                 };
                 let Some(threads) = threads.upgrade() else {
                     return;
                 };
-                if let Some(project) = project {
-                    threads.schedule(project);
+                match wake {
+                    Wake::Project(project) => threads.schedule(project),
+                    Wake::All => {
+                        if let Err(error) = threads.resume_tasks() {
+                            tracing::error!(%error, "couldn't look for tasks to start");
+                        }
+                    }
                 }
             }
         });
-        self.resume_tasks()
     }
 
     /// Schedules every project with tasks waiting.
@@ -196,6 +206,9 @@ impl Threads {
     }
 
     async fn start_ready(self: &Arc<Self>, project: ProjectId) -> Result<(), ThreadError> {
+        if !self.within_budget()? {
+            return Ok(());
+        }
         let tasks = self.store.tasks()?;
         let mut running = tasks
             .iter()

@@ -15,10 +15,14 @@ import type { ListTerminals } from "./ListTerminals";
 import type { OpenTerminal } from "./OpenTerminal";
 import type { Project } from "./Project";
 import type { ProjectRef } from "./ProjectRef";
+import type { ProjectSetup } from "./ProjectSetup";
 import type { ReadFile } from "./ReadFile";
 import type { ResizeTerminal } from "./ResizeTerminal";
 import type { SendTurn } from "./SendTurn";
 import type { SetMergeWhenGreen } from "./SetMergeWhenGreen";
+import type { SetTrust } from "./SetTrust";
+import type { Settings } from "./Settings";
+import type { Spend } from "./Spend";
 import type { Task } from "./Task";
 import type { TaskRef } from "./TaskRef";
 import type { Terminal } from "./Terminal";
@@ -31,13 +35,18 @@ import type { VersionInfo } from "./VersionInfo";
 import type { WorktreeFile } from "./WorktreeFile";
 import type { WriteTerminal } from "./WriteTerminal";
 
-export const PROTOCOL_VERSION = 8;
+export const PROTOCOL_VERSION = 9;
 
 export interface Methods {
   "daemon.version": { params: null; result: VersionInfo };
   "daemon.shutdown": { params: null; result: null };
   "project.add": { params: AddProject; result: Project };
   "project.list": { params: null; result: Array<Project> };
+  "project.setup": { params: ProjectRef; result: ProjectSetup };
+  "project.setTrust": { params: SetTrust; result: Project };
+  "settings.get": { params: null; result: Settings };
+  "settings.set": { params: Settings; result: Settings };
+  "spend.today": { params: null; result: Spend };
   "agent.list": { params: null; result: Array<Agent> };
   "thread.list": { params: null; result: Array<Thread> };
   "thread.create": { params: CreateThread; result: Thread };

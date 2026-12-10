@@ -63,6 +63,7 @@ async fn start(
         model: None,
         effort: None,
         resume: None,
+        untrusted: None,
     };
     let session = ClaudeSession::start(params, events).await.expect("starts");
     (session, received)

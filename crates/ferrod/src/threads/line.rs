@@ -157,13 +157,18 @@ impl Threads {
             model: record.model.clone(),
             effort: record.effort,
             resume: None,
+            untrusted: self.untrusted(record.project, worktree).await?,
         };
         let request = review::Request {
             task: &task,
             diff: &diff,
             checks,
         };
-        Ok(review::review(record.runtime, params, &request).await?)
+        let thread = record.id;
+        Ok(review::review(record.runtime, params, &request, |micros| {
+            self.record_spend(thread, micros);
+        })
+        .await?)
     }
 
     /// Sends what failed back to the agent, or stops the line once it has had its rounds.
@@ -174,6 +179,9 @@ impl Threads {
         prompt: &str,
     ) -> Result<(), ThreadError> {
         let line = self.record(thread)?.line.ok_or(ThreadError::NoLine)?;
+        if !self.within_budget()? {
+            return Err(ThreadError::OverBudget);
+        }
         if line.rounds >= MAX_FIX_ROUNDS {
             let what = match source {
                 PromptSource::Review => "The Reviewer still wants changes",

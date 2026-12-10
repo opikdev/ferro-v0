@@ -13,6 +13,7 @@ mod lifecycle;
 mod lock;
 mod logging;
 mod package_json;
+mod setup;
 mod stations;
 mod store;
 mod terminals;
@@ -115,7 +116,7 @@ pub async fn run(home: &Home, options: Options) -> Result<(), RunError> {
     .map_err(StoreError::from)?;
     let threads = Arc::new(threads);
     threads.resume_lines().map_err(StoreError::from)?;
-    threads.start_scheduling().map_err(StoreError::from)?;
+    threads.start_scheduling();
 
     let shutdown = CancellationToken::new();
     let daemon = Arc::new(Daemon::new(

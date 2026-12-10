@@ -1,5 +1,7 @@
 mod goals;
 mod line;
+mod projects;
+mod settings;
 mod tasks;
 mod title;
 
@@ -12,10 +14,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use ferro_agents::{AgentEvent, Mode, Session, SessionError, SessionParams};
 use ferro_protocol::{
-    Agent, AgentRequest, Answer, ChangeScope, CreateThread, EventBody, FileChange, FileContent,
-    GetChanges, Item, ItemDelta, ItemKind, ItemStatus, Line, Millis, Notice, Project, ProjectId,
-    PromptSource, RpcError, Runtime, Stage, TaskId, Thread, ThreadEvent, ThreadId, ThreadKind,
-    ThreadState, TurnId, TurnStatus, Worktree, WorktreeFile,
+    Access, Agent, AgentRequest, Answer, ChangeScope, CreateThread, EventBody, FileChange,
+    FileContent, GetChanges, Item, ItemDelta, ItemKind, ItemStatus, Line, Millis, Notice,
+    ProjectId, PromptSource, RpcError, Runtime, Stage, TaskId, Thread, ThreadEvent, ThreadId,
+    ThreadKind, ThreadState, TurnId, TurnStatus, Worktree, WorktreeFile,
 };
 use tokio::sync::{Mutex, broadcast, mpsc, watch};
 use tokio_util::sync::CancellationToken;
@@ -30,7 +32,7 @@ use crate::lifecycle::{Activity, Counter, Hold};
 use crate::stations::forge::ForgeError;
 use crate::stations::planner::PlanError;
 use crate::stations::review::ReviewError;
-use crate::store::Store;
+use crate::store::{Store, StoredProject};
 use crate::terminals::Terminals;
 
 const BRANCH_PREFIX: &str = "ferro/";
@@ -70,6 +72,11 @@ pub(crate) enum ThreadError {
     LineStopped,
     #[error("{0}")]
     OutOfRounds(String),
+    #[error(
+        "Today's budget is spent, so Ferro stopped here. Send a message to carry on, or raise \
+         the budget in Settings."
+    )]
+    OverBudget,
     #[error("the branch has no changes to ship")]
     NothingToShip,
     #[error("Ferro can't reach GitHub: sign in with `gh auth login`")]
@@ -218,30 +225,6 @@ impl Threads {
         self.notices.subscribe()
     }
 
-    pub(crate) async fn add_project(&self, path: &Path) -> Result<Project, ThreadError> {
-        let root = git::toplevel(path).await?;
-        if let Some(project) = self.store.project_at(&root)? {
-            return Ok(project);
-        }
-        let project = Project {
-            id: ProjectId::new(),
-            name: root.file_name().map_or_else(
-                || root.display().to_string(),
-                |name| name.to_string_lossy().into_owned(),
-            ),
-            default_branch: git::default_branch(&root).await?,
-            path: root,
-            added_at: Millis::now(),
-        };
-        self.store.insert_project(&project)?;
-        tracing::info!(project = %project.id, "added a project");
-        Ok(project)
-    }
-
-    pub(crate) fn projects(&self) -> Result<Vec<Project>, ThreadError> {
-        Ok(self.store.projects()?)
-    }
-
     pub(crate) async fn agents(&self) -> Vec<Agent> {
         self.agents.list().await.to_vec()
     }
@@ -335,7 +318,7 @@ impl Threads {
     /// Makes a thread's worktree on a branch of its own, from the project's default branch.
     async fn new_worktree(
         &self,
-        project: &Project,
+        project: &StoredProject,
         id: ThreadId,
         start: Start,
     ) -> Result<Worktree, ThreadError> {
@@ -475,10 +458,13 @@ impl Threads {
         let params = SessionParams {
             program,
             cwd: thread.worktree.path.clone(),
-            mode: Mode::Auto,
+            mode: mode(self.store.settings()?.access),
             model: thread.model.clone(),
             effort: thread.effort,
             resume: self.store.agent_session(thread.id)?,
+            untrusted: self
+                .untrusted(thread.project, &thread.worktree.path)
+                .await?,
         };
         let session = Session::start(thread.runtime, params, events)
             .await
@@ -628,6 +614,7 @@ impl Threads {
                 }
             }
             AgentEvent::Context(usage) => self.append(thread, EventBody::Context { usage })?,
+            AgentEvent::Spent(micros) => self.record_spend(thread, micros),
             AgentEvent::TurnEnded { status, error } => {
                 run.waiting.clear();
                 if let Some(turn) = run.turn.take() {
@@ -716,6 +703,14 @@ const HEAD: &str = "HEAD";
 
 /// Snapshots the worktree at one edge of a turn, for its diff. A failure costs only that diff,
 /// so it's logged rather than failing the turn.
+fn mode(access: Access) -> Mode {
+    match access {
+        Access::Ask => Mode::Ask,
+        Access::Auto => Mode::Auto,
+        Access::FullAccess => Mode::FullAccess,
+    }
+}
+
 async fn snapshot(worktree: &Path, turn: TurnId, edge: &str) -> Option<String> {
     let name = format!("{SNAPSHOT_REFS}{turn}/{edge}");
     match git::snapshot(worktree, Some(&name)).await {

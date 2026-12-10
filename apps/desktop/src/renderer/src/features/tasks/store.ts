@@ -65,6 +65,7 @@ function receive(notice: Notice): void {
     case 'thread.event':
     case 'thread.delta':
     case 'thread.updated':
+    case 'thread.removed':
     case 'terminal.output':
     case 'terminal.updated':
     case 'project.updated':

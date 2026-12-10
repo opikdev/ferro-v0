@@ -2,12 +2,12 @@ use std::future::ready;
 use std::sync::Arc;
 
 use ferro_protocol::{
-    AddProject, Agent, AnswerRequest, CreateThread, FileChange, FileContent, GetChanges, GoalRef,
-    Handler, InterruptTurn, Issue, LineAction, ListFiles, ListTerminals, Notice, OpenTerminal,
-    PROTOCOL_VERSION, Project, ProjectRef, ProjectSetup, ReadFile, ResizeTerminal, RpcError,
-    SendTurn, SetMergeWhenGreen, SetTrust, Settings, Spend, Task, TaskRef, Terminal, TerminalRef,
-    TerminalScrollback, Thread, ThreadEvent, ThreadEvents, VersionInfo, WorktreeFile,
-    WriteTerminal,
+    AddProject, Agent, AnswerRequest, CreateThread, DeleteThread, FileChange, FileContent,
+    GetChanges, GoalRef, Handler, InterruptTurn, Issue, LineAction, ListFiles, ListTerminals,
+    Notice, OpenTerminal, PROTOCOL_VERSION, PinThread, Project, ProjectRef, ProjectSetup, ReadFile,
+    RenameThread, ResizeTerminal, RpcError, SendTurn, SetMergeWhenGreen, SetTrust, Settings, Spend,
+    Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents,
+    ThreadRef, VersionInfo, WorktreeFile, WriteTerminal,
 };
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
@@ -223,12 +223,58 @@ impl Handler for Daemon {
         )
     }
 
+    async fn goal_interrupt(&self, params: GoalRef) -> Result<(), RpcError> {
+        Ok(self.threads.interrupt_goal(params.goal).await?)
+    }
+
     async fn issue_list(&self, params: ProjectRef) -> Result<Vec<Issue>, RpcError> {
         Ok(self.threads.issues(params.project).await?)
     }
 
     fn thread_list(&self, (): ()) -> impl Future<Output = Result<Vec<Thread>, RpcError>> {
         ready(self.threads.threads().map_err(RpcError::from))
+    }
+
+    fn thread_rename(
+        &self,
+        params: RenameThread,
+    ) -> impl Future<Output = Result<Thread, RpcError>> {
+        ready(
+            self.threads
+                .rename(params.thread, &params.title)
+                .map_err(RpcError::from),
+        )
+    }
+
+    fn thread_pin(&self, params: PinThread) -> impl Future<Output = Result<Thread, RpcError>> {
+        ready(
+            self.threads
+                .pin(params.thread, params.pinned)
+                .map_err(RpcError::from),
+        )
+    }
+
+    async fn thread_archive(&self, params: ThreadRef) -> Result<Thread, RpcError> {
+        Ok(self.threads.archive(params.thread).await?)
+    }
+
+    fn thread_unarchive(
+        &self,
+        params: ThreadRef,
+    ) -> impl Future<Output = Result<Thread, RpcError>> {
+        ready(
+            self.threads
+                .unarchive(params.thread)
+                .map_err(RpcError::from),
+        )
+    }
+
+    fn thread_archived(&self, (): ()) -> impl Future<Output = Result<Vec<Thread>, RpcError>> {
+        ready(self.threads.archived().map_err(RpcError::from))
+    }
+
+    async fn thread_delete(&self, params: DeleteThread) -> Result<(), RpcError> {
+        Ok(self.threads.delete(params.thread, params.tasks).await?)
     }
 
     async fn thread_create(&self, params: CreateThread) -> Result<Thread, RpcError> {

@@ -3,11 +3,11 @@ use serde_json::Value;
 use crate::daemon::VersionInfo;
 use crate::typescript::Binding;
 use crate::{
-    AddProject, Agent, AnswerRequest, CreateThread, FileChange, FileContent, GetChanges, GoalRef,
-    InterruptTurn, Issue, LineAction, ListFiles, ListTerminals, OpenTerminal, Project, ProjectRef,
-    ProjectSetup, ReadFile, ResizeTerminal, RpcError, SendTurn, SetMergeWhenGreen, SetTrust,
-    Settings, Spend, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent,
-    ThreadEvents, WorktreeFile, WriteTerminal,
+    AddProject, Agent, AnswerRequest, CreateThread, DeleteThread, FileChange, FileContent,
+    GetChanges, GoalRef, InterruptTurn, Issue, LineAction, ListFiles, ListTerminals, OpenTerminal,
+    PinThread, Project, ProjectRef, ProjectSetup, ReadFile, RenameThread, ResizeTerminal, RpcError,
+    SendTurn, SetMergeWhenGreen, SetTrust, Settings, Spend, Task, TaskRef, Terminal, TerminalRef,
+    TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef, WorktreeFile, WriteTerminal,
 };
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
@@ -65,11 +65,21 @@ methods! {
     spend_today: "spend.today" (()) -> Spend;
     /// The agent CLIs on this machine and their models; slow the first time, then cached.
     agent_list: "agent.list" (()) -> Vec<Agent>;
-    /// Every thread, most recently updated first.
+    /// Every thread that isn't archived, most recently updated first.
     thread_list: "thread.list" (()) -> Vec<Thread>;
     /// Makes a worktree for a new thread and starts its first turn there.
     thread_create: "thread.create" (CreateThread) -> Thread;
     thread_events: "thread.events" (ThreadEvents) -> Vec<ThreadEvent>;
+    thread_rename: "thread.rename" (RenameThread) -> Thread;
+    thread_pin: "thread.pin" (PinThread) -> Thread;
+    /// Puts a thread away, keeping its worktree; refused while it runs or waits on the user.
+    thread_archive: "thread.archive" (ThreadRef) -> Thread;
+    thread_unarchive: "thread.unarchive" (ThreadRef) -> Thread;
+    /// Archived threads, most recently archived first.
+    thread_archived: "thread.archived" (()) -> Vec<Thread>;
+    /// Stops the thread and removes it with its worktree and branch. A goal's checkout is the
+    /// project's own, so it stays.
+    thread_delete: "thread.delete" (DeleteThread) -> ();
     /// Starts a turn on a thread that isn't running.
     turn_send: "turn.send" (SendTurn) -> ();
     turn_interrupt: "turn.interrupt" (InterruptTurn) -> ();
@@ -102,6 +112,8 @@ methods! {
     task_discard: "task.discard" (TaskRef) -> ();
     /// Approves every draft of a goal.
     goal_approve_all: "goal.approveAll" (GoalRef) -> ();
+    /// Stops every running task of a goal.
+    goal_interrupt: "goal.interrupt" (GoalRef) -> ();
     /// The project's open issues on GitHub, newest first.
     issue_list: "issue.list" (ProjectRef) -> Vec<Issue>;
 }
@@ -154,6 +166,34 @@ mod tests {
             &self,
             _: ThreadEvents,
         ) -> impl Future<Output = Result<Vec<ThreadEvent>, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn thread_rename(&self, _: RenameThread) -> impl Future<Output = Result<Thread, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn thread_pin(&self, _: PinThread) -> impl Future<Output = Result<Thread, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn thread_archive(&self, _: ThreadRef) -> impl Future<Output = Result<Thread, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn thread_unarchive(&self, _: ThreadRef) -> impl Future<Output = Result<Thread, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn thread_archived(&self, (): ()) -> impl Future<Output = Result<Vec<Thread>, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn thread_delete(&self, _: DeleteThread) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn goal_interrupt(&self, _: GoalRef) -> impl Future<Output = Result<(), RpcError>> {
             ready(Err(unused()))
         }
 

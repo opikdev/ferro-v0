@@ -55,3 +55,42 @@ pub struct AnswerRequest {
     pub request: String,
     pub answer: Answer,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ThreadRef {
+    pub thread: ThreadId,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RenameThread {
+    pub thread: ThreadId,
+    /// Trimmed, with runs of whitespace made one space; 1 to 120 characters.
+    pub title: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct PinThread {
+    pub thread: ThreadId,
+    pub pinned: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct DeleteThread {
+    pub thread: ThreadId,
+    /// For a goal: what happens to the threads its tasks started. Keeping them is the default.
+    pub tasks: Option<GoalTasks>,
+}
+
+/// What deleting a goal does to the threads its tasks started.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum GoalTasks {
+    /// They carry on as threads of their own.
+    Keep,
+    /// They are deleted too, worktrees and branches with them.
+    Delete,
+}

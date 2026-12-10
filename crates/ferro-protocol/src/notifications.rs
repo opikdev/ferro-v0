@@ -3,7 +3,7 @@ use serde_json::Value;
 use crate::typescript::Binding;
 use crate::{
     ItemDelta, Notification, Project, Settings, Spend, Task, TaskRef, Terminal, TerminalOutput,
-    Thread, ThreadEvent,
+    Thread, ThreadEvent, ThreadRef,
 };
 
 /// Declares every notification once: the `Notice` enum ferrod sends and the table the
@@ -45,6 +45,8 @@ notifications! {
     ItemDelta: "thread.delta" (ItemDelta);
     /// A thread's title, state or times changed.
     ThreadUpdated: "thread.updated" (Thread);
+    /// A thread was deleted.
+    ThreadRemoved: "thread.removed" (ThreadRef);
     TerminalOutput: "terminal.output" (TerminalOutput);
     /// A terminal started, ended, or printed its web address.
     TerminalUpdated: "terminal.updated" (Terminal);

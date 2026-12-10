@@ -26,6 +26,10 @@ pub struct Thread {
     pub line: Option<Line>,
     pub created_at: Millis,
     pub updated_at: Millis,
+    /// Put away by the user: left out of `thread.list`, and it can't run until restored.
+    pub archived_at: Option<Millis>,
+    /// Listed first in its group of the sidebar.
+    pub pinned_at: Option<Millis>,
 }
 
 /// What the thread is doing, which decides where the sidebar lists it.

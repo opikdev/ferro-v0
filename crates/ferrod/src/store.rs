@@ -9,8 +9,8 @@ use std::str::FromStr;
 use std::sync::{Mutex, MutexGuard};
 
 use ferro_protocol::{
-    EventBody, Line, Millis, ProjectId, ProjectSetup, Thread, ThreadEvent, ThreadId, ThreadState,
-    TurnId, Worktree,
+    EventBody, Line, Millis, ProjectId, ProjectSetup, TaskId, Thread, ThreadEvent, ThreadId,
+    ThreadState, TurnId, Worktree,
 };
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
@@ -20,16 +20,18 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// Applied in order; append new ones, never edit one that has shipped.
-const MIGRATIONS: [&str; 6] = [
+const MIGRATIONS: [&str; 7] = [
     include_str!("store/001-threads.sql"),
     include_str!("store/002-runtimes.sql"),
     include_str!("store/003-snapshots.sql"),
     include_str!("store/004-line.sql"),
     include_str!("store/005-tasks.sql"),
     include_str!("store/006-settings.sql"),
+    include_str!("store/007-archive-pin.sql"),
 ];
 const THREAD_COLUMNS: &str = "id, project, title, state, worktree_path, branch, base, created_at, \
-                              updated_at, runtime, model, effort, line, kind, goal";
+                              updated_at, runtime, model, effort, line, kind, goal, archived_at, \
+                              pinned_at";
 const PROJECT_COLUMNS: &str = "id, name, path, default_branch, added_at, trusted_setup";
 
 #[derive(Debug, thiserror::Error)]
@@ -51,6 +53,13 @@ pub(crate) struct StoredProject {
     pub(crate) added_at: Millis,
     /// The setup the user trusted, if any.
     pub(crate) trusted_setup: Option<ProjectSetup>,
+}
+
+/// What deleting a thread left behind outside the database, and the tasks it took with it.
+#[derive(Debug, Default)]
+pub(crate) struct DeletedThread {
+    pub(crate) turns: Vec<TurnId>,
+    pub(crate) tasks: Vec<TaskId>,
 }
 
 /// Projects, threads and each thread's event log, in one SQLite file. Queries are short, so they
@@ -122,8 +131,8 @@ impl Store {
         self.db().execute(
             "INSERT INTO threads
                (id, project, title, state, worktree_path, branch, base, created_at, updated_at,
-                runtime, model, effort, line, kind, goal)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+                runtime, model, effort, line, kind, goal, archived_at, pinned_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
             params![
                 thread.id.to_string(),
                 thread.project.to_string(),
@@ -140,6 +149,8 @@ impl Store {
                 thread.line.as_ref().map(to_json),
                 text(thread.kind),
                 thread.goal.map(|goal| goal.to_string()),
+                thread.archived_at.map(|at| at.0),
+                thread.pinned_at.map(|at| at.0),
             ],
         )?;
         Ok(())
@@ -155,13 +166,103 @@ impl Store {
             .optional()
     }
 
-    /// Most recently updated first.
+    /// Threads that aren't archived, most recently updated first.
     pub(crate) fn threads(&self) -> rusqlite::Result<Vec<Thread>> {
         let db = self.db();
         let mut statement = db.prepare(&format!(
-            "SELECT {THREAD_COLUMNS} FROM threads ORDER BY updated_at DESC"
+            "SELECT {THREAD_COLUMNS} FROM threads WHERE archived_at IS NULL
+             ORDER BY updated_at DESC"
         ))?;
         statement.query_map([], thread)?.collect()
+    }
+
+    /// Most recently archived first.
+    pub(crate) fn archived_threads(&self) -> rusqlite::Result<Vec<Thread>> {
+        let db = self.db();
+        let mut statement = db.prepare(&format!(
+            "SELECT {THREAD_COLUMNS} FROM threads WHERE archived_at IS NOT NULL
+             ORDER BY archived_at DESC"
+        ))?;
+        statement.query_map([], thread)?.collect()
+    }
+
+    /// The threads a goal's tasks started.
+    pub(crate) fn goal_threads(&self, goal: ThreadId) -> rusqlite::Result<Vec<Thread>> {
+        let db = self.db();
+        let mut statement = db.prepare(&format!(
+            "SELECT {THREAD_COLUMNS} FROM threads WHERE goal = ?1"
+        ))?;
+        statement.query_map([goal.to_string()], thread)?.collect()
+    }
+
+    /// Leaves `updated_at` alone, so a rename doesn't reorder the sidebar.
+    pub(crate) fn set_title(&self, id: ThreadId, title: &str) -> rusqlite::Result<Option<Thread>> {
+        self.update_returning(id, "title = ?2", title)
+    }
+
+    pub(crate) fn set_archived(
+        &self,
+        id: ThreadId,
+        at: Option<Millis>,
+    ) -> rusqlite::Result<Option<Thread>> {
+        self.update_returning(id, "archived_at = ?2", at.map(|at| at.0))
+    }
+
+    pub(crate) fn set_pinned(
+        &self,
+        id: ThreadId,
+        at: Option<Millis>,
+    ) -> rusqlite::Result<Option<Thread>> {
+        self.update_returning(id, "pinned_at = ?2", at.map(|at| at.0))
+    }
+
+    /// Makes a thread a goal's task started into a thread of its own.
+    pub(crate) fn detach_from_goal(&self, id: ThreadId) -> rusqlite::Result<Option<Thread>> {
+        self.update_returning(id, "goal = ?2", None::<String>)
+    }
+
+    fn update_returning(
+        &self,
+        id: ThreadId,
+        assignment: &str,
+        value: impl rusqlite::ToSql,
+    ) -> rusqlite::Result<Option<Thread>> {
+        self.db()
+            .query_row(
+                &format!(
+                    "UPDATE threads SET {assignment} WHERE id = ?1 RETURNING {THREAD_COLUMNS}"
+                ),
+                params![id.to_string(), value],
+                thread,
+            )
+            .optional()
+    }
+
+    /// Removes a thread with its log, snapshots and the tasks that point at it. Returns the turns
+    /// whose snapshot refs the repository still holds, and the removed tasks.
+    pub(crate) fn delete_thread(&self, id: ThreadId) -> rusqlite::Result<DeletedThread> {
+        let mut db = self.db();
+        let transaction = db.transaction()?;
+        let id = id.to_string();
+        let turns = {
+            let mut statement =
+                transaction.prepare("SELECT turn FROM snapshots WHERE thread = ?1")?;
+            statement
+                .query_map([&id], |row| parsed(row, 0))?
+                .collect::<rusqlite::Result<Vec<TurnId>>>()?
+        };
+        let tasks = {
+            let mut statement = transaction
+                .prepare("DELETE FROM tasks WHERE goal = ?1 OR thread = ?1 RETURNING id")?;
+            statement
+                .query_map([&id], |row| parsed(row, 0))?
+                .collect::<rusqlite::Result<Vec<TaskId>>>()?
+        };
+        transaction.execute("DELETE FROM events WHERE thread = ?1", [&id])?;
+        transaction.execute("DELETE FROM snapshots WHERE thread = ?1", [&id])?;
+        transaction.execute("DELETE FROM threads WHERE id = ?1", [&id])?;
+        transaction.commit()?;
+        Ok(DeletedThread { turns, tasks })
     }
 
     /// Returns the updated thread, or `None` if there's no such thread.
@@ -377,6 +478,8 @@ fn thread(row: &Row<'_>) -> rusqlite::Result<Thread> {
         line: optional_json(row, 12)?,
         kind: from_text(row, 13)?,
         goal: optional_parsed(row, 14)?,
+        archived_at: row.get::<_, Option<i64>>(15)?.map(Millis),
+        pinned_at: row.get::<_, Option<i64>>(16)?.map(Millis),
     })
 }
 

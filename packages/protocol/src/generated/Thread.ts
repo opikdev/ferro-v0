@@ -25,4 +25,12 @@ model: string | null, effort: Effort | null, state: ThreadState, worktree: Workt
 /**
  * Where its change is on the way to merged; `None` for a thread with no workflow.
  */
-line: Line | null, createdAt: Millis, updatedAt: Millis, };
+line: Line | null, createdAt: Millis, updatedAt: Millis, 
+/**
+ * Put away by the user: left out of `thread.list`, and it can't run until restored.
+ */
+archivedAt: Millis | null, 
+/**
+ * Listed first in its group of the sidebar.
+ */
+pinnedAt: Millis | null, };

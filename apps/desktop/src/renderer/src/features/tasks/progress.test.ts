@@ -44,6 +44,8 @@ function thread(id: string, state: Thread['state'], line: Partial<Line> | null):
     },
     createdAt: 0,
     updatedAt: 0,
+    archivedAt: null,
+    pinnedAt: null,
   }
 }
 

@@ -252,6 +252,8 @@ impl Threads {
             line: Some(Line::new(Workflow::Ship)),
             created_at: now,
             updated_at: now,
+            archived_at: None,
+            pinned_at: None,
         };
         self.store.insert_thread(&thread)?;
         self.notify(Notice::ThreadUpdated(thread));

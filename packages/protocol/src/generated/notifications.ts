@@ -9,11 +9,13 @@ import type { Terminal } from "./Terminal";
 import type { TerminalOutput } from "./TerminalOutput";
 import type { Thread } from "./Thread";
 import type { ThreadEvent } from "./ThreadEvent";
+import type { ThreadRef } from "./ThreadRef";
 
 export interface Notifications {
   "thread.event": ThreadEvent;
   "thread.delta": ItemDelta;
   "thread.updated": Thread;
+  "thread.removed": ThreadRef;
   "terminal.output": TerminalOutput;
   "terminal.updated": Terminal;
   "task.updated": Task;

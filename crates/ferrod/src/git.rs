@@ -331,6 +331,48 @@ pub(crate) async fn remove_worktree(
     Ok(())
 }
 
+/// Removes a deleted thread's worktree and branch, unmerged work and all. Either may be gone
+/// already, as after a merge, so failures are only logged.
+pub(crate) async fn discard_worktree(repo: &Path, worktree: &Path, branch: &str) {
+    let path = worktree.to_string_lossy();
+    if worktree.exists()
+        && let Err(error) = git(repo, ["worktree", "remove", "--force", &path]).await
+    {
+        tracing::warn!(%error, worktree = %path, "couldn't remove the worktree");
+    }
+    // A worktree removed by hand leaves an entry git still counts until pruned.
+    if let Err(error) = git(repo, ["worktree", "prune"]).await {
+        tracing::warn!(%error, "couldn't prune worktrees");
+    }
+    let exists = git(
+        repo,
+        [
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("refs/heads/{branch}"),
+        ],
+    )
+    .await
+    .is_ok();
+    if exists && let Err(error) = git(repo, ["branch", "--quiet", "-D", branch]).await {
+        tracing::warn!(%error, branch, "couldn't delete the branch");
+    }
+}
+
+/// Deletes refs; one that's already gone is skipped.
+pub(crate) async fn delete_refs(repo: &Path, refs: &[String]) -> Result<(), GitError> {
+    for name in refs {
+        let exists = git(repo, ["rev-parse", "--verify", "--quiet", name])
+            .await
+            .is_ok();
+        if exists {
+            git(repo, ["update-ref", "-d", name]).await?;
+        }
+    }
+    Ok(())
+}
+
 /// Runs git in `dir` and returns its trimmed output.
 async fn git<I, S>(dir: &Path, args: I) -> Result<String, GitError>
 where

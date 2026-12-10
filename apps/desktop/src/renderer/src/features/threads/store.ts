@@ -185,6 +185,9 @@ function receive(notice: Notice): void {
     case 'thread.updated':
       upsertThread(notice.params)
       return
+    case 'thread.removed':
+      dropThread(notice.params.thread)
+      return
     case 'thread.event': {
       const { thread } = notice.params
       const transcript = useThreads.getState().transcripts[thread]
@@ -221,11 +224,29 @@ function receive(notice: Notice): void {
 }
 
 function upsertThread(thread: Thread): void {
+  // An archived thread leaves every live list; the sidebar's Archived view fetches its own.
+  if (thread.archivedAt !== null) {
+    dropThread(thread.id)
+    return
+  }
   useThreads.setState((state) => {
     const seen =
       state.current === thread.id ? { ...state.seen, [thread.id]: thread.updatedAt } : state.seen
     const others = state.threads.filter((each) => each.id !== thread.id)
     return { threads: [...others, thread], seen }
+  })
+}
+
+function dropThread(id: ThreadId): void {
+  useThreads.setState((state) => {
+    const { [id]: _transcript, ...transcripts } = state.transcripts
+    const { [id]: _seen, ...seen } = state.seen
+    return {
+      threads: state.threads.filter((thread) => thread.id !== id),
+      transcripts,
+      seen,
+      current: state.current === id ? null : state.current,
+    }
   })
 }
 

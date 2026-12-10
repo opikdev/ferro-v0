@@ -32,7 +32,10 @@ pub use line::{
 };
 pub use methods::{Handler, dispatch};
 pub use notifications::Notice;
-pub use params::{AddProject, AnswerRequest, CreateThread, InterruptTurn, SendTurn, ThreadEvents};
+pub use params::{
+    AddProject, AnswerRequest, CreateThread, DeleteThread, GoalTasks, InterruptTurn, PinThread,
+    RenameThread, SendTurn, ThreadEvents, ThreadRef,
+};
 pub use project::{Hook, McpServer, Project, ProjectSetup, SetTrust, Trust};
 pub use rpc::{JsonRpcVersion, Notification, Outcome, Request, RequestId, Response, RpcError};
 pub use settings::{Access, Settings, Spend};

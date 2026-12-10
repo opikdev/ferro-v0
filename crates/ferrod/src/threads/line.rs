@@ -747,7 +747,7 @@ impl Threads {
             .contains_key(&thread)
     }
 
-    async fn is_busy(&self, thread: ThreadId) -> bool {
+    pub(super) async fn is_busy(&self, thread: ThreadId) -> bool {
         self.line_working(thread)
             || self
                 .runs

@@ -423,3 +423,41 @@ async fn a_task_that_conflicts_with_one_merged_first_is_sent_back_to_resolve_it(
         "one two\n"
     );
 }
+
+#[tokio::test]
+async fn deleting_a_goal_keeps_the_projects_checkout_and_its_tasks_threads() {
+    let running = factory(&three_files()).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    let goal = planned(&mut client, &project, "Add the three files", 3).await;
+    client
+        .result::<()>("goal.approveAll", json!({ "goal": goal.id }))
+        .await;
+    let tasks = tasks_where(&mut client, |tasks| started(tasks, "Add alpha")).await;
+    let alpha = thread_of(&mut client, titled(&tasks, "Add alpha")).await;
+    assert_eq!(
+        goal.worktree.path, project.path,
+        "a goal reads the project's own checkout"
+    );
+
+    client
+        .result::<()>(
+            "thread.delete",
+            json!({ "thread": goal.id, "tasks": "keep" }),
+        )
+        .await;
+
+    assert!(
+        project.path.join(".git").exists(),
+        "the project's checkout stays"
+    );
+    assert_eq!(
+        git(&project.path, &["branch", "--show-current"]),
+        project.default_branch
+    );
+    let alpha = thread_where(&mut client, &alpha, |thread| thread.goal.is_none()).await;
+    assert!(alpha.worktree.path.exists(), "a kept task's worktree stays");
+    let threads: Vec<Thread> = client.result("thread.list", Value::Null).await;
+    assert!(threads.iter().all(|thread| thread.id != goal.id));
+    tasks_where(&mut client, <[Task]>::is_empty).await;
+}

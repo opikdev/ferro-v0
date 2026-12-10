@@ -1,5 +1,6 @@
 mod goals;
 mod line;
+mod manage;
 mod projects;
 mod settings;
 mod tasks;
@@ -40,9 +41,9 @@ const BRANCH_PREFIX: &str = "ferro/";
 const SHORT_ID_CHARS: usize = 8;
 const STOPPED: &str = "Ferro stopped while this was running.";
 /// Where each turn's snapshot commits are kept, as `<turn>/start` and `<turn>/end`.
-const SNAPSHOT_REFS: &str = "refs/ferro/turns/";
-const TURN_START: &str = "start";
-const TURN_END: &str = "end";
+pub(super) const SNAPSHOT_REFS: &str = "refs/ferro/turns/";
+pub(super) const TURN_START: &str = "start";
+pub(super) const TURN_END: &str = "end";
 /// What an agent on a line needs to know: Ferro checks and ships its work.
 const LINE_NOTE: &str = "When you finish, Ferro runs the project's checks, has the change \
                          reviewed, and commits and ships it. Don't commit, push or open a pull \
@@ -58,6 +59,12 @@ pub(crate) enum ThreadError {
     Busy,
     #[error("the thread has no workflow")]
     NoLine,
+    #[error("the thread is archived; restore it first")]
+    Archived,
+    #[error("the thread is still working or waiting for you; stop it or answer it first")]
+    NotArchivable,
+    #[error("a title needs 1 to {0} characters")]
+    BadTitle(usize),
     #[error("there's no task {0}")]
     NoTask(TaskId),
     #[error("the task has already started")]
@@ -291,6 +298,8 @@ impl Threads {
             line,
             created_at: now,
             updated_at: now,
+            archived_at: None,
+            pinned_at: None,
         };
         self.store.insert_thread(&thread)?;
         tracing::info!(thread = %id, project = %project.id, "created a thread");
@@ -308,7 +317,11 @@ impl Threads {
         if self.line_working(thread) {
             return Err(ThreadError::Busy);
         }
-        if self.record(thread)?.kind == ThreadKind::Goal {
+        let record = self.record(thread)?;
+        if record.archived_at.is_some() {
+            return Err(ThreadError::Archived);
+        }
+        if record.kind == ThreadKind::Goal {
             return self.plan(thread, prompt);
         }
         self.user_wrote(thread)?;

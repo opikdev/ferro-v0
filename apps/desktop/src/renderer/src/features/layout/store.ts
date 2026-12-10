@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
 
 import {
   chooseKind,
@@ -52,68 +53,86 @@ function afterPaint(run: () => void): void {
   requestAnimationFrame(() => requestAnimationFrame(run))
 }
 
-export const useLayout = create<LayoutStore>()((set, get) => {
-  let closing: ReturnType<typeof setTimeout> | undefined
+const STORAGE_KEY = 'ferro.layout'
+/** Bump when `Layout` changes shape, so a stored layout of the old shape is dropped. */
+const STORAGE_VERSION = 1
 
-  /** Finishes a running motion at once, so every action starts from the final layout. */
-  const settle = () => {
-    clearTimeout(closing)
-    const { motion } = get()
-    if (motion?.kind === 'close')
-      set((layout) => ({ ...closeCard(layout, motion.card), motion: null }))
-    else if (motion) set({ motion: null })
-  }
+export const useLayout = create<LayoutStore>()(
+  persist(
+    (set, get) => {
+      let closing: ReturnType<typeof setTimeout> | undefined
 
-  const update = (change: (layout: LayoutStore) => Layout) => {
-    settle()
-    set(change)
-  }
-
-  const close = (card: CardId) => {
-    settle()
-    const layout = get()
-    if (closeCard(layout, card) === layout) return
-    if (reducedMotion()) {
-      set(closeCard(layout, card))
-      return
-    }
-    set({ motion: { kind: 'close', card } })
-    closing = setTimeout(settle, MOTION_MS)
-  }
-
-  return {
-    ...createLayout(),
-    motion: null,
-    resizing: false,
-    split: (card, axis) => {
-      settle()
-      const layout = get()
-      const next = splitCard(layout, card, axis)
-      if (next === layout) return
-      const added = cardId(layout.tree.nextId)
-      if (reducedMotion()) {
-        set(next)
-        return
+      /** Finishes a running motion at once, so every action starts from the final layout. */
+      const settle = () => {
+        clearTimeout(closing)
+        const { motion } = get()
+        if (motion?.kind === 'close')
+          set((layout) => ({ ...closeCard(layout, motion.card), motion: null }))
+        else if (motion) set({ motion: null })
       }
-      set({ ...next, motion: { kind: 'open', card: added } })
-      afterPaint(() => {
-        if (get().motion?.card === added) set({ motion: null })
-      })
+
+      const update = (change: (layout: LayoutStore) => Layout) => {
+        settle()
+        set(change)
+      }
+
+      const close = (card: CardId) => {
+        settle()
+        const layout = get()
+        if (closeCard(layout, card) === layout) return
+        if (reducedMotion()) {
+          set(closeCard(layout, card))
+          return
+        }
+        set({ motion: { kind: 'close', card } })
+        closing = setTimeout(settle, MOTION_MS)
+      }
+
+      return {
+        ...createLayout(),
+        motion: null,
+        resizing: false,
+        split: (card, axis) => {
+          settle()
+          const layout = get()
+          const next = splitCard(layout, card, axis)
+          if (next === layout) return
+          const added = cardId(layout.tree.nextId)
+          if (reducedMotion()) {
+            set(next)
+            return
+          }
+          set({ ...next, motion: { kind: 'open', card: added } })
+          afterPaint(() => {
+            if (get().motion?.card === added) set({ motion: null })
+          })
+        },
+        close,
+        toggleMaximized: (card) => update((layout) => toggleMaximized(layout, card)),
+        openTab: (card) => update((layout) => openTab(layout, card)),
+        selectTab: (card, tab) => update((layout) => selectTab(layout, card, tab)),
+        closeTab: (card, tab) => {
+          // Closing a card's last tab closes the card, which eases out like any other.
+          if (get().strips[card]?.tabs.length === 1) close(card)
+          else update((layout) => closeTab(layout, card, tab))
+        },
+        chooseKind: (card, tab, kind) => update((layout) => chooseKind(layout, card, tab, kind)),
+        moveTab: (tab, target, index) => update((layout) => moveTab(layout, tab, target, index)),
+        resize: (path, divider, boundary, min) =>
+          update((layout) => resizeSplit(layout, path, divider, boundary, min)),
+        even: (path, divider) => update((layout) => evenSplit(layout, path, divider)),
+        setResizing: (resizing) => set({ resizing }),
+      }
     },
-    close,
-    toggleMaximized: (card) => update((layout) => toggleMaximized(layout, card)),
-    openTab: (card) => update((layout) => openTab(layout, card)),
-    selectTab: (card, tab) => update((layout) => selectTab(layout, card, tab)),
-    closeTab: (card, tab) => {
-      // Closing a card's last tab closes the card, which eases out like any other.
-      if (get().strips[card]?.tabs.length === 1) close(card)
-      else update((layout) => closeTab(layout, card, tab))
+    {
+      name: STORAGE_KEY,
+      version: STORAGE_VERSION,
+      partialize: ({ tree, strips, maximized, nextTabId }): Layout => ({
+        tree,
+        strips,
+        maximized,
+        nextTabId,
+      }),
     },
-    chooseKind: (card, tab, kind) => update((layout) => chooseKind(layout, card, tab, kind)),
-    moveTab: (tab, target, index) => update((layout) => moveTab(layout, tab, target, index)),
-    resize: (path, divider, boundary, min) =>
-      update((layout) => resizeSplit(layout, path, divider, boundary, min)),
-    even: (path, divider) => update((layout) => evenSplit(layout, path, divider)),
-    setResizing: (resizing) => set({ resizing }),
-  }
-})
+  ),
+)

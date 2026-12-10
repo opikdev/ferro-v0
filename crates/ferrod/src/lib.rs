@@ -1,0 +1,113 @@
+//! `ferrod`, Ferro's daemon. It owns all work, so agents keep running when the app's window closes.
+//! Clients speak JSON-RPC 2.0 over a WebSocket on a unix socket in [`Home`].
+
+mod connection;
+mod daemon;
+mod home;
+mod lifecycle;
+mod lock;
+mod logging;
+
+use std::fs::{self, Permissions};
+use std::io;
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+
+use axum::Router;
+use axum::routing::get;
+use tokio::net::UnixListener;
+use tokio_util::sync::CancellationToken;
+
+use crate::daemon::Daemon;
+use crate::lock::InstanceLock;
+
+pub use home::Home;
+pub use logging::init_logging;
+
+/// `sun_path` on macOS holds 104 bytes including the trailing NUL.
+const MAX_SOCKET_PATH_BYTES: usize = 103;
+const SOCKET_MODE: u32 = 0o600;
+/// How long running connections get to finish their last reply once shutdown starts.
+const SHUTDOWN_GRACE: Duration = Duration::from_secs(2);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Options {
+    /// The daemon exits after this long with no client connected.
+    pub idle_timeout: Duration,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            idle_timeout: Duration::from_secs(30),
+        }
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum RunError {
+    #[error("ferrod is already running (pid {pid})")]
+    AlreadyRunning { pid: String },
+    #[error("socket path is longer than {MAX_SOCKET_PATH_BYTES} bytes: {0}")]
+    SocketPathTooLong(String),
+    #[error(transparent)]
+    Io(#[from] io::Error),
+}
+
+/// Serves clients until asked to shut down, signalled, or idle for `options.idle_timeout`.
+pub async fn run(home: &Home, options: Options) -> Result<(), RunError> {
+    home.prepare()?;
+    let _lock = InstanceLock::acquire(&home.pid_file())?;
+    let socket = home.socket();
+    let listener = bind(&socket)?;
+    tracing::info!(socket = %socket.display(), pid = std::process::id(), "listening");
+
+    let shutdown = CancellationToken::new();
+    let daemon = Arc::new(Daemon::new(shutdown.clone()));
+    let mut clients = daemon.clients();
+    tokio::spawn(lifecycle::exit_when_idle(
+        daemon.clients(),
+        options.idle_timeout,
+        shutdown.clone(),
+    ));
+    let signals = tokio::spawn(lifecycle::exit_on_signal(shutdown.clone()));
+
+    let router = Router::new()
+        .route("/", get(connection::upgrade))
+        .with_state(daemon);
+    let served = axum::serve(listener, router)
+        .with_graceful_shutdown(shutdown.clone().cancelled_owned())
+        .await;
+    shutdown.cancel();
+
+    let drained = tokio::time::timeout(SHUTDOWN_GRACE, clients.wait_for(|&count| count == 0));
+    if drained.await.is_err() {
+        tracing::warn!("clients still connected after the shutdown grace period");
+    }
+    if let Ok(Err(error)) = signals.await {
+        tracing::warn!(%error, "signal handling was unavailable");
+    }
+    remove_socket(&socket)?;
+    tracing::info!("stopped");
+    served.map_err(RunError::from)
+}
+
+fn bind(socket: &Path) -> Result<UnixListener, RunError> {
+    if socket.as_os_str().len() > MAX_SOCKET_PATH_BYTES {
+        return Err(RunError::SocketPathTooLong(socket.display().to_string()));
+    }
+    // The instance lock is held, so any socket file left here belongs to a daemon that died.
+    remove_socket(socket)?;
+    let listener = UnixListener::bind(socket)?;
+    fs::set_permissions(socket, Permissions::from_mode(SOCKET_MODE))?;
+    Ok(listener)
+}
+
+fn remove_socket(socket: &Path) -> io::Result<()> {
+    match fs::remove_file(socket) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}

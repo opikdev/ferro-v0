@@ -1,0 +1,55 @@
+use std::fs::{self, Permissions};
+use std::io;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+
+const HOME_ENV: &str = "FERRO_HOME";
+const DEFAULT_DIR: &str = ".ferro";
+const PRIVATE_DIR_MODE: u32 = 0o700;
+
+/// Ferro's own folder, `~/.ferro` unless `FERRO_HOME` points elsewhere (tests, dev builds).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Home {
+    root: PathBuf,
+}
+
+impl Home {
+    #[must_use]
+    pub fn new(root: impl Into<PathBuf>) -> Self {
+        Self { root: root.into() }
+    }
+
+    #[must_use]
+    pub fn from_env() -> Option<Self> {
+        match std::env::var_os(HOME_ENV) {
+            Some(root) if !root.is_empty() => Some(Self::new(root)),
+            _ => std::env::home_dir().map(|home| Self::new(home.join(DEFAULT_DIR))),
+        }
+    }
+
+    #[must_use]
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    #[must_use]
+    pub fn socket(&self) -> PathBuf {
+        self.root.join("ferrod.sock")
+    }
+
+    #[must_use]
+    pub fn pid_file(&self) -> PathBuf {
+        self.root.join("ferrod.pid")
+    }
+
+    #[must_use]
+    pub fn logs(&self) -> PathBuf {
+        self.root.join("logs")
+    }
+
+    /// Creates the folder readable only by the user, since it holds the socket.
+    pub fn prepare(&self) -> io::Result<()> {
+        fs::create_dir_all(&self.root)?;
+        fs::set_permissions(&self.root, Permissions::from_mode(PRIVATE_DIR_MODE))
+    }
+}

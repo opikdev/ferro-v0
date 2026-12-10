@@ -2,6 +2,7 @@ import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electro
 
 import { IpcChannel, type Outcome, WINDOW_METHODS, type WindowMethod } from '../shared/api'
 import type { Daemon } from './daemon'
+import { isSystemNote, notify, setBadge } from './notifications'
 import { isTrustedSender } from './security'
 
 function trusted(event: IpcMainInvokeEvent): void {
@@ -49,6 +50,18 @@ export function registerIpc(daemon: Daemon): void {
       ? await dialog.showOpenDialog(window, options)
       : await dialog.showOpenDialog(options)
     return chosen.canceled ? null : (chosen.filePaths[0] ?? null)
+  })
+  ipcMain.handle(IpcChannel.notify, (event, note: unknown) => {
+    trusted(event)
+    if (!isSystemNote(note)) throw new Error('a notification needs a thread, a title and a body')
+    notify(note, (thread) => broadcast(IpcChannel.notificationOpened, thread))
+  })
+  ipcMain.handle(IpcChannel.setBadge, (event, count: unknown) => {
+    trusted(event)
+    if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) {
+      throw new Error(`not a count: ${String(count)}`)
+    }
+    setBadge(count)
   })
   daemon.onStatus((status) => broadcast(IpcChannel.daemonStatusChanged, status))
   daemon.onNotice((notice) => broadcast(IpcChannel.notice, notice))

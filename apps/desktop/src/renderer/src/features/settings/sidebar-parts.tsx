@@ -1,0 +1,123 @@
+import {
+  AiBrain01Icon,
+  ArrowLeft01Icon,
+  Coins01Icon,
+  CommandIcon,
+  Folder01Icon,
+  Notification01Icon,
+  Settings01Icon,
+  Wallet01Icon,
+} from '@hugeicons/core-free-icons'
+import type { IconSvgElement } from '@hugeicons/react'
+import type { ReactNode } from 'react'
+
+import { Icon } from '@/components/icon'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
+
+import { dollars } from './money'
+import { closeSettings, openSettings, type SettingsPage, useSettings } from './store'
+
+export const PAGES: readonly { page: SettingsPage; label: string; icon: IconSvgElement }[] = [
+  { page: 'projects', label: 'Projects', icon: Folder01Icon },
+  { page: 'runtimes', label: 'Agents and access', icon: AiBrain01Icon },
+  { page: 'budgets', label: 'Budgets', icon: Wallet01Icon },
+  { page: 'notifications', label: 'Notifications', icon: Notification01Icon },
+  { page: 'keyboard', label: 'Keyboard', icon: CommandIcon },
+]
+
+/** The sidebar while Settings is open: a way back, and its pages. */
+export function SettingsNav() {
+  const current = useSettings((state) => state.page)
+  return (
+    <div className="flex flex-col gap-px">
+      <NavRow icon={ArrowLeft01Icon} onClick={closeSettings}>
+        Settings
+      </NavRow>
+      <div className="h-2" />
+      {PAGES.map(({ page, label, icon }) => (
+        <NavRow
+          key={page}
+          icon={icon}
+          selected={page === current}
+          onClick={() => openSettings(page)}
+        >
+          {label}
+        </NavRow>
+      ))}
+    </div>
+  )
+}
+
+/** Today's spend, and a way into Settings, at the foot of the sidebar. */
+export function SidebarFoot() {
+  return (
+    <div className="flex flex-none flex-col gap-px border-t border-border p-2">
+      <SpendMeter />
+      <NavRow icon={Settings01Icon} onClick={() => openSettings()}>
+        Settings
+      </NavRow>
+    </div>
+  )
+}
+
+function SpendMeter() {
+  const spent = useSettings((state) => state.spentToday)
+  const budget = useSettings((state) => state.settings?.dailyBudget ?? null)
+  const share = budget ? Math.min(1, spent / budget) : 0
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <div className="flex items-center gap-2 px-2 py-1.5 text-[12px] text-muted-foreground" />
+        }
+      >
+        <Icon icon={Coins01Icon} />
+        <span className="tabular-nums">{dollars(spent)} today</span>
+        {budget !== null && (
+          <>
+            <span className="h-1 flex-1 overflow-hidden rounded-xs bg-raised">
+              <span
+                className={cn('block h-full', share >= 1 ? 'bg-attention' : 'bg-subtle-foreground')}
+                style={{ width: `${share * 100}%` }}
+              />
+            </span>
+            <span className="tabular-nums">{dollars(budget)}</span>
+          </>
+        )}
+      </TooltipTrigger>
+      <TooltipContent>
+        {budget === null
+          ? 'Spend today at API prices; set a daily budget in Settings'
+          : 'Spend today against the daily budget in Settings'}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
+function NavRow({
+  icon,
+  selected = false,
+  onClick,
+  children,
+}: {
+  icon: IconSvgElement
+  selected?: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      aria-current={selected ? 'page' : undefined}
+      onClick={onClick}
+      className={cn(
+        'flex h-7.5 w-full items-center gap-2 rounded-md px-2 text-left text-foreground outline-none hover:bg-hover focus-visible:ring-1 focus-visible:ring-ring',
+        selected && 'bg-selected hover:bg-selected',
+      )}
+    >
+      <Icon icon={icon} size="md" className="text-subtle-foreground" />
+      {children}
+    </button>
+  )
+}

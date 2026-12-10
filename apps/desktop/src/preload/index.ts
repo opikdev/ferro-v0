@@ -25,6 +25,13 @@ const api: FerroApi = {
     return () => ipcRenderer.off(IpcChannel.notice, forward)
   },
   chooseFolder: () => ipcRenderer.invoke(IpcChannel.chooseFolder),
+  notify: (note) => ipcRenderer.invoke(IpcChannel.notify, note),
+  onNotificationOpened(listener) {
+    const forward = (_event: IpcRendererEvent, thread: string) => listener(thread)
+    ipcRenderer.on(IpcChannel.notificationOpened, forward)
+    return () => ipcRenderer.off(IpcChannel.notificationOpened, forward)
+  },
+  setBadge: (count) => ipcRenderer.invoke(IpcChannel.setBadge, count),
 }
 
 contextBridge.exposeInMainWorld('ferro', api)

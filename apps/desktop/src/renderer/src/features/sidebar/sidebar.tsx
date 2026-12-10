@@ -1,6 +1,8 @@
 import { LayoutAlignLeftIcon, LayoutLeftIcon, PencilEdit02Icon } from '@hugeicons/core-free-icons'
 
 import { IconAction } from '@/components/icon'
+import { SettingsNav, SidebarFoot } from '@/features/settings/sidebar-parts'
+import { useSettings } from '@/features/settings/store'
 import { newThread } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
 
@@ -10,6 +12,7 @@ import { ThreadList } from './thread-list'
 /** Slides away to the left; its content keeps its width so nothing reflows as it goes. */
 export function Sidebar() {
   const shown = useSidebarShown()
+  const settingsOpen = useSettings((state) => state.page !== null)
 
   return (
     <div
@@ -25,8 +28,9 @@ export function Sidebar() {
       >
         <div className="h-10 flex-none drag-region" />
         <div className="min-h-0 flex-1 overflow-auto px-2 pt-0.5 pb-2">
-          <ThreadList />
+          {settingsOpen ? <SettingsNav /> : <ThreadList />}
         </div>
+        {!settingsOpen && <SidebarFoot />}
       </nav>
     </div>
   )

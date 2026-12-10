@@ -12,7 +12,17 @@ export const IpcChannel = {
   request: 'ferro:request',
   notice: 'ferro:notice',
   chooseFolder: 'dialog:choose-folder',
+  notify: 'notification:show',
+  notificationOpened: 'notification:opened',
+  setBadge: 'dock:set-badge',
 } as const
+
+/** A system notification about a thread. */
+export interface SystemNote {
+  thread: string
+  title: string
+  body: string
+}
 
 /** The ferrod methods the window may call; the rest, such as `daemon.shutdown`, stay with main. */
 export const WINDOW_METHODS = [
@@ -43,6 +53,11 @@ export const WINDOW_METHODS = [
   'task.discard',
   'goal.approveAll',
   'issue.list',
+  'project.setup',
+  'project.setTrust',
+  'settings.get',
+  'settings.set',
+  'spend.today',
 ] as const satisfies readonly Method[]
 
 export type WindowMethod = (typeof WINDOW_METHODS)[number]
@@ -61,4 +76,8 @@ export interface FerroApi {
   onNotice(listener: (notice: Notice) => void): () => void
   /** Asks for a folder; `null` when the user cancels. */
   chooseFolder(): Promise<string | null>
+  notify(note: SystemNote): Promise<void>
+  /** Called with a thread's id when the user clicks its system notification. */
+  onNotificationOpened(listener: (thread: string) => void): () => void
+  setBadge(count: number): Promise<void>
 }

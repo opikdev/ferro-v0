@@ -5,6 +5,9 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 
 import { DaemonNotice } from './features/daemon/daemon-notice'
 import { Workspace } from './features/layout/workspace'
+import { ToastView } from './features/notifications/toast-view'
+import { SettingsView } from './features/settings/settings-view'
+import { openSettings, useSettings } from './features/settings/store'
 import { Sidebar, SidebarToggle } from './features/sidebar/sidebar'
 import { ErrorNotice } from './features/threads/error-notice'
 import { NewThread } from './features/threads/new-thread'
@@ -12,11 +15,16 @@ import { newThread, useThreads } from './features/threads/store'
 
 export function App() {
   const composing = useThreads((state) => state.composing)
+  const settingsPage = useSettings((state) => state.page)
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey && !event.shiftKey && event.key.toLowerCase() === 'n') {
         event.preventDefault()
         newThread()
+      }
+      if (event.metaKey && event.key === ',') {
+        event.preventDefault()
+        openSettings()
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -27,9 +35,18 @@ export function App() {
     <TooltipProvider delay={400}>
       <div className="flex h-full p-1.5">
         <Sidebar />
-        <ErrorBoundary what="Ferro">{composing ? <NewThread /> : <Workspace />}</ErrorBoundary>
+        <ErrorBoundary what="Ferro">
+          {settingsPage ? (
+            <SettingsView page={settingsPage} />
+          ) : composing ? (
+            <NewThread />
+          ) : (
+            <Workspace />
+          )}
+        </ErrorBoundary>
       </div>
       <SidebarToggle />
+      <ToastView />
       <ErrorNotice />
       <DaemonNotice />
     </TooltipProvider>

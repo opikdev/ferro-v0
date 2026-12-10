@@ -1,12 +1,14 @@
 import {
+  ArrowExpandIcon,
+  ArrowShrinkIcon,
   Cancel01Icon,
   LayoutTwoColumnIcon,
   LayoutTwoRowIcon,
-  Maximize02Icon,
-  Minimize02Icon,
 } from '@hugeicons/core-free-icons'
 
-import { IconAction } from '@/components/icon-action'
+import { IconAction } from '@/components/icon'
+import { useSidebar } from '@/features/sidebar/store'
+import { cn } from '@/lib/utils'
 
 import { CardBody } from './card-body'
 import { useLayout } from './store'
@@ -21,18 +23,27 @@ export function CardView({ card }: { card: CardId }) {
   const split = useLayout((layout) => layout.split)
   const close = useLayout((layout) => layout.close)
   const toggleMaximized = useLayout((layout) => layout.toggleMaximized)
+  const sidebarOpen = useSidebar((sidebar) => sidebar.open)
   if (!strip) return null
 
-  const alone = cardIds(tree.root).length === 1
+  const ids = cardIds(tree.root)
+  const alone = ids.length === 1
+  // With the sidebar hidden, the top-left card's header makes room for the traffic lights and toggle.
+  const firstInRow = !sidebarOpen && (maximized || card === ids[0])
 
   return (
     <section
       aria-label="Card"
       className="group/card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg bg-card"
     >
-      <header className="flex h-10 flex-none items-center gap-0.5 px-1.5 drag-region">
+      <header
+        className={cn(
+          'flex h-10 flex-none items-center gap-0.5 px-1.5 drag-region',
+          firstInRow && 'pl-[116px]',
+        )}
+      >
         <TabStripView card={card} strip={strip} />
-        <div className="flex gap-px opacity-0 transition-opacity no-drag-region group-focus-within/card:opacity-100 group-hover/card:opacity-100">
+        <div className="flex gap-px opacity-0 transition-opacity no-drag-region group-hover/card:opacity-100 group-has-focus-visible/card:opacity-100">
           <IconAction
             icon={LayoutTwoColumnIcon}
             label="Split right"
@@ -47,7 +58,7 @@ export function CardView({ card }: { card: CardId }) {
           />
           {!alone && (
             <IconAction
-              icon={maximized ? Minimize02Icon : Maximize02Icon}
+              icon={maximized ? ArrowShrinkIcon : ArrowExpandIcon}
               label={maximized ? 'Restore' : 'Maximize'}
               onClick={() => toggleMaximized(card)}
             />

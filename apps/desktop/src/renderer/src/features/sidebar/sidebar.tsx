@@ -1,60 +1,43 @@
 import { SidebarLeftIcon } from '@hugeicons/core-free-icons'
 
-import { IconAction } from '@/components/icon-action'
-import { cn } from '@/lib/utils'
+import { IconAction } from '@/components/icon'
 
-/** Leaves room for the window's traffic lights, which sit in this top-left corner. */
-const TRAFFIC_LIGHTS_INSET = 'pl-[78px]'
+import { useSidebar } from './store'
 
-interface SidebarProps {
-  open: boolean
-  onToggle: () => void
-}
+/** The traffic lights sit at the window's top-left; the toggle sits just right of them. */
+const TOGGLE_LEFT_PX = 84
 
-export function Sidebar({ open, onToggle }: SidebarProps) {
-  const toggle = (
-    <IconAction
-      icon={SidebarLeftIcon}
-      label={open ? 'Hide sidebar' : 'Show sidebar'}
-      onClick={onToggle}
-      className="no-drag-region"
-    />
-  )
-
-  if (!open) {
-    return (
-      <nav
-        aria-label="Sidebar"
-        className="flex w-[76px] flex-none flex-col items-end pt-2 drag-region"
-      >
-        <div className="h-9" />
-        {toggle}
-      </nav>
-    )
-  }
+export function Sidebar() {
+  const open = useSidebar((sidebar) => sidebar.open)
+  const toggle = useSidebar((sidebar) => sidebar.toggle)
+  const label = open ? 'Hide sidebar' : 'Show sidebar'
 
   return (
-    <nav
-      aria-label="Sidebar"
-      className="flex w-[244px] flex-none flex-col overflow-hidden rounded-lg bg-card"
-    >
+    <>
       <div
-        className={cn(
-          'flex h-11 flex-none items-center justify-end pr-2 drag-region',
-          TRAFFIC_LIGHTS_INSET,
-        )}
+        className="fixed top-3 z-10 flex items-center gap-0.5 no-drag-region"
+        style={{ left: TOGGLE_LEFT_PX }}
       >
-        {toggle}
+        <IconAction icon={SidebarLeftIcon} label={label} onClick={toggle} />
       </div>
-      <section aria-labelledby="sidebar-projects" className="px-2 pt-1">
-        <h2
-          id="sidebar-projects"
-          className="flex h-[26px] items-center px-2 text-xs text-muted-foreground"
+      {open && (
+        <nav
+          aria-label="Sidebar"
+          className="flex w-[244px] flex-none flex-col overflow-hidden rounded-lg bg-card"
         >
-          Projects
-        </h2>
-        <p className="px-2 py-1 text-muted-foreground">No projects yet</p>
-      </section>
-    </nav>
+          <div className="h-10 flex-none drag-region" />
+          <section aria-labelledby="sidebar-projects" className="px-2">
+            <h2
+              id="sidebar-projects"
+              className="flex h-7 items-center px-2 text-xs text-muted-foreground"
+            >
+              Projects
+            </h2>
+            <p className="px-2 pt-1 text-subtle-foreground">No projects yet</p>
+            <p className="px-2 text-muted-foreground">Projects you add show here.</p>
+          </section>
+        </nav>
+      )}
+    </>
   )
 }

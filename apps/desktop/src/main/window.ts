@@ -14,7 +14,7 @@ export function createMainWindow(): BrowserWindow {
     minHeight: 480,
     show: false,
     titleBarStyle: 'hiddenInset',
-    // Centres the traffic lights in the sidebar's 44px top bar, inside the 6px window inset.
+    // Centres the traffic lights on the 40px header row, inside the 6px window inset.
     trafficLightPosition: { x: 18, y: 20 },
     backgroundColor: CHROME_COLOR,
     webPreferences: {

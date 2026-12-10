@@ -1,8 +1,7 @@
 import { Cancel01Icon, PlusSignIcon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
 import { type DragEvent, useState } from 'react'
 
-import { IconAction } from '@/components/icon-action'
+import { Icon, IconAction } from '@/components/icon'
 import { cn } from '@/lib/utils'
 
 import { KIND_INFO } from './kinds'
@@ -106,7 +105,7 @@ function TabButton({
   return (
     <div
       className={cn(
-        'group/tab flex h-7 min-w-0 shrink items-center rounded-md no-drag-region',
+        'group/tab relative flex h-7 min-w-0 shrink items-center rounded-md no-drag-region',
         selected
           ? 'bg-raised text-foreground'
           : 'text-muted-foreground hover:bg-hover hover:text-subtle-foreground',
@@ -125,11 +124,9 @@ function TabButton({
           event.dataTransfer.effectAllowed = 'move'
         }}
         onClick={() => selectTab(card, tab.id)}
-        className="flex h-full min-w-0 items-center gap-1.5 pr-1 pl-2.5 outline-none focus-visible:underline"
+        className="flex h-full min-w-0 items-center gap-1.5 px-2.5 outline-none focus-visible:underline"
       >
-        {info && (
-          <HugeiconsIcon icon={info.icon} size={14} strokeWidth={1.5} className="flex-none" />
-        )}
+        {info && <Icon icon={info.icon} />}
         <span className="truncate">{label}</span>
       </button>
       {closable && (
@@ -137,14 +134,13 @@ function TabButton({
           type="button"
           aria-label={`Close ${label}`}
           onClick={() => closeTab(card, tab.id)}
+          // Sits over the end of the label, so tabs keep their width when it appears.
           className={cn(
-            'mr-1 grid size-5 flex-none place-items-center rounded-sm hover:bg-selected',
-            selected
-              ? 'opacity-100'
-              : 'opacity-0 group-hover/tab:opacity-100 focus-visible:opacity-100',
+            'absolute right-1 grid size-5 place-items-center rounded-sm text-subtle-foreground opacity-0 group-hover/tab:opacity-100 hover:text-foreground focus-visible:opacity-100',
+            selected ? 'bg-raised' : 'bg-hover',
           )}
         >
-          <HugeiconsIcon icon={Cancel01Icon} size={12} strokeWidth={1.75} />
+          <Icon icon={Cancel01Icon} className="size-3.5" />
         </button>
       )}
     </div>

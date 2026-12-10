@@ -284,7 +284,7 @@ function GroupPanel({
         open={!folded}
         onOpenChange={(open) => setFolded(group, !open)}
         // A flex column all the way down, so the rows scroll in whatever height the card gets.
-        className={cn(SIDEBAR_CARD, 'flex h-full min-h-0 flex-col px-1.5 py-1.5')}
+        className={cn(SIDEBAR_CARD, 'flex h-full min-h-0 flex-col overflow-hidden px-1.5 py-1.5')}
       >
         <SidebarGroup className="group/head min-h-0 flex-1">
           <SidebarGroupLabel

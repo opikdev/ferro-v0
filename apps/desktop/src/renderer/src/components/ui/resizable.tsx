@@ -2,12 +2,18 @@ import * as ResizablePrimitive from 'react-resizable-panels'
 
 import { cn } from '@/lib/utils'
 
-/** shadcn's resizable panels on Ferro's tokens. */
+/**
+ * shadcn's resizable panels on Ferro's tokens. Sizes set in code (a fold, a double-click reset)
+ * slide; a drag follows the pointer with no lag, and the first layout doesn't grow from nothing.
+ */
 function ResizablePanelGroup({ className, ...props }: ResizablePrimitive.GroupProps) {
   return (
     <ResizablePrimitive.Group
       data-slot="resizable-panel-group"
-      className={cn('flex h-full w-full aria-[orientation=vertical]:flex-col', className)}
+      className={cn(
+        'flex h-full w-full aria-[orientation=vertical]:flex-col [&:not([data-resizing])>[data-panel]]:[transition:flex-grow_var(--duration-expand)_var(--ease-out-quint)] motion-reduce:[&>[data-panel]]:transition-none',
+        className,
+      )}
       {...props}
     />
   )

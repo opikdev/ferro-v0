@@ -12,6 +12,9 @@
     "e2e": "electron-vite build && playwright test",
     "package": "cargo build --release -p ferrod && electron-vite build && electron-builder --mac"
   },
+  "dependencies": {
+    "shiki": "4.6.1"
+  },
   "devDependencies": {
     "@babel/core": "^7.29.17",
     "@base-ui/react": "1.9.0",

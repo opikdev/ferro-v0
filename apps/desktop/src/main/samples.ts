@@ -1,0 +1,320 @@
+import type { Line, Notice, Project, Task, Thread } from '@ferro/protocol'
+
+/*
+ * Dev only: with FERRO_SAMPLES=1, the window sees these threads instead of ferrod's, one for
+ * every case the sidebar draws, and the sidebar's own actions change them in memory. Everything
+ * else still goes to ferrod.
+ */
+
+const MINUTE = 60_000
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
+/** A finished thread that changes this long after the list loads shows as new. */
+const UNREAD_AFTER_MS = 1500
+/** Enough older merges that Done offers "Show N more". */
+const OLD_MERGES = 14
+
+const now = Date.now()
+
+const project = (id: string, name: string): Project => ({
+  id,
+  name,
+  path: `/samples/${name}`,
+  defaultBranch: 'main',
+  addedAt: now - 30 * DAY,
+  trust: 'trusted',
+})
+
+const projects: Project[] = [
+  project('p-ferro', 'ferro'),
+  project('p-otto', 'otto'),
+  project('p-web', 'web'),
+]
+
+const line = (stage: Line['stage'], more: Partial<Line> = {}): Line => ({
+  workflow: 'ship',
+  stage,
+  rounds: 0,
+  gate: null,
+  pr: null,
+  mergeWhenGreen: false,
+  ...more,
+})
+
+const pr = (number: number, ci: 'pending' | 'passed' | 'failed' = 'passed') => ({
+  number,
+  url: `https://example.com/pull/${number}`,
+  head: 'abc1234',
+  ci,
+})
+
+let serial = 0
+const thread = (title: string, ago: number, more: Partial<Thread> = {}): Thread => {
+  serial += 1
+  const id = `s-${serial}`
+  return {
+    id,
+    project: 'p-ferro',
+    title,
+    kind: 'task',
+    goal: null,
+    runtime: 'claude',
+    model: null,
+    effort: null,
+    state: 'idle',
+    worktree: { path: `/samples/worktrees/${id}`, branch: `ferro/${id}`, base: 'abc1234' },
+    line: null,
+    createdAt: now - ago - HOUR,
+    updatedAt: now - ago,
+    archivedAt: null,
+    pinnedAt: null,
+    ...more,
+  }
+}
+
+const task = (goal: Thread, title: string, more: Partial<Task> = {}): Task => {
+  serial += 1
+  return {
+    id: `t-${serial}`,
+    goal: goal.id,
+    project: goal.project,
+    title,
+    prompt: title,
+    criteria: [],
+    blockedBy: [],
+    state: 'started',
+    thread: null,
+    createdAt: goal.createdAt,
+    ...more,
+  }
+}
+
+/** A goal's task thread, listed under its goal rather than on its own. */
+const piece = (goal: Thread, title: string, more: Partial<Thread>): [Thread, Task] => {
+  const child = thread(title, 5 * MINUTE, { goal: goal.id, project: goal.project, ...more })
+  return [child, task(goal, title, { thread: child.id })]
+}
+
+const threads: Thread[] = []
+const tasks: Task[] = []
+const add = (...list: Thread[]) => threads.push(...list)
+
+// Needs you
+add(
+  thread('Add retry to webhook sender', 4 * MINUTE, {
+    state: 'needsYou',
+    line: line('ship', { gate: { type: 'ship' } }),
+    pinnedAt: now - DAY,
+  }),
+  thread('Fix token refresh race', 12 * MINUTE, {
+    state: 'needsYou',
+    project: 'p-otto',
+    line: line('merge', { gate: { type: 'merge' }, pr: pr(142) }),
+  }),
+  thread('Migrate billing to Stripe v2', 40 * MINUTE, {
+    state: 'needsYou',
+    runtime: 'codex',
+    line: line('checks', { gate: { type: 'stuck', reason: 'Checks failed three times' } }),
+  }),
+  thread('Explain the auth flow', HOUR, { state: 'failed', project: 'p-web' }),
+  thread(
+    'Refactor the session store so reconnecting after sleep never drops unsent drafts or duplicates messages',
+    2 * HOUR,
+    { state: 'needsYou' },
+  ),
+)
+const onboarding = thread('Onboarding revamp', 20 * MINUTE, { kind: 'goal', project: 'p-web' })
+add(onboarding)
+{
+  const [waits, waitsTask] = piece(onboarding, 'Welcome screen copy', {
+    state: 'needsYou',
+    line: line('ship', { gate: { type: 'ship' } }),
+  })
+  const [runs, runsTask] = piece(onboarding, 'Invite teammates step', {
+    state: 'running',
+    line: line('build'),
+  })
+  const [merged, mergedTask] = piece(onboarding, 'Track onboarding events', {
+    line: line('done', { pr: pr(131) }),
+  })
+  add(waits, runs, merged)
+  tasks.push(
+    waitsTask,
+    runsTask,
+    mergedTask,
+    task(onboarding, 'Empty states for new teams', { state: 'draft', thread: null }),
+  )
+}
+
+// Working
+add(
+  thread('Dark mode for settings', 3 * MINUTE, { state: 'running', line: line('build') }),
+  thread('Speed up cold start', 9 * MINUTE, {
+    state: 'running',
+    runtime: 'codex',
+    project: 'p-otto',
+    line: line('review'),
+  }),
+  thread('Why is CI slow on main?', 6 * MINUTE, { state: 'running' }),
+  thread('Multi-repo projects', 2 * MINUTE, { kind: 'goal', state: 'running' }),
+  thread('Rate limit the public API', 30 * MINUTE, {
+    project: 'p-web',
+    line: line('merge', { pr: pr(151, 'pending') }),
+  }),
+  thread('Copy fix on pricing page', 7 * MINUTE, {
+    state: 'running',
+    project: 'p-web',
+    line: { ...line('checks'), workflow: 'quickFix' },
+  }),
+)
+const search = thread('Search everywhere', 25 * MINUTE, { kind: 'goal', project: 'p-otto' })
+add(search)
+{
+  const [indexer, indexerTask] = piece(search, 'Index threads and files', {
+    state: 'running',
+    runtime: 'codex',
+    line: line('checks'),
+  })
+  const [ui, uiTask] = piece(search, 'Search results list', { line: line('done', { pr: pr(129) }) })
+  add(indexer, ui)
+  tasks.push(
+    indexerTask,
+    uiTask,
+    task(search, 'Keyboard navigation', {
+      state: 'approved',
+      thread: null,
+      blockedBy: [indexerTask.id],
+    }),
+  )
+}
+
+// Done
+const unread = thread('Add CSV export', 2 * HOUR, { line: line('done', { pr: pr(138) }) })
+add(
+  unread,
+  thread('Release checklist', 5 * HOUR, {
+    line: line('done', { pr: pr(120) }),
+    pinnedAt: now - 2 * DAY,
+  }),
+  thread('Summarize this week’s release notes', 3 * HOUR, { project: 'p-otto' }),
+)
+const billing = thread('Billing v2', 6 * HOUR, { kind: 'goal' })
+add(billing)
+{
+  const [a, aTask] = piece(billing, 'Invoice model', { line: line('done', { pr: pr(101) }) })
+  const [b, bTask] = piece(billing, 'Payment webhooks', { line: line('done', { pr: pr(102) }) })
+  add(a, b)
+  tasks.push(aTask, bTask)
+}
+for (let index = 0; index < OLD_MERGES; index += 1) {
+  add(
+    thread(`Older change ${index + 1}`, DAY + index * 7 * HOUR, {
+      project: projects[index % projects.length]?.id ?? 'p-ferro',
+      line: line('done', { pr: pr(60 + index) }),
+    }),
+  )
+}
+
+// Archived
+add(
+  thread('Try a canvas renderer', 3 * HOUR, { archivedAt: now - 2 * HOUR }),
+  thread('Old onboarding experiment', DAY + 2 * HOUR, {
+    archivedAt: now - DAY - HOUR,
+    project: 'p-web',
+  }),
+  thread('Prototype voice input', 12 * DAY, { archivedAt: now - 10 * DAY, project: 'p-otto' }),
+)
+
+const SAMPLE_METHODS = new Set([
+  'project.list',
+  'thread.list',
+  'thread.archived',
+  'task.list',
+  'thread.events',
+  'thread.rename',
+  'thread.pin',
+  'thread.archive',
+  'thread.unarchive',
+  'thread.delete',
+  'turn.interrupt',
+  'goal.interrupt',
+  'task.approve',
+  'task.start',
+  'task.discard',
+  'goal.approveAll',
+])
+
+function field(params: unknown, key: string): unknown {
+  return typeof params === 'object' && params !== null ? Reflect.get(params, key) : undefined
+}
+
+function find(params: unknown): Thread {
+  const id = field(params, 'thread') ?? field(params, 'goal')
+  const found = threads.find((each) => each.id === id)
+  if (!found) throw new Error(`no sample thread ${String(id)}`)
+  return found
+}
+
+function change(params: unknown, more: Partial<Thread>): Thread {
+  const found = find(params)
+  Object.assign(found, more, { updatedAt: Date.now() })
+  return found
+}
+
+/** Whether a method is answered here rather than by ferrod. */
+export function isSampleMethod(method: string): boolean {
+  return SAMPLE_METHODS.has(method)
+}
+
+/** Answers a sample method, in the shape ferrod would. */
+export function callSample(method: string, params: unknown): unknown {
+  switch (method) {
+    case 'project.list':
+      return projects
+    case 'thread.list':
+      markUnread()
+      return threads.filter((each) => each.archivedAt === null)
+    case 'thread.archived':
+      return threads.filter((each) => each.archivedAt !== null)
+    case 'task.list':
+      return tasks
+    case 'thread.events':
+      return []
+    case 'thread.rename':
+      return change(params, { title: String(field(params, 'title')).trim() })
+    case 'thread.pin':
+      return change(params, {
+        pinnedAt: field(params, 'pinned') === true ? Date.now() : null,
+      })
+    case 'thread.archive':
+      return change(params, { archivedAt: Date.now(), pinnedAt: null })
+    case 'thread.unarchive':
+      return change(params, { archivedAt: null })
+    case 'thread.delete': {
+      const gone = find(params)
+      threads.splice(threads.indexOf(gone), 1)
+      return null
+    }
+    case 'turn.interrupt':
+    case 'goal.interrupt':
+      change(params, { state: 'idle' })
+      return null
+    default:
+      return null
+  }
+}
+
+let send: ((notice: Notice) => void) | null = null
+
+/** Where sample notices go, such as the one that marks a thread new. */
+export function startSamples(broadcast: (notice: Notice) => void): void {
+  send = broadcast
+}
+
+/** One finished thread changes after the list loads, so Done shows something new. */
+function markUnread(): void {
+  setTimeout(() => {
+    unread.updatedAt = Date.now()
+    send?.({ method: 'thread.updated', params: unread })
+  }, UNREAD_AFTER_MS)
+}

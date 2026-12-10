@@ -17,6 +17,7 @@ Ferro is a macOS agent development environment and software factory: you drive c
 | Task                                                           | Command                            |
 | -------------------------------------------------------------- | ---------------------------------- |
 | Run the app                                                    | `pnpm dev`                         |
+| Run it with sample threads for every sidebar case              | `FERRO_SAMPLES=1 pnpm dev`         |
 | Every check (fmt, clippy, Rust tests, lint, types, unit tests) | `pnpm check`                       |
 | End-to-end tests                                               | `pnpm --filter @ferro/desktop e2e` |
 | Format                                                         | `cargo fmt --all && pnpm format`   |

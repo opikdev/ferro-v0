@@ -21,8 +21,12 @@ import {
 } from '../shared/api'
 import type { Daemon } from './daemon'
 import { isSystemNote, notify, setBadge } from './notifications'
+import { callSample, isSampleMethod, startSamples } from './samples'
 import { isTrustedSender } from './security'
 import type { Updates } from './updates'
+
+/** Dev only: the sidebar's sample threads stand in for ferrod's (see samples.ts). */
+const SAMPLES = !app.isPackaged && process.env.FERRO_SAMPLES === '1'
 
 function trusted(event: IpcMainInvokeEvent): void {
   if (!isTrustedSender(event.sender, event.senderFrame?.url)) {
@@ -60,6 +64,8 @@ export function registerIpc(daemon: Daemon, updates: Updates): void {
       trusted(event)
       if (!isWindowMethod(method)) throw new Error(`the window may not call ${String(method)}`)
       try {
+        if (SAMPLES && isSampleMethod(method))
+          return { ok: true, result: callSample(method, params) }
         return { ok: true, result: await daemon.call(method, params) }
       } catch (error) {
         return { ok: false, message: error instanceof Error ? error.message : String(error) }
@@ -126,5 +132,10 @@ export function registerIpc(daemon: Daemon, updates: Updates): void {
   })
   updates.onStatus((status) => broadcast(IpcChannel.updateStatusChanged, status))
   daemon.onStatus((status) => broadcast(IpcChannel.daemonStatusChanged, status))
-  daemon.onNotice((notice) => broadcast(IpcChannel.notice, notice))
+  if (SAMPLES) startSamples((notice) => broadcast(IpcChannel.notice, notice))
+  daemon.onNotice((notice) => {
+    // Real threads mustn't slip in among the samples.
+    if (SAMPLES && /^(thread|task|goal)\./.test(notice.method)) return
+    broadcast(IpcChannel.notice, notice)
+  })
 }

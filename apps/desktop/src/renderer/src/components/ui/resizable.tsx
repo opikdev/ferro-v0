@@ -1,0 +1,37 @@
+import * as ResizablePrimitive from 'react-resizable-panels'
+
+import { cn } from '@/lib/utils'
+
+/** shadcn's resizable panels on Ferro's tokens. */
+function ResizablePanelGroup({ className, ...props }: ResizablePrimitive.GroupProps) {
+  return (
+    <ResizablePrimitive.Group
+      data-slot="resizable-panel-group"
+      className={cn('flex h-full w-full aria-[orientation=vertical]:flex-col', className)}
+      {...props}
+    />
+  )
+}
+
+function ResizablePanel({ ...props }: ResizablePrimitive.PanelProps) {
+  return <ResizablePrimitive.Panel data-slot="resizable-panel" {...props} />
+}
+
+/**
+ * The gap between two panels doubles as their handle: invisible until hovered or dragged, then
+ * a short line. Double-click puts the panel back to its default size.
+ */
+function ResizableHandle({ className, ...props }: ResizablePrimitive.SeparatorProps) {
+  return (
+    <ResizablePrimitive.Separator
+      data-slot="resizable-handle"
+      className={cn(
+        'relative flex shrink-0 items-center justify-center outline-none after:rounded-full after:transition-colors after:duration-(--duration-fast) aria-[orientation=horizontal]:h-1.5 aria-[orientation=horizontal]:w-full aria-[orientation=horizontal]:after:h-0.5 aria-[orientation=horizontal]:after:w-8 aria-[orientation=vertical]:h-full aria-[orientation=vertical]:w-1.5 aria-[orientation=vertical]:after:h-8 aria-[orientation=vertical]:after:w-0.5 data-[separator=active]:after:bg-faint data-[separator=disabled]:pointer-events-none data-[separator=focus]:after:bg-faint data-[separator=hover]:after:bg-border',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export { ResizableHandle, ResizablePanel, ResizablePanelGroup }

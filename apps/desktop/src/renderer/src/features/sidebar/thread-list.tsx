@@ -1,6 +1,7 @@
 import type { Thread, ThreadId } from '@ferro/protocol'
 import { ArrowDown01Icon, MoreHorizontalIcon } from '@hugeicons/core-free-icons'
-import { type KeyboardEvent, useEffect, useState } from 'react'
+import { Fragment, type KeyboardEvent, useEffect, useState } from 'react'
+import { useDefaultLayout, usePanelRef } from 'react-resizable-panels'
 
 import { Icon } from '@/components/icon'
 import { Badge } from '@/components/ui/badge'
@@ -12,6 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   SidebarGroup,
@@ -21,12 +23,14 @@ import {
   SidebarMenu,
   SidebarMenuSkeleton,
 } from '@/components/ui/sidebar'
+import { SidebarFoot } from '@/features/settings/sidebar-parts'
 import { useTasks } from '@/features/tasks/store'
 import { isUnread } from '@/features/threads/manage'
 import { useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
 
 import { archive, setUnread, setVisibleOrder } from './act'
+import { BulkBar } from './bulk-bar'
 import { SIDEBAR_CARD } from './card'
 import { FilterNote } from './filter-menu'
 import { frozenOrder, type Group, GROUPS, grouped, isFiltered } from './order'
@@ -41,10 +45,26 @@ const REVEAL_MS = 600
 const SKELETON_DELAY_MS = 300
 const SKELETON_WIDTHS = ['72%', '55%', '80%', '62%'] as const
 
+/** A folded card is its header alone: the label row and the card's padding. */
+const FOLDED_PX = 38
+/** An open card shows at least its header and one row; dragged smaller, it folds. */
+const MIN_OPEN_PX = 88
+/** The nav card's height before it's first measured. */
+const NAV_PX = 84
+/** Where the cards' sizes are kept between launches, one layout per set of cards shown. */
+const LAYOUT_ID = 'ferro.sidebar.cards'
+const NAV_PANEL = 'nav'
 /**
- * Threads by what they need from the user. Needs you and Working scroll; Done is docked at the
- * foot, folded until wanted, so finished work never pushes live work out of sight. An empty
- * list says nothing: there is nothing to act on.
+ * Where an open card starts, and returns to on a double-click of the gap under it. The last
+ * open card has no default: it takes what the others leave.
+ */
+const DEFAULT_SIZE: Record<Group, string> = { needsYou: '45%', working: '35%', done: '35%' }
+
+/**
+ * Threads by what they need from the user, a card per group, with the nav card under them.
+ * Drag the gap under a card to resize it; double-click it for the default size; drag a card
+ * small to fold it. Space the cards don't use goes to the nav card. An empty list says
+ * nothing: there is nothing to act on.
  */
 export function ThreadList() {
   const threads = useThreads((state) => state.threads)
@@ -64,18 +84,11 @@ export function ThreadList() {
   )
   const tabStop = current !== null && order.includes(current) ? current : order[0]
   const motion = useRowMotion()
+  const shown = loaded ? GROUPS.filter(({ id }) => groups[id].length > 0).map(({ id }) => id) : []
 
   useEffect(() => setVisibleOrder(order))
   useReveal(current, live)
 
-  if (!loaded) return <Placeholders />
-  const shown = GROUPS.filter(({ id }) => groups[id].length > 0)
-  // Each card is as tall as its rows until they don't all fit; then the height is shared out
-  // evenly, so a short group stays whole and a long one scrolls in what's left.
-  const rows = [
-    ...(isFiltered(filter) ? ['auto'] : []),
-    ...shown.map(() => 'minmax(0, max-content)'),
-  ]
   return (
     <div
       ref={motion}
@@ -83,15 +96,105 @@ export function ThreadList() {
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
       onKeyDown={moveFocus}
-      style={{ gridTemplateRows: rows.join(' ') }}
-      className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-1.5"
+      className="relative flex min-h-0 flex-1 flex-col gap-1.5"
     >
       {isFiltered(filter) && <FilterNote />}
-      {shown.map(({ id }) => (
-        <GroupSection key={id} group={id} threads={groups[id]} tabStop={tabStop} />
-      ))}
+      {!loaded && <Placeholders />}
+      {/* A new set of cards starts from the layout saved for that set. */}
+      <Cards key={shown.join(' ')} shown={shown} groups={groups} tabStop={tabStop} />
     </div>
   )
+}
+
+/**
+ * The group cards and the nav card, resizable, their sizes kept between launches. Defaults are
+ * read once, on mount: the last open card has none and takes what the others leave.
+ */
+function Cards({
+  shown,
+  groups,
+  tabStop,
+}: {
+  shown: readonly Group[]
+  groups: Record<Group, Thread[]>
+  tabStop: ThreadId | undefined
+}) {
+  const folded = useSidebar((sidebar) => sidebar.folded)
+  const [navPx, setNavPx] = useState(NAV_PX)
+  const [defaults] = useState(() => {
+    const filler = shown.findLast((id) => !folded[id])
+    return Object.fromEntries(
+      shown.map((id) => [
+        id,
+        folded[id] ? FOLDED_PX : id === filler ? undefined : DEFAULT_SIZE[id],
+      ]),
+    )
+  })
+  const layout = useDefaultLayout({
+    id: LAYOUT_ID,
+    panelIds: [...shown, NAV_PANEL],
+    storage: localStorage,
+  })
+  const navContent = useHeight(setNavPx)
+  // Which panels are at header height right now, apart from what the folds ask for.
+  const [collapsed, setCollapsed] = useState(() => ({ ...folded }))
+  // The nav card may grow while every card is folded or about to be. It gives the height back
+  // only once a card has actually opened, so the height never lands in a card nobody opened.
+  const navGrows = shown.every((id) => folded[id] || collapsed[id])
+
+  return (
+    <ResizablePanelGroup
+      orientation="vertical"
+      defaultLayout={layout.defaultLayout}
+      onLayoutChanged={layout.onLayoutChanged}
+      className="min-h-0 flex-1"
+    >
+      {shown.map((id) => (
+        <Fragment key={id}>
+          <GroupPanel
+            group={id}
+            threads={groups[id]}
+            tabStop={tabStop}
+            defaultSize={defaults[id]}
+            onCollapse={(to) => setCollapsed((was) => ({ ...was, [id]: to }))}
+          />
+          <ResizableHandle />
+        </Fragment>
+      ))}
+      <ResizablePanel
+        id={NAV_PANEL}
+        minSize={navPx}
+        // Only with every card folded does the nav card take the height they leave.
+        maxSize={navGrows ? undefined : navPx}
+        defaultSize={navPx}
+        className="relative"
+      >
+        <SidebarFoot className="h-full" contentRef={navContent} />
+        {/* While threads are selected, their actions sit over the nav. */}
+        <div className="absolute inset-x-1.5 bottom-1.5">
+          <BulkBar />
+        </div>
+      </ResizablePanel>
+    </ResizablePanelGroup>
+  )
+}
+
+/**
+ * Measures an element's height, padding included, as it changes; returns the ref to put on it.
+ * The nav card can't be dragged smaller than its items.
+ */
+function useHeight(onHeight: (px: number) => void): (element: HTMLDivElement | null) => void {
+  return (element) => {
+    if (element === null) return
+    const card = element.parentElement
+    const padding = card ? Number.parseFloat(getComputedStyle(card).paddingTop) * 2 : 0
+    // Deferred a frame: resizing the panel from inside the observer would re-trigger it.
+    const observer = new ResizeObserver(() =>
+      requestAnimationFrame(() => onHeight(Math.ceil(element.offsetHeight + padding))),
+    )
+    observer.observe(element)
+    return () => observer.disconnect()
+  }
 }
 
 /** Row shapes while the first list loads, shown only if it takes a moment. */
@@ -101,7 +204,7 @@ function Placeholders() {
     const timer = setTimeout(() => setLate(true), SKELETON_DELAY_MS)
     return () => clearTimeout(timer)
   }, [])
-  if (!late) return <div className="flex-1" />
+  if (!late) return null
   return (
     <div aria-busy className={cn(SIDEBAR_CARD, 'flex-none p-1.5')}>
       <span className="sr-only">Loading threads</span>
@@ -112,77 +215,129 @@ function Placeholders() {
   )
 }
 
-function GroupSection({
+/**
+ * A group's card in its panel. Folding it from its header or dragging it small are the same:
+ * the panel shrinks to the header and the fold is remembered.
+ */
+function GroupPanel({
   group,
   threads,
   tabStop,
+  defaultSize,
+  onCollapse,
 }: {
   group: Group
   threads: readonly Thread[]
   tabStop: ThreadId | undefined
+  /** Left out, the card takes whatever height the others leave. */
+  defaultSize: string | number | undefined
+  onCollapse: (collapsed: boolean) => void
 }) {
   const folded = useSidebar((sidebar) => sidebar.folded[group])
+  const panel = usePanelRef()
   const [all, setAll] = useState(false)
   const label = GROUPS.find(({ id }) => id === group)?.label ?? group
   const rows = all ? threads : threads.slice(0, ROW_LIMIT[group])
   const more = threads.length - rows.length
-  const menu = (
-    <SidebarMenu aria-label={label}>
-      {rows.map((thread) => (
-        <ThreadRow key={thread.id} thread={thread} group={group} tabStop={thread.id === tabStop} />
-      ))}
-    </SidebarMenu>
-  )
+
+  // The fold and the panel follow each other: the chevron sets the fold and the panel moves
+  // after it; a drag moves the panel and the fold follows.
+  useEffect(() => {
+    const handle = panel.current
+    if (handle === null || handle.isCollapsed() === folded) return
+    if (folded) {
+      // A frame later, when the nav card has taken in that it may grow: folding the last open
+      // card before then would push its height into another card.
+      const frame = requestAnimationFrame(() => handle.collapse())
+      return () => cancelAnimationFrame(frame)
+    }
+    handle.expand()
+    const others = document.querySelectorAll(
+      `[data-slot=resizable-panel][id]:not(#${group}):not(#${NAV_PANEL})`,
+    )
+    const alone = [...others].every(
+      (other) => other.getBoundingClientRect().height <= FOLDED_PX + 1,
+    )
+    // The only open card takes the height the nav card gave up; a card folded since it first
+    // appeared has no earlier size to go back to.
+    if (alone) handle.resize('100%')
+    else if (handle.getSize().inPixels <= MIN_OPEN_PX + 1) handle.resize(DEFAULT_SIZE[group])
+    return undefined
+  }, [folded, group, panel])
 
   return (
-    <Collapsible
-      open={!folded}
-      onOpenChange={(open) => setFolded(group, !open)}
-      // A flex column all the way down, so the rows scroll in whatever height the card gets.
-      className={cn(SIDEBAR_CARD, 'flex min-h-0 flex-col px-1.5 py-1.5')}
+    <ResizablePanel
+      id={group}
+      panelRef={panel}
+      collapsible
+      collapsedSize={FOLDED_PX}
+      minSize={MIN_OPEN_PX}
+      defaultSize={defaultSize}
+      onResize={() => {
+        const collapsed = panel.current?.isCollapsed()
+        if (collapsed === undefined) return
+        onCollapse(collapsed)
+        if (collapsed !== useSidebar.getState().folded[group]) setFolded(group, collapsed)
+      }}
     >
-      <SidebarGroup className="group/head min-h-0 flex-1">
-        <SidebarGroupLabel
-          render={
-            <CollapsibleTrigger
-              onKeyDown={(event) => {
-                if (event.key === 'ArrowLeft') setFolded(group, true)
-                else if (event.key === 'ArrowRight') setFolded(group, false)
-              }}
+      <Collapsible
+        open={!folded}
+        onOpenChange={(open) => setFolded(group, !open)}
+        // A flex column all the way down, so the rows scroll in whatever height the card gets.
+        className={cn(SIDEBAR_CARD, 'flex h-full min-h-0 flex-col px-1.5 py-1.5')}
+      >
+        <SidebarGroup className="group/head min-h-0 flex-1">
+          <SidebarGroupLabel
+            render={
+              <CollapsibleTrigger
+                onKeyDown={(event) => {
+                  if (event.key === 'ArrowLeft') setFolded(group, true)
+                  else if (event.key === 'ArrowRight') setFolded(group, false)
+                }}
+              />
+            }
+          >
+            {label}
+            <Badge className="h-4.25 px-1.5 text-[11px] tabular-nums">{threads.length}</Badge>
+            {group === 'done' && <UnreadDot threads={threads} />}
+            <Icon
+              icon={ArrowDown01Icon}
+              size="xs"
+              className={cn(
+                'ml-auto transition-transform duration-(--duration-expand) motion-reduce:transition-none',
+                folded && '-rotate-90',
+              )}
             />
-          }
-        >
-          {label}
-          <Badge className="h-4.25 px-1.5 text-[11px] tabular-nums">{threads.length}</Badge>
-          {group === 'done' && <UnreadDot threads={threads} />}
-          <Icon
-            icon={ArrowDown01Icon}
-            size="xs"
-            className={cn(
-              'ml-auto transition-transform duration-(--duration-expand) motion-reduce:transition-none',
-              folded && '-rotate-90',
-            )}
-          />
-        </SidebarGroupLabel>
-        {group === 'done' && <DoneMenu threads={threads} />}
-        <CollapsibleContent className="flex min-h-0 flex-col">
-          <SidebarGroupContent className="flex min-h-0 flex-col">
-            <ScrollArea fade className="flex-[0_1_auto]">
-              {menu}
-            </ScrollArea>
-            {more > 0 && (
-              <Button
-                variant="ghost"
-                onClick={() => setAll(true)}
-                className="h-6.5 w-full justify-start px-2 text-[12px] text-muted-foreground"
-              >
-                Show {more} more
-              </Button>
-            )}
-          </SidebarGroupContent>
-        </CollapsibleContent>
-      </SidebarGroup>
-    </Collapsible>
+          </SidebarGroupLabel>
+          {group === 'done' && <DoneMenu threads={threads} />}
+          <CollapsibleContent className="flex min-h-0 flex-col">
+            <SidebarGroupContent className="flex min-h-0 flex-col">
+              <ScrollArea fade className="flex-[0_1_auto]">
+                <SidebarMenu aria-label={label}>
+                  {rows.map((thread) => (
+                    <ThreadRow
+                      key={thread.id}
+                      thread={thread}
+                      group={group}
+                      tabStop={thread.id === tabStop}
+                    />
+                  ))}
+                </SidebarMenu>
+              </ScrollArea>
+              {more > 0 && (
+                <Button
+                  variant="ghost"
+                  onClick={() => setAll(true)}
+                  className="h-6.5 w-full flex-none justify-start px-2 text-[12px] text-muted-foreground"
+                >
+                  Show {more} more
+                </Button>
+              )}
+            </SidebarGroupContent>
+          </CollapsibleContent>
+        </SidebarGroup>
+      </Collapsible>
+    </ResizablePanel>
   )
 }
 

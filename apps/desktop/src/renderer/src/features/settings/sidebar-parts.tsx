@@ -10,7 +10,7 @@ import {
   Wallet01Icon,
 } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -53,15 +53,27 @@ export function SettingsNav() {
 }
 
 /** Today's spend, and a way into Settings, at the foot of the sidebar. */
-export function SidebarFoot() {
+/**
+ * The sidebar's last card. It may be taller than its items, taking up space the groups above
+ * leave; the items stay at its foot. `contentRef` measures the items alone.
+ */
+export function SidebarFoot({
+  className,
+  contentRef,
+}: {
+  className?: string
+  contentRef?: Ref<HTMLDivElement>
+}) {
   return (
-    <div className="flex flex-none flex-col gap-px rounded-xl bg-card p-1.5">
-      <UpdatePill />
-      <TrustReview />
-      <SpendMeter />
-      <NavRow icon={Settings01Icon} onClick={() => openSettings()}>
-        Settings
-      </NavRow>
+    <div className={cn('flex flex-none flex-col justify-end rounded-xl bg-card p-1.5', className)}>
+      <div ref={contentRef} className="flex flex-col gap-px">
+        <UpdatePill />
+        <TrustReview />
+        <SpendMeter />
+        <NavRow icon={Settings01Icon} onClick={() => openSettings()}>
+          Settings
+        </NavRow>
+      </div>
     </div>
   )
 }

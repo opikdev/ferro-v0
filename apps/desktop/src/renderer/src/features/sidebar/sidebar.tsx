@@ -104,8 +104,9 @@ function SidebarPanel() {
           <SettingsNav />
         </div>
       )}
-      {!settingsOpen && <BulkBar />}
-      {!settingsOpen && <SidebarFoot />}
+      {/* The thread list holds its own nav card, so it can grow into space the groups leave. */}
+      {!settingsOpen && view === 'archived' && <BulkBar />}
+      {!settingsOpen && view === 'archived' && <SidebarFoot className="flex-1" />}
     </nav>
   )
 }

@@ -166,13 +166,15 @@ impl Threads {
         Ok(threads)
     }
 
-    /// Ends the turns a previous daemon left running: their agents went with it.
+    /// Ends the turns a previous daemon left running: their agents went with it. A thread that
+    /// waits on the user without a turn running, as at a gate, goes on waiting.
     fn end_orphaned_turns(&self) -> rusqlite::Result<()> {
         for thread in self.store.threads()? {
-            if !matches!(thread.state, ThreadState::Running | ThreadState::NeedsYou) {
+            let open = self.store.open_turn(thread.id)?;
+            if open.is_none() && thread.state != ThreadState::Running {
                 continue;
             }
-            if let Some(turn) = self.store.last_turn(thread.id)? {
+            if let Some(turn) = open {
                 self.store.append(
                     thread.id,
                     Millis::now(),

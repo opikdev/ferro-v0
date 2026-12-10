@@ -353,3 +353,37 @@ async fn a_pull_request_gets_ci_fixes_and_merges_once_green() {
     assert_eq!(git(&remote, &["branch", "--list", branch]), "");
     assert!(!thread.worktree.path.exists(), "the worktree is removed");
 }
+
+#[tokio::test]
+async fn a_change_waiting_to_ship_still_waits_after_a_restart() {
+    let running = factory(false).await;
+    approve(&running);
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    let thread = create_on(&mut client, &project, "Add the calculator", Some("ship")).await;
+    reaches(&mut client, &thread, |line| line.gate == Some(Gate::Ship)).await;
+
+    running.task.abort();
+    let Running { dir, home, task } = running;
+    assert!(task.await.expect_err("aborted").is_cancelled());
+    let claude = dir.path().join("claude");
+    let options = Options {
+        idle_timeout: LONG_IDLE,
+        agents: [(Runtime::Claude, claude)].into(),
+        gh: None,
+        pr_poll: POLL,
+    };
+    let running = spawn(dir, home, options).await;
+    let mut client = Client::connect(&running.home).await;
+
+    let threads: Vec<Thread> = client.result("thread.list", serde_json::Value::Null).await;
+    assert_eq!(threads[0].state, ThreadState::NeedsYou);
+    assert_eq!(
+        threads[0].line.as_ref().and_then(|line| line.gate.clone()),
+        Some(Gate::Ship)
+    );
+    assert_eq!(
+        log(&mut client, &thread).await.last().map(String::as_str),
+        Some("review approved: Does what was asked.")
+    );
+}

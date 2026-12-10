@@ -296,13 +296,19 @@ impl Store {
             .collect()
     }
 
-    /// The turn the thread started last, ended or not.
-    pub(crate) fn last_turn(&self, thread: ThreadId) -> rusqlite::Result<Option<TurnId>> {
+    /// The thread's last turn, if it started and never ended.
+    pub(crate) fn open_turn(&self, thread: ThreadId) -> rusqlite::Result<Option<TurnId>> {
         self.db()
             .query_row(
-                "SELECT json_extract(body, '$.turn') FROM events
-                 WHERE thread = ?1 AND json_extract(body, '$.type') = 'turnStarted'
-                 ORDER BY seq DESC LIMIT 1",
+                "SELECT json_extract(started.body, '$.turn') FROM events started
+                 WHERE started.thread = ?1
+                   AND json_extract(started.body, '$.type') = 'turnStarted'
+                   AND NOT EXISTS (
+                     SELECT 1 FROM events ended
+                     WHERE ended.thread = started.thread
+                       AND json_extract(ended.body, '$.type') = 'turnEnded'
+                       AND json_extract(ended.body, '$.turn') = json_extract(started.body, '$.turn'))
+                 ORDER BY started.seq DESC LIMIT 1",
                 [thread.to_string()],
                 |row| parsed(row, 0),
             )

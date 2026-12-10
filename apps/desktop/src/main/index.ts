@@ -12,6 +12,7 @@ const HOME_DIR = '.ferro'
 // Dev builds run their own daemon, so they never replace or disturb the installed app's.
 const DEV_HOME_DIR = '.ferro-dev'
 const DAEMON_BINARY = 'ferrod'
+const APP_DATA_DIR = 'app'
 
 function ferroHome(): string {
   return process.env.FERRO_HOME || join(homedir(), app.isPackaged ? HOME_DIR : DEV_HOME_DIR)
@@ -33,10 +34,17 @@ function showWindow(): void {
   window.focus()
 }
 
+// The single-instance lock lives in userData, so it must be set first or dev and installed builds
+// would lock each other out. A custom FERRO_HOME keeps the app's own data there too.
+if (process.env.FERRO_HOME) {
+  app.setPath('userData', join(process.env.FERRO_HOME, APP_DATA_DIR))
+} else if (!app.isPackaged) {
+  app.setPath('userData', `${app.getPath('userData')} (dev)`)
+}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  if (!app.isPackaged) app.setPath('userData', `${app.getPath('userData')} (dev)`)
   app.enableSandbox()
   registerAppScheme()
 

@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 
+import { ErrorBoundary } from '@/components/error-boundary'
 import { TooltipProvider } from '@/components/ui/tooltip'
 
 import { DaemonNotice } from './features/daemon/daemon-notice'
@@ -26,7 +27,7 @@ export function App() {
     <TooltipProvider delay={400}>
       <div className="flex h-full p-1.5">
         <Sidebar />
-        {composing ? <NewThread /> : <Workspace />}
+        <ErrorBoundary what="Ferro">{composing ? <NewThread /> : <Workspace />}</ErrorBoundary>
       </div>
       <SidebarToggle />
       <ErrorNotice />

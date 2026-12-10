@@ -1,3 +1,4 @@
+import { ErrorBoundary } from '@/components/error-boundary'
 import { Icon } from '@/components/icon'
 import { ChangesView } from '@/features/changes/changes-view'
 import { FilesView } from '@/features/files/files-view'
@@ -13,8 +14,14 @@ import type { CardKind, Tab } from './tabs'
 import type { CardId } from './tree'
 
 export function CardBody({ card, tab }: { card: CardId; tab: Tab }) {
+  const thread = useCurrentThread()
   if (tab.kind === null) return <KindPicker card={card} tab={tab} />
-  return <CurrentThreadBody kind={tab.kind} />
+  return (
+    // Keyed so another thread or kind gets a fresh try.
+    <ErrorBoundary key={`${tab.kind}:${thread?.id}`} what="This card">
+      <CurrentThreadBody kind={tab.kind} />
+    </ErrorBoundary>
+  )
 }
 
 /** The kinds that show the open thread, or their empty state when none is open. */

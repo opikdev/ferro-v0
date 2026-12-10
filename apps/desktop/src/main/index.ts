@@ -13,6 +13,8 @@ const HOME_DIR = '.ferro'
 const DEV_HOME_DIR = '.ferro-dev'
 const DAEMON_BINARY = 'ferrod'
 const APP_DATA_DIR = 'app'
+// Packaged builds take their icon from the bundle; dev builds would show Electron's.
+const DEV_ICON = 'build/icon.png'
 
 function ferroHome(): string {
   return process.env.FERRO_HOME || join(homedir(), app.isPackaged ? HOME_DIR : DEV_HOME_DIR)
@@ -68,6 +70,7 @@ if (!app.requestSingleInstanceLock()) {
 
   const start = async () => {
     await app.whenReady()
+    if (!app.isPackaged) app.dock?.setIcon(join(app.getAppPath(), DEV_ICON))
     harden()
     serveRenderer(join(import.meta.dirname, '../renderer'))
     registerIpc(daemon)

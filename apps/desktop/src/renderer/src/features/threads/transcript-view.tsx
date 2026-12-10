@@ -1,4 +1,4 @@
-import type { AgentRequest, Item, ToolKind } from '@ferro/protocol'
+import type { AgentRequest, Item, PromptSource, ToolKind } from '@ferro/protocol'
 import {
   Alert02Icon,
   AiBrain01Icon,
@@ -19,6 +19,7 @@ import type { IconSvgElement } from '@hugeicons/react'
 import { type ReactNode, useEffect, useState } from 'react'
 
 import { Icon } from '@/components/icon'
+import { LineNoteView } from '@/features/line/line-note'
 import { cn } from '@/lib/utils'
 
 import { Markdown } from './markdown'
@@ -35,7 +36,11 @@ export function TranscriptView({ transcript, agent }: { transcript: Transcript; 
 function TurnView({ turn, agent }: { turn: Turn; agent: string }) {
   return (
     <>
-      <UserMessage text={turn.prompt} />
+      {turn.source === 'user' ? (
+        <UserMessage text={turn.prompt} />
+      ) : (
+        <FerroPrompt source={turn.source} prompt={turn.prompt} agent={agent} />
+      )}
       {blocks(turn.items).map((block) =>
         block.type === 'steps' ? (
           <StepsFold key={block.items[0]?.id} items={block.items} />
@@ -44,6 +49,51 @@ function TurnView({ turn, agent }: { turn: Turn; agent: string }) {
         ),
       )}
       {turn.status === 'running' ? <LiveLine turn={turn} /> : <TurnEnd turn={turn} />}
+      {turn.after.map((note) => (
+        <LineNoteView key={`${note.type}:${note.at}`} note={note} />
+      ))}
+    </>
+  )
+}
+
+const SENT_BACK: Record<Exclude<PromptSource, 'user'>, string> = {
+  checks: 'the failing checks',
+  review: "the Reviewer's notes",
+  ci: 'the CI failure',
+}
+
+/** A fix round: what Ferro sent the agent, folded, since the note above already says why. */
+function FerroPrompt({
+  source,
+  prompt,
+  agent,
+}: {
+  source: Exclude<PromptSource, 'user'>
+  prompt: string
+  agent: string
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="mt-3 mb-2 flex w-full items-center gap-2 text-left text-[12.5px] text-muted-foreground outline-none hover:text-subtle-foreground focus-visible:text-subtle-foreground"
+      >
+        <Icon
+          icon={ArrowRight01Icon}
+          className={cn('transition-transform duration-150', open && 'rotate-90')}
+        />
+        <span>
+          Ferro sent {SENT_BACK[source]} to {agent}
+        </span>
+      </button>
+      {open && (
+        <div className="mb-2.5 ml-1.5 border-l-[1.5px] border-border pl-4 text-[12px] whitespace-pre-wrap text-muted-foreground">
+          {prompt}
+        </div>
+      )}
     </>
   )
 }

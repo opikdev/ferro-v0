@@ -1,0 +1,231 @@
+import type { CheckResult, CiCheck, Verdict } from '@ferro/protocol'
+import {
+  Alert02Icon,
+  Cancel01Icon,
+  GitCommitIcon,
+  GitMergeIcon,
+  GitPullRequestIcon,
+  TestTube01Icon,
+  Tick02Icon,
+  ViewIcon,
+} from '@hugeicons/core-free-icons'
+import type { IconSvgElement } from '@hugeicons/react'
+import type { ReactNode } from 'react'
+
+import { Icon } from '@/components/icon'
+import type { LineNote } from '@/features/threads/transcript'
+import { cn } from '@/lib/utils'
+
+import { PROJECT_FILE } from './project-file'
+
+const SHORT_COMMIT = 7
+
+/** What the line did after a turn, as one row in the transcript. */
+export function LineNoteView({ note }: { note: LineNote }) {
+  switch (note.type) {
+    case 'checksRan':
+      return <ChecksNote results={note.results} round={note.round} />
+    case 'reviewed':
+      return <ReviewNote verdict={note.verdict} />
+    case 'shipped':
+      return note.pr ? (
+        <Note icon={GitPullRequestIcon} title={`Opened pull request #${note.pr.number}`}>
+          <Chips>
+            <LinkChip href={note.pr.url}>Open on GitHub</LinkChip>
+          </Chips>
+        </Note>
+      ) : (
+        <Note icon={GitCommitIcon} title={`Committed ${note.commit.slice(0, SHORT_COMMIT)}`} />
+      )
+    case 'ciFinished':
+      return <CiNote checks={note.checks} />
+    case 'merged':
+      return (
+        <Note icon={GitMergeIcon} title={`Merged into ${note.into}`} tone="merged">
+          <Detail>The worktree and its branch were removed.</Detail>
+        </Note>
+      )
+    case 'lineStopped':
+      return (
+        <Note icon={Alert02Icon} title="The line stopped" tone="attention">
+          <Detail>{note.reason}</Detail>
+        </Note>
+      )
+  }
+}
+
+function ChecksNote({ results, round }: { results: CheckResult[]; round: number }) {
+  const failed = results.filter((result) => !result.passed)
+  const title =
+    results.length === 0
+      ? 'No checks to run'
+      : failed.length === 0
+        ? 'Checks passed'
+        : `${failed.length} of ${results.length} checks failed`
+  return (
+    <Note icon={TestTube01Icon} title={round > 0 ? `${title} · after fix round ${round}` : title}>
+      {results.length === 0 ? (
+        <Detail>
+          Ferro found no test, lint or typecheck to run. Name them in{' '}
+          <code className="font-mono text-[11.5px]">{PROJECT_FILE}</code>.
+        </Detail>
+      ) : (
+        <Chips>
+          {results.map((result) => (
+            <Chip key={result.name} passed={result.passed} title={result.command}>
+              {result.name} · {seconds(result.durationMs)}
+            </Chip>
+          ))}
+        </Chips>
+      )}
+      {failed.map((result) => (
+        <details key={result.name} className="mt-2 text-[12px]">
+          <summary className="cursor-default text-muted-foreground outline-none hover:text-subtle-foreground">
+            What {result.name} printed
+          </summary>
+          <pre className="mt-1.5 max-h-60 overflow-auto rounded-md bg-card p-2.5 font-mono text-[11.5px] leading-[1.5] whitespace-pre-wrap text-subtle-foreground">
+            {result.output}
+          </pre>
+        </details>
+      ))}
+    </Note>
+  )
+}
+
+function ReviewNote({ verdict }: { verdict: Verdict }) {
+  return (
+    <Note icon={ViewIcon} title={verdict.approved ? 'Reviewer approved' : 'Reviewer wants changes'}>
+      <Detail>{verdict.summary}</Detail>
+      {verdict.notes.length > 0 && (
+        <ul className="mt-1.5 list-disc pl-4.5 text-[12px] text-subtle-foreground">
+          {verdict.notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      )}
+    </Note>
+  )
+}
+
+function CiNote({ checks }: { checks: CiCheck[] }) {
+  const failed = checks.filter((check) => !check.passed).length
+  return (
+    <Note
+      icon={GitPullRequestIcon}
+      title={failed === 0 ? 'CI passed' : `CI failed ${failed} of ${checks.length}`}
+    >
+      <Chips>
+        {checks.map((check) =>
+          check.url ? (
+            <LinkChip key={check.name} href={check.url} passed={check.passed}>
+              {check.name}
+            </LinkChip>
+          ) : (
+            <Chip key={check.name} passed={check.passed}>
+              {check.name}
+            </Chip>
+          ),
+        )}
+      </Chips>
+    </Note>
+  )
+}
+
+const TONES = {
+  plain: 'bg-raised',
+  merged: 'bg-merged/10 [&_.note-title]:text-merged',
+  attention: 'bg-attention/10 [&_.note-title]:text-attention',
+} as const
+
+function Note({
+  icon,
+  title,
+  tone = 'plain',
+  children,
+}: {
+  icon: IconSvgElement
+  title: string
+  tone?: keyof typeof TONES
+  children?: ReactNode
+}) {
+  return (
+    <div
+      className={cn(
+        'my-3 grid grid-cols-[auto_1fr] items-start gap-2.5 rounded-lg px-3.5 py-2.75',
+        TONES[tone],
+      )}
+    >
+      <Icon icon={icon} size="lg" className="text-subtle-foreground" />
+      <div className="min-w-0">
+        <div className="note-title text-[13px] font-medium">{title}</div>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+function Detail({ children }: { children: ReactNode }) {
+  return (
+    <div className="mt-1.5 text-[12px] break-words whitespace-pre-wrap text-muted-foreground">
+      {children}
+    </div>
+  )
+}
+
+function Chips({ children }: { children: ReactNode }) {
+  return <div className="mt-1.5 flex flex-wrap gap-1.5">{children}</div>
+}
+
+const CHIP =
+  'inline-flex h-6 items-center gap-1.5 rounded-full px-2.25 text-[12px] whitespace-nowrap'
+
+function chipTone(passed: boolean | undefined): string {
+  if (passed === undefined) return 'bg-card text-subtle-foreground'
+  return passed ? 'bg-progress/10 text-progress' : 'bg-destructive/10 text-destructive'
+}
+
+function Chip({
+  passed,
+  title,
+  children,
+}: {
+  passed: boolean
+  title?: string
+  children: ReactNode
+}) {
+  return (
+    <span title={title} className={cn(CHIP, chipTone(passed))}>
+      <Icon icon={passed ? Tick02Icon : Cancel01Icon} />
+      {children}
+    </span>
+  )
+}
+
+function LinkChip({
+  href,
+  passed,
+  children,
+}: {
+  href: string
+  passed?: boolean
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => window.open(href)}
+      className={cn(
+        CHIP,
+        chipTone(passed),
+        'outline-none hover:brightness-125 focus-visible:ring-1 focus-visible:ring-ring',
+      )}
+    >
+      {passed !== undefined && <Icon icon={passed ? Tick02Icon : Cancel01Icon} />}
+      {children}
+    </button>
+  )
+}
+
+function seconds(ms: number): string {
+  return ms < 60_000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms / 60_000)}m`
+}

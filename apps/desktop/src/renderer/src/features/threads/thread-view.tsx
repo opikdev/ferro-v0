@@ -6,13 +6,16 @@ import { AgentLabel } from '@/features/agents/agent-label'
 import { AGENT_NAMES } from '@/features/agents/names'
 import { CommentChips } from '@/features/changes/comment-chips'
 import { clearComments, useComments, withComments } from '@/features/changes/comments'
+import { LineBar } from '@/features/line/line-bar'
+import { LineWork } from '@/features/line/line-work'
+import { StageRail } from '@/features/line/stage-rail'
 
 import { Composer } from './composer'
 import { ProjectTile } from './project-tile'
 import { RequestDock } from './request-dock'
 import { useStickToBottom } from './stick-to-bottom'
 import { interruptTurn, projectOf, sendTurn, useThreads } from './store'
-import type { Transcript } from './transcript'
+import type { LineNote, Transcript } from './transcript'
 import { TranscriptView } from './transcript-view'
 
 /** A Thread card's body: the conversation, then what the user can do next. */
@@ -21,7 +24,11 @@ export function ThreadView({ thread }: { thread: Thread }) {
   const project = useThreads((state) => projectOf(state.projects, thread.project))
   const { scroller, content } = useStickToBottom<HTMLDivElement, HTMLDivElement>()
   const waiting = transcript && waitingRequest(transcript)
-  const running = transcript?.turns.at(-1)?.status === 'running'
+  const turnRunning = transcript?.turns.at(-1)?.status === 'running'
+  // Checks, review, shipping and merging run between turns, and stop the same way.
+  const running = turnRunning || thread.state === 'running'
+  const { line } = thread
+  const merged = line?.stage === 'done' && transcript?.turns.at(-1)?.after.some(isMerge)
   const agent = AGENT_NAMES[thread.runtime]
   const comments = useComments(thread.id)
   const send = async (prompt: string) => {
@@ -47,17 +54,28 @@ export function ThreadView({ thread }: { thread: Thread }) {
               <span className="truncate">{thread.worktree.branch}</span>
             </span>
           </header>
+          {line && <StageRail line={line} state={thread.state} />}
           {transcript && <TranscriptView transcript={transcript} agent={agent} />}
+          {line && thread.state === 'running' && !turnRunning && <LineWork stage={line.stage} />}
         </div>
       </div>
       <div className="flex-none px-4 pb-3.5">
         <div className="mx-auto max-w-190">
-          {waiting ? (
+          {line && project && !waiting && (
+            <LineBar thread={thread} line={line} base={project.defaultBranch} />
+          )}
+          {merged ? null : waiting ? (
             <RequestDock key={waiting.id} thread={thread.id} agent={agent} request={waiting} />
           ) : (
             <Composer
               key={thread.id}
-              placeholder={running ? `${agent} is working. Stop it to change course.` : 'Reply…'}
+              placeholder={
+                turnRunning
+                  ? `${agent} is working. Stop it to change course.`
+                  : running
+                    ? 'Ferro is working. Stop it to change course.'
+                    : 'Reply…'
+              }
               controls={<AgentLabel thread={thread} />}
               running={running}
               context={transcript?.context ?? null}
@@ -72,6 +90,10 @@ export function ThreadView({ thread }: { thread: Thread }) {
       </div>
     </div>
   )
+}
+
+function isMerge(note: LineNote): boolean {
+  return note.type === 'merged'
 }
 
 /** The request the agent is blocked on, if any: unanswered, in the running turn. */

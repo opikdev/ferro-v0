@@ -6,6 +6,8 @@ import { Icon } from '@/components/icon'
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/components/ui/menu'
 import { ModelPicker } from '@/features/agents/model-picker'
 import { choose, resolve, useAgents } from '@/features/agents/store'
+import { useLineChoice } from '@/features/line/store'
+import { WorkflowPicker } from '@/features/line/workflow-picker'
 
 import { Composer } from './composer'
 import { ProjectTile } from './project-tile'
@@ -22,6 +24,7 @@ export function NewThread() {
   const agents = useAgents((state) => state.agents)
   const storedChoice = useAgents((state) => state.choice)
   const agentChoice = agents ? resolve(agents, storedChoice) : storedChoice
+  const workflow = useLineChoice((state) => state.workflow)
   const [chosen, setChosen] = useState<Project['id'] | null>(null)
   const project =
     projects.find((each) => each.id === chosen) ??
@@ -46,7 +49,7 @@ export function NewThread() {
     const target = project ?? (await add())
     if (!target) return false
     // Before the agents are listed, the agent's own defaults stand in.
-    return createThread(target.id, prompt, { ...(agentChoice ?? DEFAULT_AGENT), workflow: null })
+    return createThread(target.id, prompt, { ...(agentChoice ?? DEFAULT_AGENT), workflow })
   }
 
   return (
@@ -61,8 +64,12 @@ export function NewThread() {
           onSend={start}
           focusOnShow
           controls={
-            agents &&
-            agentChoice && <ModelPicker agents={agents} choice={agentChoice} onChoose={choose} />
+            <>
+              <WorkflowPicker />
+              {agents && agentChoice && (
+                <ModelPicker agents={agents} choice={agentChoice} onChoose={choose} />
+              )}
+            </>
           }
         >
           <div className="flex flex-wrap items-center gap-0.5 px-1 pt-1.5 text-[12.5px] text-muted-foreground">

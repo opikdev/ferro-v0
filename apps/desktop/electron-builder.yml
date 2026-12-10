@@ -13,6 +13,9 @@ mac:
   target:
     - target: dmg
       arch: arm64
+    # electron-updater installs from the zip; the DMG is for the first install.
+    - target: zip
+      arch: arm64
   category: public.app-category.developer-tools
   icon: build/icon.png
   # Unsigned until there is a Developer ID; Apple silicon still needs the ad hoc signature.

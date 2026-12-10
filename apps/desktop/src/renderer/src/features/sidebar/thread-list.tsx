@@ -310,7 +310,12 @@ function GroupPanel({
             />
           </SidebarGroupLabel>
           {group === 'done' && <DoneMenu threads={threads} />}
-          <CollapsibleContent className="flex min-h-0 flex-col">
+          <CollapsibleContent
+            // The panel slides the height; the list only fades. Kept mounted, so opening has
+            // no rows to build first.
+            keepMounted
+            className="flex h-auto min-h-0 flex-col transition-opacity data-ending-style:h-auto data-starting-style:h-auto"
+          >
             <SidebarGroupContent className="flex min-h-0 flex-col">
               <ScrollArea fade className="flex-[0_1_auto]">
                 <SidebarMenu aria-label={label}>

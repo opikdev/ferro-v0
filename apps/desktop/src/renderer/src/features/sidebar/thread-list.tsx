@@ -27,6 +27,7 @@ import { useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
 
 import { archive, setUnread, setVisibleOrder } from './act'
+import { SIDEBAR_CARD } from './card'
 import { FilterNote } from './filter-menu'
 import { frozenOrder, type Group, GROUPS, grouped, isFiltered } from './order'
 import { SCROLLER, useRowMotion } from './row-motion'
@@ -35,7 +36,6 @@ import { ThreadRow } from './thread-row'
 
 /** Past this many rows a group offers the rest on request; ⌘K finds any of them. */
 const ROW_LIMIT: Record<Group, number> = { needsYou: 50, working: 50, done: 15 }
-const LIVE: readonly Group[] = ['needsYou', 'working']
 const REVEAL_MS = 600
 /** A fast daemon answers before placeholders would only flicker. */
 const SKELETON_DELAY_MS = 300
@@ -63,13 +63,19 @@ export function ThreadList() {
     folded[id] ? [] : groups[id].slice(0, ROW_LIMIT[id]).map((thread) => thread.id),
   )
   const tabStop = current !== null && order.includes(current) ? current : order[0]
-  const liveShown = LIVE.some((id) => groups[id].length > 0)
   const motion = useRowMotion()
 
   useEffect(() => setVisibleOrder(order))
   useReveal(current, live)
 
   if (!loaded) return <Placeholders />
+  const shown = GROUPS.filter(({ id }) => groups[id].length > 0)
+  // Each card is as tall as its rows until they don't all fit; then the height is shared out
+  // evenly, so a short group stays whole and a long one scrolls in what's left.
+  const rows = [
+    ...(isFiltered(filter) ? ['auto'] : []),
+    ...shown.map(() => 'minmax(0, max-content)'),
+  ]
   return (
     <div
       ref={motion}
@@ -77,27 +83,13 @@ export function ThreadList() {
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
       onKeyDown={moveFocus}
-      className="flex min-h-0 flex-1 flex-col"
+      style={{ gridTemplateRows: rows.join(' ') }}
+      className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-1.5"
     >
       {isFiltered(filter) && <FilterNote />}
-      <ScrollArea fade className="flex-1">
-        <div className="px-2 pt-0.5 pb-2">
-          {LIVE.map(
-            (id) =>
-              groups[id].length > 0 && (
-                <GroupSection key={id} group={id} threads={groups[id]} tabStop={tabStop} />
-              ),
-          )}
-          {!liveShown && groups.done.length > 0 && (
-            <GroupSection group="done" threads={groups.done} tabStop={tabStop} />
-          )}
-        </div>
-      </ScrollArea>
-      {liveShown && groups.done.length > 0 && (
-        <div className="flex-none border-t border-border px-2 py-1">
-          <GroupSection group="done" threads={groups.done} tabStop={tabStop} docked />
-        </div>
-      )}
+      {shown.map(({ id }) => (
+        <GroupSection key={id} group={id} threads={groups[id]} tabStop={tabStop} />
+      ))}
     </div>
   )
 }
@@ -111,7 +103,7 @@ function Placeholders() {
   }, [])
   if (!late) return <div className="flex-1" />
   return (
-    <div aria-busy className="flex-1 px-2 pt-0.5">
+    <div aria-busy className={cn(SIDEBAR_CARD, 'flex-none p-1.5')}>
       <span className="sr-only">Loading threads</span>
       {SKELETON_WIDTHS.map((width) => (
         <SidebarMenuSkeleton key={width} width={width} />
@@ -124,13 +116,10 @@ function GroupSection({
   group,
   threads,
   tabStop,
-  docked = false,
 }: {
   group: Group
   threads: readonly Thread[]
   tabStop: ThreadId | undefined
-  /** Pinned to the foot under live groups; with none, Done just leads the list. */
-  docked?: boolean
 }) {
   const folded = useSidebar((sidebar) => sidebar.folded[group])
   const [all, setAll] = useState(false)
@@ -146,8 +135,13 @@ function GroupSection({
   )
 
   return (
-    <Collapsible open={!folded} onOpenChange={(open) => setFolded(group, !open)}>
-      <SidebarGroup className={cn(!docked && 'mt-2.5', 'group/head')}>
+    <Collapsible
+      open={!folded}
+      onOpenChange={(open) => setFolded(group, !open)}
+      // A flex column all the way down, so the rows scroll in whatever height the card gets.
+      className={cn(SIDEBAR_CARD, 'flex min-h-0 flex-col px-1.5 py-1.5')}
+    >
+      <SidebarGroup className="group/head min-h-0 flex-1">
         <SidebarGroupLabel
           render={
             <CollapsibleTrigger
@@ -171,15 +165,11 @@ function GroupSection({
           />
         </SidebarGroupLabel>
         {group === 'done' && <DoneMenu threads={threads} />}
-        <CollapsibleContent>
-          <SidebarGroupContent>
-            {docked ? (
-              <ScrollArea fade className="max-h-[40vh]">
-                {menu}
-              </ScrollArea>
-            ) : (
-              menu
-            )}
+        <CollapsibleContent className="flex min-h-0 flex-col">
+          <SidebarGroupContent className="flex min-h-0 flex-col">
+            <ScrollArea fade className="flex-[0_1_auto]">
+              {menu}
+            </ScrollArea>
             {more > 0 && (
               <Button
                 variant="ghost"

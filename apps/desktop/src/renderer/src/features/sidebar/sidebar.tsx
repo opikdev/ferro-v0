@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 
 import { ArchivedList } from './archived-list'
 import { BulkBar } from './bulk-bar'
+import { SIDEBAR_CARD } from './card'
 import { DeleteDialog } from './delete-dialog'
 import { FilterMenu } from './filter-menu'
 import { toggleSidebar, useSidebarShown, useSidebarUi } from './store'
@@ -48,7 +49,7 @@ export function Sidebar() {
         <div
           inert={!overlayOpen}
           className={cn(
-            'fixed top-1.5 bottom-1.5 left-1.5 z-dialog flex w-[260px] rounded-xl shadow-dialog transition-[translate,opacity] duration-(--duration-expand) ease-out-quint motion-reduce:transition-none',
+            'fixed top-1.5 bottom-1.5 left-1.5 z-dialog flex w-[260px] rounded-xl bg-background shadow-dialog transition-[translate,opacity] duration-(--duration-expand) ease-out-quint motion-reduce:transition-none',
             overlayOpen ? 'translate-x-0' : 'pointer-events-none -translate-x-[110%] opacity-0',
           )}
         >
@@ -79,11 +80,13 @@ function SidebarPanel() {
   const view = useSidebarUi((ui) => ui.view)
 
   return (
-    <nav
-      aria-label="Sidebar"
-      className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-card"
-    >
-      <SidebarHeader className="h-10 flex-none flex-row items-center justify-end gap-0.5 py-0 drag-region">
+    <nav aria-label="Sidebar" className="flex min-w-0 flex-1 flex-col gap-1.5">
+      <SidebarHeader
+        className={cn(
+          SIDEBAR_CARD,
+          'h-10 flex-none flex-row items-center justify-end gap-0.5 py-0 drag-region',
+        )}
+      >
         {!settingsOpen && (
           <div className="flex gap-0.5 no-drag-region">
             <FilterMenu />
@@ -97,7 +100,7 @@ function SidebarPanel() {
         {view === 'archived' ? <ArchivedList /> : <ThreadList />}
       </div>
       {settingsOpen && (
-        <div className="min-h-0 flex-1 overflow-auto px-2 pt-0.5 pb-2">
+        <div className={cn(SIDEBAR_CARD, 'min-h-0 flex-1 overflow-auto p-2')}>
           <SettingsNav />
         </div>
       )}

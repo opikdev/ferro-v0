@@ -55,7 +55,7 @@ export function SettingsNav() {
 /** Today's spend, and a way into Settings, at the foot of the sidebar. */
 export function SidebarFoot() {
   return (
-    <div className="flex flex-none flex-col gap-px border-t border-border p-2">
+    <div className="flex flex-none flex-col gap-px rounded-xl bg-card p-1.5">
       <UpdatePill />
       <TrustReview />
       <SpendMeter />

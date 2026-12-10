@@ -33,7 +33,7 @@ export function BulkBar() {
     <div
       role="toolbar"
       aria-label="Selected threads"
-      className="mx-2 mb-2 flex flex-none items-center gap-px rounded-lg bg-raised py-1 pr-1 pl-3 shadow-popover"
+      className="flex flex-none items-center gap-px rounded-lg bg-raised py-1 pr-1 pl-3 shadow-popover"
     >
       <span className="mr-auto text-[12px] text-subtle-foreground tabular-nums">
         {chosen.length} selected

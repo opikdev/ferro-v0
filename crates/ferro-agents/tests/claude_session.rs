@@ -61,6 +61,7 @@ async fn start(
         cwd: dir.path().to_path_buf(),
         mode: Mode::AcceptEdits,
         model: None,
+        effort: None,
         resume: None,
     };
     let session = ClaudeSession::start(params, events).await.expect("starts");

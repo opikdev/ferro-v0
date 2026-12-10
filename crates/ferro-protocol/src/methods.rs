@@ -3,8 +3,8 @@ use serde_json::Value;
 use crate::daemon::VersionInfo;
 use crate::typescript::Binding;
 use crate::{
-    AddProject, AnswerRequest, CreateThread, InterruptTurn, Project, RpcError, SendTurn, Thread,
-    ThreadEvent, ThreadEvents,
+    AddProject, Agent, AnswerRequest, CreateThread, InterruptTurn, Project, RpcError, SendTurn,
+    Thread, ThreadEvent, ThreadEvents,
 };
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
@@ -53,6 +53,8 @@ methods! {
     /// Adds the git repository at a path, or returns it if it was already added.
     project_add: "project.add" (AddProject) -> Project;
     project_list: "project.list" (()) -> Vec<Project>;
+    /// The agent CLIs on this machine and their models; slow the first time, then cached.
+    agent_list: "agent.list" (()) -> Vec<Agent>;
     /// Every thread, most recently updated first.
     thread_list: "thread.list" (()) -> Vec<Thread>;
     /// Makes a worktree for a new thread and starts its first turn there.
@@ -93,6 +95,10 @@ mod tests {
         }
 
         fn project_list(&self, (): ()) -> impl Future<Output = Result<Vec<Project>, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn agent_list(&self, (): ()) -> impl Future<Output = Result<Vec<Agent>, RpcError>> {
             ready(Err(unused()))
         }
 

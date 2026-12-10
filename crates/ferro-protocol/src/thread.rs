@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Millis, ProjectId, ThreadId};
+use crate::{Effort, Millis, ProjectId, Runtime, ThreadId};
 
 /// A task: work in a checkout of its own that ends in a change to the project.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -12,6 +12,10 @@ pub struct Thread {
     pub id: ThreadId,
     pub project: ProjectId,
     pub title: String,
+    pub runtime: Runtime,
+    /// The agent's default when `None`.
+    pub model: Option<String>,
+    pub effort: Option<Effort>,
     pub state: ThreadState,
     pub worktree: Worktree,
     pub created_at: Millis,

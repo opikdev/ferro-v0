@@ -37,7 +37,9 @@ export function NewThread() {
 
   const start = async (prompt: string) => {
     const target = project ?? (await add())
-    return target ? createThread(target.id, prompt) : false
+    return target
+      ? createThread(target.id, prompt, { runtime: 'claude', model: null, effort: null })
+      : false
   }
 
   return (

@@ -7,25 +7,24 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use ferro_agents::{AgentEvent, ClaudeSession, Mode, SessionError, SessionParams};
+use ferro_agents::{AgentEvent, Mode, Session, SessionError, SessionParams};
 use ferro_protocol::{
-    AgentRequest, Answer, EventBody, Item, ItemDelta, ItemKind, ItemStatus, Millis, Notice,
-    Project, ProjectId, RpcError, Thread, ThreadEvent, ThreadId, ThreadState, TurnId, TurnStatus,
-    Worktree,
+    Agent, AgentRequest, Answer, CreateThread, EventBody, Item, ItemDelta, ItemKind, ItemStatus,
+    Millis, Notice, Project, ProjectId, RpcError, Runtime, Thread, ThreadEvent, ThreadId,
+    ThreadState, TurnId, TurnStatus, Worktree,
 };
 use tokio::sync::{Mutex, broadcast, mpsc, watch};
 
 use self::title::title;
+use crate::agents::{Agents, NotInstalled};
 use crate::git::{self, GitError};
 use crate::lifecycle::{Activity, Counter, Hold};
 use crate::store::Store;
 
-const CLAUDE: &str = "claude";
 const BRANCH_PREFIX: &str = "ferro/";
 /// Enough of a thread's id to name its branch and folder without clashing.
 const SHORT_ID_CHARS: usize = 8;
 const STOPPED: &str = "Ferro stopped while this was running.";
-const EXITED: &str = "Claude Code stopped.";
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum ThreadError {
@@ -37,14 +36,19 @@ pub(crate) enum ThreadError {
     Busy,
     #[error("the agent isn't waiting on that request")]
     NotWaiting,
-    #[error("Claude Code isn't installed: there's no `claude` on your PATH")]
-    NoClaude,
+    #[error(transparent)]
+    NotInstalled(#[from] NotInstalled),
     #[error(transparent)]
     Git(#[from] GitError),
     #[error("making the worktree's folder: {0}")]
     Io(#[from] io::Error),
     #[error(transparent)]
     Session(#[from] SessionError),
+    #[error("starting {}: {source}", .runtime.name())]
+    Start {
+        runtime: Runtime,
+        source: SessionError,
+    },
     #[error(transparent)]
     Store(#[from] rusqlite::Error),
 }
@@ -63,8 +67,7 @@ impl From<ThreadError> for RpcError {
 pub(crate) struct Threads {
     store: Store,
     worktrees: PathBuf,
-    /// `None` finds `claude` on the user's `PATH`.
-    claude: Option<PathBuf>,
+    agents: Agents,
     notices: broadcast::Sender<Notice>,
     activity: Arc<watch::Sender<Activity>>,
     runs: Mutex<HashMap<ThreadId, Run>>,
@@ -75,7 +78,7 @@ pub(crate) struct Threads {
 struct Run {
     /// Tells this run's events from a later run's on the same thread.
     id: u64,
-    session: ClaudeSession,
+    session: Session,
     turn: Option<ActiveTurn>,
     /// Requests the agent is waiting on, by their id.
     waiting: HashMap<String, Waiting>,
@@ -97,14 +100,14 @@ impl Threads {
     pub(crate) fn open(
         store: Store,
         worktrees: PathBuf,
-        claude: Option<PathBuf>,
+        agents: Agents,
         notices: broadcast::Sender<Notice>,
         activity: Arc<watch::Sender<Activity>>,
     ) -> rusqlite::Result<Self> {
         let threads = Self {
             store,
             worktrees,
-            claude,
+            agents,
             notices,
             activity,
             runs: Mutex::default(),
@@ -165,6 +168,10 @@ impl Threads {
         Ok(self.store.projects()?)
     }
 
+    pub(crate) async fn agents(&self) -> Vec<Agent> {
+        self.agents.list().await.to_vec()
+    }
+
     pub(crate) fn threads(&self) -> Result<Vec<Thread>, ThreadError> {
         Ok(self.store.threads()?)
     }
@@ -180,8 +187,13 @@ impl Threads {
     /// Makes the thread's worktree on a branch of its own, then starts its first turn.
     pub(crate) async fn create(
         self: &Arc<Self>,
-        project: ProjectId,
-        prompt: String,
+        CreateThread {
+            project,
+            prompt,
+            runtime,
+            model,
+            effort,
+        }: CreateThread,
     ) -> Result<Thread, ThreadError> {
         let project = self
             .store
@@ -201,6 +213,9 @@ impl Threads {
             id,
             project: project.id,
             title: title(&prompt),
+            runtime,
+            model,
+            effort,
             // Its first turn starts next.
             state: ThreadState::Running,
             worktree: Worktree { path, branch, base },
@@ -316,22 +331,22 @@ impl Threads {
     }
 
     async fn start(self: &Arc<Self>, thread: &Thread) -> Result<Run, ThreadError> {
-        let program = match &self.claude {
-            Some(program) => program.clone(),
-            None => tokio::task::spawn_blocking(|| ferro_agents::find(CLAUDE))
-                .await
-                .map_err(io::Error::other)?
-                .ok_or(ThreadError::NoClaude)?,
-        };
+        let program = self.agents.program(thread.runtime).await??;
         let (events, received) = mpsc::unbounded_channel();
         let params = SessionParams {
             program,
             cwd: thread.worktree.path.clone(),
             mode: Mode::Auto,
-            model: None,
+            model: thread.model.clone(),
+            effort: thread.effort,
             resume: self.store.agent_session(thread.id)?,
         };
-        let session = ClaudeSession::start(params, events).await?;
+        let session = Session::start(thread.runtime, params, events)
+            .await
+            .map_err(|source| ThreadError::Start {
+                runtime: thread.runtime,
+                source,
+            })?;
         let id = self.next_run.fetch_add(1, Ordering::Relaxed);
         tokio::spawn(Arc::clone(self).follow(thread.id, id, received));
         Ok(Run {
@@ -409,12 +424,24 @@ impl Threads {
             AgentEvent::Exited { error } => {
                 let run = runs.remove(&thread).expect("found above");
                 if let Some(turn) = run.turn {
-                    let error = error.unwrap_or_else(|| EXITED.to_owned());
+                    let error = match error {
+                        Some(error) => error,
+                        None => self.stopped_agent(thread)?,
+                    };
                     self.end_turn(thread, turn.id, TurnStatus::Failed, Some(error))?;
                 }
             }
         }
         Ok(())
+    }
+
+    /// Says which agent stopped, for a turn it left without a reason.
+    fn stopped_agent(&self, thread: ThreadId) -> rusqlite::Result<String> {
+        let runtime = self
+            .store
+            .thread(thread)?
+            .map_or_else(Runtime::default, |thread| thread.runtime);
+        Ok(format!("{} stopped.", runtime.name()))
     }
 
     fn fail(&self, thread: ThreadId, turn: TurnId, error: &impl ToString) -> rusqlite::Result<()> {

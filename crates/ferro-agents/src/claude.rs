@@ -3,11 +3,9 @@ mod steering;
 mod tools;
 
 use std::collections::HashMap;
-use std::io;
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use ferro_protocol::{AgentRequest, Answer, RequestKind, TurnStatus};
+use ferro_protocol::{AgentModel, AgentRequest, Answer, RequestKind, TurnStatus};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt as _, BufReader};
 use tokio::process::{ChildStdout, Command};
@@ -17,36 +15,13 @@ use uuid::Uuid;
 use self::parse::{Output, Parser, PendingRequest};
 use self::steering::{Steering, TurnEnd};
 use crate::process::{Process, json_lines, lock};
-use crate::{AgentEvent, Mode, stderr};
+use crate::{AgentEvent, Mode, SessionError, SessionParams, stderr};
 
 /// Set by a Claude Code that runs Ferro, which would make the agent's `claude` think it's nested.
 const HOST_VARIABLES: [&str; 2] = ["CLAUDECODE", "CLAUDE_CODE_SESSION_ID"];
 const CANCEL_REQUEST: &str = "ferro-cancel";
 
 type Pending = Arc<Mutex<HashMap<String, PendingRequest>>>;
-
-#[derive(Debug, Clone)]
-pub struct SessionParams {
-    /// The `claude` binary.
-    pub program: PathBuf,
-    /// Where the agent works.
-    pub cwd: PathBuf,
-    pub mode: Mode,
-    /// Claude's default when `None`.
-    pub model: Option<String>,
-    /// The Claude session to carry on, from an earlier `AgentEvent::Session`.
-    pub resume: Option<String>,
-}
-
-#[derive(Debug, thiserror::Error)]
-pub enum SessionError {
-    #[error("starting Claude Code: {0}")]
-    Spawn(#[from] io::Error),
-    #[error("Claude Code has stopped")]
-    Stopped,
-    #[error("Claude is no longer waiting for this answer")]
-    NotWaiting,
-}
 
 /// One Claude Code conversation, held open in a headless `claude` that speaks stream-json both
 /// ways. Permission prompts arrive as `can_use_tool` control requests, the protocol the Claude
@@ -95,6 +70,9 @@ impl ClaudeSession {
             .args(["--permission-mode", permission_mode(params.mode)]);
         if let Some(model) = &params.model {
             command.args(["--model", model]);
+        }
+        if let Some(effort) = params.effort {
+            command.args(["--effort", effort.as_str()]);
         }
         match &params.resume {
             Some(id) => command.args(["--resume", id]),
@@ -206,6 +184,44 @@ impl ClaudeSession {
             "session_id": self.session_id,
         })
     }
+}
+
+/// The models Claude Code offers the signed-in account, from its answer to `initialize`.
+///
+/// # Errors
+///
+/// When Claude can't start or closes before answering.
+pub(crate) async fn models(program: &std::path::Path) -> Result<Vec<AgentModel>, String> {
+    let mut command = Command::new(program);
+    command.args([
+        "--print",
+        "--verbose",
+        "--input-format",
+        "stream-json",
+        "--output-format",
+        "stream-json",
+    ]);
+    for variable in HOST_VARIABLES {
+        command.env_remove(variable);
+    }
+    command.current_dir(std::env::temp_dir());
+    let (_process, pipes) = Process::spawn(command)
+        .await
+        .map_err(|error| error.to_string())?;
+    let input = json_lines(pipes.stdin);
+    input
+        .send(json!({ "type": "control_request", "request_id": "models", "request": { "subtype": "initialize" } }))
+        .map_err(|_| "Claude Code closed early".to_owned())?;
+    let mut lines = BufReader::new(pipes.stdout).lines();
+    while let Ok(Some(line)) = lines.next_line().await {
+        let Ok(message) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
+        if message["type"] == "control_response" {
+            return Ok(parse::models(&message["response"]["response"]["models"]));
+        }
+    }
+    Err("Claude Code closed before listing its models".to_owned())
 }
 
 /// Claude ends an interrupted turn as failed, with a diagnostic meant for its own logs.

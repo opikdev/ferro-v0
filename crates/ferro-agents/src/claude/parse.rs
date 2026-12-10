@@ -3,7 +3,8 @@ use std::collections::{BTreeMap, HashMap};
 use serde_json::Value;
 
 use ferro_protocol::{
-    AgentRequest, ContextUsage, Item, ItemKind, ItemStatus, RequestKind, TurnStatus,
+    AgentModel, AgentRequest, ContextUsage, Effort, Item, ItemKind, ItemStatus, RequestKind,
+    TurnStatus,
 };
 
 use super::tools::{self, ToolUse};
@@ -463,6 +464,32 @@ fn str_at<'a>(value: &'a Value, path: &str) -> &'a str {
         value.get(path)
     };
     field.and_then(Value::as_str).unwrap_or_default()
+}
+
+/// Claude's model list from its `initialize` answer. "default" stands for the account's
+/// default, so it's dropped: a thread without a model gets it anyway.
+pub(super) fn models(list: &Value) -> Vec<AgentModel> {
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .filter(|model| model["value"] != "default")
+        .filter_map(|model| {
+            let id = model["value"].as_str()?;
+            let efforts: Vec<Effort> = model["supportedEffortLevels"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|effort| effort.as_str()?.parse().ok())
+                .collect();
+            Some(AgentModel {
+                id: id.to_owned(),
+                name: model["displayName"].as_str().unwrap_or(id).to_owned(),
+                description: model["description"].as_str().map(str::to_owned),
+                default_effort: None,
+                efforts,
+            })
+        })
+        .collect()
 }
 
 #[cfg(test)]

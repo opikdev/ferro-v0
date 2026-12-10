@@ -1,6 +1,7 @@
 //! `ferrod`, Ferro's daemon. It owns all work, so agents keep running when the app's window closes.
 //! Clients speak JSON-RPC 2.0 over a WebSocket on a unix socket in [`Home`].
 
+mod agents;
 mod connection;
 mod daemon;
 mod git;
@@ -11,6 +12,7 @@ mod logging;
 mod store;
 mod threads;
 
+use std::collections::HashMap;
 use std::fs::{self, Permissions};
 use std::io;
 use std::os::unix::fs::PermissionsExt;
@@ -20,10 +22,12 @@ use std::time::Duration;
 
 use axum::Router;
 use axum::routing::get;
+use ferro_protocol::Runtime;
 use tokio::net::UnixListener;
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
 
+use crate::agents::Agents;
 use crate::daemon::Daemon;
 use crate::lifecycle::Activity;
 use crate::lock::InstanceLock;
@@ -46,15 +50,15 @@ const NOTICE_BUFFER: usize = 4096;
 pub struct Options {
     /// The daemon exits after this long with no client connected and no agent working.
     pub idle_timeout: Duration,
-    /// The `claude` to run; `None` finds it on the user's `PATH`.
-    pub claude: Option<PathBuf>,
+    /// Where to find an agent's CLI instead of on the user's `PATH`.
+    pub agents: HashMap<Runtime, PathBuf>,
 }
 
 impl Default for Options {
     fn default() -> Self {
         Self {
             idle_timeout: Duration::from_secs(30),
-            claude: None,
+            agents: HashMap::new(),
         }
     }
 }
@@ -85,7 +89,7 @@ pub async fn run(home: &Home, options: Options) -> Result<(), RunError> {
     let threads = Threads::open(
         store,
         home.worktrees(),
-        options.claude,
+        Agents::new(options.agents),
         notices,
         Arc::clone(&activity),
     )

@@ -1,9 +1,10 @@
 mod common;
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::time::Duration;
 
-use ferro_protocol::{EventBody, ItemKind, Project, Thread, ThreadEvent, ThreadState};
+use ferro_protocol::{EventBody, ItemKind, Project, Runtime, Thread, ThreadEvent, ThreadState};
 use ferrod::Options;
 use serde_json::{Value, json};
 
@@ -32,13 +33,16 @@ while IFS= read -r line; do :; done
 
 async fn daemon(claude: Option<&str>, idle_timeout: Duration) -> Running {
     let (dir, home) = common::temp_home();
-    let claude = claude.map(|script| fake_claude(dir.path(), script));
+    let agents = claude
+        .map(|script| (Runtime::Claude, fake_claude(dir.path(), script)))
+        .into_iter()
+        .collect();
     spawn(
         dir,
         home,
         Options {
             idle_timeout,
-            claude,
+            agents,
         },
     )
     .await
@@ -55,7 +59,7 @@ async fn create(client: &mut Client, project: &Project, prompt: &str) -> Thread 
     client
         .result(
             "thread.create",
-            json!({ "project": project.id, "prompt": prompt }),
+            json!({ "project": project.id, "prompt": prompt, "runtime": "claude", "model": null, "effort": null }),
         )
         .await
 }
@@ -170,7 +174,7 @@ async fn a_turn_claude_cannot_take_fails_with_the_reason() {
         home,
         Options {
             idle_timeout: LONG_IDLE,
-            claude: Some(missing),
+            agents: [(Runtime::Claude, missing)].into(),
         },
     )
     .await;
@@ -227,7 +231,7 @@ async fn a_running_turn_keeps_the_daemon_up_with_no_client() {
         home,
         Options {
             idle_timeout: LONG_IDLE,
-            claude: None,
+            agents: HashMap::new(),
         },
     )
     .await;
@@ -259,7 +263,7 @@ async fn turns_a_crashed_daemon_left_running_end_when_it_restarts() {
         home,
         Options {
             idle_timeout: LONG_IDLE,
-            claude: None,
+            agents: HashMap::new(),
         },
     )
     .await;

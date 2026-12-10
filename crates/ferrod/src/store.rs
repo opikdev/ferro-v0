@@ -17,9 +17,12 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// Applied in order; append new ones, never edit one that has shipped.
-const MIGRATIONS: [&str; 1] = [include_str!("store/001-threads.sql")];
-const THREAD_COLUMNS: &str =
-    "id, project, title, state, worktree_path, branch, base, created_at, updated_at";
+const MIGRATIONS: [&str; 2] = [
+    include_str!("store/001-threads.sql"),
+    include_str!("store/002-runtimes.sql"),
+];
+const THREAD_COLUMNS: &str = "id, project, title, state, worktree_path, branch, base, created_at, \
+                              updated_at, runtime, model, effort";
 const PROJECT_COLUMNS: &str = "id, name, path, default_branch, added_at";
 
 #[derive(Debug, thiserror::Error)]
@@ -98,8 +101,9 @@ impl Store {
     pub(crate) fn insert_thread(&self, thread: &Thread) -> rusqlite::Result<()> {
         self.db().execute(
             "INSERT INTO threads
-               (id, project, title, state, worktree_path, branch, base, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+               (id, project, title, state, worktree_path, branch, base, created_at, updated_at,
+                runtime, model, effort)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             params![
                 thread.id.to_string(),
                 thread.project.to_string(),
@@ -110,6 +114,9 @@ impl Store {
                 thread.worktree.base,
                 thread.created_at.0,
                 thread.updated_at.0,
+                text(thread.runtime),
+                thread.model,
+                thread.effort.map(text),
             ],
         )?;
         Ok(())
@@ -267,6 +274,9 @@ fn thread(row: &Row<'_>) -> rusqlite::Result<Thread> {
         },
         created_at: Millis(row.get(7)?),
         updated_at: Millis(row.get(8)?),
+        runtime: from_text(row, 9)?,
+        model: row.get(10)?,
+        effort: optional_text(row, 11)?,
     })
 }
 
@@ -295,6 +305,14 @@ fn text(value: impl Serialize) -> String {
         Value::String(name) => name,
         other => unreachable!("not a unit enum: {other}"),
     }
+}
+
+fn optional_text<T: DeserializeOwned>(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<T>> {
+    let name: Option<String> = row.get(column)?;
+    name.map(|name| {
+        serde_json::from_value(Value::String(name)).map_err(|error| conversion(column, error))
+    })
+    .transpose()
 }
 
 fn from_text<T: DeserializeOwned>(row: &Row<'_>, column: usize) -> rusqlite::Result<T> {

@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Answer, ProjectId, ThreadId};
+use crate::{Answer, Effort, ProjectId, Runtime, ThreadId};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -18,6 +18,9 @@ pub struct CreateThread {
     pub project: ProjectId,
     /// The first message, which also names the thread.
     pub prompt: String,
+    pub runtime: Runtime,
+    pub model: Option<String>,
+    pub effort: Option<Effort>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

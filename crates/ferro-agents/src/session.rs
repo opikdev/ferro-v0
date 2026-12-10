@@ -1,0 +1,132 @@
+use std::io;
+use std::path::{Path, PathBuf};
+
+use ferro_protocol::{AgentModel, AgentRequest, Answer, Effort, Runtime};
+use tokio::sync::mpsc;
+
+use crate::{AcpSession, AgentEvent, ClaudeSession, CodexSession, Mode};
+
+#[derive(Debug, Clone)]
+pub struct SessionParams {
+    /// The agent's CLI.
+    pub program: PathBuf,
+    /// Where the agent works.
+    pub cwd: PathBuf,
+    pub mode: Mode,
+    /// The agent's default when `None`.
+    pub model: Option<String>,
+    pub effort: Option<Effort>,
+    /// The agent's session to carry on, from an earlier `AgentEvent::Session`.
+    pub resume: Option<String>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SessionError {
+    #[error(transparent)]
+    Spawn(#[from] io::Error),
+    #[error("the agent has stopped")]
+    Stopped,
+    #[error("the agent is no longer waiting for this answer")]
+    NotWaiting,
+}
+
+/// A conversation with one of the agents Ferro runs. Dropping it stops the agent and every
+/// command it started.
+pub enum Session {
+    Claude(ClaudeSession),
+    Codex(CodexSession),
+    Acp(AcpSession),
+}
+
+impl Session {
+    /// Starts the agent and reports what it does to `events`, ending with `AgentEvent::Exited`.
+    ///
+    /// # Errors
+    ///
+    /// `SessionError::Spawn` when the process can't start.
+    pub async fn start(
+        runtime: Runtime,
+        params: SessionParams,
+        events: mpsc::UnboundedSender<AgentEvent>,
+    ) -> Result<Self, SessionError> {
+        Ok(match runtime {
+            Runtime::Claude => Self::Claude(ClaudeSession::start(params, events).await?),
+            Runtime::Codex => Self::Codex(CodexSession::start(params, events).await?),
+            Runtime::Antigravity => Self::Acp(AcpSession::start(params, events).await?),
+        })
+    }
+
+    /// Starts a turn.
+    ///
+    /// # Errors
+    ///
+    /// `SessionError::Stopped` once the agent has exited.
+    pub fn send(&mut self, prompt: &str) -> Result<(), SessionError> {
+        match self {
+            Self::Claude(session) => session.send(prompt),
+            Self::Codex(session) => session.send(prompt),
+            Self::Acp(session) => session.send(prompt),
+        }
+    }
+
+    /// Stops the running turn, which then ends as interrupted.
+    ///
+    /// # Errors
+    ///
+    /// `SessionError::Stopped` once the agent has exited.
+    pub fn interrupt(&mut self) -> Result<(), SessionError> {
+        match self {
+            Self::Claude(session) => session.interrupt(),
+            Self::Codex(session) => session.interrupt(),
+            Self::Acp(session) => session.interrupt(),
+        }
+    }
+
+    /// Answers a request the agent is waiting on.
+    ///
+    /// # Errors
+    ///
+    /// `SessionError::NotWaiting` when the agent isn't waiting on `request`, and
+    /// `SessionError::Stopped` once it has exited.
+    pub fn answer(&mut self, request: &AgentRequest, answer: &Answer) -> Result<(), SessionError> {
+        match self {
+            Self::Claude(session) => session.answer(request, answer),
+            Self::Codex(session) => session.answer(request, answer),
+            Self::Acp(session) => session.answer(request, answer),
+        }
+    }
+
+    /// # Errors
+    ///
+    /// `SessionError::Stopped` once the agent has exited.
+    pub fn set_mode(&mut self, mode: Mode) -> Result<(), SessionError> {
+        match self {
+            Self::Claude(session) => session.set_mode(mode),
+            Self::Codex(session) => session.set_mode(mode),
+            Self::Acp(session) => session.set_mode(mode),
+        }
+    }
+}
+
+/// The CLI each runtime runs, as found on the user's `PATH`.
+#[must_use]
+pub const fn program(runtime: Runtime) -> &'static str {
+    match runtime {
+        Runtime::Claude => "claude",
+        Runtime::Codex => "codex",
+        Runtime::Antigravity => "agy",
+    }
+}
+
+/// The models a runtime offers the signed-in account, as its CLI lists them.
+///
+/// # Errors
+///
+/// A sentence saying why the CLI couldn't list them.
+pub async fn models(runtime: Runtime, program: &Path) -> Result<Vec<AgentModel>, String> {
+    match runtime {
+        Runtime::Claude => crate::claude::models(program).await,
+        Runtime::Codex => crate::codex::models(program).await,
+        Runtime::Antigravity => crate::acp::models(program).await,
+    }
+}

@@ -12,6 +12,7 @@ import {
   openTab,
   resizeSplit,
   selectTab,
+  showKind,
   splitCard,
   toggleMaximized,
 } from './layout'
@@ -45,6 +46,8 @@ interface LayoutActions {
   focus: (card: CardId) => void
   /** Closes the focused card's tab, then the card once it has none; never the last card. */
   closeFocusedTab: () => void
+  /** Brings a card of `kind` on screen for the focused card, opening one beside it if needed. */
+  show: (kind: CardKind) => void
 }
 
 type LayoutStore = Layout & LayoutView & LayoutActions
@@ -130,6 +133,21 @@ export const useLayout = create<LayoutStore>()(
         setResizing: (resizing) => set({ resizing }),
         focus: (card) => {
           if (get().focused !== card) set({ focused: card })
+        },
+        show: (kind) => {
+          settle()
+          const layout = get()
+          const from = layout.focused ?? cardIds(layout.tree.root)[0] ?? cardId(0)
+          const shown = showKind(layout, from, kind)
+          const added = !cardIds(layout.tree.root).includes(shown.card)
+          if (!added || reducedMotion()) {
+            set(shown.layout)
+            return
+          }
+          set({ ...shown.layout, motion: { kind: 'open', card: shown.card } })
+          afterPaint(() => {
+            if (get().motion?.card === shown.card) set({ motion: null })
+          })
         },
         closeFocusedTab: () => {
           const { focused, strips, tree } = get()

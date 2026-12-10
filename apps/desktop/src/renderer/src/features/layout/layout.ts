@@ -1,4 +1,5 @@
 import {
+  activeTab,
   type CardKind,
   closeTab as closeStripTab,
   createStrip,
@@ -15,6 +16,7 @@ import {
   type Axis,
   type CardId,
   type CardTree,
+  cardId,
   cardIds,
   closeCard as closeTreeCard,
   createTree,
@@ -135,4 +137,39 @@ export function evenSplit(layout: Layout, path: readonly number[], divider: numb
 
 export function toggleMaximized(layout: Layout, card: CardId): Layout {
   return { ...layout, maximized: layout.maximized === card ? null : card }
+}
+
+/**
+ * Puts a card of `kind` on screen for something `from` asked to show: one already showing it,
+ * else a tab of that kind brought forward, else a new card beside `from`, else a new tab in
+ * another card. `from` itself is never taken over. Returns the layout and that card.
+ */
+export function showKind(
+  layout: Layout,
+  from: CardId,
+  kind: CardKind,
+): { layout: Layout; card: CardId } {
+  const cards = cardIds(layout.tree.root)
+  const showing = cards.find((card) => {
+    const strip = stripOf(layout, card)
+    return strip && activeTab(strip).kind === kind
+  })
+  if (showing !== undefined) return { layout, card: showing }
+  for (const card of cards) {
+    const tab = stripOf(layout, card)?.tabs.find((each) => each.kind === kind)
+    if (tab) return { layout: selectTab(layout, card, tab.id), card }
+  }
+  const split = splitCard(layout, from, 'row')
+  if (split !== layout) {
+    const card = cardId(layout.tree.nextId)
+    return { layout: withKind(split, card, kind), card }
+  }
+  const other = cards.find((card) => card !== from) ?? from
+  return { layout: withKind(openTab(layout, other), other, kind), card: other }
+}
+
+/** Gives `card`'s active tab, a fresh picker, its kind. */
+function withKind(layout: Layout, card: CardId, kind: CardKind): Layout {
+  const strip = stripOf(layout, card)
+  return strip ? chooseKind(layout, card, activeTab(strip).id, kind) : layout
 }

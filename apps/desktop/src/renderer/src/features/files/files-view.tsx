@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils'
 
 import { changedFolders, type Entry, fileTree, visibleRows } from './file-tree'
 import { FileViewer } from './file-viewer'
+import { openFile, useOpenedFiles } from './reveal'
 import { useFile, useFiles } from './use-files'
 
 const STATUS_MARKS: Record<FileStatus, { mark: string; label: string }> = {
@@ -30,7 +31,8 @@ const MAX_MATCHES = 200
 export function FilesView({ thread }: { thread: Thread }) {
   const version = useThreads((state) => state.transcripts[thread.id]?.seq ?? 0)
   const files = useFiles(thread.id, version)
-  const [opened, setOpened] = useState<string | null>(null)
+  const opened = useOpenedFiles((state) => state.opened[thread.id] ?? null)
+  const setOpened = (path: string | null) => openFile(thread.id, path)
   const [filter, setFilter] = useState('')
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set())
   const list = files.state === 'ready' ? files.value : []

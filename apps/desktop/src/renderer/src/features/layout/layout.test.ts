@@ -8,11 +8,12 @@ import {
   type Layout,
   moveTab,
   openTab,
+  showKind,
   splitCard,
   stripOf,
   toggleMaximized,
 } from './layout'
-import { tabId } from './tabs'
+import { activeTab, tabId } from './tabs'
 import { type CardId, cardId, cardIds } from './tree'
 
 const first = cardId(0)
@@ -90,5 +91,27 @@ describe('layout', () => {
     expect(maximized.maximized).toBe(second)
     expect(closeCard(maximized, second).maximized).toBeNull()
     expect(toggleMaximized(maximized, second).maximized).toBeNull()
+  })
+})
+
+describe('showKind', () => {
+  it('opens a card beside the one that asked, and reuses it the next time', () => {
+    const opened = showKind(createLayout(), first, 'files')
+
+    expect(opened.card).toBe(second)
+    expect(tabsOf(opened.layout, second)).toEqual([[1, 'files']])
+    expect(showKind(opened.layout, first, 'files')).toEqual(opened)
+  })
+
+  it('brings a background tab of that kind forward rather than opening another', () => {
+    const split = chooseKind(splitCard(createLayout(), first, 'row'), second, tabId(1), 'files')
+    const behind = chooseKind(openTab(split, second), second, tabId(2), 'shell')
+    const shown = showKind(behind, first, 'files')
+
+    expect(shown.card).toBe(second)
+    const strip = stripOf(shown.layout, second)
+
+    expect(strip && activeTab(strip).kind).toBe('files')
+    expect(strip?.tabs).toHaveLength(2)
   })
 })

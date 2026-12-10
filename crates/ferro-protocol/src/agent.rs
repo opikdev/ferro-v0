@@ -46,8 +46,8 @@ impl std::str::FromStr for Runtime {
     }
 }
 
-/// How hard the model thinks before it answers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+/// How hard the model thinks before it answers, from least to most.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum Effort {
     Low,

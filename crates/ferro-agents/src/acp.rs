@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use ferro_protocol::{AgentModel, AgentRequest, Answer};
+use ferro_protocol::{AgentModel, AgentRequest, Answer, Effort};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt as _, BufReader};
 use tokio::process::{ChildStdout, Command};
@@ -31,6 +31,7 @@ struct State {
     rpc: Rpc,
     mode: Mode,
     model: Option<String>,
+    effort: Option<Effort>,
     cwd: String,
     /// The agent's session, once `session/new` or `session/resume` answers.
     session: Option<String>,
@@ -110,6 +111,7 @@ impl AcpSession {
             rpc,
             mode: params.mode,
             model: params.model,
+            effort: params.effort,
             cwd: params.cwd.to_string_lossy().into_owned(),
             session: None,
             prompting: false,
@@ -234,8 +236,8 @@ impl State {
     fn opened(&mut self, session: &str) -> Result<(), SessionError> {
         self.session = Some(session.to_owned());
         self.apply_mode()?;
-        if let Some(model) = self.model.clone() {
-            let params = json!({ "sessionId": session, "modelId": model });
+        if let Some(model) = &self.model {
+            let params = json!({ "sessionId": session, "modelId": model_id(model, self.effort) });
             self.rpc
                 .request(Purpose::Other, "session/set_model", &params)?;
         }
@@ -388,35 +390,72 @@ pub(crate) async fn models(program: &Path) -> Result<Vec<AgentModel>, String> {
             return Err(error.to_owned());
         }
         let models = &message["result"]["models"];
-        let current = models["currentModelId"].as_str();
-        let mut list: Vec<AgentModel> = models["availableModels"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|model| {
-                let id = model["modelId"].as_str()?;
-                Some(AgentModel {
-                    id: id.to_owned(),
-                    name: model["name"].as_str().unwrap_or(id).to_owned(),
-                    description: model["description"].as_str().map(str::to_owned),
-                    efforts: Vec::new(),
-                    default_effort: None,
-                })
-            })
-            .collect();
-        // The agent's default goes first.
-        if let Some(at) = list
-            .iter()
-            .position(|model| Some(model.id.as_str()) == current)
-        {
-            list[..=at].rotate_right(1);
-        }
+        let list = model_list(
+            &models["availableModels"],
+            models["currentModelId"].as_str(),
+        );
         if let Some(session) = message["result"]["sessionId"].as_str() {
             send(json!({ "jsonrpc": "2.0", "id": 3, "method": "session/close", "params": { "sessionId": session } })).ok();
         }
         return Ok(list);
     }
     Err("the agent closed before opening a session".to_owned())
+}
+
+/// Antigravity lists each effort as a model of its own, `gemini-4-hydrogen-high` named
+/// "Gemini 4 Hydrogen (High)", so those fold into one model with efforts. The agent's current
+/// model goes first.
+fn model_list(available: &Value, current: Option<&str>) -> Vec<AgentModel> {
+    let mut list: Vec<AgentModel> = Vec::new();
+    for model in available.as_array().into_iter().flatten() {
+        let Some(id) = model["modelId"].as_str() else {
+            continue;
+        };
+        let name = model["name"].as_str().unwrap_or(id);
+        let split = id.rsplit_once('-').and_then(|(base, effort)| {
+            let effort: Effort = effort.parse().ok()?;
+            let name = name.strip_suffix(')')?.rsplit_once(" (")?.0;
+            Some((base, name, effort))
+        });
+        let (base, name, effort) = match split {
+            Some((base, name, effort)) => (base, name, Some(effort)),
+            None => (id, name, None),
+        };
+        let is_current = current == Some(id);
+        let at = if let Some(at) = list.iter().position(|known| known.id == base) {
+            at
+        } else {
+            list.push(AgentModel {
+                id: base.to_owned(),
+                name: name.to_owned(),
+                description: model["description"].as_str().map(str::to_owned),
+                efforts: Vec::new(),
+                default_effort: None,
+            });
+            list.len() - 1
+        };
+        if let Some(effort) = effort {
+            list[at].efforts.push(effort);
+            if is_current {
+                list[at].default_effort = Some(effort);
+            }
+        }
+        if is_current {
+            list[..=at].rotate_right(1);
+        }
+    }
+    for model in &mut list {
+        model.efforts.sort_unstable();
+    }
+    list
+}
+
+/// The id the agent takes for a model at an effort, undoing the fold in `model_list`.
+fn model_id(model: &str, effort: Option<Effort>) -> String {
+    effort.map_or_else(
+        || model.to_owned(),
+        |effort| format!("{model}-{}", effort.as_str()),
+    )
 }
 
 fn initialize_params() -> Value {
@@ -435,5 +474,44 @@ const fn mode_id(mode: Mode) -> &'static str {
         Mode::AcceptEdits => "accept-edits",
         Mode::Auto | Mode::FullAccess => "auto",
         Mode::Plan => "plan",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn efforts_listed_as_models_fold_into_one_with_the_current_first() {
+        let available = json!([
+            { "modelId": "gemini-4-hydrogen-high", "name": "Gemini 4 Hydrogen (High)" },
+            { "modelId": "gemini-4-hydrogen-low", "name": "Gemini 4 Hydrogen (Low)" },
+            { "modelId": "gemini-4-flash", "name": "Gemini 4 Flash" },
+        ]);
+        let list = model_list(&available, Some("gemini-4-flash"));
+        assert_eq!(
+            list,
+            [
+                AgentModel {
+                    id: "gemini-4-flash".into(),
+                    name: "Gemini 4 Flash".into(),
+                    description: None,
+                    efforts: Vec::new(),
+                    default_effort: None,
+                },
+                AgentModel {
+                    id: "gemini-4-hydrogen".into(),
+                    name: "Gemini 4 Hydrogen".into(),
+                    description: None,
+                    efforts: vec![Effort::Low, Effort::High],
+                    default_effort: None,
+                },
+            ]
+        );
+        assert_eq!(
+            model_id("gemini-4-hydrogen", Some(Effort::Low)),
+            "gemini-4-hydrogen-low"
+        );
+        assert_eq!(model_id("gemini-4-flash", None), "gemini-4-flash");
     }
 }

@@ -466,13 +466,18 @@ fn str_at<'a>(value: &'a Value, path: &str) -> &'a str {
     field.and_then(Value::as_str).unwrap_or_default()
 }
 
-/// Claude's model list from its `initialize` answer. "default" stands for the account's
-/// default, so it's dropped: a thread without a model gets it anyway.
+/// Claude's current models from its `initialize` answer: the aliases, such as `opus`, which
+/// follow each new version. The pinned versions it also lists are older, and "default" is what a
+/// thread without a model gets anyway.
 pub(super) fn models(list: &Value) -> Vec<AgentModel> {
     list.as_array()
         .into_iter()
         .flatten()
-        .filter(|model| model["value"] != "default")
+        .filter(|model| {
+            model["value"]
+                .as_str()
+                .is_some_and(|id| id != "default" && !id.contains('-'))
+        })
         .filter_map(|model| {
             let id = model["value"].as_str()?;
             let efforts: Vec<Effort> = model["supportedEffortLevels"]

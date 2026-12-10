@@ -1,0 +1,63 @@
+import {
+  Cancel01Icon,
+  LayoutTwoColumnIcon,
+  LayoutTwoRowIcon,
+  Maximize02Icon,
+  Minimize02Icon,
+} from '@hugeicons/core-free-icons'
+
+import { IconAction } from '@/components/icon-action'
+
+import { CardBody } from './card-body'
+import { useLayout } from './store'
+import { TabStripView } from './tab-strip-view'
+import { activeTab } from './tabs'
+import { type CardId, canSplit, cardIds } from './tree'
+
+export function CardView({ card }: { card: CardId }) {
+  const strip = useLayout((layout) => layout.strips[card])
+  const tree = useLayout((layout) => layout.tree)
+  const maximized = useLayout((layout) => layout.maximized === card)
+  const split = useLayout((layout) => layout.split)
+  const close = useLayout((layout) => layout.close)
+  const toggleMaximized = useLayout((layout) => layout.toggleMaximized)
+  if (!strip) return null
+
+  const alone = cardIds(tree.root).length === 1
+
+  return (
+    <section
+      aria-label="Card"
+      className="group/card flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg bg-card"
+    >
+      <header className="flex h-10 flex-none items-center gap-0.5 px-1.5 drag-region">
+        <TabStripView card={card} strip={strip} />
+        <div className="flex gap-px opacity-0 transition-opacity no-drag-region group-focus-within/card:opacity-100 group-hover/card:opacity-100">
+          <IconAction
+            icon={LayoutTwoColumnIcon}
+            label="Split right"
+            disabled={!canSplit(tree, card, 'row')}
+            onClick={() => split(card, 'row')}
+          />
+          <IconAction
+            icon={LayoutTwoRowIcon}
+            label="Split down"
+            disabled={!canSplit(tree, card, 'column')}
+            onClick={() => split(card, 'column')}
+          />
+          {!alone && (
+            <IconAction
+              icon={maximized ? Minimize02Icon : Maximize02Icon}
+              label={maximized ? 'Restore' : 'Maximize'}
+              onClick={() => toggleMaximized(card)}
+            />
+          )}
+          {!alone && (
+            <IconAction icon={Cancel01Icon} label="Close card" onClick={() => close(card)} />
+          )}
+        </div>
+      </header>
+      <CardBody card={card} tab={activeTab(strip)} />
+    </section>
+  )
+}

@@ -34,6 +34,9 @@ export const WINDOW_METHODS = [
   'terminal.write',
   'terminal.resize',
   'terminal.close',
+  'line.ship',
+  'line.merge',
+  'line.setMergeWhenGreen',
 ] as const satisfies readonly Method[]
 
 export type WindowMethod = (typeof WINDOW_METHODS)[number]

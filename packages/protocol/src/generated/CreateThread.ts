@@ -2,9 +2,14 @@
 import type { Effort } from "./Effort";
 import type { ProjectId } from "./ProjectId";
 import type { Runtime } from "./Runtime";
+import type { Workflow } from "./Workflow";
 
 export type CreateThread = { project: ProjectId, 
 /**
  * The first message, which also names the thread.
  */
-prompt: string, runtime: Runtime, model: string | null, effort: Effort | null, };
+prompt: string, runtime: Runtime, model: string | null, effort: Effort | null, 
+/**
+ * How far Ferro takes the change on its own; `None` leaves it to the user.
+ */
+workflow: Workflow | null, };

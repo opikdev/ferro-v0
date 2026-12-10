@@ -33,6 +33,7 @@ tokio = { version = "1.54.1", features = [
   "sync",
   "time",
 ] }
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
 tokio-tungstenite = "0.30.0"
 tokio-util = "0.7.20"
 tracing = "0.1.44"

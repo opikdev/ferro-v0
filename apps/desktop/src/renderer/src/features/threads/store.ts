@@ -114,7 +114,7 @@ export function addProject(): Promise<Project | undefined> {
 export async function createThread(
   project: ProjectId,
   prompt: string,
-  choice: Pick<CreateThread, 'runtime' | 'model' | 'effort'>,
+  choice: Pick<CreateThread, 'runtime' | 'model' | 'effort' | 'workflow'>,
 ): Promise<boolean> {
   const thread = await attempt(() =>
     window.ferro.request('thread.create', { project, prompt, ...choice }),
@@ -226,7 +226,7 @@ function setTranscript(thread: ThreadId, transcript: Transcript): void {
 }
 
 /** Runs a request, keeping its error for the window to show instead of throwing. */
-async function attempt<T>(request: () => Promise<T>): Promise<T | undefined> {
+export async function attempt<T>(request: () => Promise<T>): Promise<T | undefined> {
   try {
     const result = await request()
     useThreads.setState({ error: null })

@@ -187,6 +187,111 @@ pub(crate) async fn status(dir: &Path) -> Result<String, GitError> {
     Ok(String::from_utf8_lossy(&output).into_owned())
 }
 
+/// Whether the worktree has changes git would commit, untracked files included.
+pub(crate) async fn is_dirty(dir: &Path) -> Result<bool, GitError> {
+    Ok(!git(dir, ["status", "--porcelain"]).await?.is_empty())
+}
+
+/// Commits everything in the worktree as the user, and returns the new commit.
+pub(crate) async fn commit_all(dir: &Path, message: &str) -> Result<String, GitError> {
+    git(dir, ["add", "--all"]).await?;
+    git(dir, ["commit", "--quiet", "-m", message]).await?;
+    head(dir).await
+}
+
+pub(crate) async fn head(dir: &Path) -> Result<String, GitError> {
+    git(dir, ["rev-parse", "HEAD"]).await
+}
+
+/// The commit `name` points at.
+pub(crate) async fn resolve(dir: &Path, name: &str) -> Result<String, GitError> {
+    git(
+        dir,
+        ["rev-parse", "--verify", &format!("{name}^{{commit}}")],
+    )
+    .await
+}
+
+/// The repository's `origin` URL, if it has one.
+pub(crate) async fn origin(repo: &Path) -> Option<String> {
+    git(repo, ["remote", "get-url", "origin"]).await.ok()
+}
+
+pub(crate) async fn push(dir: &Path, branch: &str) -> Result<(), GitError> {
+    git(dir, ["push", "--quiet", "--set-upstream", "origin", branch]).await?;
+    Ok(())
+}
+
+pub(crate) async fn delete_remote_branch(dir: &Path, branch: &str) -> Result<(), GitError> {
+    git(dir, ["push", "--quiet", "origin", "--delete", branch]).await?;
+    Ok(())
+}
+
+/// The last few commit subjects, which show the repository's message style.
+pub(crate) async fn recent_subjects(dir: &Path, count: usize) -> Result<String, GitError> {
+    git(dir, ["log", "--format=%s", &format!("-{count}")]).await
+}
+
+/// Files changed between `from` and the worktree, with their line counts.
+pub(crate) async fn diff_stat(dir: &Path, from: &str) -> Result<String, GitError> {
+    git(dir, ["diff", "--stat", from]).await
+}
+
+/// Lands `branch` on `base` in the main checkout as one commit with `message`, as a squash merge
+/// would. Refuses when `base` has moved on since the branch left it, which needs a rebase first.
+pub(crate) async fn squash_merge(
+    repo: &Path,
+    base: &str,
+    branch: &str,
+    message: &str,
+) -> Result<String, GitError> {
+    let base_tip = resolve(repo, base).await?;
+    let branch_tip = resolve(repo, branch).await?;
+    if !is_ancestor(repo, &base_tip, &branch_tip).await? {
+        return Err(GitError::Failed(format!(
+            "{base} has moved on since {branch} left it; rebase {branch} first"
+        )));
+    }
+    let tree = format!("{branch_tip}^{{tree}}");
+    let commit = git(repo, ["commit-tree", &tree, "-p", &base_tip, "-m", message]).await?;
+    let checked_out = git(repo, ["symbolic-ref", "--quiet", "--short", "HEAD"])
+        .await
+        .is_ok_and(|current| current == base);
+    if checked_out {
+        // Moves the user's checkout along too; refuses rather than overwrite their edits.
+        git(repo, ["merge", "--quiet", "--ff-only", &commit]).await?;
+    } else {
+        let reference = format!("refs/heads/{base}");
+        git(repo, ["update-ref", &reference, &commit, &base_tip]).await?;
+    }
+    Ok(commit)
+}
+
+/// Whether `commit` is `of` or comes before it; false for a commit this repository lacks.
+pub(crate) async fn is_ancestor(dir: &Path, commit: &str, of: &str) -> Result<bool, GitError> {
+    Ok(Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["merge-base", "--is-ancestor", commit, of])
+        .kill_on_drop(true)
+        .status()
+        .await?
+        .success())
+}
+
+/// Removes a thread's worktree and its branch, once its change has landed. Refuses while the
+/// worktree holds changes, which would be lost.
+pub(crate) async fn remove_worktree(
+    repo: &Path,
+    worktree: &Path,
+    branch: &str,
+) -> Result<(), GitError> {
+    let path = worktree.to_string_lossy();
+    git(repo, ["worktree", "remove", &path]).await?;
+    git(repo, ["branch", "--quiet", "-D", branch]).await?;
+    Ok(())
+}
+
 /// Runs git in `dir` and returns its trimmed output.
 async fn git<I, S>(dir: &Path, args: I) -> Result<String, GitError>
 where

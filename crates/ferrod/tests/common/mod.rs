@@ -10,7 +10,8 @@ use std::process::Command;
 use std::time::Duration;
 
 use ferro_protocol::{
-    Notification, Outcome, Project, Request, RequestId, Response, Runtime, Thread, ThreadState,
+    EventBody, ItemKind, Notification, Outcome, Project, PromptSource, Request, RequestId,
+    Response, Runtime, Thread, ThreadEvent, ThreadState,
 };
 use ferrod::{Home, Options, RunError};
 use futures_util::{SinkExt as _, StreamExt as _};
@@ -46,6 +47,7 @@ pub async fn daemon(claude: Option<&str>, idle_timeout: Duration) -> Running {
         Options {
             idle_timeout,
             agents,
+            ..Options::default()
         },
     )
     .await
@@ -59,12 +61,89 @@ pub async fn add_project(client: &mut Client, dir: &Path) -> Project {
 }
 
 pub async fn create(client: &mut Client, project: &Project, prompt: &str) -> Thread {
+    create_on(client, project, prompt, None).await
+}
+
+/// Creates a thread that runs down `workflow`'s line.
+pub async fn create_on(
+    client: &mut Client,
+    project: &Project,
+    prompt: &str,
+    workflow: Option<&str>,
+) -> Thread {
     client
         .result(
             "thread.create",
-            json!({ "project": project.id, "prompt": prompt, "runtime": "claude", "model": null, "effort": null }),
+            json!({ "project": project.id, "prompt": prompt, "runtime": "claude", "model": null, "effort": null, "workflow": workflow }),
         )
         .await
+}
+
+/// The thread's log, one line per event.
+pub async fn log(client: &mut Client, thread: &Thread) -> Vec<String> {
+    let events: Vec<ThreadEvent> = client
+        .result("thread.events", json!({ "thread": thread.id, "after": 0 }))
+        .await;
+    let seqs: Vec<u64> = events.iter().map(|event| event.seq).collect();
+    let expected: Vec<u64> = (1..).take(seqs.len()).collect();
+    assert_eq!(seqs, expected, "events count up from 1 with no gaps");
+    events.iter().map(|event| describe(&event.body)).collect()
+}
+
+fn describe(body: &EventBody) -> String {
+    match body {
+        EventBody::TurnStarted { prompt, source, .. } => match source {
+            PromptSource::User => format!("started: {prompt}"),
+            other => format!(
+                "{other:?} fix: {}",
+                prompt.lines().next().unwrap_or_default()
+            ),
+        },
+        EventBody::Item { item, .. } => match &item.kind {
+            ItemKind::AssistantMessage { text } => format!("reply: {text}"),
+            other => format!("item: {other:?}"),
+        },
+        EventBody::Context { .. } => "context".to_owned(),
+        EventBody::TurnEnded { status, error, .. } => {
+            let status = serde_json::to_value(status).expect("serializes");
+            match error {
+                Some(error) => format!("ended {}: {error}", status.as_str().expect("a name")),
+                None => format!("ended {}", status.as_str().expect("a name")),
+            }
+        }
+        EventBody::ChecksRan { results, .. } => {
+            let results: Vec<String> = results
+                .iter()
+                .map(|check| {
+                    format!(
+                        "{} {}",
+                        check.name,
+                        if check.passed { "passed" } else { "failed" }
+                    )
+                })
+                .collect();
+            format!("checks: {}", results.join(", "))
+        }
+        EventBody::Reviewed { verdict } => format!(
+            "review {}: {}",
+            if verdict.approved {
+                "approved"
+            } else {
+                "wants changes"
+            },
+            verdict.summary
+        ),
+        EventBody::Shipped { pr, .. } => match pr {
+            Some(pr) => format!("shipped as #{}", pr.number),
+            None => "shipped".to_owned(),
+        },
+        EventBody::CiFinished { checks, .. } => {
+            let failed = checks.iter().filter(|check| !check.passed).count();
+            format!("ci: {failed} failed")
+        }
+        EventBody::Merged { into } => format!("merged into {into}"),
+        EventBody::LineStopped { reason } => format!("stopped: {reason}"),
+    }
 }
 
 pub async fn settled(client: &mut Client, thread: &Thread, state: ThreadState) -> Thread {
@@ -221,19 +300,12 @@ pub fn git_repo(dir: &Path) -> PathBuf {
     fs::write(repo.join("README.md"), "hello\n").expect("a file");
     for args in [
         &["init", "--quiet", "--initial-branch", "main"][..],
+        // Ferro commits as the user, so the repository needs someone to commit as.
+        &["config", "user.name", "Ferro Test"],
+        &["config", "user.email", "ferro@example.com"],
+        &["config", "commit.gpgsign", "false"],
         &["add", "README.md"],
-        &[
-            "-c",
-            "user.name=Ferro",
-            "-c",
-            "user.email=ferro@example.com",
-            "-c",
-            "commit.gpgsign=false",
-            "commit",
-            "--quiet",
-            "-m",
-            "first",
-        ],
+        &["commit", "--quiet", "-m", "first"],
     ] {
         git(&repo, args);
     }

@@ -3,9 +3,10 @@ use std::sync::Arc;
 
 use ferro_protocol::{
     AddProject, Agent, AnswerRequest, CreateThread, FileChange, FileContent, GetChanges, Handler,
-    InterruptTurn, ListFiles, ListTerminals, Notice, OpenTerminal, PROTOCOL_VERSION, Project,
-    ReadFile, ResizeTerminal, RpcError, SendTurn, Terminal, TerminalRef, TerminalScrollback,
-    Thread, ThreadEvent, ThreadEvents, VersionInfo, WorktreeFile, WriteTerminal,
+    InterruptTurn, LineAction, ListFiles, ListTerminals, Notice, OpenTerminal, PROTOCOL_VERSION,
+    Project, ReadFile, ResizeTerminal, RpcError, SendTurn, SetMergeWhenGreen, Terminal,
+    TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents, VersionInfo, WorktreeFile,
+    WriteTerminal,
 };
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
@@ -139,6 +140,25 @@ impl Handler for Daemon {
         ready(
             self.terminals
                 .close(params.terminal)
+                .map_err(RpcError::from),
+        )
+    }
+
+    fn line_ship(&self, params: LineAction) -> impl Future<Output = Result<(), RpcError>> {
+        ready(self.threads.ship(params.thread).map_err(RpcError::from))
+    }
+
+    fn line_merge(&self, params: LineAction) -> impl Future<Output = Result<(), RpcError>> {
+        ready(self.threads.merge(params.thread).map_err(RpcError::from))
+    }
+
+    fn line_set_merge_when_green(
+        &self,
+        params: SetMergeWhenGreen,
+    ) -> impl Future<Output = Result<(), RpcError>> {
+        ready(
+            self.threads
+                .set_merge_when_green(params.thread, params.on)
                 .map_err(RpcError::from),
         )
     }

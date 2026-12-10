@@ -1,16 +1,15 @@
 mod common;
 
-use std::collections::HashMap;
 use std::path::Path;
 
 use ferro_protocol::{
-    EventBody, FileChange, ItemKind, Project, Runtime, Thread, ThreadEvent, ThreadState, TurnId,
+    EventBody, FileChange, Project, Runtime, Thread, ThreadEvent, ThreadState, TurnId,
 };
 use ferrod::Options;
 use serde_json::{Value, json};
 
 use self::common::{
-    Client, LONG_IDLE, Running, SHORT_IDLE, add_project, create, daemon, git, settled, spawn,
+    Client, LONG_IDLE, Running, SHORT_IDLE, add_project, create, daemon, git, log, settled, spawn,
     stopped,
 };
 
@@ -45,35 +44,6 @@ done
 const WORKS: &str = r"#!/bin/sh
 while IFS= read -r line; do :; done
 ";
-
-/// The thread's log, one line per event.
-async fn log(client: &mut Client, thread: &Thread) -> Vec<String> {
-    let events: Vec<ThreadEvent> = client
-        .result("thread.events", json!({ "thread": thread.id, "after": 0 }))
-        .await;
-    let seqs: Vec<u64> = events.iter().map(|event| event.seq).collect();
-    let expected: Vec<u64> = (1..).take(seqs.len()).collect();
-    assert_eq!(seqs, expected, "events count up from 1 with no gaps");
-    events.iter().map(|event| describe(&event.body)).collect()
-}
-
-fn describe(body: &EventBody) -> String {
-    match body {
-        EventBody::TurnStarted { prompt, .. } => format!("started: {prompt}"),
-        EventBody::Item { item, .. } => match &item.kind {
-            ItemKind::AssistantMessage { text } => format!("reply: {text}"),
-            other => format!("item: {other:?}"),
-        },
-        EventBody::Context { .. } => "context".to_owned(),
-        EventBody::TurnEnded { status, error, .. } => {
-            let status = serde_json::to_value(status).expect("serializes");
-            match error {
-                Some(error) => format!("ended {}: {error}", status.as_str().expect("a name")),
-                None => format!("ended {}", status.as_str().expect("a name")),
-            }
-        }
-    }
-}
 
 #[tokio::test]
 async fn a_thread_runs_claude_in_its_own_worktree_and_logs_each_turn() {
@@ -149,6 +119,7 @@ async fn a_turn_claude_cannot_take_fails_with_the_reason() {
         Options {
             idle_timeout: LONG_IDLE,
             agents: [(Runtime::Claude, missing)].into(),
+            ..Options::default()
         },
     )
     .await;
@@ -205,7 +176,7 @@ async fn a_running_turn_keeps_the_daemon_up_with_no_client() {
         home,
         Options {
             idle_timeout: LONG_IDLE,
-            agents: HashMap::new(),
+            ..Options::default()
         },
     )
     .await;
@@ -237,7 +208,7 @@ async fn turns_a_crashed_daemon_left_running_end_when_it_restarts() {
         home,
         Options {
             idle_timeout: LONG_IDLE,
-            agents: HashMap::new(),
+            ..Options::default()
         },
     )
     .await;

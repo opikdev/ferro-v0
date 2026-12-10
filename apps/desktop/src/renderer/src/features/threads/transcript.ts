@@ -1,20 +1,31 @@
 import type {
   ContextUsage,
+  EventBody,
   Item,
   ItemDelta,
   Millis,
+  PromptSource,
   ThreadEvent,
   TurnId,
   TurnStatus,
 } from '@ferro/protocol'
 
+/** What the line did after a turn: checks, review, shipping, CI, merging, or stopping. */
+export type LineNote = Exclude<
+  EventBody,
+  { type: 'turnStarted' | 'item' | 'context' | 'turnEnded' }
+> & { at: Millis }
+
 export interface Turn {
   id: TurnId
   prompt: string
+  /** Who wrote the prompt: the user, or Ferro sending back what failed. */
+  source: PromptSource
   items: Item[]
   status: TurnStatus
   error: string | null
   startedAt: Millis
+  after: LineNote[]
 }
 
 /** A thread's log folded into turns, as far as `seq`. */
@@ -44,10 +55,12 @@ export function applyEvent(transcript: Transcript, event: ThreadEvent): Applied 
             {
               id: body.turn,
               prompt: body.prompt,
+              source: body.source,
               items: [],
               status: 'running',
               error: null,
               startedAt: event.at,
+              after: [],
             },
           ],
         },
@@ -75,6 +88,24 @@ export function applyEvent(transcript: Transcript, event: ThreadEvent): Applied 
           })),
         },
       }
+    case 'checksRan':
+    case 'reviewed':
+    case 'shipped':
+    case 'ciFinished':
+    case 'merged':
+    case 'lineStopped': {
+      const last = transcript.turns.at(-1)
+      if (!last) return { transcript: next }
+      return {
+        transcript: {
+          ...next,
+          turns: updateTurn(transcript.turns, last.id, (turn) => ({
+            ...turn,
+            after: [...turn.after, { ...body, at: event.at }],
+          })),
+        },
+      }
+    }
   }
 }
 

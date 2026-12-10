@@ -26,7 +26,7 @@ function fold(events: ThreadEvent[]): Transcript {
   return applied.transcript
 }
 
-const started = event(1, { type: 'turnStarted', turn: TURN, prompt: 'Say hi' })
+const started = event(1, { type: 'turnStarted', turn: TURN, prompt: 'Say hi', source: 'user' })
 
 describe('applyEvent', () => {
   it('folds a turn: its prompt, items updated in place, and its end', () => {
@@ -45,13 +45,38 @@ describe('applyEvent', () => {
         {
           id: TURN,
           prompt: 'Say hi',
+          source: 'user',
           items: [reply('hi there', 'done')],
           status: 'completed',
           error: null,
           startedAt: 1001,
+          after: [],
         },
       ],
     })
+  })
+
+  it('keeps what the line did after a turn with that turn', () => {
+    const checks = {
+      type: 'checksRan',
+      round: 0,
+      results: [
+        { name: 'test', command: 'pnpm test', passed: false, durationMs: 1200, output: 'x' },
+      ],
+    } satisfies EventBody
+    const fix = { type: 'turnStarted', turn: 'turn-2', prompt: 'Fix it', source: 'checks' } as const
+    const transcript = fold([
+      started,
+      event(2, { type: 'turnEnded', turn: TURN, status: 'completed', error: null }),
+      event(3, checks),
+      event(4, fix),
+      event(5, { type: 'merged', into: 'main' }),
+    ])
+
+    expect(transcript.turns.map((turn) => [turn.source, turn.after])).toEqual([
+      ['user', [{ ...checks, at: 1003 }]],
+      ['checks', [{ type: 'merged', into: 'main', at: 1005 }]],
+    ])
   })
 
   it('ignores an event it has seen and reports one that skips ahead', () => {

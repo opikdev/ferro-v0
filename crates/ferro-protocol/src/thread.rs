@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Effort, Millis, ProjectId, Runtime, ThreadId};
+use crate::{Effort, Line, Millis, ProjectId, Runtime, ThreadId};
 
 /// A task: work in a checkout of its own that ends in a change to the project.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -18,6 +18,8 @@ pub struct Thread {
     pub effort: Option<Effort>,
     pub state: ThreadState,
     pub worktree: Worktree,
+    /// Where its change is on the way to merged; `None` for a thread with no workflow.
+    pub line: Option<Line>,
     pub created_at: Millis,
     pub updated_at: Millis,
 }

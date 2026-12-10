@@ -1,7 +1,8 @@
+mod line;
 mod title;
 
-use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -10,19 +11,24 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use ferro_agents::{AgentEvent, Mode, Session, SessionError, SessionParams};
 use ferro_protocol::{
     Agent, AgentRequest, Answer, ChangeScope, CreateThread, EventBody, FileChange, FileContent,
-    GetChanges, Item, ItemDelta, ItemKind, ItemStatus, Millis, Notice, Project, ProjectId,
-    RpcError, Runtime, Thread, ThreadEvent, ThreadId, ThreadState, TurnId, TurnStatus, Worktree,
-    WorktreeFile,
+    GetChanges, Item, ItemDelta, ItemKind, ItemStatus, Line, Millis, Notice, Project, ProjectId,
+    PromptSource, RpcError, Runtime, Stage, Thread, ThreadEvent, ThreadId, ThreadState, TurnId,
+    TurnStatus, Worktree, WorktreeFile,
 };
 use tokio::sync::{Mutex, broadcast, mpsc, watch};
+use tokio_util::sync::CancellationToken;
 
+pub(crate) use self::line::ForgeOptions;
 use self::title::title;
 use crate::agents::{Agents, NotInstalled};
 use crate::changes;
 use crate::files::{self, FileError};
 use crate::git::{self, GitError};
 use crate::lifecycle::{Activity, Counter, Hold};
+use crate::stations::forge::ForgeError;
+use crate::stations::review::ReviewError;
 use crate::store::Store;
+use crate::terminals::Terminals;
 
 const BRANCH_PREFIX: &str = "ferro/";
 /// Enough of a thread's id to name its branch and folder without clashing.
@@ -41,6 +47,22 @@ pub(crate) enum ThreadError {
     NoThread(ThreadId),
     #[error("the thread is already running")]
     Busy,
+    #[error("the thread has no workflow")]
+    NoLine,
+    #[error("the thread isn't ready to {0}")]
+    NotReady(&'static str),
+    #[error("You stopped it.")]
+    LineStopped,
+    #[error("{0}")]
+    OutOfRounds(String),
+    #[error("the branch has no changes to ship")]
+    NothingToShip,
+    #[error("Ferro can't reach GitHub: sign in with `gh auth login`")]
+    NoForge,
+    #[error(transparent)]
+    Forge(#[from] ForgeError),
+    #[error(transparent)]
+    Review(#[from] ReviewError),
     #[error("the agent isn't waiting on that request")]
     NotWaiting,
     #[error("Ferro has no record of what that turn changed")]
@@ -81,8 +103,14 @@ pub(crate) struct Threads {
     agents: Agents,
     notices: broadcast::Sender<Notice>,
     activity: Arc<watch::Sender<Activity>>,
+    terminals: Arc<Terminals>,
+    forge: ForgeOptions,
     runs: Mutex<HashMap<ThreadId, Run>>,
     next_run: AtomicU64,
+    /// Checks, reviews, ships and merges in progress, which the user can stop.
+    line_work: std::sync::Mutex<HashMap<ThreadId, CancellationToken>>,
+    /// Threads whose pull request is being watched.
+    watching: std::sync::Mutex<HashSet<ThreadId>>,
 }
 
 /// A live agent session for a thread. It outlives its turns, so a follow-up starts at once.
@@ -114,6 +142,8 @@ impl Threads {
         agents: Agents,
         notices: broadcast::Sender<Notice>,
         activity: Arc<watch::Sender<Activity>>,
+        terminals: Arc<Terminals>,
+        forge: ForgeOptions,
     ) -> rusqlite::Result<Self> {
         let threads = Self {
             store,
@@ -121,8 +151,12 @@ impl Threads {
             agents,
             notices,
             activity,
+            terminals,
+            forge,
             runs: Mutex::default(),
             next_run: AtomicU64::default(),
+            line_work: std::sync::Mutex::default(),
+            watching: std::sync::Mutex::default(),
         };
         threads.end_orphaned_turns()?;
         Ok(threads)
@@ -204,6 +238,7 @@ impl Threads {
             runtime,
             model,
             effort,
+            workflow,
         }: CreateThread,
     ) -> Result<Thread, ThreadError> {
         let project = self
@@ -230,6 +265,7 @@ impl Threads {
             // Its first turn starts next.
             state: ThreadState::Running,
             worktree: Worktree { path, branch, base },
+            line: workflow.map(Line::new),
             created_at: now,
             updated_at: now,
         };
@@ -240,11 +276,25 @@ impl Threads {
         self.store.thread(id)?.ok_or(ThreadError::NoThread(id))
     }
 
-    /// Starts a turn. When the agent can't take it, the turn ends at once as failed and says why.
+    /// Starts a turn with the user's message, which also starts the thread's line over.
     pub(crate) async fn send(
         self: &Arc<Self>,
         thread: ThreadId,
         prompt: String,
+    ) -> Result<(), ThreadError> {
+        if self.line_working(thread) {
+            return Err(ThreadError::Busy);
+        }
+        self.user_wrote(thread)?;
+        self.send_as(thread, prompt, PromptSource::User).await
+    }
+
+    /// Starts a turn. When the agent can't take it, the turn ends at once as failed and says why.
+    async fn send_as(
+        self: &Arc<Self>,
+        thread: ThreadId,
+        prompt: String,
+        source: PromptSource,
     ) -> Result<(), ThreadError> {
         let record = self
             .store
@@ -261,6 +311,7 @@ impl Threads {
             EventBody::TurnStarted {
                 turn,
                 prompt: prompt.clone(),
+                source,
             },
         )?;
         if let Some(start) = start {
@@ -286,7 +337,11 @@ impl Threads {
         Ok(())
     }
 
+    /// Stops the agent's turn, or the checks, review, ship or merge running in its place.
     pub(crate) async fn interrupt(&self, thread: ThreadId) -> Result<(), ThreadError> {
+        if self.cancel_line_work(thread) {
+            return Ok(());
+        }
         let mut runs = self.runs.lock().await;
         match runs.get_mut(&thread) {
             Some(run) if run.turn.is_some() => Ok(run.session.interrupt()?),
@@ -381,7 +436,10 @@ impl Threads {
     ) {
         while let Some(event) = events.recv().await {
             match self.apply(thread, run, event).await {
-                Ok(Some(ended)) => self.snapshot_end(thread, ended).await,
+                Ok(Some((ended, status))) => {
+                    self.snapshot_end(thread, ended).await;
+                    self.after_turn(thread, status);
+                }
                 Ok(None) => {}
                 Err(error) => tracing::error!(%thread, %error, "couldn't record the agent's work"),
             }
@@ -456,13 +514,13 @@ impl Threads {
         Ok(changes::parse(&git::diff(worktree, &from, &to).await?))
     }
 
-    /// Records one thing the agent did; returns the turn it ended, if it ended one.
+    /// Records one thing the agent did; returns the turn it ended and how, if it ended one.
     async fn apply(
         &self,
         thread: ThreadId,
         run_id: u64,
         event: AgentEvent,
-    ) -> rusqlite::Result<Option<TurnId>> {
+    ) -> rusqlite::Result<Option<(TurnId, TurnStatus)>> {
         let mut runs = self.runs.lock().await;
         let Some(run) = runs.get_mut(&thread).filter(|run| run.id == run_id) else {
             return Ok(None);
@@ -505,7 +563,7 @@ impl Threads {
                 run.waiting.clear();
                 if let Some(turn) = run.turn.take() {
                     self.end_turn(thread, turn.id, status, error)?;
-                    return Ok(Some(turn.id));
+                    return Ok(Some((turn.id, status)));
                 }
             }
             AgentEvent::Exited { error } => {
@@ -516,7 +574,7 @@ impl Threads {
                         None => self.stopped_agent(thread)?,
                     };
                     self.end_turn(thread, turn.id, TurnStatus::Failed, Some(error))?;
-                    return Ok(Some(turn.id));
+                    return Ok(Some((turn.id, TurnStatus::Failed)));
                 }
             }
         }
@@ -551,10 +609,17 @@ impl Threads {
                 error,
             },
         )?;
-        let state = if status == TurnStatus::Failed {
-            ThreadState::Failed
-        } else {
-            ThreadState::Idle
+        // A finished turn on a line goes straight on to its checks.
+        let checks_next = status == TurnStatus::Completed
+            && self
+                .store
+                .thread(thread)?
+                .and_then(|record| record.line)
+                .is_some_and(|line| line.stage != Stage::Done);
+        let state = match status {
+            TurnStatus::Failed => ThreadState::Failed,
+            _ if checks_next => ThreadState::Running,
+            _ => ThreadState::Idle,
         };
         self.set_state(thread, state)
     }

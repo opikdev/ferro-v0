@@ -1,7 +1,10 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{ContextUsage, Item, Millis, ThreadId, TurnId, TurnStatus};
+use crate::{
+    CheckResult, CiCheck, ContextUsage, Item, Millis, PromptSource, PullRequest, ThreadId, TurnId,
+    TurnStatus, Verdict,
+};
 
 /// One entry in a thread's log. The log is the source of truth: a transcript is these, in order.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -20,6 +23,8 @@ pub enum EventBody {
     TurnStarted {
         turn: TurnId,
         prompt: String,
+        #[serde(default)]
+        source: PromptSource,
     },
     /// A new or changed item, sent whole.
     Item {
@@ -33,6 +38,31 @@ pub enum EventBody {
         turn: TurnId,
         status: TurnStatus,
         error: Option<String>,
+    },
+    /// Ferro ran the project's checks; `round` counts the fix rounds before this run.
+    ChecksRan {
+        round: u32,
+        results: Vec<CheckResult>,
+    },
+    Reviewed {
+        verdict: Verdict,
+    },
+    /// The change was committed, then pushed as a pull request when there's a forge.
+    Shipped {
+        commit: String,
+        pr: Option<PullRequest>,
+    },
+    /// CI finished on a pull request's head commit.
+    CiFinished {
+        head: String,
+        checks: Vec<CiCheck>,
+    },
+    Merged {
+        into: String,
+    },
+    /// The line stopped and waits for the user, for this reason.
+    LineStopped {
+        reason: String,
     },
 }
 

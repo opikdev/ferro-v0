@@ -6,8 +6,8 @@ use std::str::FromStr;
 use std::sync::{Mutex, MutexGuard};
 
 use ferro_protocol::{
-    EventBody, Millis, Project, ProjectId, Thread, ThreadEvent, ThreadId, ThreadState, TurnId,
-    Worktree,
+    EventBody, Line, Millis, Project, ProjectId, Thread, ThreadEvent, ThreadId, ThreadState,
+    TurnId, Worktree,
 };
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
@@ -17,13 +17,14 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// Applied in order; append new ones, never edit one that has shipped.
-const MIGRATIONS: [&str; 3] = [
+const MIGRATIONS: [&str; 4] = [
     include_str!("store/001-threads.sql"),
     include_str!("store/002-runtimes.sql"),
     include_str!("store/003-snapshots.sql"),
+    include_str!("store/004-line.sql"),
 ];
 const THREAD_COLUMNS: &str = "id, project, title, state, worktree_path, branch, base, created_at, \
-                              updated_at, runtime, model, effort";
+                              updated_at, runtime, model, effort, line";
 const PROJECT_COLUMNS: &str = "id, name, path, default_branch, added_at";
 
 #[derive(Debug, thiserror::Error)]
@@ -103,8 +104,8 @@ impl Store {
         self.db().execute(
             "INSERT INTO threads
                (id, project, title, state, worktree_path, branch, base, created_at, updated_at,
-                runtime, model, effort)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                runtime, model, effort, line)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
             params![
                 thread.id.to_string(),
                 thread.project.to_string(),
@@ -118,6 +119,7 @@ impl Store {
                 text(thread.runtime),
                 thread.model,
                 thread.effort.map(text),
+                thread.line.as_ref().map(to_json),
             ],
         )?;
         Ok(())
@@ -156,6 +158,26 @@ impl Store {
                      RETURNING {THREAD_COLUMNS}"
                 ),
                 params![id.to_string(), text(state), at.0],
+                thread,
+            )
+            .optional()
+    }
+
+    /// Returns the updated thread, or `None` if there's no such thread.
+    pub(crate) fn set_line(
+        &self,
+        id: ThreadId,
+        line: &Line,
+        state: ThreadState,
+        at: Millis,
+    ) -> rusqlite::Result<Option<Thread>> {
+        self.db()
+            .query_row(
+                &format!(
+                    "UPDATE threads SET line = ?2, state = ?3, updated_at = ?4 WHERE id = ?1
+                     RETURNING {THREAD_COLUMNS}"
+                ),
+                params![id.to_string(), to_json(line), text(state), at.0],
                 thread,
             )
             .optional()
@@ -314,6 +336,7 @@ fn thread(row: &Row<'_>) -> rusqlite::Result<Thread> {
         runtime: from_text(row, 9)?,
         model: row.get(10)?,
         effort: optional_text(row, 11)?,
+        line: optional_json(row, 12)?,
     })
 }
 
@@ -334,6 +357,16 @@ where
 fn json<T: DeserializeOwned>(row: &Row<'_>, column: usize) -> rusqlite::Result<T> {
     let text: String = row.get(column)?;
     serde_json::from_str(&text).map_err(|error| conversion(column, error))
+}
+
+fn optional_json<T: DeserializeOwned>(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<T>> {
+    let text: Option<String> = row.get(column)?;
+    text.map(|text| serde_json::from_str(&text).map_err(|error| conversion(column, error)))
+        .transpose()
+}
+
+fn to_json(value: &impl Serialize) -> String {
+    serde_json::to_string(value).expect("protocol types always serialize")
 }
 
 /// A unit enum as the plain name it serializes to, such as `needsYou`.

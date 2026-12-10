@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Answer, Effort, ProjectId, Runtime, ThreadId};
+use crate::{Answer, Effort, ProjectId, Runtime, ThreadId, Workflow};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -21,6 +21,8 @@ pub struct CreateThread {
     pub runtime: Runtime,
     pub model: Option<String>,
     pub effort: Option<Effort>,
+    /// How far Ferro takes the change on its own; `None` leaves it to the user.
+    pub workflow: Option<Workflow>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

@@ -193,6 +193,21 @@ impl Terminals {
         Ok(())
     }
 
+    /// Closes every terminal of a thread, as when its worktree goes away.
+    pub(crate) fn close_thread(&self, thread: ThreadId) {
+        let closed: Vec<Arc<Session>> = {
+            let mut open = lock(&self.open);
+            let (closed, kept) = open
+                .drain(..)
+                .partition(|session| lock(&session.info).thread == thread);
+            *open = kept;
+            closed
+        };
+        for session in closed {
+            session.hang_up();
+        }
+    }
+
     fn sessions(&self) -> Vec<Arc<Session>> {
         lock(&self.open).clone()
     }

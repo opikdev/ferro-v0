@@ -6,6 +6,7 @@ mod daemon;
 mod events;
 mod files;
 mod ids;
+mod line;
 mod methods;
 mod notifications;
 mod params;
@@ -23,6 +24,10 @@ pub use daemon::{PROTOCOL_VERSION, VersionInfo};
 pub use events::{EventBody, ItemDelta, ThreadEvent};
 pub use files::{FileContent, ListFiles, ReadFile, WorktreeFile};
 pub use ids::{ProjectId, TerminalId, ThreadId, TurnId};
+pub use line::{
+    CheckResult, CiCheck, CiState, Gate, Line, LineAction, PromptSource, PullRequest,
+    SetMergeWhenGreen, Stage, Verdict, Workflow,
+};
 pub use methods::{Handler, dispatch};
 pub use notifications::Notice;
 pub use params::{AddProject, AnswerRequest, CreateThread, InterruptTurn, SendTurn, ThreadEvents};

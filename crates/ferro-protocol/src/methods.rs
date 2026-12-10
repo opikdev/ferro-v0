@@ -4,9 +4,9 @@ use crate::daemon::VersionInfo;
 use crate::typescript::Binding;
 use crate::{
     AddProject, Agent, AnswerRequest, CreateThread, FileChange, FileContent, GetChanges,
-    InterruptTurn, ListFiles, ListTerminals, OpenTerminal, Project, ReadFile, ResizeTerminal,
-    RpcError, SendTurn, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent,
-    ThreadEvents, WorktreeFile, WriteTerminal,
+    InterruptTurn, LineAction, ListFiles, ListTerminals, OpenTerminal, Project, ReadFile,
+    ResizeTerminal, RpcError, SendTurn, SetMergeWhenGreen, Terminal, TerminalRef,
+    TerminalScrollback, Thread, ThreadEvent, ThreadEvents, WorktreeFile, WriteTerminal,
 };
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
@@ -80,6 +80,11 @@ methods! {
     terminal_resize: "terminal.resize" (ResizeTerminal) -> ();
     /// Stops what the terminal runs and forgets it.
     terminal_close: "terminal.close" (TerminalRef) -> ();
+    /// Commits the thread's change and opens its pull request, or readies a local merge.
+    line_ship: "line.ship" (LineAction) -> ();
+    /// Merges the thread's change into its base branch and removes its worktree.
+    line_merge: "line.merge" (LineAction) -> ();
+    line_set_merge_when_green: "line.setMergeWhenGreen" (SetMergeWhenGreen) -> ();
 }
 
 #[cfg(test)]
@@ -193,6 +198,21 @@ mod tests {
         }
 
         fn terminal_close(&self, _: TerminalRef) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn line_ship(&self, _: LineAction) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn line_merge(&self, _: LineAction) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn line_set_merge_when_green(
+            &self,
+            _: SetMergeWhenGreen,
+        ) -> impl Future<Output = Result<(), RpcError>> {
             ready(Err(unused()))
         }
     }

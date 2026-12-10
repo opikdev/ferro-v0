@@ -13,6 +13,7 @@ mod lifecycle;
 mod lock;
 mod logging;
 mod package_json;
+mod stations;
 mod store;
 mod terminals;
 mod threads;
@@ -38,7 +39,7 @@ use crate::lifecycle::Activity;
 use crate::lock::InstanceLock;
 use crate::store::Store;
 use crate::terminals::Terminals;
-use crate::threads::Threads;
+use crate::threads::{ForgeOptions, Threads};
 
 pub use home::Home;
 pub use logging::init_logging;
@@ -58,6 +59,10 @@ pub struct Options {
     pub idle_timeout: Duration,
     /// Where to find an agent's CLI instead of on the user's `PATH`.
     pub agents: HashMap<Runtime, PathBuf>,
+    /// Where to find GitHub's `gh` CLI instead of on the user's `PATH`.
+    pub gh: Option<PathBuf>,
+    /// How often an open pull request's CI is looked at.
+    pub pr_poll: Duration,
 }
 
 impl Default for Options {
@@ -65,6 +70,8 @@ impl Default for Options {
         Self {
             idle_timeout: Duration::from_secs(30),
             agents: HashMap::new(),
+            gh: None,
+            pr_poll: Duration::from_secs(30),
         }
     }
 }
@@ -99,9 +106,15 @@ pub async fn run(home: &Home, options: Options) -> Result<(), RunError> {
         Agents::new(options.agents),
         notices,
         Arc::clone(&activity),
+        Arc::clone(&terminals),
+        ForgeOptions {
+            gh: options.gh,
+            poll: options.pr_poll,
+        },
     )
     .map_err(StoreError::from)?;
     let threads = Arc::new(threads);
+    threads.resume_lines().map_err(StoreError::from)?;
 
     let shutdown = CancellationToken::new();
     let daemon = Arc::new(Daemon::new(

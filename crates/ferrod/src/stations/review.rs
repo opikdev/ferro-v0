@@ -2,24 +2,23 @@
 
 use std::time::Duration;
 
-use ferro_agents::{AgentEvent, Mode, Session, SessionError, SessionParams};
-use ferro_protocol::{Answer, CheckResult, ItemKind, RequestKind, Runtime, Verdict};
+use ferro_agents::SessionParams;
+use ferro_protocol::{CheckResult, Runtime, Verdict};
 use serde::Deserialize;
-use tokio::sync::mpsc;
 
-/// A review that takes longer is given up on.
-const REVIEW_TIMEOUT: Duration = Duration::from_mins(20);
+use super::read_only::{self, AskError, Asked};
+
+const REVIEWER: Asked = Asked {
+    who: "Reviewer",
+    limit: Duration::from_mins(20),
+};
 /// The diff goes in the prompt so the Reviewer needn't run anything; past this it's cut.
 const MAX_DIFF_BYTES: usize = 120 * 1024;
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum ReviewError {
-    #[error("starting the Reviewer: {0}")]
-    Start(#[from] SessionError),
-    #[error("the Reviewer stopped without a verdict{}", .0.as_deref().map_or_default(|why| format!(": {why}")))]
-    Stopped(Option<String>),
-    #[error("the Reviewer took longer than {} minutes", REVIEW_TIMEOUT.as_secs() / 60)]
-    TimedOut,
+    #[error(transparent)]
+    Ask(#[from] AskError),
     #[error("the Reviewer's answer wasn't a verdict: {0}")]
     Unreadable(String),
 }
@@ -38,44 +37,7 @@ pub(crate) async fn review(
     params: SessionParams,
     request: &Request<'_>,
 ) -> Result<Verdict, ReviewError> {
-    let (events, mut received) = mpsc::unbounded_channel();
-    let mut session = Session::start(
-        runtime,
-        SessionParams {
-            mode: Mode::Plan,
-            resume: None,
-            ..params
-        },
-        events,
-    )
-    .await?;
-    session.send(&prompt(request))?;
-
-    let answer = tokio::time::timeout(REVIEW_TIMEOUT, async {
-        let mut last = None;
-        while let Some(event) = received.recv().await {
-            match event {
-                AgentEvent::Item(item) => match item.kind {
-                    ItemKind::AssistantMessage { text } => last = Some(text),
-                    // In plan mode an agent may hand its answer over as a plan.
-                    ItemKind::Request(request) => match &request.kind {
-                        RequestKind::PlanReview { markdown } => return Ok(markdown.clone()),
-                        // It may only read; anything else is refused.
-                        _ => session.answer(&request, &Answer::Deny)?,
-                    },
-                    _ => {}
-                },
-                AgentEvent::TurnEnded { error, .. } => {
-                    return last.ok_or(ReviewError::Stopped(error));
-                }
-                AgentEvent::Exited { error } => return Err(ReviewError::Stopped(error)),
-                _ => {}
-            }
-        }
-        Err(ReviewError::Stopped(None))
-    })
-    .await
-    .map_err(|_| ReviewError::TimedOut)??;
+    let answer = read_only::ask(&REVIEWER, runtime, params, &prompt(request), |_| {}).await?;
     parse(&answer)
 }
 
@@ -119,10 +81,8 @@ struct Answered {
 /// The verdict in the Reviewer's reply, which may wrap the JSON in prose or a code fence.
 fn parse(answer: &str) -> Result<Verdict, ReviewError> {
     let unreadable = || ReviewError::Unreadable(cut(answer, 300).to_owned());
-    let start = answer.find('{').ok_or_else(unreadable)?;
-    let end = answer.rfind('}').ok_or_else(unreadable)?;
-    let answered: Answered = serde_json::from_str(answer.get(start..=end).ok_or_else(unreadable)?)
-        .map_err(|_| unreadable())?;
+    let json = read_only::json_in(answer).ok_or_else(unreadable)?;
+    let answered: Answered = serde_json::from_str(json).map_err(|_| unreadable())?;
     Ok(Verdict {
         approved: answered.approved,
         summary: answered.summary,

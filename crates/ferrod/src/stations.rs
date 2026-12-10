@@ -4,4 +4,5 @@
 pub(crate) mod checks;
 pub(crate) mod commit_message;
 pub(crate) mod forge;
+pub(crate) mod read_only;
 pub(crate) mod review;

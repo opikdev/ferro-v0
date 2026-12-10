@@ -2,6 +2,7 @@
 //! Clients speak JSON-RPC 2.0 over a WebSocket on a unix socket in [`Home`].
 
 mod agents;
+mod ansi;
 mod changes;
 mod connection;
 mod daemon;
@@ -11,6 +12,7 @@ mod home;
 mod lifecycle;
 mod lock;
 mod logging;
+mod package_json;
 mod store;
 mod terminals;
 mod threads;

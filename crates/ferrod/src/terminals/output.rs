@@ -1,6 +1,8 @@
 //! What a terminal printed: text decoded across reads, a bounded scrollback, and the local web
 //! address a dev server announces.
 
+use crate::ansi::strip_escapes;
+
 /// Output kept per terminal for clients that open it late.
 const MAX_SCROLLBACK_BYTES: usize = 512 * 1024;
 /// How far back to look for a web address, so one split across reads is still found.
@@ -102,36 +104,6 @@ fn local_url(text: &str) -> Option<String> {
             };
             Some(format!("{scheme}://{host}:{port}{path}"))
         })
-}
-
-/// Drops terminal escape sequences, which dev servers use to colour their addresses.
-fn strip_escapes(text: &str) -> String {
-    let mut plain = String::with_capacity(text.len());
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c != '\u{1b}' {
-            plain.push(c);
-            continue;
-        }
-        match chars.next() {
-            Some('[') => {
-                for c in chars.by_ref() {
-                    if ('@'..='~').contains(&c) {
-                        break;
-                    }
-                }
-            }
-            Some(']') => {
-                while let Some(c) = chars.next() {
-                    if c == '\u{7}' || (c == '\u{1b}' && chars.next_if_eq(&'\\').is_some()) {
-                        break;
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-    plain
 }
 
 #[cfg(test)]

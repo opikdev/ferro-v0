@@ -2,47 +2,18 @@
 
 use std::path::Path;
 
-use serde::Deserialize;
+use crate::package_json::PackageJson;
 
 /// Scripts that start a dev server, best first.
 const DEV_SCRIPTS: [&str; 2] = ["dev", "start"];
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PackageJson {
-    #[serde(default)]
-    scripts: std::collections::HashMap<String, String>,
-    package_manager: Option<String>,
-}
-
 /// The command that runs the worktree's dev script, such as `pnpm dev`, if it has one.
 pub(crate) fn dev_command(worktree: &Path) -> Option<String> {
-    let manifest = std::fs::read_to_string(worktree.join("package.json")).ok()?;
-    let package: PackageJson = serde_json::from_str(&manifest).ok()?;
+    let package = PackageJson::read(worktree)?;
     let script = DEV_SCRIPTS
         .into_iter()
-        .find(|script| package.scripts.contains_key(*script))?;
-    let manager = package
-        .package_manager
-        .as_deref()
-        .and_then(|declared| declared.split('@').next())
-        .map_or_else(|| manager_from_lockfile(worktree).to_owned(), str::to_owned);
-    Some(match manager.as_str() {
-        "npm" | "bun" => format!("{manager} run {script}"),
-        _ => format!("{manager} {script}"),
-    })
-}
-
-fn manager_from_lockfile(worktree: &Path) -> &'static str {
-    [
-        ("pnpm-lock.yaml", "pnpm"),
-        ("yarn.lock", "yarn"),
-        ("bun.lock", "bun"),
-        ("bun.lockb", "bun"),
-    ]
-    .into_iter()
-    .find(|(lockfile, _)| worktree.join(lockfile).exists())
-    .map_or("npm", |(_, manager)| manager)
+        .find(|script| package.script(script).is_some())?;
+    Some(package.run(script))
 }
 
 #[cfg(test)]

@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
+import { BrowserWindow, clipboard, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
 
 import { IpcChannel, type Outcome, WINDOW_METHODS, type WindowMethod } from '../shared/api'
 import type { Daemon } from './daemon'
@@ -75,6 +75,15 @@ export function registerIpc(daemon: Daemon, updates: Updates): void {
   ipcMain.handle(IpcChannel.updateInstall, (event) => {
     trusted(event)
     updates.install()
+  })
+  ipcMain.handle(IpcChannel.fullScreen, (event) => {
+    trusted(event)
+    return BrowserWindow.fromWebContents(event.sender)?.isFullScreen() ?? false
+  })
+  ipcMain.handle(IpcChannel.copyText, async (event, text: unknown) => {
+    trusted(event)
+    if (typeof text !== 'string') throw new Error('only text can be copied')
+    await clipboard.writeText(text)
   })
   updates.onStatus((status) => broadcast(IpcChannel.updateStatusChanged, status))
   daemon.onStatus((status) => broadcast(IpcChannel.daemonStatusChanged, status))

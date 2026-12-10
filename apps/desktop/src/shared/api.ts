@@ -1,5 +1,7 @@
 import type { Method, Notice, ParamsOf, ResultOf } from '@ferro/protocol'
 
+import type { CommandId } from './commands'
+
 export type DaemonStatus =
   | { state: 'starting' }
   | { state: 'connected'; version: string; pid: number }
@@ -19,6 +21,10 @@ export const IpcChannel = {
   updateStatusChanged: 'update:status-changed',
   updateCheck: 'update:check',
   updateInstall: 'update:install',
+  commandRun: 'command:run',
+  fullScreenChanged: 'window:full-screen-changed',
+  fullScreen: 'window:full-screen',
+  copyText: 'clipboard:copy-text',
 } as const
 
 /** Where a new version is; `off` in builds with no feed to update from, such as dev builds. */
@@ -100,4 +106,9 @@ export interface FerroApi {
     /** Restarts into the downloaded version. */
     install(): Promise<void>
   }
+  /** Called with a command chosen from the app menu. */
+  onCommand(listener: (command: CommandId) => void): () => void
+  isFullScreen(): Promise<boolean>
+  onFullScreen(listener: (fullScreen: boolean) => void): () => void
+  copyText(text: string): Promise<void>
 }

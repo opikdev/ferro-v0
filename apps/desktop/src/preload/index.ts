@@ -8,6 +8,7 @@ import {
   type Outcome,
   type UpdateStatus,
 } from '../shared/api'
+import { type CommandId, isCommandId } from '../shared/commands'
 
 const api: FerroApi = {
   daemon: {
@@ -48,6 +49,20 @@ const api: FerroApi = {
     check: () => ipcRenderer.invoke(IpcChannel.updateCheck),
     install: () => ipcRenderer.invoke(IpcChannel.updateInstall),
   },
+  onCommand(listener) {
+    const forward = (_event: IpcRendererEvent, command: unknown) => {
+      if (isCommandId(command)) listener(command satisfies CommandId)
+    }
+    ipcRenderer.on(IpcChannel.commandRun, forward)
+    return () => ipcRenderer.off(IpcChannel.commandRun, forward)
+  },
+  isFullScreen: () => ipcRenderer.invoke(IpcChannel.fullScreen),
+  onFullScreen(listener) {
+    const forward = (_event: IpcRendererEvent, fullScreen: boolean) => listener(fullScreen)
+    ipcRenderer.on(IpcChannel.fullScreenChanged, forward)
+    return () => ipcRenderer.off(IpcChannel.fullScreenChanged, forward)
+  },
+  copyText: (text) => ipcRenderer.invoke(IpcChannel.copyText, text),
 }
 
 contextBridge.exposeInMainWorld('ferro', api)

@@ -1,0 +1,122 @@
+/**
+ * Every app command, read by both the native menu and the window. Keys are written `mod+shift+p`:
+ * `mod` is ⌘ on macOS and Ctrl elsewhere; the last part is the key.
+ */
+export const COMMANDS = {
+  newThread: { label: 'New thread', keys: ['mod+n'] },
+  addProject: { label: 'Add project…', keys: [] },
+  closeTab: { label: 'Close tab', keys: ['mod+w'] },
+  settings: { label: 'Settings…', keys: ['mod+,'] },
+  checkForUpdates: { label: 'Check for updates…', keys: [] },
+  palette: { label: 'Command palette', keys: ['mod+k', 'mod+shift+p'] },
+  toggleSidebar: { label: 'Toggle sidebar', keys: ['mod+b'] },
+  nextNeedsYou: { label: 'Next thread that needs you', keys: ['mod+j'] },
+  keyboardShortcuts: { label: 'Keyboard shortcuts', keys: [] },
+} as const satisfies Record<string, { label: string; keys: readonly string[] }>
+
+export type CommandId = keyof typeof COMMANDS
+
+export function isCommandId(value: unknown): value is CommandId {
+  return typeof value === 'string' && Object.hasOwn(COMMANDS, value)
+}
+
+export interface Chord {
+  mod: boolean
+  shift: boolean
+  alt: boolean
+  ctrl: boolean
+  /** Lower case: `k`, `,`, `enter`, `up`, `f2`. */
+  key: string
+}
+
+const MODIFIERS = new Set(['mod', 'shift', 'alt', 'ctrl'])
+
+export function parseChord(keys: string): Chord {
+  const parts = keys.toLowerCase().split('+')
+  const key = parts.at(-1) ?? ''
+  if (!key || MODIFIERS.has(key))
+    throw new Error(`a shortcut needs a key after its modifiers: "${keys}"`)
+  const mods = new Set(parts.slice(0, -1))
+  for (const mod of mods) {
+    if (!MODIFIERS.has(mod)) throw new Error(`unknown modifier "${mod}" in "${keys}"`)
+  }
+  return {
+    mod: mods.has('mod'),
+    shift: mods.has('shift'),
+    alt: mods.has('alt'),
+    ctrl: mods.has('ctrl'),
+    key,
+  }
+}
+
+const MAC_KEY_SYMBOLS: Record<string, string> = {
+  enter: '↵',
+  escape: 'Esc',
+  backspace: '⌫',
+  delete: '⌦',
+  tab: '⇥',
+  space: 'Space',
+  up: '↑',
+  down: '↓',
+  left: '←',
+  right: '→',
+}
+
+/** `mod+shift+p` as macOS writes it: `⇧⌘P`. */
+export function formatChord(keys: string): string {
+  const chord = parseChord(keys)
+  const key = MAC_KEY_SYMBOLS[chord.key] ?? chord.key.toUpperCase()
+  return `${chord.ctrl ? '⌃' : ''}${chord.alt ? '⌥' : ''}${chord.shift ? '⇧' : ''}${chord.mod ? '⌘' : ''}${key}`
+}
+
+const ACCELERATOR_KEYS: Record<string, string> = {
+  enter: 'Return',
+  escape: 'Escape',
+  backspace: 'Backspace',
+  delete: 'Delete',
+  tab: 'Tab',
+  space: 'Space',
+  up: 'Up',
+  down: 'Down',
+  left: 'Left',
+  right: 'Right',
+}
+
+/** `mod+shift+p` as Electron's menu writes it: `CmdOrCtrl+Shift+P`. */
+export function toAccelerator(keys: string): string {
+  const chord = parseChord(keys)
+  const parts = [
+    chord.mod && 'CmdOrCtrl',
+    chord.ctrl && 'Ctrl',
+    chord.alt && 'Alt',
+    chord.shift && 'Shift',
+    ACCELERATOR_KEYS[chord.key] ?? chord.key.toUpperCase(),
+  ]
+  return parts.filter((part) => part !== false).join('+')
+}
+
+const ARIA_KEYS: Record<string, string> = {
+  enter: 'Enter',
+  escape: 'Escape',
+  backspace: 'Backspace',
+  delete: 'Delete',
+  tab: 'Tab',
+  space: 'Space',
+  up: 'ArrowUp',
+  down: 'ArrowDown',
+  left: 'ArrowLeft',
+  right: 'ArrowRight',
+}
+
+/** `mod+shift+p` as `aria-keyshortcuts` wants it on macOS: `Meta+Shift+P`. */
+export function toAriaKeys(keys: string): string {
+  const chord = parseChord(keys)
+  const parts = [
+    chord.ctrl && 'Control',
+    chord.alt && 'Alt',
+    chord.shift && 'Shift',
+    chord.mod && 'Meta',
+    ARIA_KEYS[chord.key] ?? chord.key.toUpperCase(),
+  ]
+  return parts.filter((part) => part !== false).join('+')
+}

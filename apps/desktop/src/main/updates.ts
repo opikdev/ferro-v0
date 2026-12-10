@@ -13,6 +13,11 @@ const CHECK_EVERY_MS = 4 * 60 * 60 * 1000
 const FEED_CONFIG = 'app-update.yml'
 
 /** Downloads new versions in the background; one installs when Ferro restarts or quits. */
+/** Whether this build can update itself: only a packaged build that knows where to look. */
+export function canUpdate(): boolean {
+  return app.isPackaged && existsSync(join(process.resourcesPath, FEED_CONFIG))
+}
+
 export class Updates {
   #status: UpdateStatus = { state: 'off' }
   #listeners = new Set<(status: UpdateStatus) => void>()
@@ -26,7 +31,7 @@ export class Updates {
   }
 
   start(): void {
-    if (!app.isPackaged || !existsSync(join(process.resourcesPath, FEED_CONFIG))) return
+    if (!canUpdate()) return
     autoUpdater.autoDownload = true
     autoUpdater.autoInstallOnAppQuit = true
     autoUpdater.on('checking-for-update', () => this.#set({ state: 'checking' }))

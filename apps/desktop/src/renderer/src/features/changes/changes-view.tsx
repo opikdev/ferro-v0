@@ -33,7 +33,7 @@ export function ChangesView({ thread }: { thread: Thread }) {
   const [chosen, setChosen] = useState<string | null>(null)
   const comments = useComments(thread.id)
   const reviewed = useReview((state) => state.reviewed[thread.id])
-  const files = changes.state === 'ready' ? changes.files : []
+  const files = changes.state === 'ready' ? changes.value : []
   const file = files.find((each) => each.path === chosen) ?? files[0]
   const totals = files.reduce(
     (sum, each) => ({ added: sum.added + each.added, removed: sum.removed + each.removed }),

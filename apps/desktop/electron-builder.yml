@@ -1,0 +1,30 @@
+appId: dev.opik.ferro
+productName: Ferro
+directories:
+  buildResources: build
+  output: release
+# Main and preload bundle every dependency, so the app needs nothing from node_modules.
+files:
+  - out/**
+extraResources:
+  - from: ../../target/release/ferrod
+    to: ferrod
+mac:
+  target:
+    - target: dmg
+      arch: arm64
+  category: public.app-category.developer-tools
+  icon: build/icon.png
+  # Unsigned until there is a Developer ID; Apple silicon still needs the ad hoc signature.
+  identity: null
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+  # Flipping fuses voids the ad hoc signature, and nothing re-signs an unsigned build.
+  resetAdHocDarwinSignature: true
+publish: null

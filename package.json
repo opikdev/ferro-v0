@@ -12,7 +12,8 @@
     "format:check": "oxfmt --check",
     "check:rust": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace",
     "check:ts": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
-    "check": "pnpm check:rust && pnpm check:ts"
+    "check": "pnpm check:rust && pnpm check:ts",
+    "package": "pnpm --filter @ferro/desktop package"
   },
   "devDependencies": {
     "oxfmt": "0.82.0",

@@ -4,3 +4,6 @@ packages:
 minimumReleaseAgeExclude:
   - ws@8.23.2
   - electron@45.7.0
+allowBuilds:
+  # Windows installers only; Ferro ships for macOS first.
+  electron-winstaller: false

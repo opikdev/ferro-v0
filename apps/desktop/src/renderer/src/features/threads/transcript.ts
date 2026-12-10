@@ -16,17 +16,35 @@ export type LineNote = Exclude<
   { type: 'turnStarted' | 'item' | 'context' | 'turnEnded' }
 > & { at: Millis }
 
+/** When an item first showed and when it stopped running, from the times its events were logged. */
+export interface ItemTime {
+  start: Millis
+  end: Millis | null
+}
+
 export interface Turn {
   id: TurnId
   prompt: string
   /** Who wrote the prompt: the user, or Ferro sending back what failed. */
   source: PromptSource
   items: Item[]
+  times: Readonly<Record<string, ItemTime>>
   status: TurnStatus
   error: string | null
   startedAt: Millis
+  endedAt: Millis | null
+  /** What the agent reported for the whole turn, once it ended. */
+  totals: TurnTotals
   after: LineNote[]
 }
+
+export interface TurnTotals {
+  durationMs: number | null
+  costMicros: number | null
+  model: string | null
+}
+
+const NO_TOTALS: TurnTotals = { durationMs: null, costMicros: null, model: null }
 
 /** A thread's log folded into turns, as far as `seq`. */
 export interface Transcript {
@@ -57,9 +75,12 @@ export function applyEvent(transcript: Transcript, event: ThreadEvent): Applied 
               prompt: body.prompt,
               source: body.source,
               items: [],
+              times: {},
               status: 'running',
               error: null,
               startedAt: event.at,
+              endedAt: null,
+              totals: NO_TOTALS,
               after: [],
             },
           ],
@@ -72,6 +93,7 @@ export function applyEvent(transcript: Transcript, event: ThreadEvent): Applied 
           turns: updateTurn(transcript.turns, body.turn, (turn) => ({
             ...turn,
             items: upsert(turn.items, body.item),
+            times: timed(turn.times, body.item, event.at),
           })),
         },
       }
@@ -85,6 +107,12 @@ export function applyEvent(transcript: Transcript, event: ThreadEvent): Applied 
             ...turn,
             status: body.status,
             error: body.error,
+            endedAt: event.at,
+            totals: {
+              durationMs: body.durationMs ?? event.at - turn.startedAt,
+              costMicros: body.costMicros ?? null,
+              model: body.model ?? null,
+            },
           })),
         },
       }
@@ -140,8 +168,37 @@ function updateTurn(turns: Turn[], id: TurnId, update: (turn: Turn) => Turn): Tu
   return turns.map((turn) => (turn.id === id ? update(turn) : turn))
 }
 
+function timed(
+  times: Readonly<Record<string, ItemTime>>,
+  item: Item,
+  at: Millis,
+): Readonly<Record<string, ItemTime>> {
+  const known = times[item.id]
+  const end = item.status === 'running' ? null : (known?.end ?? at)
+  if (known && known.end === end) return times
+  return { ...times, [item.id]: { start: known?.start ?? at, end } }
+}
+
 function upsert(items: Item[], item: Item): Item[] {
   const index = items.findIndex((existing) => existing.id === item.id)
   if (index === -1) return [...items, item]
   return items.with(index, item)
+}
+
+/**
+ * How many things worth reading the transcript holds: replies, finished turns, the line's notes
+ * and questions. The scroll button counts how many arrived since the user scrolled away.
+ */
+export function landmarks(transcript: Transcript): number {
+  let count = 0
+  for (const turn of transcript.turns) {
+    if (turn.status !== 'running') count += 1
+    count += turn.after.length
+    for (const { kind } of turn.items) {
+      if (kind.type === 'request' || (kind.type === 'assistantMessage' && kind.text !== '')) {
+        count += 1
+      }
+    }
+  }
+  return count
 }

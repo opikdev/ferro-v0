@@ -43,12 +43,30 @@ export function languageOf(path: string): string | undefined {
   return languageByAlias.get(name.slice(dot + 1))?.id
 }
 
-/** Each line of `code` as coloured tokens, or `null` when the language is unknown. */
+/** Shiki's name for terminal output, coloured by its escape codes rather than a grammar. */
+export const ANSI = 'ansi'
+
+/** The language a Markdown fence names, such as `ts` or `Python`, if Shiki knows it. */
+export function languageNamed(name: string): string | undefined {
+  const lower = name.toLowerCase()
+  return lower === ANSI ? ANSI : languageByAlias.get(lower)?.id
+}
+
+/** Each line of a file's `code` as coloured tokens, or `null` when its language is unknown. */
 export async function highlight(code: string, path: string): Promise<ThemedToken[][] | null> {
-  const id = languageOf(path)
-  const info = id && languageByAlias.get(id)
-  if (!info || code.length > MAX_HIGHLIGHT_CHARS) return null
+  return highlightIn(code, languageOf(path))
+}
+
+/** Each line of `code` in `language` (see `languageNamed`), or `null` when it is unknown. */
+export async function highlightIn(
+  code: string,
+  language: string | undefined,
+): Promise<ThemedToken[][] | null> {
+  if (!language || code.length > MAX_HIGHLIGHT_CHARS) return null
   const core = await load()
+  if (language === ANSI) return core.codeToTokensBase(code, { lang: ANSI, theme: THEME_NAME })
+  const info = languageByAlias.get(language)
+  if (!info) return null
   if (!core.getLoadedLanguages().includes(info.id)) {
     await core.loadLanguage(info.import)
   }

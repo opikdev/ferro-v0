@@ -6,7 +6,27 @@ export const THEME_NAME = 'ferro'
 export const FERRO_THEME: ThemeRegistration = {
   name: THEME_NAME,
   type: 'dark',
-  colors: { 'editor.foreground': '#cfd0ca', 'editor.background': '#0c0c0b' },
+  colors: {
+    'editor.foreground': '#cfd0ca',
+    'editor.background': '#0c0c0b',
+    // What command output's escape codes map to, the same as the terminal's.
+    'terminal.ansiBlack': '#262624',
+    'terminal.ansiRed': '#ef8d84',
+    'terminal.ansiGreen': '#a5d6a7',
+    'terminal.ansiYellow': '#ecb45f',
+    'terminal.ansiBlue': '#8cc4ee',
+    'terminal.ansiMagenta': '#c69df0',
+    'terminal.ansiCyan': '#7fd1c7',
+    'terminal.ansiWhite': '#cfd0ca',
+    'terminal.ansiBrightBlack': '#6c6d68',
+    'terminal.ansiBrightRed': '#f4aba4',
+    'terminal.ansiBrightGreen': '#c3ee70',
+    'terminal.ansiBrightYellow': '#f2c983',
+    'terminal.ansiBrightBlue': '#acd5f3',
+    'terminal.ansiBrightMagenta': '#d7b8f5',
+    'terminal.ansiBrightCyan': '#a3e0d8',
+    'terminal.ansiBrightWhite': '#ededea',
+  },
   tokenColors: [
     {
       scope: ['comment', 'punctuation.definition.comment'],

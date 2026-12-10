@@ -1,0 +1,82 @@
+import type { Thread, ThreadId } from '@ferro/protocol'
+import { File01Icon } from '@hugeicons/core-free-icons'
+import { createContext, type ReactNode, use, useMemo } from 'react'
+
+import { Icon } from '@/components/icon'
+import { useFetched } from '@/features/daemon/use-fetched'
+import { revealFile } from '@/features/files/reveal'
+
+/** The worktree files a thread's messages may name, so a name that exists can open its file. */
+interface ThreadFiles {
+  thread: ThreadId
+  root: string
+  paths: ReadonlySet<string>
+}
+
+const FilesContext = createContext<ThreadFiles | null>(null)
+
+/** A trailing `:42` or `:42:7` points at a line, which the Files card doesn't take yet. */
+const LINE_SUFFIX = /:\d+(?::\d+)?$/
+
+export function ThreadFilesProvider({
+  thread,
+  version,
+  children,
+}: {
+  thread: Thread
+  /** Moves as the agent works, so new files become links too. */
+  version: number
+  children: ReactNode
+}) {
+  // A goal has no worktree; its tasks each do.
+  const key = thread.kind === 'goal' ? null : thread.id
+  const files = useFetched(
+    key,
+    () => window.ferro.request('files.list', { thread: thread.id }),
+    version,
+  )
+  const listed = files.state === 'ready' ? files.value : null
+  const value = useMemo(
+    () => ({
+      thread: thread.id,
+      root: thread.worktree.path,
+      paths: new Set(listed?.map((file) => file.path)),
+    }),
+    [thread.id, thread.worktree.path, listed],
+  )
+  return <FilesContext value={value}>{children}</FilesContext>
+}
+
+/** The worktree path `text` names, if it names a file that exists there. */
+export function resolvePath(text: string, root: string, paths: ReadonlySet<string>): string | null {
+  const bare = text.trim().replace(LINE_SUFFIX, '').replace(/^\.\//, '')
+  const prefix = root.endsWith('/') ? root : `${root}/`
+  const path = bare.startsWith(prefix) ? bare.slice(prefix.length) : bare
+  return paths.has(path) ? path : null
+}
+
+/** `children` as a link to the file `text` names, or as `fallback` when it names none. */
+export function FileLink({
+  text,
+  children,
+  fallback,
+}: {
+  text: string
+  children: ReactNode
+  fallback: ReactNode
+}) {
+  const files = use(FilesContext)
+  const path = files && resolvePath(text, files.root, files.paths)
+  if (!files || !path) return fallback
+  return (
+    <button
+      type="button"
+      title={`Open ${path}`}
+      onClick={() => revealFile(files.thread, path)}
+      className="inline-flex max-w-full items-baseline gap-1 rounded-xs bg-raised px-1.25 py-px align-baseline font-mono text-[12px] tracking-normal text-foreground decoration-muted-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+    >
+      <Icon icon={File01Icon} className="relative top-0.5 size-3 flex-none text-muted-foreground" />
+      <span className="truncate">{children}</span>
+    </button>
+  )
+}

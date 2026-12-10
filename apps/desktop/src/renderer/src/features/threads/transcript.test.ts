@@ -6,6 +6,7 @@ import {
   applyEvent,
   applyEvents,
   EMPTY_TRANSCRIPT,
+  landmarks,
   type Transcript,
 } from './transcript'
 
@@ -47,9 +48,12 @@ describe('applyEvent', () => {
           prompt: 'Say hi',
           source: 'user',
           items: [reply('hi there', 'done')],
+          times: { 'm1:0': { start: 1002, end: 1003 } },
           status: 'completed',
           error: null,
           startedAt: 1001,
+          endedAt: 1005,
+          totals: { durationMs: 4, costMicros: null, model: null },
           after: [],
         },
       ],
@@ -108,5 +112,42 @@ describe('applyDelta', () => {
 
     expect(streamed.turns[0]?.items).toEqual([reply('hi there')])
     expect(elsewhere).toEqual(transcript)
+  })
+})
+
+describe('turn totals', () => {
+  it('keeps what the agent reported over the time between the events', () => {
+    const transcript = fold([
+      started,
+      event(2, {
+        type: 'turnEnded',
+        turn: TURN,
+        status: 'completed',
+        error: null,
+        durationMs: 1200,
+        costMicros: 40_000,
+        model: 'claude-opus-5-5',
+      }),
+    ])
+
+    expect(transcript.turns[0]?.totals).toEqual({
+      durationMs: 1200,
+      costMicros: 40_000,
+      model: 'claude-opus-5-5',
+    })
+  })
+})
+
+describe('landmarks', () => {
+  it('counts replies and finished turns, not empty replies or running turns', () => {
+    const running = fold([started, event(2, { type: 'item', turn: TURN, item: reply('') })])
+    const replied = fold([started, event(2, { type: 'item', turn: TURN, item: reply('hi') })])
+    const ended = fold([
+      started,
+      event(2, { type: 'item', turn: TURN, item: reply('hi', 'done') }),
+      event(3, { type: 'turnEnded', turn: TURN, status: 'completed', error: null }),
+    ])
+
+    expect([landmarks(running), landmarks(replied), landmarks(ended)]).toEqual([0, 1, 2])
   })
 })

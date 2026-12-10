@@ -1,7 +1,7 @@
 import type { Item, ToolKind } from '@ferro/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { activity, blocks, summary } from './steps'
+import { activity, blocks, span, summary } from './steps'
 
 let ids = 0
 function tool(kind: ToolKind, target: string, status: Item['status'] = 'done'): Item {
@@ -17,6 +17,13 @@ const say = (text: string): Item => ({
 const read = (path: string) => tool({ type: 'read' }, path)
 const edit = (path: string) => tool({ type: 'edit', added: 1, removed: 0 }, path)
 
+const thought: Item = { id: 'r1', status: 'done', kind: { type: 'reasoning', text: 'Hmm' } }
+const plan = (id: string, text: string): Item => ({
+  id,
+  status: 'done',
+  kind: { type: 'plan', steps: [{ text, status: 'active' }] },
+})
+
 describe('blocks', () => {
   it('folds each run of tool calls and keeps messages apart', () => {
     const items = [read('a.ts'), read('b.ts'), say('Found it'), edit('a.ts')]
@@ -27,7 +34,53 @@ describe('blocks', () => {
   it('keeps a helper apart from the steps around it', () => {
     const items = [read('a.ts'), tool({ type: 'agent', steps: 4 }, 'Find the parser'), read('b.ts')]
 
-    expect(blocks(items).map((block) => block.type)).toEqual(['steps', 'item', 'steps'])
+    expect(blocks(items).map((block) => block.type)).toEqual(['steps', 'helper', 'steps'])
+  })
+
+  it('shows reads and searches in a row as one line, and a lone read as itself', () => {
+    const [run] = blocks([
+      read('a.ts'),
+      tool({ type: 'search' }, 'session'),
+      edit('a.ts'),
+      read('b.ts'),
+    ])
+
+    expect(run?.type === 'steps' && run.rows.map((row) => row.type)).toEqual([
+      'explore',
+      'step',
+      'step',
+    ])
+  })
+
+  it('nests a helper’s own steps under it, wherever they arrive', () => {
+    const helper = tool({ type: 'agent', steps: 2 }, 'Find the parser', 'running')
+    const own: Item = {
+      id: 'h1',
+      status: 'done',
+      kind: { type: 'tool', kind: { type: 'command' }, target: 'ls', parent: helper.id },
+    }
+    const result = blocks([helper, read('a.ts'), own])
+
+    expect(result.map((block) => block.type)).toEqual(['helper', 'steps'])
+    expect(result[0]?.type === 'helper' && result[0].steps).toEqual([own])
+  })
+
+  it('shows only the newest version of the plan', () => {
+    const result = blocks([plan('p1', 'Draft'), thought, plan('p2', 'Final')])
+
+    expect(result.map((block) => block.type === 'item' && block.item.id)).toEqual([false, 'p2'])
+  })
+})
+
+describe('span', () => {
+  it('runs from the first step’s start to the last one’s end, or to now while running', () => {
+    const done = read('a.ts')
+    const running = tool({ type: 'command' }, 'pnpm test', 'running')
+    const times = { [done.id]: { start: 100, end: 400 }, [running.id]: { start: 300, end: null } }
+
+    expect(span([done], times, 9000)).toBe(300)
+    expect(span([done, running], times, 1100)).toBe(1000)
+    expect(span([read('b.ts')], times, 1100)).toBeNull()
   })
 })
 
@@ -43,6 +96,11 @@ describe('summary', () => {
     ]
 
     expect(summary(items)).toBe('Read 2 files, searched 1 time, edited 1 file, ran 1 command')
+  })
+
+  it('names thinking only when the run did nothing else', () => {
+    expect(summary([thought, read('a.ts')])).toBe('Read 1 file')
+    expect(summary([thought])).toBe('Thought')
   })
 })
 

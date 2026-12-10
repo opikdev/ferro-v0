@@ -2,9 +2,9 @@ use std::future::ready;
 use std::sync::Arc;
 
 use ferro_protocol::{
-    AddProject, Agent, AnswerRequest, CreateThread, FileChange, GetChanges, Handler, InterruptTurn,
-    Notice, PROTOCOL_VERSION, Project, RpcError, SendTurn, Thread, ThreadEvent, ThreadEvents,
-    VersionInfo,
+    AddProject, Agent, AnswerRequest, CreateThread, FileChange, FileContent, GetChanges, Handler,
+    InterruptTurn, ListFiles, Notice, PROTOCOL_VERSION, Project, ReadFile, RpcError, SendTurn,
+    Thread, ThreadEvent, ThreadEvents, VersionInfo, WorktreeFile,
 };
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
@@ -67,6 +67,14 @@ impl Handler for Daemon {
 
     async fn changes_get(&self, params: GetChanges) -> Result<Vec<FileChange>, RpcError> {
         Ok(self.threads.changes(params).await?)
+    }
+
+    async fn files_list(&self, params: ListFiles) -> Result<Vec<WorktreeFile>, RpcError> {
+        Ok(self.threads.files(params.thread).await?)
+    }
+
+    async fn files_read(&self, params: ReadFile) -> Result<FileContent, RpcError> {
+        Ok(self.threads.read_file(params.thread, &params.path).await?)
     }
 
     async fn agent_list(&self, (): ()) -> Result<Vec<Agent>, RpcError> {

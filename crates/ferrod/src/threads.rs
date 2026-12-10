@@ -9,15 +9,17 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use ferro_agents::{AgentEvent, Mode, Session, SessionError, SessionParams};
 use ferro_protocol::{
-    Agent, AgentRequest, Answer, ChangeScope, CreateThread, EventBody, FileChange, GetChanges,
-    Item, ItemDelta, ItemKind, ItemStatus, Millis, Notice, Project, ProjectId, RpcError, Runtime,
-    Thread, ThreadEvent, ThreadId, ThreadState, TurnId, TurnStatus, Worktree,
+    Agent, AgentRequest, Answer, ChangeScope, CreateThread, EventBody, FileChange, FileContent,
+    GetChanges, Item, ItemDelta, ItemKind, ItemStatus, Millis, Notice, Project, ProjectId,
+    RpcError, Runtime, Thread, ThreadEvent, ThreadId, ThreadState, TurnId, TurnStatus, Worktree,
+    WorktreeFile,
 };
 use tokio::sync::{Mutex, broadcast, mpsc, watch};
 
 use self::title::title;
 use crate::agents::{Agents, NotInstalled};
 use crate::changes;
+use crate::files::{self, FileError};
 use crate::git::{self, GitError};
 use crate::lifecycle::{Activity, Counter, Hold};
 use crate::store::Store;
@@ -47,6 +49,8 @@ pub(crate) enum ThreadError {
     NotInstalled(#[from] NotInstalled),
     #[error(transparent)]
     Git(#[from] GitError),
+    #[error(transparent)]
+    File(#[from] FileError),
     #[error("making the worktree's folder: {0}")]
     Io(#[from] io::Error),
     #[error(transparent)]
@@ -399,6 +403,26 @@ impl Threads {
         if let Err(error) = self.store.set_turn_end(turn, &end) {
             tracing::error!(%turn, %error, "couldn't record the turn's snapshot");
         }
+    }
+
+    pub(crate) async fn files(&self, thread: ThreadId) -> Result<Vec<WorktreeFile>, ThreadError> {
+        Ok(files::list(&self.worktree(thread)?).await?)
+    }
+
+    pub(crate) async fn read_file(
+        &self,
+        thread: ThreadId,
+        path: &str,
+    ) -> Result<FileContent, ThreadError> {
+        Ok(files::read(&self.worktree(thread)?, path).await?)
+    }
+
+    fn worktree(&self, thread: ThreadId) -> Result<PathBuf, ThreadError> {
+        let record = self
+            .store
+            .thread(thread)?
+            .ok_or(ThreadError::NoThread(thread))?;
+        Ok(record.worktree.path)
     }
 
     /// A thread's diff: one turn's, what isn't committed, or the whole branch's.

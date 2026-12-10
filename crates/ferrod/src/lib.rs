@@ -5,6 +5,7 @@ mod agents;
 mod changes;
 mod connection;
 mod daemon;
+mod files;
 mod git;
 mod home;
 mod lifecycle;

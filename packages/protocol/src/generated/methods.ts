@@ -4,14 +4,18 @@ import type { Agent } from "./Agent";
 import type { AnswerRequest } from "./AnswerRequest";
 import type { CreateThread } from "./CreateThread";
 import type { FileChange } from "./FileChange";
+import type { FileContent } from "./FileContent";
 import type { GetChanges } from "./GetChanges";
 import type { InterruptTurn } from "./InterruptTurn";
+import type { ListFiles } from "./ListFiles";
 import type { Project } from "./Project";
+import type { ReadFile } from "./ReadFile";
 import type { SendTurn } from "./SendTurn";
 import type { Thread } from "./Thread";
 import type { ThreadEvent } from "./ThreadEvent";
 import type { ThreadEvents } from "./ThreadEvents";
 import type { VersionInfo } from "./VersionInfo";
+import type { WorktreeFile } from "./WorktreeFile";
 
 export const PROTOCOL_VERSION = 4;
 
@@ -28,4 +32,6 @@ export interface Methods {
   "turn.interrupt": { params: InterruptTurn; result: null };
   "request.answer": { params: AnswerRequest; result: null };
   "changes.get": { params: GetChanges; result: Array<FileChange> };
+  "files.list": { params: ListFiles; result: Array<WorktreeFile> };
+  "files.read": { params: ReadFile; result: FileContent };
 }

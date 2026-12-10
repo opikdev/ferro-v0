@@ -153,6 +153,40 @@ pub(crate) async fn diff(dir: &Path, from: &str, to: &str) -> Result<String, Git
     Ok(String::from_utf8_lossy(&output).into_owned())
 }
 
+/// Every file git would show in `dir`: tracked, or untracked and not ignored. Paths are relative to
+/// `dir`.
+pub(crate) async fn files(dir: &Path) -> Result<Vec<String>, GitError> {
+    let output = output(
+        dir,
+        [
+            "ls-files",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            "--deduplicate",
+            "-z",
+        ],
+        NO_ENV,
+    )
+    .await?;
+    Ok(String::from_utf8_lossy(&output)
+        .split('\0')
+        .filter(|path| !path.is_empty())
+        .map(str::to_owned)
+        .collect())
+}
+
+/// `git status --porcelain=v1 -z`, untracked files listed one by one.
+pub(crate) async fn status(dir: &Path) -> Result<String, GitError> {
+    let output = output(
+        dir,
+        ["status", "--porcelain=v1", "-z", "--untracked-files=all"],
+        NO_ENV,
+    )
+    .await?;
+    Ok(String::from_utf8_lossy(&output).into_owned())
+}
+
 /// Runs git in `dir` and returns its trimmed output.
 async fn git<I, S>(dir: &Path, args: I) -> Result<String, GitError>
 where

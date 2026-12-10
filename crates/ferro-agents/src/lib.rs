@@ -4,6 +4,7 @@ mod claude;
 mod discovery;
 mod event;
 mod mode;
+mod process;
 mod stderr;
 
 pub use claude::{ClaudeSession, SessionError, SessionParams};

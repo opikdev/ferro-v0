@@ -5,22 +5,19 @@ mod tools;
 use std::collections::HashMap;
 use std::io;
 use std::path::PathBuf;
-use std::process::Stdio;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex};
 
 use ferro_protocol::{AgentRequest, Answer, RequestKind, TurnStatus};
-use nix::sys::signal::{Signal, killpg};
-use nix::unistd::Pid;
 use serde_json::{Value, json};
-use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader};
-use tokio::process::{Child, ChildStdin, ChildStdout, Command};
+use tokio::io::{AsyncBufReadExt as _, BufReader};
+use tokio::process::{ChildStdout, Command};
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
 use self::parse::{Output, Parser, PendingRequest};
 use self::steering::{Steering, TurnEnd};
-use crate::{AgentEvent, Mode, stderr, user_path};
+use crate::process::{Process, json_lines, lock};
+use crate::{AgentEvent, Mode, stderr};
 
 /// Set by a Claude Code that runs Ferro, which would make the agent's `claude` think it's nested.
 const HOST_VARIABLES: [&str; 2] = ["CLAUDECODE", "CLAUDE_CODE_SESSION_ID"];
@@ -55,9 +52,7 @@ pub enum SessionError {
 /// ways. Permission prompts arrive as `can_use_tool` control requests, the protocol the Claude
 /// Agent SDK uses. Dropping it stops Claude and every command it started.
 pub struct ClaudeSession {
-    group: Pid,
-    /// Set once Claude is reaped, after which its pid may belong to someone else.
-    exited: Arc<AtomicBool>,
+    _process: Process,
     input: mpsc::UnboundedSender<Value>,
     session_id: String,
     pending: Pending,
@@ -75,9 +70,6 @@ impl ClaudeSession {
         params: SessionParams,
         events: mpsc::UnboundedSender<AgentEvent>,
     ) -> Result<Self, SessionError> {
-        let path = tokio::task::spawn_blocking(user_path)
-            .await
-            .map_err(io::Error::other)?;
         let session_id = params
             .resume
             .clone()
@@ -111,30 +103,9 @@ impl ClaudeSession {
         for variable in HOST_VARIABLES {
             command.env_remove(variable);
         }
-        let mut child = command
-            .current_dir(&params.cwd)
-            .env("PATH", path)
-            // Its own group, so stopping it stops the commands it runs too.
-            .process_group(0)
-            .kill_on_drop(true)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()?;
-        let (Some(stdin), Some(stdout), Some(stderr), Some(group)) = (
-            child.stdin.take(),
-            child.stdout.take(),
-            child.stderr.take(),
-            child.id().and_then(|pid| i32::try_from(pid).ok()),
-        ) else {
-            unreachable!("every stream was piped and the child hasn't been waited on");
-        };
-        let group = Pid::from_raw(group);
-        let exited = Arc::new(AtomicBool::new(false));
-        tokio::spawn(supervise(child, group, Arc::clone(&exited)));
-
-        let (input, outbox) = mpsc::unbounded_channel();
-        tokio::spawn(write_lines(stdin, outbox));
+        command.current_dir(&params.cwd);
+        let (process, pipes) = Process::spawn(command).await?;
+        let input = json_lines(pipes.stdin);
         let pending = Pending::default();
         let steering = Arc::default();
         tokio::spawn(
@@ -144,12 +115,11 @@ impl ClaudeSession {
                 steering: Arc::clone(&steering),
                 events,
             }
-            .run(stdout, stderr::tail(stderr)),
+            .run(pipes.stdout, stderr::tail(pipes.stderr)),
         );
 
         let mut session = Self {
-            group,
-            exited,
+            _process: process,
             input,
             session_id,
             pending,
@@ -238,23 +208,6 @@ impl ClaudeSession {
     }
 }
 
-impl Drop for ClaudeSession {
-    fn drop(&mut self) {
-        // Here, not in the supervisor: a runtime shutting down cancels tasks before they run.
-        if !self.exited.load(Ordering::Acquire) {
-            stop(self.group);
-        }
-    }
-}
-
-/// Once Claude exits, stops what it left running: those commands would hold its output open, and
-/// no `Exited` would follow.
-async fn supervise(mut child: Child, group: Pid, exited: Arc<AtomicBool>) {
-    child.wait().await.ok();
-    stop(group);
-    exited.store(true, Ordering::Release);
-}
-
 /// Claude ends an interrupted turn as failed, with a diagnostic meant for its own logs.
 fn stopped(end: AgentEvent) -> AgentEvent {
     match end {
@@ -267,11 +220,6 @@ fn stopped(end: AgentEvent) -> AgentEvent {
         },
         other => other,
     }
-}
-
-fn stop(group: Pid) {
-    // Fails only when the group has already gone.
-    killpg(group, Signal::SIGKILL).ok();
 }
 
 /// Reads Claude's output for the session's life.
@@ -319,19 +267,6 @@ impl Reader {
         // The session's owner stopped listening; the session itself is about to drop.
         self.events.send(event).ok();
     }
-}
-
-async fn write_lines(mut stdin: ChildStdin, mut outbox: mpsc::UnboundedReceiver<Value>) {
-    while let Some(message) = outbox.recv().await {
-        let line = format!("{message}\n");
-        if stdin.write_all(line.as_bytes()).await.is_err() {
-            break;
-        }
-    }
-}
-
-fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
-    shared.lock().expect("lock poisoned")
 }
 
 fn cancel_request() -> Value {

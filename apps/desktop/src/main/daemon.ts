@@ -9,7 +9,9 @@ import {
   FerroClient,
   type Method,
   type Notice,
+  type ParamsOf,
   PROTOCOL_VERSION,
+  type ResultOf,
   type VersionInfo,
 } from '@ferro/protocol'
 
@@ -65,6 +67,11 @@ export class Daemon {
   onNotice(listener: NoticeListener): () => void {
     this.#noticeListeners.add(listener)
     return () => this.#noticeListeners.delete(listener)
+  }
+
+  request<M extends Method>(method: M, params: ParamsOf<M>): Promise<ResultOf<M>> {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the generated Methods table is the contract for what ferrod returns
+    return this.call(method, params) as Promise<ResultOf<M>>
   }
 
   /** Forwards a request to ferrod. */

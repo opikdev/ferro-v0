@@ -5,6 +5,7 @@ import { app, BrowserWindow } from 'electron'
 
 import { Daemon } from './daemon'
 import { registerIpc } from './ipc'
+import { askBeforeQuitting } from './quit'
 import { harden, registerAppScheme, serveRenderer } from './security'
 import { createMainWindow } from './window'
 
@@ -62,11 +63,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit()
   })
-  app.on('before-quit', () => {
-    daemon
-      .stop()
-      .catch((error: unknown) => console.error('could not disconnect from ferrod:', error))
-  })
+  askBeforeQuitting(daemon)
 
   const start = async () => {
     await app.whenReady()

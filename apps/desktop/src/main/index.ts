@@ -1,0 +1,73 @@
+import { homedir } from 'node:os'
+import { join, resolve } from 'node:path'
+
+import { app, BrowserWindow } from 'electron'
+
+import { Daemon } from './daemon'
+import { registerIpc } from './ipc'
+import { harden, registerAppScheme, serveRenderer } from './security'
+import { createMainWindow } from './window'
+
+const HOME_DIR = '.ferro'
+// Dev builds run their own daemon, so they never replace or disturb the installed app's.
+const DEV_HOME_DIR = '.ferro-dev'
+const DAEMON_BINARY = 'ferrod'
+
+function ferroHome(): string {
+  return process.env.FERRO_HOME || join(homedir(), app.isPackaged ? HOME_DIR : DEV_HOME_DIR)
+}
+
+function daemonBinary(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, DAEMON_BINARY)
+    : resolve(app.getAppPath(), '../../target/debug', DAEMON_BINARY)
+}
+
+function showWindow(): void {
+  const [window] = BrowserWindow.getAllWindows()
+  if (!window) {
+    createMainWindow()
+    return
+  }
+  if (window.isMinimized()) window.restore()
+  window.focus()
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  if (!app.isPackaged) app.setPath('userData', `${app.getPath('userData')} (dev)`)
+  app.enableSandbox()
+  registerAppScheme()
+
+  const daemon = new Daemon({
+    home: ferroHome(),
+    binary: daemonBinary(),
+    version: app.getVersion(),
+    replaceRunning: !app.isPackaged,
+  })
+
+  app.on('second-instance', showWindow)
+  app.on('activate', showWindow)
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit()
+  })
+  app.on('before-quit', () => {
+    daemon
+      .stop()
+      .catch((error: unknown) => console.error('could not disconnect from ferrod:', error))
+  })
+
+  const start = async () => {
+    await app.whenReady()
+    harden()
+    serveRenderer(join(import.meta.dirname, '../renderer'))
+    registerIpc(daemon)
+    daemon.start()
+    createMainWindow()
+  }
+  start().catch((error: unknown) => {
+    console.error('Ferro failed to start:', error)
+    app.exit(1)
+  })
+}

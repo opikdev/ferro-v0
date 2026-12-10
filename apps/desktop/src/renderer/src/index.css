@@ -1,0 +1,104 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+@custom-variant dark (&:is(.dark *));
+
+/* Ferro is dark only: graphite ground, lime for progress, amber for needs-you, violet for merged. */
+:root {
+  color-scheme: dark;
+  --radius: 0.625rem;
+
+  --background: #0c0c0b;
+  --foreground: #ededea;
+  --card: #151514;
+  --card-foreground: #ededea;
+  --popover: #1b1b1a;
+  --popover-foreground: #ededea;
+  --primary: #c3ee70;
+  --primary-foreground: #11160b;
+  --secondary: #222221;
+  --secondary-foreground: #ededea;
+  --muted: #222221;
+  --muted-foreground: #6c6d68;
+  --accent: #222221;
+  --accent-foreground: #ededea;
+  --destructive: #ef8d84;
+  --border: #262624;
+  --input: #262624;
+  --ring: #6c6d68;
+
+  --raised: #1b1b1a;
+  --hover: #222221;
+  --selected: #2a2a28;
+  --subtle-foreground: #a2a39d;
+  --progress: #c3ee70;
+  --attention: #ecb45f;
+  --merged: #b49cf8;
+  --info: #8cc4ee;
+}
+
+@theme inline {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-raised: var(--raised);
+  --color-hover: var(--hover);
+  --color-selected: var(--selected);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-progress: var(--progress);
+  --color-attention: var(--attention);
+  --color-merged: var(--merged);
+  --color-info: var(--info);
+}
+
+/* Areas the window can be dragged by, since the title bar is hidden. */
+@utility drag-region {
+  -webkit-app-region: drag;
+}
+
+@utility no-drag-region {
+  -webkit-app-region: no-drag;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html,
+  body,
+  #root {
+    @apply h-full;
+  }
+
+  body {
+    @apply overflow-hidden bg-background font-sans text-[13px] leading-normal text-foreground antialiased select-none;
+    letter-spacing: -0.006em;
+  }
+}

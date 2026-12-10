@@ -757,7 +757,7 @@ impl Threads {
                 .is_some_and(|run| run.turn.is_some())
     }
 
-    fn update_line(
+    pub(super) fn update_line(
         &self,
         thread: ThreadId,
         change: impl FnOnce(&mut Line),

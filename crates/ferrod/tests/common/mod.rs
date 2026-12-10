@@ -114,6 +114,7 @@ fn describe(body: &EventBody) -> String {
             other => format!("item: {other:?}"),
         },
         EventBody::Context { .. } => "context".to_owned(),
+        EventBody::TurnsRewound { .. } => "rewound".to_owned(),
         EventBody::TurnEnded { status, error, .. } => {
             let status = serde_json::to_value(status).expect("serializes");
             match error {

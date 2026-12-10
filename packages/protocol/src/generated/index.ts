@@ -54,6 +54,7 @@ export * from "./ReadFile";
 export * from "./RenameThread";
 export * from "./RequestKind";
 export * from "./ResizeTerminal";
+export * from "./RewindTurn";
 export * from "./Runtime";
 export * from "./SendTurn";
 export * from "./SetMergeWhenGreen";

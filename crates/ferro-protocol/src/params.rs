@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Answer, Effort, ProjectId, Runtime, ThreadId, ThreadKind, Workflow};
+use crate::{Answer, Effort, ProjectId, Runtime, ThreadId, ThreadKind, TurnId, Workflow};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -45,6 +45,14 @@ pub struct SendTurn {
 #[serde(rename_all = "camelCase")]
 pub struct InterruptTurn {
     pub thread: ThreadId,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RewindTurn {
+    pub thread: ThreadId,
+    /// The first turn to take back; it and every later one go.
+    pub turn: TurnId,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

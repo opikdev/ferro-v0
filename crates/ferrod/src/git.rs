@@ -85,6 +85,40 @@ pub(crate) async fn add_worktree(
     Ok(base)
 }
 
+/// Puts the worktree back to a `snapshot`: HEAD where it was then, and every file, untracked ones
+/// included, as the snapshot recorded it. Ignored files stay as they are.
+pub(crate) async fn restore(worktree: &Path, snapshot: &str) -> Result<(), GitError> {
+    let head = format!("{snapshot}^");
+    git(worktree, ["reset", "--hard", "--quiet", &head]).await?;
+    git(worktree, ["clean", "-d", "--force", "--quiet"]).await?;
+    let removed = git(
+        worktree,
+        [
+            "diff",
+            "--name-only",
+            "--no-renames",
+            "--diff-filter=D",
+            "-z",
+            &head,
+            snapshot,
+        ],
+    )
+    .await?;
+    let kept = git(worktree, ["ls-tree", "-r", "--name-only", snapshot]).await?;
+    if !kept.is_empty() {
+        git(worktree, ["checkout", snapshot, "--", "."]).await?;
+    }
+    for path in removed.split('\0').filter(|path| !path.is_empty()) {
+        match tokio::fs::remove_file(worktree.join(path)).await {
+            Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
+            _ => {}
+        }
+    }
+    // Back to the index HEAD has, so files the snapshot held untracked stay untracked.
+    git(worktree, ["reset", "--quiet"]).await?;
+    Ok(())
+}
+
 /// Records the worktree as it is now, untracked files included, as a commit on no branch. With
 /// `keep_as`, a ref of that name keeps it from git's cleanup.
 pub(crate) async fn snapshot(worktree: &Path, keep_as: Option<&str>) -> Result<String, GitError> {

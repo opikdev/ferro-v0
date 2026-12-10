@@ -13,7 +13,7 @@ import type {
 /** What the line did after a turn: checks, review, shipping, CI, merging, or stopping. */
 export type LineNote = Exclude<
   EventBody,
-  { type: 'turnStarted' | 'item' | 'context' | 'turnEnded' }
+  { type: 'turnStarted' | 'item' | 'context' | 'turnEnded' | 'turnsRewound' }
 > & { at: Millis }
 
 /** When an item first showed and when it stopped running, from the times its events were logged. */
@@ -99,6 +99,10 @@ export function applyEvent(transcript: Transcript, event: ThreadEvent): Applied 
       }
     case 'context':
       return { transcript: { ...next, context: body.usage } }
+    case 'turnsRewound': {
+      const at = transcript.turns.findIndex((turn) => turn.id === body.from)
+      return { transcript: at < 0 ? next : { ...next, turns: transcript.turns.slice(0, at) } }
+    }
     case 'turnEnded':
       return {
         transcript: {

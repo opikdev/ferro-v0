@@ -5,9 +5,9 @@ use ferro_protocol::{
     AddProject, Agent, AnswerRequest, CreateThread, DeleteThread, FileChange, FileContent,
     GetChanges, GoalRef, Handler, InterruptTurn, Issue, LineAction, ListFiles, ListTerminals,
     Notice, OpenTerminal, PROTOCOL_VERSION, PinThread, Project, ProjectRef, ProjectSetup, ReadFile,
-    RenameThread, ResizeTerminal, RpcError, SendTurn, SetMergeWhenGreen, SetTrust, Settings, Spend,
-    Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents,
-    ThreadRef, VersionInfo, WorktreeFile, WriteTerminal,
+    RenameThread, ResizeTerminal, RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetTrust,
+    Settings, Spend, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent,
+    ThreadEvents, ThreadRef, VersionInfo, WorktreeFile, WriteTerminal,
 };
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
@@ -298,6 +298,10 @@ impl Handler for Daemon {
 
     async fn turn_interrupt(&self, params: InterruptTurn) -> Result<(), RpcError> {
         Ok(self.threads.interrupt(params.thread).await?)
+    }
+
+    async fn turn_rewind(&self, params: RewindTurn) -> Result<Thread, RpcError> {
+        Ok(self.threads.rewind(params.thread, params.turn).await?)
     }
 
     async fn request_answer(&self, params: AnswerRequest) -> Result<(), RpcError> {

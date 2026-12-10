@@ -5,9 +5,10 @@ use crate::typescript::Binding;
 use crate::{
     AddProject, Agent, AnswerRequest, CreateThread, DeleteThread, FileChange, FileContent,
     GetChanges, GoalRef, InterruptTurn, Issue, LineAction, ListFiles, ListTerminals, OpenTerminal,
-    PinThread, Project, ProjectRef, ProjectSetup, ReadFile, RenameThread, ResizeTerminal, RpcError,
-    SendTurn, SetMergeWhenGreen, SetTrust, Settings, Spend, Task, TaskRef, Terminal, TerminalRef,
-    TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef, WorktreeFile, WriteTerminal,
+    PinThread, Project, ProjectRef, ProjectSetup, ReadFile, RenameThread, ResizeTerminal,
+    RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetTrust, Settings, Spend, Task, TaskRef,
+    Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef,
+    WorktreeFile, WriteTerminal,
 };
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
@@ -83,6 +84,10 @@ methods! {
     /// Starts a turn on a thread that isn't running.
     turn_send: "turn.send" (SendTurn) -> ();
     turn_interrupt: "turn.interrupt" (InterruptTurn) -> ();
+    /// Takes back a turn and every later one: the worktree as it was before it, and the agent
+    /// starting a new session that hears what came before. Refused while the thread works and
+    /// once its change has shipped.
+    turn_rewind: "turn.rewind" (RewindTurn) -> Thread;
     request_answer: "request.answer" (AnswerRequest) -> ();
     /// A thread's diff, file by file.
     changes_get: "changes.get" (GetChanges) -> Vec<FileChange>;
@@ -202,6 +207,10 @@ mod tests {
         }
 
         fn turn_interrupt(&self, _: InterruptTurn) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn turn_rewind(&self, _: RewindTurn) -> impl Future<Output = Result<Thread, RpcError>> {
             ready(Err(unused()))
         }
 

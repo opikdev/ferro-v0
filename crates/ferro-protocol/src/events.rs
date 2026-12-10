@@ -80,6 +80,11 @@ pub enum EventBody {
     LineStopped {
         reason: String,
     },
+    /// The user took back `from` and every turn after it: the worktree went back to how it was
+    /// before `from`, and the transcript drops those turns. The log keeps them.
+    TurnsRewound {
+        from: TurnId,
+    },
 }
 
 /// Text streamed onto the end of an item. Never logged: the whole item follows as an event.

@@ -68,6 +68,21 @@ while IFS= read -r line; do
 done
 "#;
 
+/// Notes each message in the worktree, and what it heard beside it, then replies.
+const HEARS: &str = r#"#!/bin/sh
+while IFS= read -r line; do
+  case "$line" in
+    *'"type":"user"'*)
+      echo note >> notes.txt
+      printf '%s\n' "$line" >> ../heard
+      echo '{"type":"system","subtype":"init","session_id":"s-1"}'
+      echo '{"type":"assistant","message":{"id":"m1","model":"claude-sonnet-5-5","content":[{"type":"text","text":"noted"}]}}'
+      echo '{"type":"result","subtype":"success","is_error":false,"result":"noted","session_id":"s-1"}'
+      ;;
+  esac
+done
+"#;
+
 /// Takes a message and works on it until stopped.
 const WORKS: &str = r"#!/bin/sh
 while IFS= read -r line; do :; done
@@ -412,4 +427,58 @@ async fn a_finished_turn_says_how_long_it_took_what_it_cost_and_which_model_answ
         ended,
         Some((true, Some(40_000), Some("claude-opus-5-5".to_owned())))
     );
+}
+
+#[tokio::test]
+async fn rewinding_takes_back_the_turns_files_and_the_next_session_hears_what_was_kept() {
+    let running = daemon(Some(HEARS), LONG_IDLE).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    let thread = create(&mut client, &project, "First").await;
+    settled(&mut client, &thread, ThreadState::Idle).await;
+    client
+        .result::<()>(
+            "turn.send",
+            json!({ "thread": thread.id, "prompt": "Second" }),
+        )
+        .await;
+    settled(&mut client, &thread, ThreadState::Idle).await;
+    let [_, second] = turns(&mut client, &thread).await[..] else {
+        panic!("two turns");
+    };
+    let notes = thread.worktree.path.join("notes.txt");
+    assert_eq!(
+        std::fs::read_to_string(&notes).expect("notes"),
+        "note\nnote\n"
+    );
+
+    let _: Thread = client
+        .result(
+            "turn.rewind",
+            json!({ "thread": thread.id, "turn": second }),
+        )
+        .await;
+
+    assert_eq!(std::fs::read_to_string(&notes).expect("notes"), "note\n");
+    assert_eq!(
+        log(&mut client, &thread).await.last().map(String::as_str),
+        Some("rewound")
+    );
+    client
+        .result::<()>(
+            "turn.send",
+            json!({ "thread": thread.id, "prompt": "Third" }),
+        )
+        .await;
+    // Past the rewind's own updates, which were idle too.
+    settled(&mut client, &thread, ThreadState::Running).await;
+    settled(&mut client, &thread, ThreadState::Idle).await;
+    let heard =
+        std::fs::read_to_string(thread.worktree.path.with_file_name("heard")).expect("heard");
+    let last = heard.lines().last().expect("a message");
+    assert!(
+        last.contains("User: First") && last.contains("You: noted"),
+        "{last}"
+    );
+    assert!(last.contains("Third") && !last.contains("Second"), "{last}");
 }

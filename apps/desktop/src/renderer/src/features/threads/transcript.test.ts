@@ -173,3 +173,19 @@ describe('conversationText', () => {
     )
   })
 })
+
+describe('turnsRewound', () => {
+  it('drops the turn taken back and every later one, keeping those before', () => {
+    const transcript = fold([
+      started,
+      event(2, { type: 'turnEnded', turn: TURN, status: 'completed', error: null }),
+      event(3, { type: 'turnStarted', turn: 'turn-2', prompt: 'Make it blue', source: 'user' }),
+      event(4, { type: 'turnEnded', turn: 'turn-2', status: 'completed', error: null }),
+      event(5, { type: 'turnStarted', turn: 'turn-3', prompt: 'Darker', source: 'user' }),
+      event(6, { type: 'turnsRewound', from: 'turn-2' }),
+    ])
+
+    expect(transcript.turns.map((turn) => turn.prompt)).toEqual(['Say hi'])
+    expect(transcript.seq).toBe(6)
+  })
+})

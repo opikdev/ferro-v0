@@ -2,6 +2,7 @@ mod goals;
 mod line;
 mod manage;
 mod projects;
+mod rewind;
 mod settings;
 mod tasks;
 mod title;
@@ -96,6 +97,8 @@ pub(crate) enum ThreadError {
     NotWaiting,
     #[error("Ferro has no record of what that turn changed")]
     NoSnapshot,
+    #[error("the thread can't be rewound: {0}")]
+    NotRewindable(&'static str),
     #[error(transparent)]
     NotInstalled(#[from] NotInstalled),
     #[error(transparent)]
@@ -402,6 +405,12 @@ impl Threads {
         if runs.get(&thread).is_some_and(|run| run.turn.is_some()) {
             return Err(ThreadError::Busy);
         }
+        // A new session that can't resume the old one, as after a rewind, hears what came first.
+        let recap = if runs.contains_key(&thread) || self.store.agent_session(thread)?.is_some() {
+            None
+        } else {
+            self.recap_for(thread)?
+        };
         self.append(
             thread,
             EventBody::TurnStarted {
@@ -426,6 +435,10 @@ impl Threads {
             format!("{prompt}\n\n{LINE_NOTE}")
         } else {
             prompt
+        };
+        let prompt = match recap.filter(|_| started) {
+            Some(recap) => format!("{recap}\n\n{prompt}"),
+            None => prompt,
         };
         if let Err(error) = run.session.send(&prompt) {
             runs.remove(&thread);

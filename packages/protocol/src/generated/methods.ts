@@ -21,6 +21,7 @@ import type { ProjectSetup } from "./ProjectSetup";
 import type { ReadFile } from "./ReadFile";
 import type { RenameThread } from "./RenameThread";
 import type { ResizeTerminal } from "./ResizeTerminal";
+import type { RewindTurn } from "./RewindTurn";
 import type { SendTurn } from "./SendTurn";
 import type { SetMergeWhenGreen } from "./SetMergeWhenGreen";
 import type { SetTrust } from "./SetTrust";
@@ -39,7 +40,7 @@ import type { VersionInfo } from "./VersionInfo";
 import type { WorktreeFile } from "./WorktreeFile";
 import type { WriteTerminal } from "./WriteTerminal";
 
-export const PROTOCOL_VERSION = 12;
+export const PROTOCOL_VERSION = 13;
 
 export interface Methods {
   "daemon.version": { params: null; result: VersionInfo };
@@ -63,6 +64,7 @@ export interface Methods {
   "thread.delete": { params: DeleteThread; result: null };
   "turn.send": { params: SendTurn; result: null };
   "turn.interrupt": { params: InterruptTurn; result: null };
+  "turn.rewind": { params: RewindTurn; result: Thread };
   "request.answer": { params: AnswerRequest; result: null };
   "changes.get": { params: GetChanges; result: Array<FileChange> };
   "files.list": { params: ListFiles; result: Array<WorktreeFile> };

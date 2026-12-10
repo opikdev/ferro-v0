@@ -1,7 +1,7 @@
 import type { AgentRequest, Answer, Question, ThreadId } from '@ferro/protocol'
 import { CheckListIcon, HelpCircleIcon, Shield01Icon } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
-import { type ReactNode, useState } from 'react'
+import { createContext, type ReactNode, use, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
@@ -13,8 +13,32 @@ import { answerRequest } from './store'
 /** An agent marks the option it suggests this way; Ferro shows it as a badge instead. */
 const RECOMMENDED = ' (Recommended)'
 
-/** Takes the composer's place while the agent, named `agent`, waits on the user. */
+/** Which open request this is and how many there are, when more than one waits. */
+const QueuedContext = createContext(1)
+
+/**
+ * Takes the composer's place while the agent, named `agent`, waits on the user. `queued` is how
+ * many requests are open, this one, the oldest, among them.
+ */
 export function RequestDock({
+  thread,
+  agent,
+  request,
+  queued,
+}: {
+  thread: ThreadId
+  agent: string
+  request: AgentRequest
+  queued: number
+}) {
+  return (
+    <QueuedContext value={queued}>
+      <RequestBody thread={thread} agent={agent} request={request} />
+    </QueuedContext>
+  )
+}
+
+function RequestBody({
   thread,
   agent,
   request,
@@ -193,6 +217,7 @@ function Dock({
   title: string
   children: ReactNode
 }) {
+  const queued = use(QueuedContext)
   return (
     <section
       aria-label={label}
@@ -201,6 +226,7 @@ function Dock({
       <div className="mb-1.5 flex items-center gap-2 text-[12px] text-attention">
         <Icon icon={icon} />
         {label}
+        {queued > 1 && <span className="ml-auto text-muted-foreground">1 of {queued}</span>}
       </div>
       <h3 className="mb-2.5 text-[14px] font-medium tracking-[-0.01em]">{title}</h3>
       {children}

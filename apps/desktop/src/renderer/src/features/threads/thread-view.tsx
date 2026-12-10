@@ -43,7 +43,8 @@ const CONTINUE_PROMPT = 'Continue.'
 export function ThreadView({ thread }: { thread: Thread }) {
   const transcript = useThreads((state) => state.transcripts[thread.id])
   const project = useThreads((state) => projectOf(state.projects, thread.project))
-  const waiting = transcript && waitingRequest(transcript)
+  const requests = transcript ? waitingRequests(transcript) : []
+  const waiting = requests[0]
   const turnRunning = transcript?.turns.at(-1)?.status === 'running'
   // Checks, review, shipping and merging run between turns, and stop the same way.
   const running = turnRunning || thread.state === 'running'
@@ -113,29 +114,39 @@ export function ThreadView({ thread }: { thread: Thread }) {
                   waiting={waiting !== undefined}
                 />
               )}
-              {merged ? null : waiting ? (
-                <RequestDock key={waiting.id} thread={thread.id} agent={agent} request={waiting} />
-              ) : (
-                <Composer
-                  key={thread.id}
-                  placeholder={
-                    turnRunning
-                      ? `${agent} is working. Stop it to change course.`
-                      : running
-                        ? 'Ferro is working. Stop it to change course.'
-                        : goal
-                          ? 'Ask the Planner to change the plan…'
-                          : 'Reply…'
-                  }
-                  controls={<AgentLabel thread={thread} />}
-                  running={running}
-                  context={transcript?.context ?? null}
-                  onSend={send}
-                  attachments={
-                    comments.length > 0 && <CommentChips thread={thread.id} comments={comments} />
-                  }
-                  onStop={() => interruptTurn(thread.id)}
+              {waiting && !merged && (
+                <RequestDock
+                  key={waiting.id}
+                  thread={thread.id}
+                  agent={agent}
+                  request={waiting}
+                  queued={requests.length}
                 />
+              )}
+              {/* Stays mounted under the dock, so a half-written draft survives a question. */}
+              {!merged && (
+                <div hidden={waiting !== undefined}>
+                  <Composer
+                    key={thread.id}
+                    placeholder={
+                      turnRunning
+                        ? `${agent} is working. Stop it to change course.`
+                        : running
+                          ? 'Ferro is working. Stop it to change course.'
+                          : goal
+                            ? 'Ask the Planner to change the plan…'
+                            : 'Reply…'
+                    }
+                    controls={<AgentLabel thread={thread} />}
+                    running={running}
+                    context={transcript?.context ?? null}
+                    onSend={send}
+                    attachments={
+                      comments.length > 0 && <CommentChips thread={thread.id} comments={comments} />
+                    }
+                    onStop={() => interruptTurn(thread.id)}
+                  />
+                </div>
               )}
             </div>
           </div>
@@ -208,11 +219,11 @@ function isMerge(note: LineNote): boolean {
 }
 
 /** The request the agent is blocked on, if any: unanswered, in the running turn. */
-function waitingRequest(transcript: Transcript): AgentRequest | undefined {
+/** The requests the running turn waits on, oldest first, so they are answered in order. */
+function waitingRequests(transcript: Transcript): AgentRequest[] {
   const turn = transcript.turns.at(-1)
-  if (turn?.status !== 'running') return undefined
-  for (const item of turn.items.toReversed()) {
-    if (item.kind.type === 'request' && item.kind.answer === null) return item.kind
-  }
-  return undefined
+  if (turn?.status !== 'running') return []
+  return turn.items.flatMap((item) =>
+    item.kind.type === 'request' && item.kind.answer === null ? [item.kind] : [],
+  )
 }

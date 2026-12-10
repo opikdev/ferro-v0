@@ -74,8 +74,16 @@ export function threadStatus(thread: Thread): Status {
   }
 }
 
-/** How a need reads: a decision to make, good news to act on, or something that went wrong. */
-export type NeedTone = 'attention' | 'progress' | 'destructive'
+/** Each kind of need has its own hue, so a glance down the list tells them apart. */
+export type NeedTone =
+  | 'neutral'
+  | 'attention'
+  | 'info'
+  | 'review'
+  | 'progress'
+  | 'merged'
+  | 'stopped'
+  | 'destructive'
 
 export interface Need {
   label: string
@@ -99,10 +107,10 @@ function askNeed(ask: Ask): Need {
     case 'question':
       return {
         label: ask.prompts.length > 1 ? `${ask.prompts.length} questions` : 'Question',
-        tone: 'attention',
+        tone: 'info',
       }
     case 'planReview':
-      return { label: 'Plan review', tone: 'attention' }
+      return { label: 'Plan review', tone: 'review' }
   }
 }
 
@@ -111,11 +119,11 @@ function gateNeed(gate: Gate | null): Need {
     case 'ship':
       return { label: 'Ready to ship', tone: 'progress' }
     case 'merge':
-      return { label: 'Ready to merge', tone: 'progress' }
+      return { label: 'Ready to merge', tone: 'merged' }
     case 'stuck':
-      return { label: 'Stopped', tone: 'destructive' }
+      return { label: 'Stopped', tone: 'stopped' }
     case undefined:
-      return { label: 'Reply', tone: 'attention' }
+      return { label: 'Reply', tone: 'neutral' }
   }
 }
 
@@ -124,9 +132,11 @@ export function goalNeed(pieces: readonly Piece[], tasks: readonly Task[]): Need
   const drafts = pieces.filter((piece) => piece.task.state === 'draft').length
   const waiting = pieces.filter((piece) => pieceStatus(piece, tasks).column === 'needsYou').length
   if (waiting > 0) {
-    return { label: `${waiting} ${waiting === 1 ? 'task' : 'tasks'} waiting`, tone: 'attention' }
+    return { label: `${waiting} ${waiting === 1 ? 'task' : 'tasks'} waiting`, tone: 'neutral' }
   }
-  return { label: drafts > 0 ? 'Tasks to approve' : 'Reply', tone: 'attention' }
+  return drafts > 0
+    ? { label: 'Tasks to approve', tone: 'attention' }
+    : { label: 'Reply', tone: 'neutral' }
 }
 
 /** A goal's one-line progress, such as "4 tasks · 1 needs you". */

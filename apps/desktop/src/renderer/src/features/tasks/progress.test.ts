@@ -158,13 +158,27 @@ describe('threadStatus', () => {
     expect(asking(null).label).toBe('Reply')
   })
 
+  it('gives each kind its own colour', () => {
+    const tones = [
+      asking({ type: 'approval', summary: 'Run it' }),
+      asking({ type: 'question', prompts: ['Which?'] }),
+      asking({ type: 'planReview' }),
+      asking(null),
+      needOf(thread('t', 'needsYou', { gate: { type: 'ship' } })),
+      needOf(thread('t', 'needsYou', { gate: { type: 'merge' } })),
+      needOf(thread('t', 'needsYou', { gate: { type: 'stuck', reason: 'Closed' } })),
+      needOf(thread('t', 'failed', null)),
+    ].map((need) => need.tone)
+    expect(new Set(tones).size).toBe(8)
+  })
+
   it('tells good news from trouble', () => {
     const shipping = thread('t', 'needsYou', { gate: { type: 'ship' } })
     expect(needOf(shipping)).toEqual({ label: 'Ready to ship', tone: 'progress' })
     const gate = { type: 'stuck' as const, reason: 'The pull request was closed without merging.' }
     expect(needOf(thread('t', 'needsYou', { gate }))).toEqual({
       label: 'Stopped',
-      tone: 'destructive',
+      tone: 'stopped',
     })
     expect(needOf(thread('t', 'failed', null))).toEqual({ label: 'Error', tone: 'destructive' })
   })

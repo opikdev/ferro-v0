@@ -40,6 +40,9 @@
   --attention: #ecb45f;
   --merged: #b49cf8;
   --info: #8cc4ee;
+  /* A plan to read through, and a line that stopped: their own hues among the waiting kinds. */
+  --review: #ec9ccc;
+  --stopped: #f0a070;
   --faint: #6c6d68;
 
   --progress-tint: rgb(195 238 112 / 0.09);
@@ -47,6 +50,9 @@
   --destructive-tint: rgb(239 141 132 / 0.09);
   --destructive-tint-strong: rgb(239 141 132 / 0.18);
   --merged-tint: rgb(180 156 248 / 0.1);
+  --info-tint: rgb(140 196 238 / 0.1);
+  --review-tint: rgb(236 156 204 / 0.1);
+  --stopped-tint: rgb(240 160 112 / 0.1);
 
   --scrim: rgb(0 0 0 / 0.45);
 
@@ -128,12 +134,17 @@
   --color-attention: var(--attention);
   --color-merged: var(--merged);
   --color-info: var(--info);
+  --color-review: var(--review);
+  --color-stopped: var(--stopped);
   --color-faint: var(--faint);
   --color-progress-tint: var(--progress-tint);
   --color-attention-tint: var(--attention-tint);
   --color-destructive-tint: var(--destructive-tint);
   --color-destructive-tint-strong: var(--destructive-tint-strong);
   --color-merged-tint: var(--merged-tint);
+  --color-info-tint: var(--info-tint);
+  --color-review-tint: var(--review-tint);
+  --color-stopped-tint: var(--stopped-tint);
   --color-scrim: var(--scrim);
 }
 

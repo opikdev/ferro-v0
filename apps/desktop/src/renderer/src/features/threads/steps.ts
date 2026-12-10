@@ -1,4 +1,4 @@
-import type { Item, ToolKind } from '@ferro/protocol'
+import type { Item, Tool, ToolKind } from '@ferro/protocol'
 
 import type { ItemTime } from './transcript'
 
@@ -173,4 +173,11 @@ export function activity(items: readonly Item[]): { verb: string; target: string
 
 function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? '' : 's'}`
+}
+
+/** What a step acted on, as its row names it: paths from the worktree, MCP tools by server. */
+export function toolTarget(tool: Tool, root: string): string {
+  if (tool.kind.type === 'mcp' && tool.server) return `${tool.server} · ${tool.target}`
+  const prefix = root.endsWith('/') ? root : `${root}/`
+  return root && tool.target.startsWith(prefix) ? tool.target.slice(prefix.length) : tool.target
 }

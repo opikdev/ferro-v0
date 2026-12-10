@@ -282,3 +282,13 @@
     letter-spacing: -0.006em;
   }
 }
+
+/* Find in thread: every match, and the one being looked at. */
+::highlight(thread-search) {
+  background-color: color-mix(in oklab, var(--attention) 28%, transparent);
+}
+
+::highlight(thread-search-current) {
+  background-color: color-mix(in oklab, var(--attention) 70%, transparent);
+  color: var(--color-background);
+}

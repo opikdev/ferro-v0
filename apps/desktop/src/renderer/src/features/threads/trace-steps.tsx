@@ -34,7 +34,8 @@ import { cn } from '@/lib/utils'
 import { clock, duration, seconds } from './durations'
 import { Markdown } from './markdown'
 import { useClock } from './now'
-import { type Row, rowItems, span, summary } from './steps'
+import { useHoldsFocus } from './search-focus'
+import { type Row, rowItems, span, summary, toolTarget } from './steps'
 import type { ItemTime } from './transcript'
 
 /** A running run shows only its newest rows, so a 400-step turn doesn't flood the thread. */
@@ -70,11 +71,12 @@ export function StepsBlock({
   const running = live !== null
   const [manual, setManual] = useState<boolean | null>(null)
   const [all, setAll] = useState(false)
-  const open = manual ?? running
+  const holds = useHoldsFocus(items.map((item) => item.id))
+  const open = holds || (manual ?? running)
   const took = span(items, context.times, now)
   const failed = items.filter((item) => item.status === 'failed').length
   const denied = items.filter((item) => item.status === 'denied').length
-  const hidden = running && !all ? Math.max(0, rows.length - LIVE_ROWS) : 0
+  const hidden = running && !all && !holds ? Math.max(0, rows.length - LIVE_ROWS) : 0
   const thinking = running && !items.some((item) => item.status === 'running')
   return (
     <TraceCollapsible open={open} onOpenChange={setManual} className="mt-4 mb-2">
@@ -141,8 +143,10 @@ function ExploreRow({
   now: number
 }) {
   const running = items.some((item) => item.status === 'running')
+  const holds = useHoldsFocus(items.map((item) => item.id))
+  const [manual, setManual] = useState(false)
   return (
-    <TraceCollapsible>
+    <TraceCollapsible open={holds || manual} onOpenChange={setManual}>
       <TraceCollapsibleTrigger>
         <TraceLine status={running ? 'running' : undefined}>
           <TraceIcon>
@@ -250,11 +254,13 @@ function ToolRow({
   context: TraceContext
   now: number
 }) {
+  const holds = useHoldsFocus([item.id])
+  const [manual, setManual] = useState<boolean | null>(null)
   const { kind } = tool
   if (kind.type === 'agent') return null
   const look = LOOKS[kind.type]
   const { status } = item
-  const target = shown(tool, context.root)
+  const target = toolTarget(tool, context.root)
   const exitCode = tool.exitCode ?? null
   const failed = status === 'failed' || (exitCode !== null && exitCode !== 0)
   const time = context.times[item.id]
@@ -302,9 +308,13 @@ function ToolRow({
     </TraceLine>
   )
   const body = toolBody(tool, failed, target)
-  if (!body) return line
+  if (!body) return <div data-search={item.id}>{line}</div>
   return (
-    <TraceCollapsible defaultOpen={failed && kind.type === 'command'}>
+    <TraceCollapsible
+      data-search={item.id}
+      open={holds || (manual ?? (failed && kind.type === 'command'))}
+      onOpenChange={setManual}
+    >
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
       <TraceCollapsibleContent>{body}</TraceCollapsibleContent>
     </TraceCollapsible>
@@ -348,6 +358,7 @@ export function HelperBlock({
   const running = item.status === 'running'
   const [manual, setManual] = useState<boolean | null>(null)
   const [all, setAll] = useState(false)
+  const holds = useHoldsFocus(steps.map((step) => step.id))
   const count = Math.max(tool.kind.type === 'agent' ? tool.kind.steps : 0, steps.length)
   const time = context.times[item.id]
   const took = tool.durationMs ?? (time ? (time.end ?? now) - time.start : null)
@@ -359,7 +370,7 @@ export function HelperBlock({
       : item.status === 'interrupted'
         ? 'Helper stopped'
         : 'Helper finished'
-  const hidden = running && !all ? Math.max(0, steps.length - LIVE_HELPER_ROWS) : 0
+  const hidden = running && !all && !holds ? Math.max(0, steps.length - LIVE_HELPER_ROWS) : 0
   const details = [
     count > 0 && `${count} ${count === 1 ? 'step' : 'steps'}`,
     took !== null && duration(took),
@@ -380,7 +391,11 @@ export function HelperBlock({
   )
   if (steps.length === 0 && !tool.report) return <div className="mt-3 mb-2 flex">{line}</div>
   return (
-    <TraceCollapsible open={manual ?? running} onOpenChange={setManual} className="mt-3 mb-2">
+    <TraceCollapsible
+      open={holds || (manual ?? running)}
+      onOpenChange={setManual}
+      className="mt-3 mb-2"
+    >
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
       <TraceCollapsibleContent keepMounted={running}>
         {steps.length > 0 && (
@@ -427,11 +442,4 @@ function statusIcon(status: Item['status'], failed: boolean): IconSvgElement | n
 
 function spin(running: boolean): string {
   return running ? 'animate-spin motion-reduce:animate-none' : ''
-}
-
-/** A step's target as the row shows it: a path from the worktree, an MCP tool with its server. */
-function shown(tool: Tool, root: string): string {
-  if (tool.kind.type === 'mcp' && tool.server) return `${tool.server} · ${tool.target}`
-  const prefix = root.endsWith('/') ? root : `${root}/`
-  return root && tool.target.startsWith(prefix) ? tool.target.slice(prefix.length) : tool.target
 }

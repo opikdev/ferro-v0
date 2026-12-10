@@ -31,10 +31,13 @@ export interface MessageActions {
 export function UserMessage({
   text,
   at,
+  holder,
   actions,
 }: {
   text: string
   at: number | null
+  /** Marks the bubble for search. */
+  holder: string | null
   actions: MessageActions | null
 }) {
   const [editing, setEditing] = useState(false)
@@ -53,7 +56,10 @@ export function UserMessage({
   }
   return (
     <div className="group/message mt-2.5 flex flex-col items-end">
-      <div className="max-w-[82%] rounded-3xl bg-raised px-3.25 py-2.25 text-[13.5px] leading-[1.55] whitespace-pre-wrap">
+      <div
+        data-search={holder ?? undefined}
+        className="max-w-[82%] rounded-3xl bg-raised px-3.25 py-2.25 text-[13.5px] leading-[1.55] whitespace-pre-wrap"
+      >
         {text}
       </div>
       {/* In the flow: the scroller's items clip what's drawn outside them. */}

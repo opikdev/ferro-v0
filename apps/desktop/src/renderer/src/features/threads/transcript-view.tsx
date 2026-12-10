@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils'
 import { cost, duration, seconds } from './durations'
 import { Markdown } from './markdown'
 import { useClock } from './now'
+import { promptHolder } from './search'
 import { blocks } from './steps'
 import { HelperBlock, StepsBlock, ThinkingRow, type TraceContext } from './trace-steps'
 import type { Transcript, Turn } from './transcript'
@@ -130,7 +131,12 @@ function TurnView({
           </Marker>
         )}
         {turn.source === 'user' ? (
-          <UserMessage text={turn.prompt} at={turn.startedAt} actions={actions} />
+          <UserMessage
+            text={turn.prompt}
+            at={turn.startedAt}
+            holder={promptHolder(turn.id)}
+            actions={actions}
+          />
         ) : (
           <FerroPrompt source={turn.source} prompt={turn.prompt} agent={agent} />
         )}
@@ -246,10 +252,10 @@ function ItemView({ item, agent }: { item: Item; agent: string }) {
   const { kind } = item
   switch (kind.type) {
     case 'userMessage':
-      return <UserMessage text={kind.text} at={null} actions={null} />
+      return <UserMessage text={kind.text} at={null} holder={null} actions={null} />
     case 'assistantMessage':
       return kind.text === '' ? null : (
-        <div className="text-[14px] leading-[1.62] text-foreground">
+        <div data-search={item.id} className="text-[14px] leading-[1.62] text-foreground">
           <Markdown text={kind.text} />
         </div>
       )

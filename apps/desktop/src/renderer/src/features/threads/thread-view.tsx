@@ -1,6 +1,6 @@
 import type { AgentRequest, Thread } from '@ferro/protocol'
 import { ArrowDown02Icon } from '@hugeicons/core-free-icons'
-import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import {
@@ -20,11 +20,14 @@ import { LineWidget } from '@/features/line/line-widget'
 import { GoalTasks } from '@/features/tasks/goal-tasks'
 
 import { Composer } from './composer'
+import { MessageNav, useThreadCommand } from './message-nav'
 import { RequestDock } from './request-dock'
 import { resend, rewindTo } from './rewind'
+import { SearchFocus } from './search-focus'
 import { interruptTurn, projectOf, sendTurn, useThreads } from './store'
 import { ThreadFilesProvider } from './thread-files'
 import { ThreadHeader } from './thread-header'
+import { SearchBar, useThreadSearch } from './thread-search'
 import { landmarks, type LineNote, type Transcript } from './transcript'
 import { TranscriptView } from './transcript-view'
 
@@ -66,6 +69,10 @@ export function ThreadView({ thread }: { thread: Thread }) {
   const shipped = line?.stage === 'merge' || line?.stage === 'done'
   const rewindable = !running && !goal && !shipped && thread.archivedAt === null
 
+  const panel = useRef<HTMLDivElement>(null)
+  const search = useThreadSearch(transcript, thread.worktree.path)
+  useThreadCommand('findInThread', panel, search.summon)
+
   return (
     <ThreadFilesProvider thread={thread} version={transcript?.seq ?? 0}>
       <MessageScrollerProvider
@@ -73,7 +80,7 @@ export function ThreadView({ thread }: { thread: Thread }) {
         scrollEdgeThreshold={EDGE_PX}
         scrollPreviousItemPeek={PREVIOUS_PEEK_PX}
       >
-        <div role="tabpanel" className="flex min-h-0 flex-1 flex-col">
+        <div ref={panel} role="tabpanel" className="flex min-h-0 flex-1 flex-col">
           <MessageScroller className="flex-1">
             <FadedViewport>
               <MessageScrollerContent className="mx-auto w-full max-w-190 px-7 pt-1 pb-6 select-text">
@@ -84,21 +91,23 @@ export function ThreadView({ thread }: { thread: Thread }) {
                   agent={agent}
                 />
                 {transcript ? (
-                  <TranscriptView
-                    transcript={transcript}
-                    agent={agent}
-                    runtime={thread.runtime}
-                    root={thread.worktree.path}
-                    onContinue={canContinue ? () => void send(CONTINUE_PROMPT) : null}
-                    rewind={
-                      rewindable
-                        ? {
-                            rewind: (turn) => void rewindTo(thread.id, turn.id),
-                            resend: (turn, prompt) => void resend(thread.id, turn.id, prompt),
-                          }
-                        : null
-                    }
-                  />
+                  <SearchFocus value={search.current?.holder ?? null}>
+                    <TranscriptView
+                      transcript={transcript}
+                      agent={agent}
+                      runtime={thread.runtime}
+                      root={thread.worktree.path}
+                      onContinue={canContinue ? () => void send(CONTINUE_PROMPT) : null}
+                      rewind={
+                        rewindable
+                          ? {
+                              rewind: (turn) => void rewindTo(thread.id, turn.id),
+                              resend: (turn, prompt) => void resend(thread.id, turn.id, prompt),
+                            }
+                          : null
+                      }
+                    />
+                  </SearchFocus>
                 ) : (
                   <Loading />
                 )}
@@ -113,6 +122,16 @@ export function ThreadView({ thread }: { thread: Thread }) {
             {transcript && (
               <ScrollToLatest transcript={transcript} waiting={waiting !== undefined} />
             )}
+            {transcript && (
+              <MessageNav transcript={transcript} root={panel} running={turnRunning} />
+            )}
+            <SearchBar
+              search={search}
+              transcript={transcript}
+              onClose={() =>
+                panel.current?.querySelector<HTMLElement>('textarea[aria-label="Message"]')?.focus()
+              }
+            />
           </MessageScroller>
           <div className="flex-none px-4 pb-3.5">
             <div className="mx-auto max-w-190">

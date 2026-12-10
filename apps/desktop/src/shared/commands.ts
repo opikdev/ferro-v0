@@ -13,6 +13,9 @@ export const COMMANDS = {
   nextNeedsYou: { label: 'Next thread that needs you', keys: ['mod+j'] },
   previousThread: { label: 'Previous thread', keys: ['alt+up'] },
   nextThread: { label: 'Next thread', keys: ['alt+down'] },
+  findInThread: { label: 'Find in thread', keys: ['mod+f'] },
+  previousMessage: { label: 'Previous message', keys: ['mod+up'] },
+  nextMessage: { label: 'Next message', keys: ['mod+down'] },
   keyboardShortcuts: { label: 'Keyboard shortcuts', keys: [] },
 } as const satisfies Record<string, { label: string; keys: readonly string[] }>
 

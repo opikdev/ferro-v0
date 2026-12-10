@@ -1,6 +1,7 @@
 <!doctype html>
 <!--
-  Ferro's app icon: a function ƒ, lit lime on a warm graphite workbench.
+  Ferro's app icon: a function ƒ drawn in one stroke, its tail looping up into the crossbar, lit lime on a
+  warm graphite workbench.
   Render it to icon.png (1024×1024, transparent) with headless Chrome:
   "Google Chrome" --headless=new --hide-scrollbars --default-background-color=00000000 \
     --window-size=1024,1024 --screenshot=icon.png icon.html
@@ -61,7 +62,7 @@
         position: absolute;
         top: 412px;
         left: 50%;
-        width: 368px;
+        width: 405px;
         height: 506px;
         translate: -50% -50%;
         filter: drop-shadow(0 28px 44px rgb(0 0 0 / 0.6));
@@ -100,14 +101,13 @@
     <div class="tile">
       <canvas width="824" height="824"></canvas>
       <div class="aura"></div>
-      <svg class="glyph" viewBox="0 0 40 55" role="img" aria-label="Ferro">
+      <svg class="glyph" viewBox="-3 0 44 55" role="img" aria-label="Ferro">
         <defs>
           <g id="f" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
             <path
-              stroke-width="6.2"
-              d="M34.4 10.2C33.4 4.6 28.4 2.4 24.9 4.4C22.6 5.8 22.0 9.2 21.6 12.6L17.4 42.4C17.0 45.8 16.4 49.2 14.1 50.6C10.6 52.6 5.6 50.4 4.6 44.8"
+              stroke-width="5.6"
+              d="M34.4 10.2C33.4 4.6 28.4 2.4 24.9 4.4C22.6 5.8 22.0 9.2 21.6 12.6L17.4 42.4C17.0 45.8 16.4 49.2 14.1 50.6C10.6 52.6 3.9 50.6 2.4 45C1.4 37 5.4 24 8.9 20.6C9.8 19.7 11.0 19.4 12.4 19.4H30.8"
             />
-            <path stroke-width="5.6" d="M12.2 19.4H30.2" />
           </g>
           <mask id="body" mask-type="alpha"><use href="#f" /></mask>
           <!-- The glyph's edge: the glyph minus itself shrunk, for the glossy rim. -->
@@ -144,12 +144,12 @@
           </linearGradient>
         </defs>
         <g mask="url(#body)">
-          <rect width="40" height="55" fill="url(#base)" />
-          <rect width="40" height="55" fill="url(#top-light)" />
-          <rect width="40" height="55" fill="url(#warm)" />
-          <rect width="40" height="55" fill="url(#light)" />
+          <rect x="-3" width="44" height="55" fill="url(#base)" />
+          <rect x="-3" width="44" height="55" fill="url(#top-light)" />
+          <rect x="-3" width="44" height="55" fill="url(#warm)" />
+          <rect x="-3" width="44" height="55" fill="url(#light)" />
         </g>
-        <rect width="40" height="55" fill="url(#rim)" mask="url(#edge-mask)" />
+        <rect x="-3" width="44" height="55" fill="url(#rim)" mask="url(#edge-mask)" />
       </svg>
       <div class="glow"></div>
       <div class="rim"></div>

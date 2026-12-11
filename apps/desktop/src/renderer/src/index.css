@@ -177,6 +177,30 @@
     --fade-bottom var(--duration-collapse) ease-out;
 }
 
+/* A picked row's outline, drawn per edge so rows that touch can drop the edge between them. */
+@utility selection-ring {
+  box-shadow:
+    inset 1px 0 var(--muted-foreground),
+    inset -1px 0 var(--muted-foreground),
+    var(--ring-top, inset 0 1px var(--muted-foreground)),
+    var(--ring-bottom, inset 0 -1px var(--muted-foreground));
+}
+
+/* Picked rows that touch read as one block: no corners or edge between them. Unlayered, so it
+   wins over the rows' own rounding. */
+[data-choice][aria-pressed='true']:has(+ [data-choice][aria-pressed='true']),
+li[data-selected]:not([data-tasks]):has(+ li[data-selected]) > [data-row] {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  --ring-bottom: 0 0 transparent;
+}
+[data-choice][aria-pressed='true'] + [data-choice][aria-pressed='true'],
+li[data-selected] + li[data-selected] > [data-row] {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  --ring-top: 0 0 transparent;
+}
+
 /* Light sweeping across text, for what is still running. */
 @utility shimmer {
   background: linear-gradient(

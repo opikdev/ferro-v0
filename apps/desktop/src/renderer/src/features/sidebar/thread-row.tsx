@@ -83,14 +83,21 @@ interface RowProps {
 export function ThreadRow(props: RowProps) {
   const { thread, group } = props
   const folded = useSidebar((sidebar) => sidebar.goalFolds[thread.id] ?? group === 'done')
+  const selected = useSidebarUi((ui) => ui.selected.includes(thread.id))
+  const tasks = thread.kind === 'goal' && !folded
   const actions = 2 + (thread.state === 'running' || group === 'done' ? 1 : 0)
   // While the actions show, the title ends its ellipsis before them instead of running under.
   const room = ACTIONS_INSET_PX + actions * ACTION_PX + (actions - 1) + TITLE_GAP_PX - ROW_PAD_PX
   const style: CSSProperties & Record<'--row-actions', string> = { '--row-actions': `${room}px` }
   return (
-    <SidebarMenuItem style={style}>
+    <SidebarMenuItem
+      style={style}
+      // Read by index.css, which joins selected rows that touch.
+      data-selected={selected || undefined}
+      data-tasks={tasks || undefined}
+    >
       <Row {...props} />
-      {thread.kind === 'goal' && !folded && <GoalTasks goal={thread} />}
+      {tasks && <GoalTasks goal={thread} />}
     </SidebarMenuItem>
   )
 }
@@ -157,7 +164,7 @@ function Row({ thread, group, tabStop }: RowProps) {
   )
   const rowClass = cn(
     'flex-col items-stretch gap-0 py-1.75',
-    selected && 'bg-selected inset-ring inset-ring-muted-foreground',
+    selected && 'bg-selected selection-ring',
     revealed && 'animate-row-flash',
   )
 

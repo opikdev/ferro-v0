@@ -170,6 +170,7 @@ function Questions({
           <button
             key={option.label}
             type="button"
+            data-choice
             aria-pressed={selected}
             onClick={() => choose(option.label)}
             className={cn(

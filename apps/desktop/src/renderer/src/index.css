@@ -20,6 +20,11 @@
   --primary: #c3ee70;
   --primary-hover: #d2f68e;
   --primary-foreground: #11160b;
+  /* The app icon's mesh around the accent, lemon to leaf green; the Send orb wears it too. */
+  --mesh-lemon: #f2fcb8;
+  --mesh-mint: #a3eba0;
+  --mesh-yellow: #e6f06c;
+  --mesh-leaf: #78c42c;
   --secondary: #222221;
   --secondary-foreground: #ededea;
   --muted: #222221;
@@ -248,6 +253,153 @@ li[data-selected] + li[data-selected] > [data-row] {
   }
   to {
     background-position: 0 0;
+  }
+}
+
+/*
+ * The Send button: the app icon's lime mesh in a small orb. Hovered, each patch of colour drifts on
+ * its own path and pace, so the orb looks alive rather than spun.
+ */
+@property --orb-lemon-x {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 28%;
+}
+@property --orb-lemon-y {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 24%;
+}
+@property --orb-mint-x {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 80%;
+}
+@property --orb-mint-y {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 30%;
+}
+@property --orb-yellow-x {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 22%;
+}
+@property --orb-yellow-y {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 80%;
+}
+@property --orb-leaf-x {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 78%;
+}
+@property --orb-leaf-y {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 78%;
+}
+
+.orb {
+  background:
+    radial-gradient(
+      circle at var(--orb-lemon-x) var(--orb-lemon-y),
+      var(--mesh-lemon),
+      transparent 55%
+    ),
+    radial-gradient(
+      circle at var(--orb-mint-x) var(--orb-mint-y),
+      var(--mesh-mint),
+      transparent 55%
+    ),
+    radial-gradient(
+      circle at var(--orb-yellow-x) var(--orb-yellow-y),
+      var(--mesh-yellow),
+      transparent 55%
+    ),
+    radial-gradient(
+      circle at var(--orb-leaf-x) var(--orb-leaf-y),
+      var(--mesh-leaf),
+      transparent 60%
+    ),
+    var(--primary);
+  position: relative;
+  color: var(--primary-foreground);
+  animation:
+    orb-lemon 5s ease-in-out infinite alternate,
+    orb-mint 6.5s ease-in-out infinite alternate,
+    orb-yellow 5.8s ease-in-out infinite alternate,
+    orb-leaf 7.2s ease-in-out infinite alternate;
+  animation-play-state: paused;
+}
+
+/* A lit edge at the top-left and bottom-right, as on the app icon. */
+.orb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    white,
+    transparent 35%,
+    transparent 65%,
+    color-mix(in oklch, white 85%, transparent)
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* Paused, not stopped, so the orb rests in whatever shape it last had. */
+.orb:hover:not(:disabled) {
+  animation-play-state: running;
+}
+
+@keyframes orb-lemon {
+  50% {
+    --orb-lemon-x: 60%;
+    --orb-lemon-y: 42%;
+  }
+  100% {
+    --orb-lemon-x: 34%;
+    --orb-lemon-y: 68%;
+  }
+}
+
+@keyframes orb-mint {
+  50% {
+    --orb-mint-x: 48%;
+    --orb-mint-y: 18%;
+  }
+  100% {
+    --orb-mint-x: 70%;
+    --orb-mint-y: 62%;
+  }
+}
+
+@keyframes orb-yellow {
+  50% {
+    --orb-yellow-x: 50%;
+    --orb-yellow-y: 60%;
+  }
+  100% {
+    --orb-yellow-x: 18%;
+    --orb-yellow-y: 40%;
+  }
+}
+
+@keyframes orb-leaf {
+  50% {
+    --orb-leaf-x: 40%;
+    --orb-leaf-y: 86%;
+  }
+  100% {
+    --orb-leaf-x: 82%;
+    --orb-leaf-y: 44%;
   }
 }
 

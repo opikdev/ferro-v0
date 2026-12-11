@@ -389,11 +389,7 @@ export function Composer({
               label="Send"
               onClick={() => void send('now')}
               disabled={!hasText && !sending}
-              className={
-                hasText || sending
-                  ? 'bg-primary text-primary-foreground hover:bg-primary-hover'
-                  : 'bg-selected text-faint'
-              }
+              className={hasText || sending ? 'orb' : 'bg-selected text-faint'}
             >
               <Icon
                 icon={sending ? Loading03Icon : ArrowUp02Icon}

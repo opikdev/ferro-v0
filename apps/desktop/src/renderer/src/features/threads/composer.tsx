@@ -99,14 +99,22 @@ export function Composer({
     if (focusOnShow) input.current?.focus()
   }, [focusOnShow])
   useEffect(() => {
+    const box = input.current
+    if (!box) return undefined
     const answer = () => {
-      const box = input.current
-      if (!box || !takeFocusRequest(draft)) return
+      // A composer in a background tab can't take the focus; it answers once its tab shows.
+      if (!box.checkVisibility() || !takeFocusRequest(draft)) return
       box.focus()
       box.setSelectionRange(box.value.length, box.value.length)
     }
+    const shown = new IntersectionObserver(answer)
+    shown.observe(box)
     answer()
-    return useComposerFocus.subscribe(answer)
+    const stop = useComposerFocus.subscribe(answer)
+    return () => {
+      stop()
+      shown.disconnect()
+    }
   }, [draft])
 
   const anchor = useRef<Anchor | null>(null)

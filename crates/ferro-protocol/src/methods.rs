@@ -3,7 +3,7 @@ use serde_json::Value;
 use crate::daemon::VersionInfo;
 use crate::typescript::Binding;
 use crate::{
-    AddProject, Agent, AnswerRequest, CreateThread, DeleteThread, FileChange, FileContent,
+    AddProject, Agent, AnswerRequest, Branch, CreateThread, DeleteThread, FileChange, FileContent,
     GetChanges, GoalRef, InterruptTurn, Issue, LineAction, ListFiles, ListTerminals, OpenTerminal,
     PinThread, Project, ProjectRef, ProjectSetup, ReadFile, RenameThread, ResizeTerminal,
     RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetTrust, Settings, Spend, Task, TaskRef,
@@ -59,6 +59,8 @@ methods! {
     project_list: "project.list" (()) -> Vec<Project>;
     /// What the project configures that runs code, as its default branch has it.
     project_setup: "project.setup" (ProjectRef) -> ProjectSetup;
+    /// The branches a new thread can start from, local ones first, newest first within each.
+    project_branches: "project.branches" (ProjectRef) -> Vec<Branch>;
     project_set_trust: "project.setTrust" (SetTrust) -> Project;
 
     settings_get: "settings.get" (()) -> Settings;
@@ -312,6 +314,13 @@ mod tests {
             &self,
             _: ProjectRef,
         ) -> impl Future<Output = Result<ProjectSetup, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn project_branches(
+            &self,
+            _: ProjectRef,
+        ) -> impl Future<Output = Result<Vec<Branch>, RpcError>> {
             ready(Err(unused()))
         }
 

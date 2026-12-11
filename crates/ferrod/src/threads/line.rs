@@ -118,11 +118,7 @@ impl Threads {
     /// The thread, with its base moved up if its change was rebased, so its diff stays its own.
     async fn rebased(&self, thread: ThreadId) -> Result<Thread, ThreadError> {
         let record = self.record(thread)?;
-        let project = self
-            .store
-            .project(record.project)?
-            .ok_or(ThreadError::NoProject(record.project))?;
-        let Ok(fork) = git::fork_point(&record.worktree.path, &project.default_branch).await else {
+        let Ok(fork) = git::fork_point(&record.worktree.path, &record.worktree.target).await else {
             return Ok(record);
         };
         if fork == record.worktree.base {
@@ -277,7 +273,7 @@ impl Threads {
                 return Ok(());
             }
             return self
-                .merge_locally(thread, &record, &project.default_branch)
+                .merge_locally(thread, &record, &record.worktree.target)
                 .await;
         };
 
@@ -286,7 +282,7 @@ impl Threads {
         let (number, url) = github
             .open_pr(
                 worktree,
-                &project.default_branch,
+                &record.worktree.target,
                 &record.worktree.branch,
                 &record.title,
                 &body,
@@ -344,11 +340,11 @@ impl Threads {
                     .await
                     .ok_or(ThreadError::NoForge)?;
                 github.merge(&project.path, pr.number, &pr.head).await?;
-                self.finish(thread, &record, &project.default_branch, true)
+                self.finish(thread, &record, &record.worktree.target, true)
                     .await
             }
             None => {
-                self.merge_locally(thread, &record, &project.default_branch)
+                self.merge_locally(thread, &record, &record.worktree.target)
                     .await
             }
         }
@@ -526,7 +522,7 @@ impl Threads {
         match status.state {
             PrState::Merged => {
                 return self
-                    .finish(thread, &record, &project.default_branch, true)
+                    .finish(thread, &record, &record.worktree.target, true)
                     .await;
             }
             PrState::Closed => {
@@ -554,7 +550,7 @@ impl Threads {
                 .fix_or_stop(
                     thread,
                     PromptSource::Conflict,
-                    &conflict_prompt(&project.default_branch),
+                    &conflict_prompt(&record.worktree.target),
                 )
                 .await;
         }

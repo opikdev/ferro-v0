@@ -67,7 +67,12 @@ const thread = (title: string, ago: number, more: Partial<Thread> = {}): Thread 
     model: null,
     effort: null,
     state: 'idle',
-    worktree: { path: `/samples/worktrees/${id}`, branch: `ferro/${id}`, base: 'abc1234' },
+    worktree: {
+      path: `/samples/worktrees/${id}`,
+      branch: `ferro/${id}`,
+      base: 'abc1234',
+      target: 'main',
+    },
     line: null,
     createdAt: now - ago - HOUR,
     updatedAt: now - ago,
@@ -297,8 +302,16 @@ const SAMPLE_FILES = [
   SAMPLE_IMAGE_PATH,
 ]
 
+const SAMPLE_BRANCHES = [
+  { name: 'main', remote: false },
+  { name: 'release/2.4', remote: false },
+  { name: 'feat/search', remote: false },
+  { name: 'origin/fix/login-redirect', remote: true },
+]
+
 const SAMPLE_METHODS = new Set([
   'project.list',
+  'project.branches',
   'thread.list',
   'thread.archived',
   'task.list',
@@ -357,6 +370,8 @@ export function callSample(method: string, params: unknown): unknown {
       const after = Number(field(params, 'after') ?? 0)
       return sampleEvents(find(params), now).filter((event) => event.seq > after)
     }
+    case 'project.branches':
+      return SAMPLE_BRANCHES
     case 'files.list':
       return SAMPLE_FILES.map((path) => ({
         path,

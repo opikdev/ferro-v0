@@ -24,6 +24,9 @@ pub struct CreateThread {
     /// How far Ferro takes the change on its own; `None` leaves it to the user.
     pub workflow: Option<Workflow>,
     pub kind: ThreadKind,
+    /// The branch a task's worktree starts from, and its change goes back into; `None` for the
+    /// project's default branch.
+    pub from: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

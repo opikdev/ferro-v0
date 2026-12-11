@@ -87,4 +87,6 @@ pub struct Worktree {
     pub branch: String,
     /// The commit it started from, which its changes are measured against.
     pub base: String,
+    /// The branch it started from, which its change goes back into.
+    pub target: String,
 }

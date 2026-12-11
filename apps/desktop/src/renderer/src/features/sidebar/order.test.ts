@@ -16,7 +16,7 @@ function thread(id: string, extra: Partial<Thread> = {}): Thread {
     model: null,
     effort: null,
     state: 'idle',
-    worktree: { path: '/w', branch: 'b', base: 'c' },
+    worktree: { path: '/w', branch: 'b', base: 'c', target: 'main' },
     line: null,
     createdAt: 0,
     updatedAt: 0,

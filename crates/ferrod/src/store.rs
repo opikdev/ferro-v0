@@ -20,7 +20,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// Applied in order; append new ones, never edit one that has shipped.
-const MIGRATIONS: [&str; 8] = [
+const MIGRATIONS: [&str; 9] = [
     include_str!("store/001-threads.sql"),
     include_str!("store/002-runtimes.sql"),
     include_str!("store/003-snapshots.sql"),
@@ -29,10 +29,11 @@ const MIGRATIONS: [&str; 8] = [
     include_str!("store/006-settings.sql"),
     include_str!("store/007-archive-pin.sql"),
     include_str!("store/008-asks.sql"),
+    include_str!("store/009-target.sql"),
 ];
 const THREAD_COLUMNS: &str = "id, project, title, state, worktree_path, branch, base, created_at, \
                               updated_at, runtime, model, effort, line, kind, goal, archived_at, \
-                              pinned_at, asks";
+                              pinned_at, asks, target";
 const PROJECT_COLUMNS: &str = "id, name, path, default_branch, added_at, trusted_setup";
 
 #[derive(Debug, thiserror::Error)]
@@ -132,8 +133,9 @@ impl Store {
         self.db().execute(
             "INSERT INTO threads
                (id, project, title, state, worktree_path, branch, base, created_at, updated_at,
-                runtime, model, effort, line, kind, goal, archived_at, pinned_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)",
+                runtime, model, effort, line, kind, goal, archived_at, pinned_at, target)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
+                     ?18)",
             params![
                 thread.id.to_string(),
                 thread.project.to_string(),
@@ -152,6 +154,7 @@ impl Store {
                 thread.goal.map(|goal| goal.to_string()),
                 thread.archived_at.map(|at| at.0),
                 thread.pinned_at.map(|at| at.0),
+                thread.worktree.target,
             ],
         )?;
         Ok(())
@@ -472,6 +475,7 @@ fn thread(row: &Row<'_>) -> rusqlite::Result<Thread> {
             path: path(row, 4)?,
             branch: row.get(5)?,
             base: row.get(6)?,
+            target: row.get(18)?,
         },
         created_at: Millis(row.get(7)?),
         updated_at: Millis(row.get(8)?),

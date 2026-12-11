@@ -2,7 +2,7 @@ use std::future::ready;
 use std::sync::Arc;
 
 use ferro_protocol::{
-    AddProject, Agent, AnswerRequest, CreateThread, DeleteThread, FileChange, FileContent,
+    AddProject, Agent, AnswerRequest, Branch, CreateThread, DeleteThread, FileChange, FileContent,
     GetChanges, GoalRef, Handler, InterruptTurn, Issue, LineAction, ListFiles, ListTerminals,
     Notice, OpenTerminal, PROTOCOL_VERSION, PinThread, Project, ProjectRef, ProjectSetup, ReadFile,
     RenameThread, ResizeTerminal, RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetTrust,
@@ -74,6 +74,10 @@ impl Handler for Daemon {
 
     async fn project_setup(&self, params: ProjectRef) -> Result<ProjectSetup, RpcError> {
         Ok(self.threads.project_setup(params.project).await?)
+    }
+
+    async fn project_branches(&self, params: ProjectRef) -> Result<Vec<Branch>, RpcError> {
+        Ok(self.threads.project_branches(params.project).await?)
     }
 
     async fn project_set_trust(&self, params: SetTrust) -> Result<Project, RpcError> {

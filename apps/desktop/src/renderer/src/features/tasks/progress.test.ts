@@ -40,7 +40,7 @@ function thread(id: string, state: Thread['state'], line: Partial<Line> | null):
     model: null,
     effort: null,
     state,
-    worktree: { path: '/w', branch: 'b', base: 'c' },
+    worktree: { path: '/w', branch: 'b', base: 'c', target: 'main' },
     line: line && {
       workflow: 'ship',
       stage: 'build',

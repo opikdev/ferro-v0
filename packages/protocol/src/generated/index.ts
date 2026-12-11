@@ -7,6 +7,7 @@ export * from "./AgentRequest";
 export * from "./Answer";
 export * from "./AnswerRequest";
 export * from "./Ask";
+export * from "./Branch";
 export * from "./ChangeScope";
 export * from "./CheckResult";
 export * from "./CiCheck";

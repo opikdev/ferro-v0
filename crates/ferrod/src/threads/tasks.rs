@@ -236,7 +236,9 @@ impl Threads {
             .project(task.project)?
             .ok_or(ThreadError::NoProject(task.project))?;
         let id = ThreadId::new();
-        let worktree = self.new_worktree(&project, id, Start::Fresh).await?;
+        let worktree = self
+            .new_worktree(&project, id, &goal.worktree.target, Start::Fresh)
+            .await?;
         let now = Millis::now();
         let thread = Thread {
             id,

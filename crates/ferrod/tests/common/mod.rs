@@ -71,10 +71,21 @@ pub async fn create_on(
     prompt: &str,
     workflow: Option<&str>,
 ) -> Thread {
+    create_from(client, project, prompt, workflow, None).await
+}
+
+/// Creates a thread whose worktree starts from the branch `from`, or the default one.
+pub async fn create_from(
+    client: &mut Client,
+    project: &Project,
+    prompt: &str,
+    workflow: Option<&str>,
+    from: Option<&str>,
+) -> Thread {
     client
         .result(
             "thread.create",
-            json!({ "project": project.id, "prompt": prompt, "runtime": "claude", "model": null, "effort": null, "workflow": workflow, "kind": "task" }),
+            json!({ "project": project.id, "prompt": prompt, "runtime": "claude", "model": null, "effort": null, "workflow": workflow, "kind": "task", "from": from }),
         )
         .await
 }

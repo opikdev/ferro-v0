@@ -37,7 +37,7 @@ use crate::stations::review::ReviewError;
 use crate::store::{Store, StoredProject};
 use crate::terminals::Terminals;
 
-const BRANCH_PREFIX: &str = "ferro/";
+pub(crate) const BRANCH_PREFIX: &str = "ferro/";
 /// Enough of a thread's id to name its branch and folder without clashing.
 const SHORT_ID_CHARS: usize = 8;
 const STOPPED: &str = "Ferro stopped while this was running.";
@@ -127,7 +127,7 @@ impl From<ThreadError> for RpcError {
     }
 }
 
-/// Which copy of the default branch a new worktree starts from.
+/// Which copy of its branch a new worktree starts from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Start {
     /// The local branch, as the user has it: quick, and includes their unpushed work.
@@ -298,6 +298,7 @@ impl Threads {
             effort,
             workflow,
             kind,
+            from,
         }: CreateThread,
     ) -> Result<Thread, ThreadError> {
         let project = self
@@ -307,7 +308,13 @@ impl Threads {
         let id = ThreadId::new();
         let (worktree, line) = match kind {
             ThreadKind::Task => (
-                self.new_worktree(&project, id, Start::Local).await?,
+                self.new_worktree(
+                    &project,
+                    id,
+                    from.as_deref().unwrap_or(&project.default_branch),
+                    Start::Local,
+                )
+                .await?,
                 workflow.map(Line::new),
             ),
             // The Planner only reads, so it reads the project's own checkout.
@@ -316,6 +323,7 @@ impl Threads {
                     base: git::head(&project.path).await?,
                     path: project.path.clone(),
                     branch: project.default_branch.clone(),
+                    target: project.default_branch.clone(),
                 },
                 None,
             ),
@@ -368,11 +376,12 @@ impl Threads {
         self.send_as(thread, prompt, PromptSource::User).await
     }
 
-    /// Makes a thread's worktree on a branch of its own, from the project's default branch.
+    /// Makes a thread's worktree on a branch of its own, from the branch `from`.
     async fn new_worktree(
         &self,
         project: &StoredProject,
         id: ThreadId,
+        from: &str,
         start: Start,
     ) -> Result<Worktree, ThreadError> {
         let short = &id.to_string()[..SHORT_ID_CHARS];
@@ -380,12 +389,17 @@ impl Threads {
         tokio::fs::create_dir_all(&folder).await?;
         let path = folder.join(short);
         let branch = format!("{BRANCH_PREFIX}{short}");
-        let from = match start {
-            Start::Local => project.default_branch.clone(),
-            Start::Fresh => git::freshest(&project.path, &project.default_branch).await,
+        let start_at = match start {
+            Start::Local => from.to_owned(),
+            Start::Fresh => git::freshest(&project.path, from).await,
         };
-        let base = git::add_worktree(&project.path, &path, &branch, &from).await?;
-        Ok(Worktree { path, branch, base })
+        let base = git::add_worktree(&project.path, &path, &branch, &start_at).await?;
+        Ok(Worktree {
+            path,
+            branch,
+            base,
+            target: git::local_name(from).to_owned(),
+        })
     }
 
     /// Starts a turn. When the agent can't take it, the turn ends at once as failed and says why.

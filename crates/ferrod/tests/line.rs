@@ -10,7 +10,8 @@ use ferrod::Options;
 use serde_json::json;
 
 use self::common::{
-    Client, LONG_IDLE, Running, add_project, create_on, fake_claude, git, log, spawn, temp_home,
+    Client, LONG_IDLE, Running, add_project, create_from, create_on, fake_claude, git, log, spawn,
+    temp_home,
 };
 
 /// Builds on each message, fixes what each kind of fix prompt asks, reviews when run read-only,
@@ -250,6 +251,43 @@ async fn a_quick_fix_skips_review_and_lands_when_shipped() {
     assert_eq!(
         git(&project.path, &["log", "--format=%s", "-1"]),
         "feat(calc): add the calculator"
+    );
+}
+
+#[tokio::test]
+async fn a_change_lands_on_the_branch_it_started_from() {
+    let running = factory(false).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    git(&project.path, &["branch", "release"]);
+    let main = git(&project.path, &["rev-parse", "main"]);
+
+    let thread = create_from(
+        &mut client,
+        &project,
+        "Fix the typo",
+        Some("quickFix"),
+        Some("release"),
+    )
+    .await;
+    reaches(&mut client, &thread, |line| line.gate == Some(Gate::Ship)).await;
+    client
+        .result::<()>("line.ship", json!({ "thread": thread.id }))
+        .await;
+    reaches(&mut client, &thread, |line| line.stage == Stage::Done).await;
+
+    assert_eq!(
+        log(&mut client, &thread).await.last().map(String::as_str),
+        Some("merged into release")
+    );
+    assert_eq!(
+        git(&project.path, &["log", "--format=%s", "-1", "release"]),
+        "feat(calc): add the calculator"
+    );
+    assert_eq!(
+        git(&project.path, &["rev-parse", "main"]),
+        main,
+        "main stays put"
     );
 }
 

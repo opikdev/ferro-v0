@@ -3,7 +3,7 @@ mod common;
 use std::path::Path;
 
 use ferro_protocol::{
-    Ask, EventBody, FileChange, Project, Runtime, Thread, ThreadEvent, ThreadState, TurnId,
+    Ask, Branch, EventBody, FileChange, Project, Runtime, Thread, ThreadEvent, ThreadState, TurnId,
 };
 use ferrod::Options;
 use serde_json::{Value, json};
@@ -113,6 +113,7 @@ async fn a_thread_runs_claude_in_its_own_worktree_and_logs_each_turn() {
         worktree.branch
     );
     assert_eq!(worktree.base, git(&project.path, &["rev-parse", "main"]));
+    assert_eq!(worktree.target, "main");
     settled(&mut client, &thread, ThreadState::Idle).await;
     let ran_in = std::fs::read_to_string(worktree.path.join("ran-in")).expect("claude ran");
     assert_eq!(
@@ -150,6 +151,42 @@ fn settled_copy(listed: &Thread, thread: &Thread) -> Thread {
         updated_at: listed.updated_at,
         ..thread.clone()
     }
+}
+
+#[tokio::test]
+async fn a_task_starts_from_the_branch_picked_and_goes_back_into_it() {
+    let running = daemon(Some(REPLIES), LONG_IDLE).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    git(&project.path, &["switch", "--quiet", "-c", "release"]);
+    git(
+        &project.path,
+        &["commit", "--quiet", "--allow-empty", "-m", "on release"],
+    );
+    git(&project.path, &["switch", "--quiet", "main"]);
+
+    let thread: Thread = client
+        .result(
+            "thread.create",
+            json!({ "project": project.id, "prompt": "Fix it", "runtime": "claude", "model": null, "effort": null, "workflow": null, "kind": "task", "from": "release" }),
+        )
+        .await;
+
+    assert_eq!(
+        thread.worktree.base,
+        git(&project.path, &["rev-parse", "release"])
+    );
+    assert_eq!(thread.worktree.target, "release");
+    settled(&mut client, &thread, ThreadState::Idle).await;
+    let branches: Vec<Branch> = client
+        .result("project.branches", json!({ "project": project.id }))
+        .await;
+    let names: Vec<&str> = branches.iter().map(|branch| branch.name.as_str()).collect();
+    assert_eq!(
+        names,
+        ["main", "release"],
+        "default first, threads' own left out"
+    );
 }
 
 #[tokio::test]

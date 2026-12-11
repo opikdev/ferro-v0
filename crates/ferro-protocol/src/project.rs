@@ -68,6 +68,16 @@ pub struct McpServer {
     pub command: String,
 }
 
+/// A branch a new thread can start from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Branch {
+    /// As git names it: `main`, or `origin/main` for a branch only the remote has.
+    pub name: String,
+    /// Only the remote has it, so a worktree from it starts from the remote's copy.
+    pub remote: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SetTrust {

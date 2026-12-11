@@ -2,6 +2,7 @@
 import type { AddProject } from "./AddProject";
 import type { Agent } from "./Agent";
 import type { AnswerRequest } from "./AnswerRequest";
+import type { Branch } from "./Branch";
 import type { CreateThread } from "./CreateThread";
 import type { DeleteThread } from "./DeleteThread";
 import type { FileChange } from "./FileChange";
@@ -40,7 +41,7 @@ import type { VersionInfo } from "./VersionInfo";
 import type { WorktreeFile } from "./WorktreeFile";
 import type { WriteTerminal } from "./WriteTerminal";
 
-export const PROTOCOL_VERSION = 14;
+export const PROTOCOL_VERSION = 15;
 
 export interface Methods {
   "daemon.version": { params: null; result: VersionInfo };
@@ -48,6 +49,7 @@ export interface Methods {
   "project.add": { params: AddProject; result: Project };
   "project.list": { params: null; result: Array<Project> };
   "project.setup": { params: ProjectRef; result: ProjectSetup };
+  "project.branches": { params: ProjectRef; result: Array<Branch> };
   "project.setTrust": { params: SetTrust; result: Project };
   "settings.get": { params: null; result: Settings };
   "settings.set": { params: Settings; result: Settings };

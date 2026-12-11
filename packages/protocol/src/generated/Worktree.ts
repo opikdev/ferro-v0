@@ -7,4 +7,8 @@ export type Worktree = { path: string, branch: string,
 /**
  * The commit it started from, which its changes are measured against.
  */
-base: string, };
+base: string, 
+/**
+ * The branch it started from, which its change goes back into.
+ */
+target: string, };

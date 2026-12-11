@@ -3,9 +3,12 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use ferro_protocol::Branch;
 use tokio::process::Command;
 
 const REMOTE_PREFIX: &str = "origin/";
+/// The remote's pointer to its default branch, which isn't a branch to start from.
+const REMOTE_HEAD: &str = "origin/HEAD";
 const SCRATCH_INDEX_PREFIX: &str = "ferro-snapshot-index-";
 const SNAPSHOT_MESSAGE: &str = "Ferro snapshot";
 /// Snapshots are made the same way on every machine, whatever the user's git identity.
@@ -55,6 +58,50 @@ pub(crate) async fn default_branch(repo: &Path) -> Result<String, GitError> {
     git(repo, ["symbolic-ref", "--short", "HEAD"])
         .await
         .map_err(|_| GitError::Failed("the repository has no branch checked out".to_owned()))
+}
+
+/// Local branches, newest first, then the remote's that no local branch shares a name with.
+pub(crate) async fn branches(repo: &Path) -> Result<Vec<Branch>, GitError> {
+    let refs = git(
+        repo,
+        [
+            "for-each-ref",
+            "--sort=-committerdate",
+            "--format=%(refname)",
+            "refs/heads",
+            "refs/remotes/origin",
+        ],
+    )
+    .await?;
+    let mut local = Vec::new();
+    let mut remote = Vec::new();
+    for name in refs.lines() {
+        if let Some(branch) = name.strip_prefix("refs/heads/") {
+            local.push(branch.to_owned());
+        } else if let Some(branch) = name.strip_prefix("refs/remotes/")
+            && branch != REMOTE_HEAD
+        {
+            remote.push(branch.to_owned());
+        }
+    }
+    remote.retain(|branch| {
+        branch
+            .strip_prefix(REMOTE_PREFIX)
+            .is_none_or(|bare| !local.iter().any(|each| each == bare))
+    });
+    Ok(local
+        .into_iter()
+        .map(|name| Branch {
+            name,
+            remote: false,
+        })
+        .chain(remote.into_iter().map(|name| Branch { name, remote: true }))
+        .collect())
+}
+
+/// The branch's own name: `feature` for the remote's `origin/feature`.
+pub(crate) fn local_name(branch: &str) -> &str {
+    branch.strip_prefix(REMOTE_PREFIX).unwrap_or(branch)
 }
 
 /// Checks out a new `branch` at `path`, starting from `start`, and returns the commit it starts

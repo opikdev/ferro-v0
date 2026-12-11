@@ -3,9 +3,9 @@
 use std::path::Path;
 
 use ferro_agents::Untrusted;
-use ferro_protocol::{Millis, Notice, Project, ProjectId, ProjectSetup};
+use ferro_protocol::{Branch, Millis, Notice, Project, ProjectId, ProjectSetup};
 
-use super::{ThreadError, Threads};
+use super::{BRANCH_PREFIX, ThreadError, Threads};
 use crate::git;
 use crate::setup;
 use crate::store::StoredProject;
@@ -40,6 +40,25 @@ impl Threads {
             projects.push(described(project).await);
         }
         Ok(projects)
+    }
+
+    /// The branches a new thread can start from: the default first, then the rest as git lists
+    /// them. Threads' own branches aren't among them.
+    pub(crate) async fn project_branches(&self, id: ProjectId) -> Result<Vec<Branch>, ThreadError> {
+        let project = self.store.project(id)?.ok_or(ThreadError::NoProject(id))?;
+        let mut branches: Vec<Branch> = git::branches(&project.path)
+            .await?
+            .into_iter()
+            .filter(|branch| !git::local_name(&branch.name).starts_with(BRANCH_PREFIX))
+            .collect();
+        if let Some(at) = branches
+            .iter()
+            .position(|branch| branch.name == project.default_branch)
+        {
+            let default = branches.remove(at);
+            branches.insert(0, default);
+        }
+        Ok(branches)
     }
 
     pub(crate) async fn project_setup(&self, id: ProjectId) -> Result<ProjectSetup, ThreadError> {

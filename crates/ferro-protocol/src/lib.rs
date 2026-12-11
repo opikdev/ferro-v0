@@ -36,7 +36,7 @@ pub use params::{
     AddProject, AnswerRequest, CreateThread, DeleteThread, GoalTasks, InterruptTurn, PinThread,
     RenameThread, RewindTurn, SendTurn, ThreadEvents, ThreadRef,
 };
-pub use project::{Hook, McpServer, Project, ProjectSetup, SetTrust, Trust};
+pub use project::{Branch, Hook, McpServer, Project, ProjectSetup, SetTrust, Trust};
 pub use rpc::{JsonRpcVersion, Notification, Outcome, Request, RequestId, Response, RpcError};
 pub use settings::{Access, Settings, Spend};
 pub use task::{GoalRef, Issue, ProjectRef, Task, TaskRef, TaskState, ThreadKind};

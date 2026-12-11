@@ -13,4 +13,9 @@ prompt: string, runtime: Runtime, model: string | null, effort: Effort | null,
 /**
  * How far Ferro takes the change on its own; `None` leaves it to the user.
  */
-workflow: Workflow | null, kind: ThreadKind, };
+workflow: Workflow | null, kind: ThreadKind, 
+/**
+ * The branch a task's worktree starts from, and its change goes back into; `None` for the
+ * project's default branch.
+ */
+from: string | null, };

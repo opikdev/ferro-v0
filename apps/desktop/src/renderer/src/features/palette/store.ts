@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 
+import { useLayout } from '@/features/layout/store'
 import { openThread, useThreads } from '@/features/threads/store'
 
 export const usePalette = create<{ open: boolean }>()(() => ({ open: false }))
@@ -14,7 +15,8 @@ export function togglePalette(): void {
 
 /** Opens the next thread waiting for the user, newest first, after the one shown. */
 export function openNextWaiting(): void {
-  const { threads, current } = useThreads.getState()
+  const { threads } = useThreads.getState()
+  const current = useLayout.getState().anchor
   const waiting = threads
     .filter((thread) => thread.state === 'needsYou')
     .toSorted((a, b) => b.updatedAt - a.updatedAt)

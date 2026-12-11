@@ -17,6 +17,7 @@ import { type Anchor, placeDictated } from '@/features/dictation/dictated-text'
 import { DictationButton } from '@/features/dictation/dictation-button'
 import { downloadSpeechModel, useSpeechModel } from '@/features/dictation/store'
 import { useDictation } from '@/features/dictation/use-dictation'
+import { isHere, usePlace } from '@/features/layout/place'
 import { cn } from '@/lib/utils'
 
 import { attachFiles } from './attach'
@@ -144,7 +145,12 @@ export function Composer({
     if (model?.state === 'ready') toggleDictation()
     else if (model?.state === 'missing' || model?.state === 'failed') downloadSpeechModel()
   })
-  useEffect(() => registerCommand('dictate', { run: () => onDictate() }), [])
+  // Every card's composer listens; the one the user is in takes it.
+  const place = usePlace()
+  useEffect(
+    () => registerCommand('dictate', { run: () => onDictate(), enabled: () => isHere(place) }),
+    [place],
+  )
 
   const send = async (mode: SendMode) => {
     if (dictation.phase === 'finishing') return

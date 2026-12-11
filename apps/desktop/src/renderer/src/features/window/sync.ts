@@ -1,3 +1,6 @@
+import { focusedTab } from '@/features/layout/layout'
+import { useLayout } from '@/features/layout/store'
+import { isDraft } from '@/features/layout/tabs'
 import { useSettings } from '@/features/settings/store'
 import { useThreads } from '@/features/threads/store'
 
@@ -28,11 +31,13 @@ export function windowTitle(view: {
 }
 
 function showTitle(): void {
-  const { threads, current, composing } = useThreads.getState()
+  const { threads } = useThreads.getState()
+  const layout = useLayout.getState()
+  const tab = focusedTab(layout)
   document.title = windowTitle({
     settings: useSettings.getState().page !== null,
-    composing,
-    thread: threads.find((thread) => thread.id === current)?.title,
+    composing: tab !== undefined && isDraft(tab),
+    thread: threads.find((thread) => thread.id === layout.anchor)?.title,
   })
 }
 
@@ -40,8 +45,10 @@ export function syncTitle(): () => void {
   showTitle()
   const stopThreads = useThreads.subscribe(showTitle)
   const stopSettings = useSettings.subscribe(showTitle)
+  const stopLayout = useLayout.subscribe(showTitle)
   return () => {
     stopThreads()
     stopSettings()
+    stopLayout()
   }
 }

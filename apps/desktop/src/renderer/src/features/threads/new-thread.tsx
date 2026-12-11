@@ -15,6 +15,7 @@ import { ModelPicker } from '@/features/agents/model-picker'
 import { choose, resolve, useAgents } from '@/features/agents/store'
 import { useEscape } from '@/features/commands/escape'
 import { useFetched } from '@/features/daemon/use-fetched'
+import { useIsHere, usePlace } from '@/features/layout/place'
 import { useLineChoice } from '@/features/line/store'
 import { WorkflowPicker } from '@/features/line/workflow-picker'
 import { SetupChecklist } from '@/features/setup/setup-checklist'
@@ -111,7 +112,7 @@ export function NewThread() {
   const plain = project?.defaultBranch === null
   const effective = plain ? null : approach
 
-  useEscape(closeNewThread)
+  useEscape(closeNewThread, useIsHere(usePlace()))
 
   const start = async (prompt: string, _mode: SendMode, attachments: readonly Attachment[]) => {
     const target = project ?? (await add())
@@ -138,9 +139,8 @@ export function NewThread() {
   return (
     <section
       aria-label="New thread"
-      className="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-4.5 overflow-auto rounded-xl bg-card p-6"
+      className="flex min-w-0 flex-1 flex-col items-center justify-center gap-4.5 overflow-auto p-6"
     >
-      <div aria-hidden className="absolute inset-x-0 top-0 h-10 drag-region" />
       <h2 className="text-[20px] font-medium tracking-[-0.02em]">What should we work on?</h2>
       <SetupChecklist onAddProject={() => void add()} />
       <div className="w-[min(680px,100%)]">

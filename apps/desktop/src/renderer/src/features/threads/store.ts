@@ -15,6 +15,8 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 import { useDaemonStatus } from '@/features/daemon/status'
+import { shownThreads, type Placement } from '@/features/layout/layout'
+import { useLayout } from '@/features/layout/store'
 import { showError } from '@/features/notices/show'
 
 import { dropThreadDraft } from './drafts'
@@ -31,11 +33,7 @@ interface ThreadsState {
   threads: Thread[]
   /** Only for threads that have been opened. */
   transcripts: Partial<Record<ThreadId, Transcript>>
-  /** The thread Thread cards show. */
-  current: ThreadId | null
-  /** The new-thread view replaces the cards. */
-  composing: boolean
-  /** The project the new-thread view starts in, when the user picked one; else the last used. */
+  /** The project a new thread starts in, when the user picked one; else the last used. */
   composeProject: ProjectId | null
   /** When each thread was last looked at, to mark finished ones the user hasn't seen. */
   seen: Partial<Record<ThreadId, number>>
@@ -51,26 +49,20 @@ export const useThreads = create<ThreadsState>()(
       projects: [],
       threads: [],
       transcripts: {},
-      current: null,
-      composing: false,
       composeProject: null,
       seen: {},
       loaded: false,
     }),
-    // Reopening the window comes back to the thread the user was in.
     {
       name: STORAGE_KEY,
-      // `seen` too, so a thread that finished while Ferro was closed still shows as new.
-      partialize: ({ current, seen }): Pick<ThreadsState, 'current' | 'seen'> => ({
-        current,
-        seen,
-      }),
+      // So a thread that finished while Ferro was closed still shows as new.
+      partialize: ({ seen }): Pick<ThreadsState, 'seen'> => ({ seen }),
     },
   ),
 )
 
-export function useCurrentThread(): Thread | undefined {
-  return useThreads((state) => state.threads.find((thread) => thread.id === state.current))
+export function useThread(id: ThreadId | null): Thread | undefined {
+  return useThreads((state) => state.threads.find((thread) => thread.id === id))
 }
 
 export function projectOf(projects: readonly Project[], id: ProjectId): Project | undefined {
@@ -84,35 +76,58 @@ export function syncThreads(): () => void {
     if (status.state === 'connected' && previous.state !== 'connected') void attempt(refresh)
   })
   if (useDaemonStatus.getState().state === 'connected') void attempt(refresh)
+  const stopShown = useLayout.subscribe((layout, previous) => {
+    if (layout.strips !== previous.strips || layout.tree !== previous.tree) look()
+  })
+  look()
   return () => {
     stopNotices()
     stopStatus()
+    stopShown()
   }
 }
 
-/** Opens the new-thread view in `project`, or else in the project last used. */
+/** The threads Thread tabs showed last time the layout changed. */
+let lastShown: readonly ThreadId[] = []
+
+/** Marks threads that came on screen seen, and loads any whose transcript isn't here yet. */
+function look(): void {
+  const shown = shownThreads(useLayout.getState())
+  const arrived = shown.filter((id) => !lastShown.includes(id))
+  lastShown = shown
+  const { seen, transcripts, threads, loaded } = useThreads.getState()
+  if (arrived.length > 0) {
+    const now = Date.now()
+    useThreads.setState({
+      seen: { ...seen, ...Object.fromEntries(arrived.map((id) => [id, now])) },
+    })
+  }
+  // Until the first list arrives, `refresh` loads what is on screen.
+  if (!loaded) return
+  for (const id of shown) {
+    if (!transcripts[id] && threads.some((thread) => thread.id === id))
+      void attempt(() => loadEvents(id))
+  }
+}
+
+/** Opens the new-thread composer in `project`, or else in the project last used. */
 export function newThread(project?: ProjectId): void {
-  useThreads.setState({ composing: true, composeProject: project ?? null })
+  useThreads.setState({ composeProject: project ?? null })
+  useLayout.getState().newDraft()
 }
 
 export function chooseComposeProject(project: ProjectId): void {
   useThreads.setState({ composeProject: project })
 }
 
-/** Back to the cards, if there's a thread for them to show. */
 export function closeNewThread(): void {
-  useThreads.setState((state) => ({
-    composing: state.current === null && state.threads.length === 0,
-  }))
+  useLayout.getState().closeDraft()
 }
 
-export function openThread(id: ThreadId): void {
-  useThreads.setState((state) => ({
-    current: id,
-    composing: false,
-    seen: { ...state.seen, [id]: Date.now() },
-  }))
-  if (!useThreads.getState().transcripts[id]) void attempt(() => loadEvents(id))
+/** Shows thread `id`, by default in place of the thread the user is in. */
+export function openThread(id: ThreadId, where?: Placement): void {
+  useThreads.setState((state) => ({ seen: { ...state.seen, [id]: Date.now() } }))
+  useLayout.getState().openThread(id, where)
 }
 
 /** Asks for a folder and adds its repository; `undefined` when the user cancels. */
@@ -147,7 +162,7 @@ export async function createThread(
   )
   if (!thread) return false
   upsertThread(thread)
-  openThread(thread.id)
+  useLayout.getState().bindDraft(thread.id)
   return true
 }
 
@@ -199,28 +214,24 @@ async function refresh(): Promise<void> {
     window.ferro.request('project.list', null),
     window.ferro.request('thread.list', null),
   ])
-  useThreads.setState((state) => {
-    const current = threads.some((thread) => thread.id === state.current) ? state.current : null
-    return {
-      projects,
-      threads,
-      loaded: true,
-      current,
-      // With nothing to show yet, the first thing to do is start a thread.
-      composing: state.composing || (current === null && threads.length === 0),
-      // Threads from before this session count as seen, so only new finishes stand out.
-      seen: Object.fromEntries(
-        threads.map((thread) => [thread.id, state.seen[thread.id] ?? thread.updatedAt]),
-      ),
-    }
-  })
-  // Other transcripts may have missed events while disconnected; they reload when reopened.
-  const { current } = useThreads.getState()
-  useThreads.setState((state) => {
-    const kept = current === null ? undefined : state.transcripts[current]
-    return { transcripts: current !== null && kept ? { [current]: kept } : {} }
-  })
-  if (current !== null) await loadEvents(current)
+  // Transcripts off screen may have missed events while disconnected; they reload when shown.
+  const shown = shownThreads(useLayout.getState())
+  useThreads.setState((state) => ({
+    projects,
+    threads,
+    loaded: true,
+    // Threads from before this session count as seen, so only new finishes stand out.
+    seen: Object.fromEntries(
+      threads.map((thread) => [thread.id, state.seen[thread.id] ?? thread.updatedAt]),
+    ),
+    transcripts: Object.fromEntries(
+      shown.flatMap((id) => {
+        const kept = state.transcripts[id]
+        return kept ? [[id, kept]] : []
+      }),
+    ),
+  }))
+  await Promise.all(shown.map((id) => loadEvents(id)))
 }
 
 /** Fetches what the transcript is missing, or all of it when it has a gap. */
@@ -290,7 +301,8 @@ export function upsertThread(thread: Thread): void {
   }
   useThreads.setState((state) => {
     // A thread joining the list (new, or restored from the archive) isn't news until it changes.
-    const looked = state.current === thread.id || state.seen[thread.id] === undefined
+    const shown = shownThreads(useLayout.getState()).includes(thread.id)
+    const looked = shown || state.seen[thread.id] === undefined
     const seen = looked ? { ...state.seen, [thread.id]: thread.updatedAt } : state.seen
     const others = state.threads.filter((each) => each.id !== thread.id)
     return { threads: [...others, thread], seen }
@@ -305,7 +317,6 @@ export function dropThread(id: ThreadId): void {
       threads: state.threads.filter((thread) => thread.id !== id),
       transcripts,
       seen,
-      current: state.current === id ? null : state.current,
     }
   })
 }

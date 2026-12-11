@@ -6,6 +6,7 @@ import {
   Message01Icon,
   MoreHorizontalIcon,
   Pin02Icon,
+  SquareIcon,
   PinOffIcon,
   StopIcon,
 } from '@hugeicons/core-free-icons'
@@ -28,6 +29,7 @@ import {
   SidebarMenuSubItem,
 } from '@/components/ui/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useOpenThreads, useSelectedThread } from '@/features/layout/store'
 import { WORKFLOWS } from '@/features/line/workflows'
 import { NeedBadge } from '@/features/tasks/need-badge'
 import {
@@ -106,7 +108,8 @@ export function ThreadRow(props: RowProps) {
 function Row({ thread, group, tabStop }: RowProps) {
   const now = useNow()
   const projects = useThreads((state) => state.projects)
-  const current = useThreads((state) => !state.composing && state.current === thread.id)
+  const current = useSelectedThread() === thread.id
+  const open = useOpenThreads().includes(thread.id)
   const unread = useThreads((state) => group === 'done' && isUnread(thread, state.seen))
   const tasks = useTasks((state) => state.tasks)
   const threads = useThreads((state) => state.threads)
@@ -138,7 +141,7 @@ function Row({ thread, group, tabStop }: RowProps) {
             className="flex-1 group-hover/menu-item:pr-(--row-actions) group-has-focus-visible/menu-item:pr-(--row-actions) group-has-aria-expanded/menu-item:pr-(--row-actions)"
           />
         )}
-        <StatusMark thread={thread} unread={unread && !current} />
+        <StatusMark thread={thread} unread={unread && !current} open={open && !current} />
       </span>
       {need ? (
         // A waiting row says only which kind of answer it wants; the thread holds the rest.
@@ -235,7 +238,14 @@ function subLine(thread: Thread, group: Group, status: string): { text: string; 
 }
 
 /** Takes only its own width, so a row with nothing to say has no gap on the right. */
-function StatusMark({ thread, unread }: { thread: Thread; unread: boolean }) {
+interface StatusMarkProps {
+  thread: Thread
+  unread: boolean
+  /** Shown in a card other than the one the user is in. */
+  open: boolean
+}
+
+function StatusMark({ thread, unread, open }: StatusMarkProps) {
   const hide =
     'group-hover/menu-item:hidden group-has-focus-visible/menu-item:hidden group-has-aria-expanded/menu-item:hidden'
   if (thread.state === 'running') {
@@ -247,6 +257,14 @@ function StatusMark({ thread, unread }: { thread: Thread; unread: boolean }) {
     )
   }
   if (unread) return <Dot label="New since you looked" className={cn('bg-foreground', hide)} />
+  if (open) {
+    return (
+      <span className={cn('flex text-faint', hide)}>
+        <Icon icon={SquareIcon} size="xs" />
+        <span className="sr-only">Open in a card</span>
+      </span>
+    )
+  }
   if (thread.pinnedAt !== null) {
     return (
       <span className={cn('flex text-faint', hide)}>
@@ -384,7 +402,7 @@ function onRowKey(event: KeyboardEvent, thread: Thread, group: Group): void {
 function GoalTasks({ goal }: { goal: Thread }) {
   const tasks = useTasks((state) => state.tasks)
   const threads = useThreads((state) => state.threads)
-  const current = useThreads((state) => (state.composing ? null : state.current))
+  const current = useSelectedThread()
   const pieces = piecesOf(goal, tasks, threads)
   if (pieces.length === 0) return null
 

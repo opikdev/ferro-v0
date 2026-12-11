@@ -1,5 +1,8 @@
 import type { GoalTasks, Thread, ThreadId } from '@ferro/protocol'
 
+import { focusedTab } from '@/features/layout/layout'
+import { useLayout } from '@/features/layout/store'
+import { isDraft } from '@/features/layout/tabs'
 import {
   archiveThreads,
   deleteThreads,
@@ -7,7 +10,7 @@ import {
   pinThreads,
   stopThreads,
 } from '@/features/threads/manage'
-import { newThread, openThread, useThreads } from '@/features/threads/store'
+import { newThread, openThread } from '@/features/threads/store'
 
 import type { Group } from './order'
 import { clearSelection, loadArchived, setGoalFolded, useSidebar, useSidebarUi } from './store'
@@ -23,10 +26,17 @@ export function rowsInOrder(): readonly ThreadId[] {
   return visibleOrder
 }
 
+/** The thread the user is in; none while they draft a new one. */
+function selectedThread(): ThreadId | null {
+  const layout = useLayout.getState()
+  const tab = focusedTab(layout)
+  return tab && isDraft(tab) ? null : layout.anchor
+}
+
 /** ⌥↑ and ⌥↓: the thread above or below the open one, as the list shows them. */
 export function openAdjacent(step: -1 | 1): void {
-  const { current, composing } = useThreads.getState()
-  const at = current === null || composing ? -1 : visibleOrder.indexOf(current)
+  const current = selectedThread()
+  const at = current === null ? -1 : visibleOrder.indexOf(current)
   const next = at === -1 ? visibleOrder.at(step === 1 ? 0 : -1) : visibleOrder[at + step]
   if (next) openThread(next)
 }
@@ -38,7 +48,7 @@ interface Successor {
 }
 
 function successor(leaving: readonly ThreadId[]): Successor {
-  const { current } = useThreads.getState()
+  const current = useLayout.getState().anchor
   if (current === null || !leaving.includes(current))
     return { leavingCurrent: false, next: undefined }
   const at = visibleOrder.indexOf(current)
@@ -50,8 +60,9 @@ function successor(leaving: readonly ThreadId[]): Successor {
 }
 
 function moveOn({ leavingCurrent, next }: Successor, gone: readonly ThreadId[]): void {
-  const { current } = useThreads.getState()
-  if (!leavingCurrent || current !== null || gone.length === 0) return
+  if (gone.length === 0) return
+  useLayout.getState().releaseThreads(gone, leavingCurrent ? next : undefined)
+  if (!leavingCurrent) return
   if (!next) {
     newThread()
     return
@@ -77,7 +88,7 @@ export function clickRow(id: ThreadId, event: { metaKey: boolean; shiftKey: bool
     return
   }
   if (event.shiftKey) {
-    const from = visibleOrder.indexOf(anchor ?? useThreads.getState().current ?? id)
+    const from = visibleOrder.indexOf(anchor ?? useLayout.getState().anchor ?? id)
     const to = visibleOrder.indexOf(id)
     if (from !== -1 && to !== -1) {
       const [start, end] = from < to ? [from, to] : [to, from]

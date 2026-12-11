@@ -8,14 +8,11 @@ import { PaletteView } from './features/palette/palette-view'
 import { SettingsView } from './features/settings/settings-view'
 import { useSettings } from './features/settings/store'
 import { Sidebar, SidebarToggle } from './features/sidebar/sidebar'
-import { NewThread } from './features/threads/new-thread'
-import { useThreads } from './features/threads/store'
 
 /** How long a pointer rests on a control before its tooltip shows. */
 const TOOLTIP_DELAY_MS = 400
 
 export function App() {
-  const composing = useThreads((state) => state.composing)
   const settingsPage = useSettings((state) => state.page)
 
   return (
@@ -28,13 +25,7 @@ export function App() {
           <div className="flex min-w-0 flex-1 flex-col">
             <DaemonNotice />
             <ErrorBoundary what={settingsPage ? 'Settings' : 'Ferro'}>
-              {settingsPage ? (
-                <SettingsView page={settingsPage} />
-              ) : composing ? (
-                <NewThread />
-              ) : (
-                <Workspace />
-              )}
+              {settingsPage ? <SettingsView page={settingsPage} /> : <Workspace />}
             </ErrorBoundary>
           </div>
         </div>

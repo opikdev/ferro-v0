@@ -23,6 +23,7 @@ import {
   SidebarMenu,
   SidebarMenuSkeleton,
 } from '@/components/ui/sidebar'
+import { useSelectedThread } from '@/features/layout/store'
 import { SidebarFoot } from '@/features/settings/sidebar-parts'
 import { useTasks } from '@/features/tasks/store'
 import { isUnread } from '@/features/threads/manage'
@@ -70,7 +71,7 @@ export function ThreadList() {
   const threads = useThreads((state) => state.threads)
   const loaded = useThreads((state) => state.loaded)
   const tasks = useTasks((state) => state.tasks)
-  const current = useThreads((state) => (state.composing ? null : state.current))
+  const current = useSelectedThread()
   const hiddenProjects = useSidebar((sidebar) => sidebar.hiddenProjects)
   const hiddenRuntimes = useSidebar((sidebar) => sidebar.hiddenRuntimes)
   const folded = useSidebar((sidebar) => sidebar.folded)

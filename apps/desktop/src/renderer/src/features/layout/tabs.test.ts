@@ -7,13 +7,13 @@ import {
   insertTab,
   moveTab,
   selectTab,
-  setTabKind,
+  setTabContent,
   type Tab,
   type TabStrip,
   tabId,
 } from './tabs'
 
-const tab = (id: number): Tab => ({ id: tabId(id), kind: null })
+const tab = (id: number): Tab => ({ id: tabId(id), kind: null, ref: null })
 
 function strip(count: number): TabStrip {
   let result = createStrip(tab(0))
@@ -74,11 +74,11 @@ describe('tab strip', () => {
     const tabs = strip(2)
 
     expect(selectTab(tabs, tabId(7))).toBe(tabs)
-    expect(setTabKind(tabs, tabId(7), 'files')).toBe(tabs)
+    expect(setTabContent(tabs, tabId(7), { kind: 'files', ref: 'follow' })).toBe(tabs)
   })
 
   it('sets the kind of only that tab', () => {
-    const tabs = setTabKind(strip(2), tabId(0), 'shell')
+    const tabs = setTabContent(strip(2), tabId(0), { kind: 'shell', ref: 'follow' })
 
     expect(tabs.tabs.map((each) => each.kind)).toEqual(['shell', null])
   })

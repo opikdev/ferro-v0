@@ -5,8 +5,7 @@ import { Icon } from '@/components/icon'
 import { useMessageScroller, useMessageScrollerVisibility } from '@/components/ui/message-scroller'
 import { isEditable } from '@/features/commands/keys'
 import { registerCommand } from '@/features/commands/registry'
-import { useLayout } from '@/features/layout/store'
-import { activeTab } from '@/features/layout/tabs'
+import { isHere, type Place, usePlace } from '@/features/layout/place'
 
 import type { CommandId } from '../../../../shared/commands'
 import type { Transcript } from './transcript'
@@ -27,12 +26,9 @@ export function stopFollowing(viewport: Element): void {
   viewport.dispatchEvent(new WheelEvent('wheel', { bubbles: true }))
 }
 
-/** Whether keys meant for the thread should go to this one: focus is in it, or its card is. */
-function threadFocused(root: HTMLElement | null): boolean {
-  if (root?.contains(document.activeElement)) return true
-  const { focused, strips } = useLayout.getState()
-  const strip = focused === null ? undefined : strips[focused]
-  return strip !== undefined && activeTab(strip).kind === 'thread'
+/** Whether keys meant for the thread should go to this one: focus is in it, or the user is in its tab. */
+function threadFocused(root: HTMLElement | null, place: Place | null): boolean {
+  return Boolean(root?.contains(document.activeElement)) || isHere(place)
 }
 
 /** Runs `run` for command `id` while the thread has focus and `when` holds. */
@@ -42,15 +38,16 @@ export function useThreadCommand(
   run: () => void,
   when: () => boolean = () => true,
 ): void {
-  const latest = useRef({ run, when })
+  const place = usePlace()
+  const latest = useRef({ run, when, place })
   useEffect(() => {
-    latest.current = { run, when }
+    latest.current = { run, when, place }
   })
   useEffect(
     () =>
       registerCommand(id, {
         run: () => latest.current.run(),
-        enabled: () => threadFocused(root.current) && latest.current.when(),
+        enabled: () => threadFocused(root.current, latest.current.place) && latest.current.when(),
       }),
     [id, root],
   )

@@ -3,6 +3,8 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 import { toast } from '@/components/ui/toast'
+import { shownThreads } from '@/features/layout/layout'
+import { useLayout } from '@/features/layout/store'
 import { openThread, useThreads } from '@/features/threads/store'
 
 import { attention, type Note, type NoteKind, noteFor } from './notes'
@@ -93,14 +95,14 @@ export function startNotifications(): () => void {
   })
 
   let waiting = -1
-  const stopBadge = useThreads.subscribe(({ threads, current }) => {
+  const stopBadge = useThreads.subscribe(({ threads }) => {
     remember(threads)
     const count = threads.filter((thread) => thread.state === 'needsYou').length
     if (count !== waiting) {
       waiting = count
       void window.ferro.setBadge(count)
     }
-    if (current) toast.close(toastId(current))
+    for (const shown of shownThreads(useLayout.getState())) toast.close(toastId(shown))
   })
 
   return () => {
@@ -115,7 +117,7 @@ function deliver(thread: Thread, note: Note): void {
     void window.ferro.notify({ thread: thread.id, title: thread.title, body: note.text })
     return
   }
-  if (useThreads.getState().current !== thread.id) {
+  if (!shownThreads(useLayout.getState()).includes(thread.id)) {
     showToast(thread, note)
   }
 }

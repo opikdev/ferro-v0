@@ -1,55 +1,89 @@
+import type { ThreadId } from '@ferro/protocol'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { useShallow } from 'zustand/react/shallow'
 
 import {
-  chooseKind,
+  bindDraft,
   canCloseCard,
   canCloseTab,
   closeCard,
+  closeOtherTabs,
   closeTab,
+  closeTabsAfter,
   createLayout,
   evenSplit,
+  focusCard,
+  focusedTab,
   type Layout,
   moveTab,
+  moveTabBeside,
+  newDraft,
   openTab,
+  openThread,
+  openThreads,
+  type Placement,
+  releaseThreads,
   resizeSplit,
   selectTab,
+  setTab,
   showKind,
   splitCard,
+  stripOf,
   toggleMaximized,
 } from './layout'
 import { MOTION_MS } from './motion'
-import { activeTab, type CardKind, type TabId } from './tabs'
-import { type Axis, type CardId, cardId, cardIds } from './tree'
+import {
+  migrateLayout,
+  restoreLayout,
+  STORAGE_VERSION,
+  type StoredLayout,
+  storedLayout,
+} from './persisted'
+import { boundThread, type CardKind, isDraft, type TabContent, type TabId } from './tabs'
+import { type Axis, type CardId, cardIds, type Side } from './tree'
 
 /** A card easing in or out; a closing card stays in the tree until its motion ends. */
 type Motion = { kind: 'open' | 'close'; card: CardId } | null
 
+/** How many closed tabs ⇧⌘T can bring back. */
+const CLOSED_KEPT = 10
+
 interface LayoutView {
-  /** The card the user last worked in; card commands such as ⌘W act on it. */
-  focused: CardId | null
   motion: Motion
   /** Set while a divider is dragged, so cards follow the pointer without easing. */
   resizing: boolean
+  /** Closed tabs, newest last, with the card each was in. */
+  closed: readonly { card: CardId; content: TabContent }[]
 }
 
 interface LayoutActions {
-  split: (card: CardId, axis: Axis) => void
+  split: (card: CardId, axis: Axis, content?: TabContent, side?: Side) => void
   close: (card: CardId) => void
   toggleMaximized: (card: CardId) => void
-  openTab: (card: CardId) => void
+  openTab: (card: CardId, content?: TabContent) => void
   selectTab: (card: CardId, tab: TabId) => void
   closeTab: (card: CardId, tab: TabId) => void
-  chooseKind: (card: CardId, tab: TabId, kind: CardKind) => void
+  closeOthers: (card: CardId, tab: TabId) => void
+  closeAfter: (card: CardId, tab: TabId) => void
+  reopenClosed: () => void
+  setTab: (card: CardId, tab: TabId, content: TabContent) => void
   moveTab: (tab: TabId, target: CardId, index: number) => void
+  moveTabBeside: (tab: TabId, beside: CardId, axis: Axis, side?: Side) => void
   resize: (path: readonly number[], divider: number, boundary: number, min: number) => void
   even: (path: readonly number[], divider: number) => void
   setResizing: (resizing: boolean) => void
   focus: (card: CardId) => void
-  /** Closes the focused card's tab, then the card once it has none; never the last card. */
+  /** Closes the focused card's active tab; the card goes with its last one. */
   closeFocusedTab: () => void
-  /** Brings a card of `kind` on screen for the focused card, opening one beside it if needed. */
+  /** Brings a card of `kind` on screen beside the focused card, opening one if needed. */
   show: (kind: CardKind) => void
+  openThread: (thread: ThreadId, where?: Placement) => void
+  newDraft: () => void
+  bindDraft: (thread: ThreadId) => void
+  /** Closes the draft the user is in, unless it is all there is. */
+  closeDraft: () => void
+  releaseThreads: (threads: readonly ThreadId[], next?: ThreadId) => void
 }
 
 type LayoutStore = Layout & LayoutView & LayoutActions
@@ -64,8 +98,6 @@ function afterPaint(run: () => void): void {
 }
 
 const STORAGE_KEY = 'ferro.layout'
-/** Bump when `Layout` changes shape, so a stored layout of the old shape is dropped. */
-const STORAGE_VERSION = 2
 
 export const useLayout = create<LayoutStore>()(
   persist(
@@ -73,7 +105,7 @@ export const useLayout = create<LayoutStore>()(
       let closing: ReturnType<typeof setTimeout> | undefined
 
       /** Finishes a running motion at once, so every action starts from the final layout. */
-      const settle = () => {
+      const settleMotion = () => {
         clearTimeout(closing)
         const { motion } = get()
         if (motion?.kind === 'close')
@@ -81,98 +113,142 @@ export const useLayout = create<LayoutStore>()(
         else if (motion) set({ motion: null })
       }
 
-      const update = (change: (layout: LayoutStore) => Layout) => {
-        settle()
-        set(change)
+      /** Applies a change; a card it adds eases in from nothing. */
+      const update = (change: (layout: Layout) => Layout) => {
+        settleMotion()
+        const layout = get()
+        const next = change(layout)
+        if (next === layout) return
+        const before = cardIds(layout.tree.root)
+        const added = cardIds(next.tree.root).find((card) => !before.includes(card))
+        if (added === undefined || reducedMotion()) {
+          set(next)
+          return
+        }
+        set({ ...next, motion: { kind: 'open', card: added } })
+        afterPaint(() => {
+          if (get().motion?.card === added) set({ motion: null })
+        })
+      }
+
+      const remember = (card: CardId, tab: TabId) => {
+        const gone = stripOf(get(), card)?.tabs.find((each) => each.id === tab)
+        if (!gone || gone.kind === null) return
+        const entry = { card, content: { kind: gone.kind, ref: gone.ref } }
+        set(({ closed }) => ({ closed: [...closed, entry].slice(-CLOSED_KEPT) }))
       }
 
       const close = (card: CardId) => {
-        settle()
+        settleMotion()
         const layout = get()
         if (!canCloseCard(layout, card)) return
+        for (const tab of stripOf(layout, card)?.tabs ?? []) remember(card, tab.id)
         if (reducedMotion()) {
           set(closeCard(layout, card))
           return
         }
         set({ motion: { kind: 'close', card } })
-        closing = setTimeout(settle, MOTION_MS)
+        closing = setTimeout(settleMotion, MOTION_MS)
+      }
+
+      const closeOne = (card: CardId, tab: TabId) => {
+        const layout = get()
+        if (!canCloseTab(layout, card, tab)) return
+        // Closing a card's last tab closes the card, which eases out like any other.
+        if (stripOf(layout, card)?.tabs.length === 1 && canCloseCard(layout, card)) {
+          close(card)
+          return
+        }
+        remember(card, tab)
+        update((current) => closeTab(current, card, tab))
       }
 
       return {
         ...createLayout(),
-        focused: null,
         motion: null,
         resizing: false,
-        split: (card, axis) => {
-          settle()
-          const layout = get()
-          const next = splitCard(layout, card, axis)
-          if (next === layout) return
-          const added = cardId(layout.tree.nextId)
-          if (reducedMotion()) {
-            set(next)
-            return
-          }
-          set({ ...next, motion: { kind: 'open', card: added } })
-          afterPaint(() => {
-            if (get().motion?.card === added) set({ motion: null })
-          })
-        },
+        closed: [],
+        split: (card, axis, content, side) =>
+          update((layout) => splitCard(layout, card, axis, content, side)),
         close,
         toggleMaximized: (card) => update((layout) => toggleMaximized(layout, card)),
-        openTab: (card) => update((layout) => openTab(layout, card)),
+        openTab: (card, content) => update((layout) => openTab(layout, card, content)),
         selectTab: (card, tab) => update((layout) => selectTab(layout, card, tab)),
-        closeTab: (card, tab) => {
-          if (!canCloseTab(get(), card, tab)) return
-          // Closing a card's last tab closes the card, which eases out like any other.
-          if (get().strips[card]?.tabs.length === 1) close(card)
-          else update((layout) => closeTab(layout, card, tab))
+        closeTab: closeOne,
+        closeOthers: (card, keep) => {
+          for (const tab of stripOf(get(), card)?.tabs ?? [])
+            if (tab.id !== keep) remember(card, tab.id)
+          update((layout) => closeOtherTabs(layout, card, keep))
         },
-        chooseKind: (card, tab, kind) => update((layout) => chooseKind(layout, card, tab, kind)),
+        closeAfter: (card, after) => {
+          const tabs = stripOf(get(), card)?.tabs ?? []
+          const at = tabs.findIndex((each) => each.id === after)
+          for (const tab of tabs.slice(at + 1)) remember(card, tab.id)
+          update((layout) => closeTabsAfter(layout, card, after))
+        },
+        reopenClosed: () => {
+          const last = get().closed.at(-1)
+          if (!last) return
+          set(({ closed }) => ({ closed: closed.slice(0, -1) }))
+          const thread = boundThread(last.content)
+          update((layout) => {
+            if (thread !== undefined) return openThread(layout, thread, 'tab')
+            const card = stripOf(layout, last.card) ? last.card : layout.focused
+            return openTab(layout, card, last.content)
+          })
+        },
+        setTab: (card, tab, content) => update((layout) => setTab(layout, card, tab, content)),
         moveTab: (tab, target, index) => update((layout) => moveTab(layout, tab, target, index)),
+        moveTabBeside: (tab, beside, axis, side) =>
+          update((layout) => moveTabBeside(layout, tab, beside, axis, side)),
         resize: (path, divider, boundary, min) =>
-          update((layout) => resizeSplit(layout, path, divider, boundary, min)),
+          set((layout) => resizeSplit(layout, path, divider, boundary, min)),
         even: (path, divider) => update((layout) => evenSplit(layout, path, divider)),
         setResizing: (resizing) => set({ resizing }),
         focus: (card) => {
-          if (get().focused !== card) set({ focused: card })
-        },
-        show: (kind) => {
-          settle()
           const layout = get()
-          const from = layout.focused ?? cardIds(layout.tree.root)[0] ?? cardId(0)
-          const shown = showKind(layout, from, kind)
-          const added = !cardIds(layout.tree.root).includes(shown.card)
-          if (!added || reducedMotion()) {
-            set(shown.layout)
-            return
-          }
-          set({ ...shown.layout, motion: { kind: 'open', card: shown.card } })
-          afterPaint(() => {
-            if (get().motion?.card === shown.card) set({ motion: null })
-          })
+          const next = focusCard(layout, card)
+          if (next !== layout) set(next)
         },
+        show: (kind) => update((layout) => showKind(layout, kind).layout),
         closeFocusedTab: () => {
-          const { focused, strips, tree } = get()
-          const card = focused !== null && strips[focused] ? focused : cardIds(tree.root)[0]
-          const strip = card === undefined ? undefined : strips[card]
-          if (card === undefined || !strip) return
-          const tab = activeTab(strip)
-          if (!canCloseTab(get(), card, tab.id)) return
-          if (strip.tabs.length === 1) close(card)
-          else update((layout) => closeTab(layout, card, tab.id))
+          const tab = focusedTab(get())
+          if (tab) closeOne(get().focused, tab.id)
         },
+        openThread: (thread, where) => update((layout) => openThread(layout, thread, where)),
+        newDraft: () => update(newDraft),
+        bindDraft: (thread) => update((layout) => bindDraft(layout, thread)),
+        closeDraft: () => {
+          const layout = get()
+          const tab = focusedTab(layout)
+          const lone =
+            cardIds(layout.tree.root).length === 1 &&
+            stripOf(layout, layout.focused)?.tabs.length === 1
+          if (tab && isDraft(tab) && !lone) closeOne(layout.focused, tab.id)
+        },
+        releaseThreads: (threads, next) =>
+          update((layout) => releaseThreads(layout, threads, next)),
       }
     },
     {
       name: STORAGE_KEY,
       version: STORAGE_VERSION,
-      partialize: ({ tree, strips, maximized, nextTabId }): Layout => ({
-        tree,
-        strips,
-        maximized,
-        nextTabId,
-      }),
+      partialize: (layout): StoredLayout => storedLayout(layout),
+      migrate: (stored, version) => migrateLayout(stored, version),
+      merge: (stored, current) => ({ ...current, ...restoreLayout(stored) }),
     },
   ),
 )
+
+/** The thread the sidebar marks as the one the user is in; none while they draft a new one. */
+export function useSelectedThread(): ThreadId | null {
+  return useLayout((layout) => {
+    const tab = focusedTab(layout)
+    return tab && isDraft(tab) ? null : layout.anchor
+  })
+}
+
+/** Threads with a Thread tab somewhere. */
+export function useOpenThreads(): readonly ThreadId[] {
+  return useLayout(useShallow(openThreads))
+}

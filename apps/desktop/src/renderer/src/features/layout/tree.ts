@@ -4,6 +4,8 @@ export const MAX_CARDS = 4
 
 export type CardId = number & { readonly brand: 'CardId' }
 export type Axis = 'row' | 'column'
+/** Where a new card goes beside the one it splits: right or below, else left or above. */
+export type Side = 'after' | 'before'
 
 export type LayoutNode =
   | { kind: 'card'; id: CardId }
@@ -42,16 +44,17 @@ export function canSplit(tree: CardTree, target: CardId, axis: Axis): boolean {
   return depth <= MAX_DEPTH
 }
 
-/** Opens a new card right of (`row`) or below (`column`) `target`. */
+/** Opens a new card beside `target`: on the `row` or `column` axis, after it unless `side` says. */
 export function splitCard(
   tree: CardTree,
   target: CardId,
   axis: Axis,
+  side: Side = 'after',
 ): { tree: CardTree; card: CardId } | undefined {
   if (!canSplit(tree, target, axis)) return undefined
   const added = cardId(tree.nextId)
   return {
-    tree: { root: split(tree.root, target, axis, added), nextId: tree.nextId + 1 },
+    tree: { root: split(tree.root, target, axis, added, side), nextId: tree.nextId + 1 },
     card: added,
   }
 }
@@ -147,10 +150,17 @@ function isCard(node: LayoutNode, id: CardId): boolean {
   return node.kind === 'card' && node.id === id
 }
 
-function split(node: LayoutNode, target: CardId, axis: Axis, added: CardId): LayoutNode {
+function split(
+  node: LayoutNode,
+  target: CardId,
+  axis: Axis,
+  added: CardId,
+  side: Side,
+): LayoutNode {
   if (node.kind === 'card') {
     if (node.id !== target) return node
-    return { kind: 'split', axis, children: [node, card(added)], sizes: [0.5, 0.5] }
+    const children = side === 'after' ? [node, card(added)] : [card(added), node]
+    return { kind: 'split', axis, children, sizes: [0.5, 0.5] }
   }
   const index = node.children.findIndex((child) => isCard(child, target))
   if (node.axis === axis && index >= 0) {
@@ -158,11 +168,14 @@ function split(node: LayoutNode, target: CardId, axis: Axis, added: CardId): Lay
     const half = (node.sizes[index] ?? 0) / 2
     return {
       ...node,
-      children: node.children.toSpliced(index + 1, 0, card(added)),
+      children: node.children.toSpliced(side === 'after' ? index + 1 : index, 0, card(added)),
       sizes: node.sizes.toSpliced(index, 1, half, half),
     }
   }
-  return { ...node, children: node.children.map((child) => split(child, target, axis, added)) }
+  return {
+    ...node,
+    children: node.children.map((child) => split(child, target, axis, added, side)),
+  }
 }
 
 function close(node: LayoutNode, target: CardId): LayoutNode {

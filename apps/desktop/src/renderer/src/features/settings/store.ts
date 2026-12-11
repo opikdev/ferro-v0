@@ -2,6 +2,8 @@ import type { Notice, ProjectId, Settings } from '@ferro/protocol'
 import { create } from 'zustand'
 
 import { useDaemonStatus } from '@/features/daemon/status'
+import { findDraft } from '@/features/layout/layout'
+import { useLayout } from '@/features/layout/store'
 import { attempt, useThreads } from '@/features/threads/store'
 
 export type SettingsPage =
@@ -57,12 +59,18 @@ export function syncSettings(): () => void {
   if (useDaemonStatus.getState().state === 'connected') void attempt(refresh)
   // Opening a thread, even the current one, marks it seen, so that is the signal to leave.
   const stopThreads = useThreads.subscribe((state, previous) => {
-    if (state.seen !== previous.seen || (state.composing && !previous.composing)) closeSettings()
+    if (state.seen !== previous.seen) closeSettings()
+  })
+  // So does starting a new one.
+  const stopDraft = useLayout.subscribe((layout, previous) => {
+    const draft = findDraft(layout)
+    if (draft && draft.tab.id !== findDraft(previous)?.tab.id) closeSettings()
   })
   return () => {
     stopNotices()
     stopStatus()
     stopThreads()
+    stopDraft()
   }
 }
 

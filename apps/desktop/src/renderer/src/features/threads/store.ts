@@ -31,6 +31,8 @@ interface ThreadsState {
   current: ThreadId | null
   /** The new-thread view replaces the cards. */
   composing: boolean
+  /** The project the new-thread view starts in, when the user picked one; else the last used. */
+  composeProject: ProjectId | null
   /** When each thread was last looked at, to mark finished ones the user hasn't seen. */
   seen: Partial<Record<ThreadId, number>>
   /** The first list has arrived; until then the sidebar shows placeholders. */
@@ -47,6 +49,7 @@ export const useThreads = create<ThreadsState>()(
       transcripts: {},
       current: null,
       composing: false,
+      composeProject: null,
       seen: {},
       loaded: false,
     }),
@@ -83,8 +86,13 @@ export function syncThreads(): () => void {
   }
 }
 
-export function newThread(): void {
-  useThreads.setState({ composing: true })
+/** Opens the new-thread view in `project`, or else in the project last used. */
+export function newThread(project?: ProjectId): void {
+  useThreads.setState({ composing: true, composeProject: project ?? null })
+}
+
+export function chooseComposeProject(project: ProjectId): void {
+  useThreads.setState({ composeProject: project })
 }
 
 /** Back to the cards, if there's a thread for them to show. */

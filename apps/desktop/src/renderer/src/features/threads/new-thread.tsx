@@ -1,4 +1,4 @@
-import type { Issue, Project } from '@ferro/protocol'
+import type { Issue } from '@ferro/protocol'
 import { ArrowDown01Icon, FolderAddIcon, GitBranchIcon } from '@hugeicons/core-free-icons'
 import { useState } from 'react'
 
@@ -20,9 +20,16 @@ import { IssueList, issuePrompt } from '@/features/tasks/issue-list'
 
 import { Composer } from './composer'
 import { ProjectTile } from './project-tile'
-import { addProject, closeNewThread, createThread, useThreads } from './store'
+import { addProject, chooseComposeProject, closeNewThread, createThread, useThreads } from './store'
 
 const DEFAULT_AGENT = { runtime: 'claude', model: null, effort: null } as const
+
+/** Adds a project and starts the new thread in it. */
+async function add() {
+  const added = await addProject()
+  if (added) chooseComposeProject(added.id)
+  return added
+}
 
 /** Starts a thread: what to do, and in which project. */
 export function NewThread() {
@@ -34,7 +41,7 @@ export function NewThread() {
   const storedChoice = useAgents((state) => state.choice)
   const agentChoice = agents ? resolve(agents, storedChoice) : storedChoice
   const approach = useLineChoice((state) => state.approach)
-  const [chosen, setChosen] = useState<Project['id'] | null>(null)
+  const chosen = useThreads((state) => state.composeProject)
   const [issue, setIssue] = useState<Issue | null>(null)
   const project =
     projects.find((each) => each.id === chosen) ??
@@ -42,12 +49,6 @@ export function NewThread() {
     projects.at(0)
 
   useEscape(closeNewThread)
-
-  const add = async () => {
-    const added = await addProject()
-    if (added) setChosen(added.id)
-    return added
-  }
 
   const start = async (prompt: string) => {
     const target = project ?? (await add())
@@ -100,7 +101,7 @@ export function NewThread() {
               </DropdownMenuTrigger>
               <DropdownMenuContent>
                 {projects.map((each) => (
-                  <DropdownMenuItem key={each.id} onClick={() => setChosen(each.id)}>
+                  <DropdownMenuItem key={each.id} onClick={() => chooseComposeProject(each.id)}>
                     <ProjectTile project={each} small />
                     <span className="flex-1 truncate">{each.name}</span>
                   </DropdownMenuItem>

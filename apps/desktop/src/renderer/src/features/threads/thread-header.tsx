@@ -1,5 +1,5 @@
 import type { Project, Thread } from '@ferro/protocol'
-import { ArrowLeft01Icon, GitBranchIcon, MoreHorizontalIcon } from '@hugeicons/core-free-icons'
+import { GitBranchIcon, MoreHorizontalIcon } from '@hugeicons/core-free-icons'
 import { useEffect, useRef, useState } from 'react'
 
 import { Icon } from '@/components/icon'
@@ -19,7 +19,7 @@ import { useTasks } from '@/features/tasks/store'
 
 import { renameThread } from './manage'
 import { ProjectTile } from './project-tile'
-import { openThread, useThreads } from './store'
+import { newThread, openThread, useThreads } from './store'
 import { conversationText, type Transcript } from './transcript'
 
 /** How long a copy button says "Copied". */
@@ -46,22 +46,12 @@ export function ThreadHeader({
 
   return (
     <header className="pt-2.5 pb-3.5">
-      {goal && (
-        <button
-          type="button"
-          onClick={() => openThread(goal.id)}
-          className="mb-1.5 -ml-1 flex max-w-full items-center gap-1 rounded-xs px-1 text-[12px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-        >
-          <Icon icon={ArrowLeft01Icon} className="size-3.5" />
-          <span className="truncate">{goal.title}</span>
-        </button>
-      )}
+      {(project || goal) && <Crumbs project={project} goal={goal} />}
       <div className="flex items-center gap-2.5">
-        {project && <ProjectTile project={project} />}
         {renaming ? (
           <TitleField thread={thread} onDone={() => setRenaming(false)} />
         ) : (
-          <h1 className="min-w-0 flex-1 text-[16px] leading-5.5 font-medium tracking-[-0.015em]">
+          <h1 className="min-w-0 flex-1 text-[14px] leading-5.5 font-medium tracking-[-0.01em]">
             <button
               type="button"
               title="Double-click to rename"
@@ -81,6 +71,51 @@ export function ThreadHeader({
         />
       </div>
     </header>
+  )
+}
+
+const CRUMB_CLASS =
+  'flex min-w-0 items-center gap-1.5 rounded-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
+
+/** Where the thread sits: its project, which starts a new thread there, and its goal, if any. */
+function Crumbs({ project, goal }: { project: Project | undefined; goal: Thread | undefined }) {
+  return (
+    <nav aria-label="Where this thread is" className="mb-1.5">
+      <ol className="flex min-w-0 items-center gap-1.5 text-[12px]">
+        {project && (
+          <li className="flex min-w-0 shrink-0 items-center">
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    aria-label={`New thread in ${project.name}`}
+                    onClick={() => newThread(project.id)}
+                    className={CRUMB_CLASS}
+                  />
+                }
+              >
+                <ProjectTile project={project} small />
+                <span className="truncate">{project.name}</span>
+              </TooltipTrigger>
+              <TooltipContent>New thread in {project.name}</TooltipContent>
+            </Tooltip>
+          </li>
+        )}
+        {project && goal && (
+          <li aria-hidden className="text-faint">
+            /
+          </li>
+        )}
+        {goal && (
+          <li className="flex min-w-0 items-center">
+            <button type="button" onClick={() => openThread(goal.id)} className={CRUMB_CLASS}>
+              <span className="truncate">{goal.title}</span>
+            </button>
+          </li>
+        )}
+      </ol>
+    </nav>
   )
 }
 
@@ -115,7 +150,7 @@ function TitleField({ thread, onDone }: { thread: Thread; onDone: () => void }) 
           end(false)
         }
       }}
-      className="-mx-1 h-5.5 flex-1 rounded-xs border-ring px-0.75 py-0 text-[16px] leading-5.5 font-medium tracking-[-0.015em]"
+      className="-mx-1 h-5.5 flex-1 rounded-xs border-ring px-0.75 py-0 text-[14px] leading-5.5 font-medium tracking-[-0.01em]"
     />
   )
 }

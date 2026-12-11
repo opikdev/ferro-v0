@@ -166,6 +166,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cmake"
+version = "0.1.58"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c0f78a02292a74a88ac736019ab962ece0bc380e3f977bf72e376c5d78ff0678"
+dependencies = [
+ "cc",
+]
+
+[[package]]
 name = "const-oid"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -322,6 +331,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ferro-speech"
+version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.21",
+ "transcribe-cpp",
+]
+
+[[package]]
 name = "ferrod"
 version = "0.1.0"
 dependencies = [
@@ -330,6 +347,7 @@ dependencies = [
  "base64",
  "ferro-agents",
  "ferro-protocol",
+ "ferro-speech",
  "futures-util",
  "nix 0.32.0",
  "portable-pty",
@@ -337,6 +355,7 @@ dependencies = [
  "rusqlite_migration",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
@@ -1011,6 +1030,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sha2"
+version = "0.11.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
+dependencies = [
+ "cfg-if",
+ "cpufeatures 0.3.2",
+ "digest 0.11.3",
+]
+
+[[package]]
 name = "sharded-slab"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1423,6 +1453,34 @@ dependencies = [
  "tracing-core",
  "tracing-log",
 ]
+
+[[package]]
+name = "transcribe-cpp"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ed958c9cb5e615db6d234747d45c02d20dafd7f61a67a89fde9c4cba4523ebba"
+dependencies = [
+ "log",
+ "thiserror 2.0.21",
+ "transcribe-cpp-sys",
+ "transcribe-cpp-types",
+]
+
+[[package]]
+name = "transcribe-cpp-sys"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7f20aca77f01e07a7080ee850286b03518e65514b7478348287d2c7a7c69473e"
+dependencies = [
+ "cmake",
+ "serde_json",
+]
+
+[[package]]
+name = "transcribe-cpp-types"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7e7f97482b15eaef61f3233de7ddbf6b0fcef437e87df2f714408c4b79112d91"
 
 [[package]]
 name = "ts-rs"

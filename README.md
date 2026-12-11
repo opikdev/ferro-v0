@@ -7,6 +7,7 @@ An agent development environment and software factory for macOS. You drive codin
 - macOS on Apple silicon
 - Node 26 or later, and pnpm 12 (the exact version is `packageManager` in `package.json`)
 - Rust through rustup; `rust-toolchain.toml` pins the version
+- CMake, which builds the speech engine dictation runs on (`brew install cmake`)
 
 ## Develop
 

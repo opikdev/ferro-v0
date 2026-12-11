@@ -1,0 +1,14 @@
+[package]
+name = "ferro-speech"
+description = "Turns the user's voice into text on their own machine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+transcribe-cpp.workspace = true
+
+[lints]
+workspace = true

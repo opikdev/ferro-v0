@@ -9,6 +9,7 @@ Ferro is a macOS agent development environment and software factory: you drive c
 | `crates/ferrod`         | The daemon: JSON-RPC over a unix socket in `~/.ferro`                                              |
 | `crates/ferro-agents`   | Drives the agent CLIs (Claude Code, Codex, Antigravity) and reports what they do as protocol items |
 | `crates/ferro-protocol` | Methods and types shared by the daemon and the app; generates the TypeScript bindings              |
+| `crates/ferro-speech`   | Turns the user's voice into text with a local speech model (transcribe.cpp, Parakeet)              |
 | `packages/protocol`     | The TypeScript client; `src/generated` comes from `ferro-protocol`                                 |
 | `apps/desktop`          | The Electron app: `src/main` (process, ferrod supervisor), `src/preload`, `src/renderer` (React)   |
 

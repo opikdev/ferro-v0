@@ -18,10 +18,12 @@ import { WorkflowPicker } from '@/features/line/workflow-picker'
 import { SetupChecklist } from '@/features/setup/setup-checklist'
 import { IssueList, issuePrompt } from '@/features/tasks/issue-list'
 
+import { BAR_CHIP } from './bar-chip'
 import { BranchPicker } from './branch-picker'
 import { Composer } from './composer'
 import { ProjectTile } from './project-tile'
 import { addProject, chooseComposeProject, closeNewThread, createThread, useThreads } from './store'
+import { useWorkIn, WorkInPicker } from './work-in-picker'
 
 const DEFAULT_AGENT = { runtime: 'claude', model: null, effort: null } as const
 
@@ -52,6 +54,7 @@ export function NewThread() {
     projects.at(0)
 
   const from = project && picked?.project === project.id ? picked.branch : null
+  const { workIn } = useWorkIn(project)
 
   useEscape(closeNewThread)
 
@@ -63,6 +66,7 @@ export function NewThread() {
       ...(agentChoice ?? DEFAULT_AGENT),
       kind: approach === 'goal' ? 'goal' : 'task',
       workflow: approach === 'goal' ? null : approach,
+      workIn: target.id === project?.id ? workIn : 'worktree',
       from: target.id === project?.id ? from : null,
     })
   }
@@ -95,7 +99,7 @@ export function NewThread() {
           {/* The line bar's look, hung under the composer instead of over it. */}
           <div className="mx-2.5 flex h-9 items-center gap-0.5 rounded-b-xl bg-raised px-1.5 text-[12.5px] text-muted-foreground">
             <DropdownMenu>
-              <DropdownMenuTrigger className="inline-flex h-6.5 items-center gap-1.5 rounded-md px-1.5 whitespace-nowrap hover:bg-hover hover:text-foreground data-popup-open:bg-hover data-popup-open:text-foreground">
+              <DropdownMenuTrigger className={BAR_CHIP}>
                 {project ? (
                   <>
                     <ProjectTile project={project} small />
@@ -128,12 +132,15 @@ export function NewThread() {
                   Plans from {project.defaultBranch}
                 </span>
               ) : (
-                <BranchPicker
-                  project={project}
-                  branch={from ?? project.defaultBranch}
-                  label="New worktree from"
-                  onPick={(branch) => setPicked({ project: project.id, branch })}
-                />
+                <>
+                  <WorkInPicker project={project} />
+                  <BranchPicker
+                    project={project}
+                    workIn={workIn}
+                    branch={from}
+                    onPick={(branch) => setPicked({ project: project.id, branch })}
+                  />
+                </>
               ))}
           </div>
         </Composer>

@@ -217,7 +217,10 @@ add(
     project: 'p-otto',
     line: line('review'),
   }),
-  thread('Why is CI slow on main?', 6 * MINUTE, { state: 'running' }),
+  thread('Why is CI slow on main?', 6 * MINUTE, {
+    state: 'running',
+    worktree: { path: '/samples/ferro', branch: 'main', base: 'abc1234', target: 'main' },
+  }),
   thread('Multi-repo projects', 2 * MINUTE, { kind: 'goal', state: 'running' }),
   thread('Rate limit the public API', 30 * MINUTE, {
     project: 'p-web',
@@ -303,10 +306,10 @@ const SAMPLE_FILES = [
 ]
 
 const SAMPLE_BRANCHES = [
-  { name: 'main', remote: false },
-  { name: 'release/2.4', remote: false },
-  { name: 'feat/search', remote: false },
-  { name: 'origin/fix/login-redirect', remote: true },
+  { name: 'main', remote: false, current: true },
+  { name: 'release/2.4', remote: false, current: false },
+  { name: 'feat/search', remote: false, current: false },
+  { name: 'origin/fix/login-redirect', remote: true, current: false },
 ]
 
 const SAMPLE_METHODS = new Set([

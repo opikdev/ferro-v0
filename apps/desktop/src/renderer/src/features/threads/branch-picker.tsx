@@ -1,4 +1,4 @@
-import type { Project } from '@ferro/protocol'
+import type { Project, WorkIn } from '@ferro/protocol'
 import { ArrowDown01Icon, GitBranchIcon } from '@hugeicons/core-free-icons'
 
 import { Icon } from '@/components/icon'
@@ -12,17 +12,22 @@ import {
 } from '@/components/ui/combobox'
 import { useFetched } from '@/features/daemon/use-fetched'
 
-/** Which branch a new thread's worktree starts from, and its change goes back into. */
+import { BAR_CHIP } from './bar-chip'
+
+/**
+ * The branch a new thread works from: a worktree starts from it and its change goes back into
+ * it; the checkout switches to it.
+ */
 export function BranchPicker({
   project,
+  workIn,
   branch,
-  label,
   onPick,
 }: {
   project: Project
-  branch: string
-  /** What the trigger says before the branch, such as "New worktree from". */
-  label: string
+  workIn: WorkIn
+  /** The one picked, or `null` for the default: the default branch, or the checkout's own. */
+  branch: string | null
   onPick: (branch: string) => void
 }) {
   const listed = useFetched(
@@ -31,35 +36,41 @@ export function BranchPicker({
     0,
   )
   const branches = listed.state === 'ready' ? listed.value : []
+  const checkedOut = branches.find((each) => each.current)?.name
+  const shown =
+    branch ??
+    (workIn === 'checkout' ? (checkedOut ?? project.defaultBranch) : project.defaultBranch)
   return (
     <Combobox
       autoHighlight
       items={branches.map((each) => each.name)}
-      value={branch}
+      value={shown}
       onValueChange={(next) => {
         if (next) onPick(next)
       }}
     >
-      <ComboboxTrigger className="inline-flex h-6.5 min-w-0 items-center gap-1.5 rounded-md px-1.5 whitespace-nowrap outline-none hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 data-popup-open:bg-hover data-popup-open:text-foreground">
+      <ComboboxTrigger aria-label="Branch" className={BAR_CHIP}>
         <Icon icon={GitBranchIcon} />
-        {label}
-        <span className="truncate font-mono text-[12px] text-subtle-foreground">{branch}</span>
+        {workIn === 'checkout' ? 'on' : 'from'}
+        <span className="truncate font-mono text-[12px] text-subtle-foreground">{shown}</span>
         <Icon icon={ArrowDown01Icon} />
       </ComboboxTrigger>
       <ComboboxContent placeholder="Find a branch…">
         <ComboboxEmpty>No branch matches.</ComboboxEmpty>
         <ComboboxList>
-          {(name: string) => (
-            <ComboboxItem key={name} value={name}>
-              <span className="truncate font-mono text-[12px]">{name}</span>
-              {name === project.defaultBranch && (
-                <span className="text-[11.5px] text-faint">default</span>
-              )}
-              {branches.find((each) => each.name === name)?.remote && (
-                <span className="text-[11.5px] text-faint">remote</span>
-              )}
-            </ComboboxItem>
-          )}
+          {(name: string) => {
+            const each = branches.find((candidate) => candidate.name === name)
+            return (
+              <ComboboxItem key={name} value={name}>
+                <span className="truncate font-mono text-[12px]">{name}</span>
+                {each?.current && <span className="text-[11.5px] text-faint">checked out</span>}
+                {name === project.defaultBranch && !each?.current && (
+                  <span className="text-[11.5px] text-faint">default</span>
+                )}
+                {each?.remote && <span className="text-[11.5px] text-faint">remote</span>}
+              </ComboboxItem>
+            )
+          }}
         </ComboboxList>
       </ComboboxContent>
     </Combobox>

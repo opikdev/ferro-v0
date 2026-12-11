@@ -1,4 +1,4 @@
-import type { ThreadId, Workflow } from '@ferro/protocol'
+import type { ThreadId, WorkIn, Workflow } from '@ferro/protocol'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
@@ -9,16 +9,32 @@ export type Approach = Workflow | 'goal' | null
 
 interface LineChoice {
   approach: Approach
+  /** Where a task's agent works; a workflow needs a worktree of its own. */
+  workIn: WorkIn
 }
 
 const STORAGE_KEY = 'ferro.line'
 
 export const useLineChoice = create<LineChoice>()(
-  persist((): LineChoice => ({ approach: 'ship' }), { name: STORAGE_KEY }),
+  persist((): LineChoice => ({ approach: 'ship', workIn: 'worktree' }), { name: STORAGE_KEY }),
 )
 
+function isWorkflow(approach: Approach): approach is Workflow {
+  return approach !== null && approach !== 'goal'
+}
+
 export function chooseApproach(approach: Approach): void {
-  useLineChoice.setState({ approach })
+  useLineChoice.setState((state) => ({
+    approach,
+    workIn: isWorkflow(approach) ? 'worktree' : state.workIn,
+  }))
+}
+
+export function chooseWorkIn(workIn: WorkIn): void {
+  useLineChoice.setState((state) => ({
+    workIn,
+    approach: workIn === 'checkout' && isWorkflow(state.approach) ? null : state.approach,
+  }))
 }
 
 export function ship(thread: ThreadId): void {

@@ -127,7 +127,10 @@ export function addProject(): Promise<Project | undefined> {
 export async function createThread(
   project: ProjectId,
   prompt: string,
-  choice: Pick<CreateThread, 'runtime' | 'model' | 'effort' | 'workflow' | 'kind' | 'from'>,
+  choice: Pick<
+    CreateThread,
+    'runtime' | 'model' | 'effort' | 'workflow' | 'kind' | 'workIn' | 'from'
+  >,
 ): Promise<boolean> {
   const thread = await attempt(() =>
     window.ferro.request('thread.create', { project, prompt, ...choice }),

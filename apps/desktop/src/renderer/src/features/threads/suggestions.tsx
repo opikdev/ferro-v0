@@ -13,7 +13,8 @@ export interface Suggestion {
   hint?: string
   /** Quieter text after the label, such as a file's folder or what a command does. */
   detail?: string
-  icon: IconSvgElement
+  /** Left out where the label says what it is, as a command's `/` does. */
+  icon?: IconSvgElement
   /** Right-aligned, such as "Changed" or where a command comes from. */
   tag?: string
   /** Replaces what was typed; `run` acts instead. */
@@ -81,7 +82,7 @@ export function SuggestionList({
           onClick={() => onPick(item)}
           className={cn(ITEM, 'min-h-7 text-[12.5px]')}
         >
-          <Icon icon={item.icon} size="sm" />
+          {item.icon && <Icon icon={item.icon} size="sm" />}
           <span className="shrink-0 text-foreground">{item.label}</span>
           {item.hint && <span className="max-w-40 shrink-0 truncate text-faint">{item.hint}</span>}
           {item.detail && <span className="min-w-0 flex-1 truncate">{item.detail}</span>}

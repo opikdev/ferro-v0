@@ -1,5 +1,4 @@
 import type { AgentCommand, ProjectId, Runtime } from '@ferro/protocol'
-import { SlashIcon, SparklesIcon } from '@hugeicons/core-free-icons'
 
 import { type Fetched, useFetched } from '@/features/daemon/use-fetched'
 
@@ -51,8 +50,6 @@ function commandRow(command: AgentCommand): Suggestion {
     label: command.text,
     ...(command.hint && { hint: command.hint }),
     ...(command.description && { detail: command.description }),
-    // A Codex skill is named with `$`; everything else is a slash command.
-    icon: command.text.startsWith('$') ? SparklesIcon : SlashIcon,
     insert: command.text,
   }
 }

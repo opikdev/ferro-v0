@@ -1,5 +1,5 @@
 import type { Thread, WorktreeFile } from '@ferro/protocol'
-import { ArrowRight01Icon, MinusSignSquareIcon, Search01Icon } from '@hugeicons/core-free-icons'
+import { ArrowRight01Icon, ChevronsDownUpIcon, Search01Icon } from '@hugeicons/core-free-icons'
 import {
   type KeyboardEvent,
   type RefObject,
@@ -248,7 +248,7 @@ export function FileTreeView({ thread, files, place, note, onOpen, search }: Fil
         </label>
         {!query && !place.changedOnly && open.size > 0 && (
           <IconAction
-            icon={MinusSignSquareIcon}
+            icon={ChevronsDownUpIcon}
             label="Collapse all folders"
             onClick={() => setFolders(thread.id, [])}
           />

@@ -7,6 +7,7 @@ import { usePlaceCommand } from '@/features/layout/use-place-command'
 import { cn } from '@/lib/utils'
 
 import { COMMANDS, formatChord } from '../../../../shared/commands'
+import { findInFocusedCode } from './code-view'
 import { FilePane } from './file-pane'
 import { FileTreeView } from './file-tree-view'
 import { openFile, toggleWrap, useFilesPlace } from './store'
@@ -34,6 +35,8 @@ export function FilesView({ thread }: { thread: Thread }) {
           : null
 
   usePlaceCommand('find', root, () => {
+    // In the code, ⌘F finds in the file; anywhere else in the card it finds a file.
+    if (findInFocusedCode()) return
     // A narrow card shows the tree again to search it.
     if (opened) openFile(thread.id, null)
     requestAnimationFrame(() => search.current?.select())

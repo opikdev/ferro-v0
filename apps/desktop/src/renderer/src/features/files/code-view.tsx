@@ -1,19 +1,24 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { defaultKeymap } from '@codemirror/commands'
+import { LanguageDescription } from '@codemirror/language'
+import { languages } from '@codemirror/language-data'
+import {
+  highlightSelectionMatches,
+  openSearchPanel,
+  search,
+  searchKeymap,
+} from '@codemirror/search'
+import { Compartment, EditorState } from '@codemirror/state'
+import { drawSelection, EditorView, keymap } from '@codemirror/view'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { Button } from '@/components/ui/button'
-import { CodeTokens } from '@/features/code/code-tokens'
-import { useHighlight } from '@/features/code/use-highlight'
+import { codeTheme } from '@/features/code/codemirror-theme'
 import { cn } from '@/lib/utils'
 
+import { FindBar } from './find-bar'
+import { pickedLines, picking, setPicked, textOf } from './picked-lines'
 import type { Lines } from './store'
-
-/**
- * Lines go in blocks the browser can skip laying out while off screen, so a long file opens as
- * fast as a short one.
- */
-const LINES_PER_BLOCK = 200
-const LINE_HEIGHT_PX = 19
-const BAR_GAP_PX = 4
 
 interface CodeViewProps {
   path: string
@@ -24,153 +29,180 @@ interface CodeViewProps {
   /** Who "Ask" sends the picked lines to, such as "Claude". */
   agent: string
   onAsk: (lines: Lines, code: string) => void
+  className?: string
+}
+
+/** Opens find in the file whose code has focus; `false` when no code has it. */
+export function findInFocusedCode(): boolean {
+  const editor = document.activeElement?.closest<HTMLElement>('.cm-editor')
+  const view = editor && EditorView.findFromDOM(editor)
+  if (!view) return false
+  openSearchPanel(view)
+  return true
+}
+
+/** The changes that turn `before` into `after`, as one replacement of what differs between them. */
+export function difference(before: string, after: string) {
+  let from = 0
+  while (from < before.length && from < after.length && before[from] === after[from]) from += 1
+  let to = before.length
+  let end = after.length
+  while (to > from && end > from && before[to - 1] === after[end - 1]) {
+    to -= 1
+    end -= 1
+  }
+  return { from, to, insert: after.slice(from, end) }
 }
 
 /**
- * A text file with line numbers, highlighted once its language loads. A click on a number picks
- * that line, shift-click or a drag picks a range, and the bar after the pick asks the agent about it.
+ * A text file in a read-only CodeMirror: highlighted by language, searchable with ⌘F, and with
+ * lines to pick and ask the agent about. New text from the agent keeps the scroll and the pick.
  */
-export function CodeView({ path, text, wrap, lines, onPick, agent, onAsk }: CodeViewProps) {
-  const rows = (text.endsWith('\n') ? text.slice(0, -1) : text).split('\n')
-  const tokens = useHighlight(text, path)
-  const blocks = Array.from({ length: Math.ceil(rows.length / LINES_PER_BLOCK) }, (_, index) => ({
-    first: index * LINES_PER_BLOCK + 1,
-    rows: rows.slice(index * LINES_PER_BLOCK, (index + 1) * LINES_PER_BLOCK),
-  }))
-  const gutter = `${String(rows.length).length + 2}ch`
-  const root = useRef<HTMLDivElement>(null)
-  const bar = useRef<HTMLDivElement>(null)
-  const dragFrom = useRef<number | null>(null)
-  const picked = (line: number) => lines !== null && line >= lines.start && line <= lines.end
-  const code = lines ? rows.slice(lines.start - 1, lines.end).join('\n') : ''
+export function CodeView({
+  path,
+  text,
+  wrap,
+  lines,
+  onPick,
+  agent,
+  onAsk,
+  className,
+}: CodeViewProps) {
+  const host = useRef<HTMLDivElement>(null)
+  const [bar] = useState(() => document.createElement('div'))
+  const [view, setView] = useState<EditorView | null>(null)
+  const [find, setFind] = useState<{ dom: HTMLElement; state: EditorState } | null>(null)
+  const latestPick = useRef(onPick)
+  const wrapping = useRef(new Compartment())
+  const language = useRef(new Compartment())
+  // What the editor shows, so a pick the user just made isn't sent back to it.
+  const shown = useRef<Lines | null>(null)
+  // The editor lives as long as the file is open; later text and wrap reach it in effects below.
+  const initial = useRef({ text, wrap, name: path.split('/').at(-1) ?? path })
 
-  const start = lines?.start
-  // A pick made elsewhere, such as a link to `file.ts:42`, scrolls into view.
-  useEffect(() => {
-    if (start === undefined) return
-    const row = root.current?.querySelector(`[data-line="${start}"]`)
-    const box = row?.closest('[data-slot=file-scroll]')?.getBoundingClientRect()
-    const at = row?.getBoundingClientRect()
-    if (row && box && at && (at.top < box.top || at.bottom > box.bottom)) {
-      row.scrollIntoView({ block: 'center' })
-    }
-  }, [start])
-
-  // The bar hangs under the last picked line; blocks clip what overflows them, so it sits outside.
-  // Measured after every render, as wrapping and new text both move the line.
   useLayoutEffect(() => {
-    const row = root.current?.querySelector(`[data-line="${lines?.end}"]`)
-    const box = root.current?.getBoundingClientRect()
-    if (bar.current && row && box) {
-      bar.current.style.top = `${row.getBoundingClientRect().bottom - box.top + BAR_GAP_PX}px`
-    }
+    latestPick.current = onPick
   })
 
-  useEffect(() => {
-    const stop = () => {
-      dragFrom.current = null
+  useLayoutEffect(() => {
+    const parent = host.current
+    if (!parent) return undefined
+    const created = new EditorView({
+      parent,
+      state: EditorState.create({
+        doc: initial.current.text,
+        extensions: [
+          EditorState.readOnly.of(true),
+          EditorView.contentAttributes.of({ 'aria-label': initial.current.name }),
+          drawSelection(),
+          highlightSelectionMatches(),
+          search({
+            top: true,
+            scrollToMatch: (range) => EditorView.scrollIntoView(range, { y: 'center' }),
+            createPanel: () => {
+              const dom = document.createElement('div')
+              return {
+                dom,
+                top: true,
+                mount: () => setFind({ dom, state: created.state }),
+                update: (update) => setFind({ dom, state: update.state }),
+                destroy: () => setFind(null),
+              }
+            },
+          }),
+          keymap.of([...searchKeymap, ...defaultKeymap]),
+          picking({
+            bar,
+            onPick: (picked) => {
+              shown.current = picked
+              latestPick.current(picked)
+            },
+          }),
+          wrapping.current.of(initial.current.wrap ? EditorView.lineWrapping : []),
+          language.current.of([]),
+          codeTheme,
+        ],
+      }),
+    })
+    setView(created)
+    return () => {
+      created.destroy()
+      setView(null)
     }
-    window.addEventListener('pointerup', stop)
-    return () => window.removeEventListener('pointerup', stop)
-  }, [])
+  }, [bar])
 
+  useEffect(() => {
+    if (!view) return
+    const before = view.state.doc.toString()
+    if (before !== text) view.dispatch({ changes: difference(before, text) })
+  }, [view, text])
+
+  useEffect(() => {
+    view?.dispatch({ effects: wrapping.current.reconfigure(wrap ? EditorView.lineWrapping : []) })
+  }, [view, wrap])
+
+  useEffect(() => {
+    if (!view) return undefined
+    let current = true
+    const found = LanguageDescription.matchFilename(languages, path.split('/').at(-1) ?? path)
+    void (async () => {
+      const support = await found?.load()
+      if (support && current) view.dispatch({ effects: language.current.reconfigure(support) })
+    })()
+    return () => {
+      current = false
+    }
+  }, [view, path])
+
+  const start = lines?.start
+  const end = lines?.end
+  // A pick from elsewhere, such as a link to `file.ts:42`, is shown and scrolled to; one the user
+  // just made in the editor stays where it is.
+  useEffect(() => {
+    if (!view) return
+    const next = start !== undefined && end !== undefined ? { start, end } : null
+    const fromEditor = shown.current?.start === next?.start && shown.current?.end === next?.end
+    shown.current = next
+    const current = pickedLines(view.state)
+    if (current?.start === next?.start && current?.end === next?.end) return
+    if (next && next.end > view.state.doc.lines) return
+    const scroll =
+      next && !fromEditor
+        ? [EditorView.scrollIntoView(view.state.doc.line(next.start).from, { y: 'center' })]
+        : []
+    view.dispatch({ effects: [setPicked.of(next), ...scroll] })
+  }, [view, start, end])
+
+  const picked = (run: (code: string) => void) => () => {
+    if (view && lines && lines.end <= view.state.doc.lines) run(textOf(view.state, lines))
+  }
   return (
-    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- Esc clears a pick made with the mouse; the bar's buttons are the keyboard's way in.
-    <div
-      ref={root}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && lines) {
-          event.stopPropagation()
-          onPick(null)
-        }
-      }}
-      onPointerOver={(event) => {
-        const line = lineAt(event.target)
-        if (dragFrom.current !== null && line !== null) {
-          onPick({ start: Math.min(dragFrom.current, line), end: Math.max(dragFrom.current, line) })
-        }
-      }}
-      className={cn(
-        'relative min-w-fit py-2 font-mono text-[12px] leading-[19px] tracking-normal',
-        wrap && 'min-w-0',
-      )}
-    >
-      {blocks.map((block) => (
-        <div
-          key={block.first}
-          style={{
-            contentVisibility: 'auto',
-            containIntrinsicSize: `auto ${block.rows.length * LINE_HEIGHT_PX}px`,
-          }}
-        >
-          {block.rows.map((row, index) => {
-            const number = block.first + index
-            return (
-              <div
-                key={number}
-                data-line={number}
-                className={cn('flex', picked(number) && 'bg-primary/9')}
-              >
-                <span
-                  onPointerDown={(event) => {
-                    if (event.button !== 0) return
-                    event.preventDefault()
-                    if (event.shiftKey && lines) {
-                      onPick({
-                        start: Math.min(lines.start, number),
-                        end: Math.max(lines.start, number),
-                      })
-                      return
-                    }
-                    dragFrom.current = number
-                    onPick({ start: number, end: number })
-                  }}
-                  style={{ width: gutter }}
-                  className={cn(
-                    'sticky left-0 flex-none cursor-pointer bg-background pr-3 pl-2 text-right text-faint select-none hover:text-muted-foreground',
-                    picked(number) && 'bg-transparent text-primary hover:text-primary',
-                  )}
-                >
-                  {number}
-                </span>
-                <span
-                  className={cn(
-                    'min-w-0 pr-4 select-text',
-                    wrap ? '[overflow-wrap:anywhere] whitespace-pre-wrap' : 'whitespace-pre',
-                  )}
-                >
-                  <CodeTokens tokens={tokens?.[number - 1]} text={row} />
-                </span>
-              </div>
-            )
-          })}
-        </div>
-      ))}
-      {lines && (
-        <div
-          ref={bar}
-          role="toolbar"
-          aria-label={
-            lines.start === lines.end
-              ? `Line ${lines.start}`
-              : `Lines ${lines.start} to ${lines.end}`
-          }
-          style={{ left: gutter }}
-          className="absolute z-10 flex gap-1 rounded-lg bg-popover p-1 font-sans shadow-lg ring-1 ring-border"
-        >
-          <Button size="pick" onClick={() => onAsk(lines, code)}>
-            Ask {agent}
-          </Button>
-          <Button size="pick" variant="ghost" onClick={() => void window.ferro.copyText(code)}>
-            Copy
-          </Button>
-        </div>
-      )}
+    <div ref={host} className={cn('relative min-h-0', className)}>
+      {view && find && createPortal(<FindBar view={view} state={find.state} />, find.dom)}
+      {lines &&
+        createPortal(
+          <div
+            role="toolbar"
+            aria-label={
+              lines.start === lines.end
+                ? `Line ${lines.start}`
+                : `Lines ${lines.start} to ${lines.end}`
+            }
+            className="flex gap-1 rounded-lg bg-popover p-1 font-sans shadow-lg ring-1 ring-border"
+          >
+            <Button size="pick" onClick={picked((code) => onAsk(lines, code))}>
+              Ask {agent}
+            </Button>
+            <Button
+              size="pick"
+              variant="ghost"
+              onClick={picked((code) => void window.ferro.copyText(code))}
+            >
+              Copy
+            </Button>
+          </div>,
+          bar,
+        )}
     </div>
   )
-}
-
-function lineAt(target: EventTarget): number | null {
-  const row = target instanceof Element ? target.closest<HTMLElement>('[data-line]') : null
-  return row ? Number(row.dataset.line) : null
 }

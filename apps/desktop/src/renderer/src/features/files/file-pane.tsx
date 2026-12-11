@@ -256,7 +256,7 @@ function Body({
   }
   const editor = editors[0]
   return (
-    <>
+    <div className="flex h-full min-h-0 flex-col">
       <CodeView
         path={path}
         text={content.text}
@@ -268,9 +268,10 @@ function Body({
           askAbout(thread.id, path, lines, code)
           pickLines(thread.id, null)
         }}
+        className="flex-1"
       />
       {content.truncated && (
-        <div className="sticky left-0 flex items-center gap-3 border-t border-border px-4 py-3 text-[12.5px] text-muted-foreground">
+        <div className="flex flex-none items-center gap-3 border-t border-border px-4 py-3 text-[12.5px] text-muted-foreground">
           Showing the first {bytes(new TextEncoder().encode(content.text).length)} of{' '}
           {bytes(content.size)}.
           <Button
@@ -284,7 +285,7 @@ function Body({
           </Button>
         </div>
       )}
-    </>
+    </div>
   )
 }
 

@@ -2,12 +2,27 @@ import type { ThemeRegistration } from 'shiki/core'
 
 export const THEME_NAME = 'ferro'
 
+/** Syntax colours from the prototype, which Shiki and CodeMirror both paint with. */
+export const SYNTAX = {
+  text: '#cfd0ca',
+  comment: '#6c6d68',
+  keyword: '#c69df0',
+  punctuation: '#a2a39d',
+  string: '#a5d6a7',
+  function: '#8cc4ee',
+  type: '#e6c07b',
+  constant: '#ecb45f',
+  tag: '#ef8d84',
+  heading: '#c3ee70',
+  invalid: '#ef8d84',
+} as const
+
 /** Code colours from the prototype, so diffs, files and terminals read as one app. */
 export const FERRO_THEME: ThemeRegistration = {
   name: THEME_NAME,
   type: 'dark',
   colors: {
-    'editor.foreground': '#cfd0ca',
+    'editor.foreground': SYNTAX.text,
     'editor.background': '#0c0c0b',
     // What command output's escape codes map to, the same as the terminal's.
     'terminal.ansiBlack': '#262624',
@@ -30,23 +45,23 @@ export const FERRO_THEME: ThemeRegistration = {
   tokenColors: [
     {
       scope: ['comment', 'punctuation.definition.comment'],
-      settings: { foreground: '#6c6d68', fontStyle: 'italic' },
+      settings: { foreground: SYNTAX.comment, fontStyle: 'italic' },
     },
     {
       scope: ['keyword', 'storage', 'keyword.control', 'storage.type', 'storage.modifier'],
-      settings: { foreground: '#c69df0' },
+      settings: { foreground: SYNTAX.keyword },
     },
     {
       scope: ['keyword.operator', 'punctuation'],
-      settings: { foreground: '#a2a39d' },
+      settings: { foreground: SYNTAX.punctuation },
     },
     {
       scope: ['string', 'markup.inline.raw', 'string.quoted', 'string.template'],
-      settings: { foreground: '#a5d6a7' },
+      settings: { foreground: SYNTAX.string },
     },
     {
       scope: ['entity.name.function', 'support.function', 'meta.function-call'],
-      settings: { foreground: '#8cc4ee' },
+      settings: { foreground: SYNTAX.function },
     },
     {
       scope: [
@@ -55,23 +70,23 @@ export const FERRO_THEME: ThemeRegistration = {
         'entity.name.class',
         'entity.other.inherited-class',
       ],
-      settings: { foreground: '#e6c07b' },
+      settings: { foreground: SYNTAX.type },
     },
     {
       scope: ['constant', 'constant.numeric', 'constant.language', 'support.constant'],
-      settings: { foreground: '#ecb45f' },
+      settings: { foreground: SYNTAX.constant },
     },
     {
       scope: ['entity.name.tag', 'meta.tag'],
-      settings: { foreground: '#ef8d84' },
+      settings: { foreground: SYNTAX.tag },
     },
     {
       scope: ['entity.other.attribute-name', 'support.type.property-name'],
-      settings: { foreground: '#8cc4ee' },
+      settings: { foreground: SYNTAX.function },
     },
     {
       scope: ['markup.heading', 'entity.name.section'],
-      settings: { foreground: '#c3ee70', fontStyle: 'bold' },
+      settings: { foreground: SYNTAX.heading, fontStyle: 'bold' },
     },
     { scope: ['markup.bold'], settings: { fontStyle: 'bold' } },
     { scope: ['markup.italic'], settings: { fontStyle: 'italic' } },

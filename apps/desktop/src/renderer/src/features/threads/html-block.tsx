@@ -1,7 +1,5 @@
 import { useRef, useState } from 'react'
 
-import { RenderedBlock } from './rendered-block'
-
 /** A page shows at least this tall, and grows with its content up to the most. */
 const MIN_HEIGHT_PX = 80
 const MAX_HEIGHT_PX = 560
@@ -18,7 +16,7 @@ export function HtmlBlock({ code }: { code: string }) {
     if (!page) return
     setHeight(Math.min(MAX_HEIGHT_PX, Math.max(MIN_HEIGHT_PX, page.scrollHeight)))
   }
-  const view = (
+  return (
     <iframe
       ref={frame}
       title="HTML preview"
@@ -27,8 +25,7 @@ export function HtmlBlock({ code }: { code: string }) {
       srcDoc={code}
       onLoad={fit}
       style={{ height }}
-      className="w-full rounded-md bg-white"
+      className="mb-2.5 block w-full rounded-xl bg-white"
     />
   )
-  return <RenderedBlock label="HTML preview" language="html" code={code} view={view} />
 }

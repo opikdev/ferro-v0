@@ -1,5 +1,6 @@
 'use client'
 
+import { ScrollArea as ScrollAreaPrimitive } from '@base-ui/react/scroll-area'
 import { ArrowDown02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import {
@@ -11,6 +12,7 @@ import {
 import * as React from 'react'
 
 import { Button } from '@/components/ui/button'
+import { ScrollBar } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 
 function MessageScrollerProvider(
@@ -35,19 +37,31 @@ function MessageScroller({
   )
 }
 
+/** Scrolls like the app's other areas: Base UI's thin bar over the content, not the native one. */
 function MessageScrollerViewport({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof MessageScrollerPrimitive.Viewport>) {
   return (
-    <MessageScrollerPrimitive.Viewport
-      data-slot="message-scroller-viewport"
-      className={cn(
-        'size-full min-h-0 min-w-0 overflow-y-auto overscroll-contain contain-content data-pending-scroll:invisible',
-        className,
-      )}
-      {...props}
-    />
+    <ScrollAreaPrimitive.Root className="relative flex size-full min-h-0 flex-col">
+      {/* One element is both: the scroller follows the end, the scroll area draws the bar. */}
+      <ScrollAreaPrimitive.Viewport
+        render={
+          <MessageScrollerPrimitive.Viewport
+            data-slot="message-scroller-viewport"
+            className={cn(
+              'size-full min-h-0 min-w-0 overscroll-contain contain-content outline-none data-pending-scroll:invisible',
+              className,
+            )}
+            {...props}
+          />
+        }
+      >
+        {children}
+      </ScrollAreaPrimitive.Viewport>
+      <ScrollBar />
+    </ScrollAreaPrimitive.Root>
   )
 }
 

@@ -1,122 +1,14 @@
-import type {
-  EventBody,
-  Item,
-  ItemStatus,
-  PromptSource,
-  Thread,
-  ThreadEvent,
-  Tool,
-  ToolKind,
-  TurnStatus,
-} from '@ferro/protocol'
+import type { Thread, ThreadEvent } from '@ferro/protocol'
+
+import { DAY, id, Log, MINUTE, read, run, say, search, SECOND, think, tool } from './sample-log'
+import { NEEDS_LOGS } from './sample-needs'
+import { SHOWCASE_LOGS } from './sample-showcase'
 
 /*
  * Dev only: the logs behind the sample threads (see samples.ts), one for every case the
  * transcript draws: steps of each kind, output and diffs, helpers, plans, questions, stops and
  * errors, a running turn, and a thread long enough to scroll across days.
  */
-
-const SECOND = 1000
-const MINUTE = 60 * SECOND
-const DAY = 24 * 60 * MINUTE
-
-/** Writes a thread's log in order, each event a little after the one before. */
-class Log {
-  readonly events: ThreadEvent[] = []
-  private turnId = ''
-  private turns = 0
-
-  constructor(
-    private readonly thread: string,
-    private at: number,
-  ) {}
-
-  private push(body: EventBody, after: number): void {
-    this.at += after
-    this.events.push({ thread: this.thread, seq: this.events.length + 1, at: this.at, body })
-  }
-
-  turn(prompt: string, source: PromptSource = 'user', after = MINUTE): this {
-    this.turns += 1
-    this.turnId = `${this.thread}-turn-${this.turns}`
-    this.push({ type: 'turnStarted', turn: this.turnId, prompt, source }, after)
-    return this
-  }
-
-  /** An item that ran for `took` ms: logged once as it starts and again as it ends. */
-  item(item: Item, took = 2 * SECOND): this {
-    if (item.status !== 'running') {
-      this.push({ type: 'item', turn: this.turnId, item: { ...item, status: 'running' } }, SECOND)
-    }
-    this.push({ type: 'item', turn: this.turnId, item }, item.status === 'running' ? SECOND : took)
-    return this
-  }
-
-  end(
-    status: TurnStatus,
-    totals: { model?: string; costMicros?: number } = {},
-    error: string | null = null,
-  ): this {
-    const started = this.events.findLast((event) => event.body.type === 'turnStarted')?.at ?? 0
-    this.push(
-      {
-        type: 'turnEnded',
-        turn: this.turnId,
-        status,
-        error,
-        durationMs: this.at + SECOND - started,
-        ...totals,
-      },
-      SECOND,
-    )
-    return this
-  }
-
-  note(body: EventBody): this {
-    this.push(body, 20 * SECOND)
-    return this
-  }
-}
-
-let ids = 0
-const id = () => {
-  ids += 1
-  return `item-${ids}`
-}
-
-const tool = (
-  kind: ToolKind,
-  target: string,
-  more: Partial<Tool> = {},
-  status: ItemStatus = 'done',
-): Item => ({
-  id: id(),
-  status,
-  kind: { type: 'tool', kind, target, ...more },
-})
-const say = (text: string, status: ItemStatus = 'done'): Item => ({
-  id: id(),
-  status,
-  kind: { type: 'assistantMessage', text },
-})
-const think = (text: string, status: ItemStatus = 'done'): Item => ({
-  id: id(),
-  status,
-  kind: { type: 'reasoning', text },
-})
-const read = (root: string, path: string) =>
-  tool({ type: 'read' }, `${root}/${path}`, { path: `${root}/${path}` })
-const search = (query: string) =>
-  tool({ type: 'search' }, query, {
-    output: 'src/session.ts:42\nsrc/auth/refresh.ts:17\nsrc/auth/refresh.ts:88',
-  })
-const run = (command: string, output: string, exitCode = 0, durationMs = 3400) =>
-  tool(
-    { type: 'command' },
-    command,
-    { output, exitCode, durationMs },
-    exitCode === 0 ? 'done' : 'failed',
-  )
 
 const THEME_DIFF = `--- a/src/settings/theme.ts
 +++ b/src/settings/theme.ts
@@ -447,6 +339,8 @@ const LOGS: Record<string, (thread: Thread, now: number) => ThreadEvent[]> = {
   'Release checklist': long,
 }
 
+const ALL_LOGS = { ...LOGS, ...NEEDS_LOGS, ...SHOWCASE_LOGS }
+
 const cache = new Map<string, ThreadEvent[]>()
 
 /** Adds an event to a sample thread's log, as ferrod would append it. */
@@ -461,7 +355,7 @@ export function appendSample(thread: Thread, at: number, body: ThreadEvent['body
 export function sampleEvents(thread: Thread, now: number): ThreadEvent[] {
   const known = cache.get(thread.id)
   if (known) return known
-  const events = LOGS[thread.title]?.(thread, now) ?? []
+  const events = ALL_LOGS[thread.title]?.(thread, now) ?? []
   cache.set(thread.id, events)
   return events
 }

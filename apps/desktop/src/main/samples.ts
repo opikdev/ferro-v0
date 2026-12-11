@@ -1,6 +1,7 @@
 import type { Line, Notice, Project, Task, Thread } from '@ferro/protocol'
 
 import { appendSample, sampleEvents } from './sample-events'
+import { SAMPLE_IMAGE_PATH, SAMPLE_IMAGE_SVG } from './sample-showcase'
 
 /*
  * Dev only: with FERRO_SAMPLES=1, the window sees these threads instead of ferrod's, one for
@@ -134,6 +135,14 @@ add(
       prompts: ['Which index?', 'Hosted or local?', 'Index archived threads?'],
     },
   }),
+  thread('Write the deploy script', 12 * MINUTE, {
+    state: 'needsYou',
+    asks: { type: 'approval', summary: 'Create scripts/deploy.sh' },
+  }),
+  thread('Post the release notes', 13 * MINUTE, {
+    state: 'needsYou',
+    asks: { type: 'approval', summary: 'Post a message to #releases in Slack' },
+  }),
   thread('Split the settings store', 14 * MINUTE, {
     state: 'needsYou',
     line: line('build'),
@@ -245,6 +254,9 @@ add(
     pinnedAt: now - 2 * DAY,
   }),
   thread('Summarize this week’s release notes', 3 * HOUR, { project: 'p-otto' }),
+  // Pinned, so they're easy to find while checking how the thread draws things.
+  thread('Everything a reply can show', 50 * MINUTE, { pinnedAt: now - 3 * DAY }),
+  thread('Every kind of step', 70 * MINUTE, { pinnedAt: now - 3 * DAY }),
 )
 const billing = thread('Billing v2', 6 * HOUR, { kind: 'goal' })
 add(billing)
@@ -281,6 +293,8 @@ const SAMPLE_FILES = [
   'src/settings/store.ts',
   'src/auth/refresh.ts',
   'src/session.ts',
+  'src/api/client.ts',
+  SAMPLE_IMAGE_PATH,
 ]
 
 const SAMPLE_METHODS = new Set([
@@ -350,6 +364,13 @@ export function callSample(method: string, params: unknown): unknown {
       }))
     case 'files.read': {
       const path = String(field(params, 'path'))
+      if (path === SAMPLE_IMAGE_PATH) {
+        return {
+          type: 'image',
+          mime: 'image/svg+xml',
+          data: Buffer.from(SAMPLE_IMAGE_SVG).toString('base64'),
+        }
+      }
       return { type: 'text', text: `// ${path}\nexport {}\n`, truncated: false }
     }
     case 'thread.rename':

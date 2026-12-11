@@ -59,7 +59,7 @@ export function ChangesView({ thread }: { thread: Thread }) {
 
   return (
     <div role="tabpanel" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-none flex-wrap items-center gap-2 px-3.5 pt-0.5 pb-2.5">
+      <div className="flex flex-none flex-wrap items-center gap-2 px-1.5 pb-1.5">
         <Segmented label="Changes to show" value={scope} options={SCOPES} onChange={setScope} />
         <span className="flex-1" />
         {files.length > 0 && (

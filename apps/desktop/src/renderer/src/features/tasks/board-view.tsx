@@ -32,13 +32,13 @@ export function BoardView({ thread }: { thread: Thread }) {
 
   return (
     <div role="tabpanel" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-none items-center gap-2 px-2.5 pt-1 pb-2">
+      <div className="flex flex-none items-center gap-2 px-1.5 pb-1.5">
         <span className="inline-flex h-6 max-w-[70%] items-center gap-1.5 rounded-full bg-raised px-2.25 text-[12px] text-subtle-foreground">
           <Icon icon={goal ? CheckListIcon : KanbanIcon} />
           <span className="truncate">{scope}</span>
         </span>
       </div>
-      <div className="grid min-h-0 flex-1 auto-cols-[minmax(180px,1fr)] grid-flow-col gap-2 overflow-auto px-2.5 pb-2.5">
+      <div className="grid min-h-0 flex-1 auto-cols-[minmax(180px,1fr)] grid-flow-col gap-1.5 overflow-auto px-1.5 pb-1.5">
         {COLUMNS.map(({ id, label }) => {
           const inColumn = cards.filter((card) => card.status.column === id)
           return (

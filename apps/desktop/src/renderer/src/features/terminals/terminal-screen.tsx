@@ -104,5 +104,5 @@ export function TerminalScreen({ terminal }: { terminal: Terminal }) {
     if (xterm.current) xterm.current.options.disableStdin = terminal.ended
   }, [terminal.ended])
 
-  return <div ref={host} className="mx-2 mb-2 min-h-0 flex-1 overflow-hidden px-3 py-0.5" />
+  return <div ref={host} className="mx-1.5 mb-1.5 min-h-0 flex-1 overflow-hidden px-3 py-0.5" />
 }

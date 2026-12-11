@@ -58,7 +58,7 @@ const syntaxStyle = HighlightStyle.define([
 const TINT = (token: string, percent: number) =>
   `color-mix(in oklab, var(${token}) ${percent}%, transparent)`
 
-/** The editor's chrome on the app's tokens: the well's background, faint numbers, a lime caret. */
+/** The editor's chrome on the app's tokens: the card's background, faint numbers, a lime caret. */
 const chrome = EditorView.theme(
   {
     '&': {
@@ -84,7 +84,7 @@ const chrome = EditorView.theme(
       { backgroundColor: 'var(--selected)' },
     '.cm-selectionMatch': { backgroundColor: TINT('--foreground', 8) },
     '.cm-gutters': {
-      backgroundColor: 'var(--background)',
+      backgroundColor: 'var(--card)',
       color: 'var(--faint)',
       border: 'none',
     },

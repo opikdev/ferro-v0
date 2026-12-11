@@ -233,7 +233,7 @@ export function FileTreeView({ thread, files, place, note, onOpen, search }: Fil
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="mx-2 mb-1.5 flex flex-none items-center gap-1">
+      <div className="mx-1.5 mb-1.5 flex flex-none items-center gap-0.5">
         <label className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-raised px-2 text-muted-foreground focus-within:ring-1 focus-within:ring-ring">
           <Icon icon={Search01Icon} />
           <input
@@ -291,7 +291,7 @@ export function FileTreeView({ thread, files, place, note, onOpen, search }: Fil
                   status: row.status,
                 })
               }}
-              className="relative min-h-0 flex-1 overflow-auto px-2 pb-2 text-[12.5px] outline-none"
+              className="relative min-h-0 flex-1 overflow-auto px-1.5 pb-1.5 text-[12.5px] outline-none"
             />
           }
         >
@@ -368,7 +368,7 @@ export function FileTreeView({ thread, files, place, note, onOpen, search }: Fil
         </ContextMenuContent>
       </ContextMenu>
       {changed.length > 0 && (
-        <label className="mx-2 mb-1.5 flex h-7 flex-none items-center gap-2 rounded-md px-1.5 text-[12px] text-muted-foreground hover:bg-hover">
+        <label className="mx-1.5 mb-1.5 flex h-7 flex-none items-center gap-2 rounded-md px-1.5 text-[12px] text-muted-foreground hover:bg-hover">
           <Switch
             checked={place.changedOnly}
             onCheckedChange={(checked) => setChangedOnly(thread.id, checked)}

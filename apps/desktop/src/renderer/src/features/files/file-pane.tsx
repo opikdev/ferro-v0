@@ -13,7 +13,6 @@ import { Segmented } from '@/components/ui/segmented'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { showChange } from '@/features/changes/selection'
-import { Surface } from '@/features/layout/surface'
 import { useEditors } from '@/features/sidebar/editors'
 import { Markdown } from '@/features/threads/markdown'
 import { cn } from '@/lib/utils'
@@ -65,7 +64,7 @@ export function FilePane({ thread, file, place, version, onBack }: FilePaneProps
 
   return (
     <section aria-label={file.path} className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <header className="flex h-8 flex-none items-center gap-1 pr-2 pl-1 text-[12.5px] @min-[560px]:pl-2">
+      <header className="flex h-8 flex-none items-center gap-0.5 pr-1.5 pl-1 text-[12.5px] @min-[560px]:pl-1.5">
         <IconAction
           icon={ArrowLeft01Icon}
           label="Back to the files"
@@ -157,7 +156,7 @@ export function FilePane({ thread, file, place, version, onBack }: FilePaneProps
           </DropdownMenuContent>
         </DropdownMenu>
       </header>
-      <Surface>
+      <div className="mx-1.5 mb-1.5 flex min-h-0 flex-1 flex-col overflow-hidden">
         <div
           key={file.path}
           data-slot="file-scroll"
@@ -198,7 +197,7 @@ export function FilePane({ thread, file, place, version, onBack }: FilePaneProps
             />
           )}
         </div>
-      </Surface>
+      </div>
     </section>
   )
 }

@@ -84,7 +84,7 @@ export function LineWidget({
         // A gate opening pulses the bar once, so it is noticed without a sound.
         key={status.action ?? 'none'}
         className={cn(
-          '@container mx-2.5 flex h-9 items-center gap-2.5 rounded-t-xl bg-raised pr-1 pl-3 text-[12.5px]',
+          '@container mx-2.5 flex h-9 items-center gap-2.5 rounded-t-xl bg-raised pr-1.5 pl-3 text-[12.5px]',
           status.action && 'motion-safe:animate-[gate-pulse_900ms_ease-out]',
         )}
       >
@@ -202,15 +202,17 @@ function Actions({
   base: string
 }) {
   const { pr, gate } = line
+  // 6 px clear of the 36 px bar on every side, so its corners sit inside the bar's radius.
+  const fit = 'h-6 rounded-md px-2.5 text-[12.5px]'
   const open = pr && line.stage === 'merge' && (
-    <Button variant="ghost" className="h-7" onClick={() => window.open(pr.url)}>
+    <Button variant="ghost" className={fit} onClick={() => window.open(pr.url)}>
       Open
     </Button>
   )
   switch (status.action) {
     case 'ship':
       return (
-        <Button className="h-7" onClick={() => ship(thread.id)}>
+        <Button className={fit} onClick={() => ship(thread.id)}>
           Ship change
         </Button>
       )
@@ -218,7 +220,7 @@ function Actions({
       return (
         <>
           {open}
-          <Button className="h-7" onClick={() => merge(thread.id)}>
+          <Button className={fit} onClick={() => merge(thread.id)}>
             {pr ? 'Squash and merge' : `Merge into ${base}`}
           </Button>
         </>
@@ -226,7 +228,7 @@ function Actions({
     case 'stuck':
       return (
         <Button
-          className="h-7"
+          className={fit}
           onClick={() =>
             void sendTurn(
               thread.id,
@@ -242,7 +244,7 @@ function Actions({
         return (
           <>
             {open}
-            <span className="inline-flex h-7 items-center gap-2 px-2 whitespace-nowrap text-subtle-foreground @max-[440px]:hidden">
+            <span className="inline-flex h-6 items-center gap-2 px-2 whitespace-nowrap text-subtle-foreground @max-[440px]:hidden">
               <span id={`merge-when-green-${thread.id}`}>Merge when green</span>
               <Switch
                 aria-labelledby={`merge-when-green-${thread.id}`}

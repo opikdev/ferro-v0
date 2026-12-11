@@ -14,7 +14,7 @@ import { useUpdates } from '@/features/updates/store'
 import { CARD_COMMANDS, type Group, type Item, search } from './items'
 import { setPaletteOpen, usePalette } from './store'
 
-const GROUPS: readonly Group[] = ['Threads', 'Actions']
+const GROUPS: readonly Group[] = ['Threads', 'Actions', 'Settings']
 
 /** Finds a thread or an action by name; opened with ⌘K. */
 export function PaletteView() {

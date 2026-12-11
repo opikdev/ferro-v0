@@ -33,7 +33,15 @@ describe('search', () => {
       projects: [],
       updatable: false,
     })
-    expect(labels(found)).toEqual(['Settings', 'Settings: budgets', 'Settings: notifications'])
+    expect(labels(found.filter((item) => item.group === 'Actions'))).toEqual(['Settings'])
+    expect(found.some((item) => item.group === 'Threads')).toBe(false)
+  })
+
+  it('finds a Settings row by name, only once words are typed', () => {
+    const context = { threads: [], projects: [], updatable: false }
+    const [first] = search('>fix rounds', context)
+    expect(first).toMatchObject({ group: 'Settings', label: 'Fix rounds', aside: 'Projects' })
+    expect(search('', context).some((item) => item.group === 'Settings')).toBe(false)
   })
 
   it('offers to check for updates only in a build that can update', () => {

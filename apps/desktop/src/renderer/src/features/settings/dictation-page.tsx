@@ -20,7 +20,7 @@ export function DictationPage() {
     >
       <Section title="Speech model">
         {model && (
-          <Row title="Parakeet, English" detail={detail(model)}>
+          <Row id="speech-model" title="Parakeet, English" detail={detail(model)}>
             {model.state === 'ready' && (
               <Button variant="secondary" onClick={removeSpeechModel}>
                 Remove

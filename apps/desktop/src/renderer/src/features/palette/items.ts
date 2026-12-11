@@ -13,7 +13,6 @@ import {
   PlusSignIcon,
   Refresh01Icon,
   Settings01Icon,
-  Wallet01Icon,
 } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
 
@@ -22,7 +21,9 @@ import { KIND_INFO, kindApplies } from '@/features/layout/kinds'
 import { PRESET_IDS, PRESETS } from '@/features/layout/presets'
 import { useLayout } from '@/features/layout/store'
 import { openAddProject } from '@/features/projects/store'
-import { openSettings } from '@/features/settings/store'
+import { SETTINGS_INDEX } from '@/features/settings/settings-index'
+import { PAGES } from '@/features/settings/sidebar-parts'
+import { goToSetting, openSettings } from '@/features/settings/store'
 import { toggleSidebar } from '@/features/sidebar/store'
 import { newThread, openThread, projectOf } from '@/features/threads/store'
 
@@ -31,7 +32,7 @@ import { keysOf as boundKeys } from '../../../../shared/keymap'
 import { ranked } from './rank'
 import { openNextWaiting } from './store'
 
-export type Group = 'Threads' | 'Actions'
+export type Group = 'Threads' | 'Actions' | 'Settings'
 
 export interface Item {
   id: string
@@ -160,20 +161,6 @@ function actions({ threads, projects, updatable, cardCommands = [], anchor }: Co
       aside: keysOf('settings'),
       run: () => openSettings(),
     },
-    {
-      id: 'budgets',
-      group: 'Actions',
-      label: 'Settings: budgets',
-      icon: Wallet01Icon,
-      run: () => openSettings('budgets'),
-    },
-    {
-      id: 'notifications',
-      group: 'Actions',
-      label: 'Settings: notifications',
-      icon: Notification01Icon,
-      run: () => openSettings('notifications'),
-    },
     updatable && {
       id: 'update',
       group: 'Actions',
@@ -183,6 +170,21 @@ function actions({ threads, projects, updatable, cardCommands = [], anchor }: Co
     },
   ]
   return [...all.filter((item) => item !== false), ...cardActions(cardCommands, anchor, projects)]
+}
+
+/** Each Settings page and row; picking a row opens its page and points it out. */
+function settingItems(): Item[] {
+  return SETTINGS_INDEX.map(({ page, row, label }) => {
+    const shown = PAGES.find((each) => each.page === page)
+    return {
+      id: `setting:${page}:${row ?? ''}`,
+      group: 'Settings' as const,
+      label,
+      icon: shown?.icon ?? Settings01Icon,
+      aside: row === undefined ? undefined : shown?.label,
+      run: () => (row === undefined ? openSettings(page) : goToSetting(page, row)),
+    }
+  })
 }
 
 function threadItems(threads: readonly Thread[], projects: readonly Project[]): Item[] {
@@ -201,12 +203,17 @@ function threadItems(threads: readonly Thread[], projects: readonly Project[]): 
 /** What the palette lists for `query`: recent threads first, or matches, then actions. */
 export function search(query: string, context: Context): Item[] {
   const label = (item: Item) => item.label
+  // Settings would crowd an empty palette, so they show only for words typed.
+  const settings = (words: string) =>
+    words.trim() === '' ? [] : ranked(words, settingItems(), label)
   if (query.startsWith(ACTIONS_PREFIX)) {
-    return ranked(query.slice(ACTIONS_PREFIX.length), actions(context), label)
+    const words = query.slice(ACTIONS_PREFIX.length)
+    return [...ranked(words, actions(context), label), ...settings(words)]
   }
   const found = ranked(query, threadItems(context.threads, context.projects), label)
   return [
     ...(query.trim() === '' ? found.slice(0, RECENT_THREADS) : found),
     ...ranked(query, actions(context), label),
+    ...settings(query),
   ]
 }

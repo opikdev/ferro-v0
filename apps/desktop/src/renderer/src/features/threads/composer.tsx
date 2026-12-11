@@ -64,7 +64,7 @@ export function Composer({
 
   return (
     <div>
-      <div className="rounded-3xl bg-raised pt-3 pr-3 pb-2 pl-3.5 ring-1 ring-border ring-inset">
+      <div className="rounded-3xl bg-raised pt-3 pr-3 pb-3 pl-3.5 ring-1 ring-border ring-inset">
         {attachments}
         <textarea
           ref={input}

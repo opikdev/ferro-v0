@@ -22,7 +22,7 @@ import { useAgents } from '@/features/agents/store'
 import { LineNoteView } from '@/features/line/line-note'
 import { cn } from '@/lib/utils'
 
-import { cost, duration, seconds } from './durations'
+import { cost, seconds } from './durations'
 import { Markdown } from './markdown'
 import { useClock } from './now'
 import { promptHolder } from './search'
@@ -171,7 +171,7 @@ function TurnView({
         )}
       </MessageScrollerItem>
       <MessageScrollerItem messageId={`${turn.id}:body`} className="group/turn">
-        {work.length > 0 && (
+        {!running && (work.length > 0 || turn.totals.durationMs !== null) && (
           <WorkFold
             took={turn.totals.durationMs}
             ids={work.flatMap(blockItemIds)}
@@ -188,7 +188,6 @@ function TurnView({
           !waiting && <LoneThinking since={lastEnd} />}
         <TurnEnd
           turn={turn}
-          folded={work.length > 0}
           last={last}
           runtime={runtime}
           onContinue={onContinue}
@@ -368,15 +367,12 @@ function answered({ kind, answer }: AgentRequest): string {
 /** How the turn ended: an error to read, a stop to pick up from, or what the work took. */
 function TurnEnd({
   turn,
-  folded,
   last,
   runtime,
   onContinue,
   onRetry,
 }: {
   turn: Turn
-  /** The turn's work folded under a line that already says how long it took. */
-  folded: boolean
   last: boolean
   runtime: Runtime
   onContinue: (() => void) | null
@@ -410,7 +406,6 @@ function TurnEnd({
       )
     case 'completed': {
       const parts = [
-        took !== null && !folded && `Worked for ${duration(took)}`,
         turn.totals.model && modelName(turn.totals.model, models ?? []),
         turn.totals.costMicros !== null && cost(turn.totals.costMicros),
       ].filter(Boolean)

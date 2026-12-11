@@ -129,8 +129,8 @@ export function StepsBlock({
 }
 
 /**
- * A finished turn's work, under one line that says how long it took: folded, so the answer reads
- * first, and opened by a search hit inside it.
+ * The line every finished turn starts with, saying how long it took. Any work folds under it, so
+ * the answer reads first; a search hit inside opens it.
  */
 export function WorkFold({
   took,
@@ -145,13 +145,16 @@ export function WorkFold({
 }) {
   const [open, setOpen] = useState(false)
   const holds = useHoldsFocus(ids)
+  const line = (
+    <TraceLine status={failed ? 'error' : undefined}>
+      <TraceTitle>{took === null ? 'Worked' : `Worked for ${duration(took)}`}</TraceTitle>
+    </TraceLine>
+  )
+  // A turn that only answered has nothing to open: the line just says how long it took.
+  if (ids.length === 0) return <div className="mt-4 mb-2 text-muted-foreground">{line}</div>
   return (
     <TraceCollapsible open={holds || open} onOpenChange={setOpen} className="mt-4 mb-2">
-      <TraceCollapsibleTrigger>
-        <TraceLine status={failed ? 'error' : undefined}>
-          <TraceTitle>{took === null ? 'Worked' : `Worked for ${duration(took)}`}</TraceTitle>
-        </TraceLine>
-      </TraceCollapsibleTrigger>
+      <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
       <TraceCollapsibleContent>{children}</TraceCollapsibleContent>
     </TraceCollapsible>
   )

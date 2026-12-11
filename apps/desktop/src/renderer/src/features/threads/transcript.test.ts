@@ -44,6 +44,7 @@ describe('applyEvent', () => {
     expect(transcript).toEqual({
       seq: 5,
       context: { used: 100, window: 1000 },
+      setup: null,
       turns: [
         {
           id: TURN,
@@ -58,10 +59,21 @@ describe('applyEvent', () => {
           startedAt: 1001,
           endedAt: 1005,
           totals: { durationMs: 4, costMicros: null, model: null },
+          setup: null,
           after: [],
         },
       ],
     })
+  })
+
+  it('shows the worktree setup with the first turn, which starts after it', () => {
+    const result = { name: 'setup', command: 'pnpm i', passed: true, durationMs: 900, output: '' }
+    const transcript = fold([
+      event(1, { type: 'setupRan', result }),
+      event(2, { type: 'turnStarted', turn: TURN, prompt: 'Go', source: 'user' }),
+    ])
+    expect(transcript.setup).toBeNull()
+    expect(transcript.turns[0]?.setup).toEqual({ result, at: 1001 })
   })
 
   it('keeps what the line did after a turn with that turn', () => {

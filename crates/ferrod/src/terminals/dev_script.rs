@@ -2,29 +2,22 @@
 
 use std::path::Path;
 
-use serde::Deserialize;
-
 use crate::package_json::PackageJson;
-use crate::stations::checks::PROJECT_FILE;
+use crate::project_config;
 
 /// Scripts that start a dev server, best first.
 const DEV_SCRIPTS: [&str; 2] = ["dev", "start"];
 
-#[derive(Deserialize)]
-struct ProjectFile {
-    dev: Option<String>,
+/// The command that starts the worktree's dev server: the project's own choice in its folder's
+/// `.ferro/project.toml`, else what the worktree's build files suggest.
+pub(crate) fn dev_command(root: &Path, worktree: &Path) -> Option<String> {
+    project_config::config(root)
+        .dev
+        .or_else(|| suggested(worktree))
 }
 
-/// The command that starts the worktree's dev server: the project's own choice in
-/// `.ferro/project.toml`, else its package.json dev script, such as `pnpm dev`.
-pub(crate) fn dev_command(worktree: &Path) -> Option<String> {
-    if let Ok(text) = std::fs::read_to_string(worktree.join(PROJECT_FILE)) {
-        match toml::from_str::<ProjectFile>(&text) {
-            Ok(ProjectFile { dev: Some(dev) }) if !dev.trim().is_empty() => return Some(dev),
-            Ok(_) => {}
-            Err(error) => tracing::warn!(%error, "couldn't read {PROJECT_FILE}"),
-        }
-    }
+/// The package.json dev script, such as `pnpm dev`.
+pub(crate) fn suggested(worktree: &Path) -> Option<String> {
     let package = PackageJson::read(worktree)?;
     let script = DEV_SCRIPTS
         .into_iter()
@@ -35,6 +28,7 @@ pub(crate) fn dev_command(worktree: &Path) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::project_config::PROJECT_FILE;
 
     fn project(files: &[(&str, &str)]) -> tempfile::TempDir {
         let dir = tempfile::tempdir().expect("a temp dir");
@@ -68,8 +62,9 @@ mod tests {
             ),
         ];
         for (files, command) in cases {
+            let dir = project(&files);
             assert_eq!(
-                dev_command(project(&files).path()).as_deref(),
+                dev_command(dir.path(), dir.path()).as_deref(),
                 Some(command)
             );
         }
@@ -82,7 +77,7 @@ mod tests {
             ("package.json", r#"{"scripts":{"dev":"vite"}}"#),
         ]);
         assert_eq!(
-            dev_command(named.path()).as_deref(),
+            dev_command(named.path(), named.path()).as_deref(),
             Some("cargo run -p web")
         );
         let checks_only = project(&[
@@ -93,15 +88,16 @@ mod tests {
             ("package.json", r#"{"scripts":{"dev":"vite"}}"#),
         ]);
         assert_eq!(
-            dev_command(checks_only.path()).as_deref(),
+            dev_command(checks_only.path(), checks_only.path()).as_deref(),
             Some("npm run dev")
         );
     }
 
     #[test]
     fn finds_nothing_without_a_dev_script() {
-        assert_eq!(dev_command(project(&[]).path()), None);
+        let empty = project(&[]);
+        assert_eq!(dev_command(empty.path(), empty.path()), None);
         let no_scripts = project(&[("package.json", r#"{"scripts":{"test":"vitest"}}"#)]);
-        assert_eq!(dev_command(no_scripts.path()), None);
+        assert_eq!(dev_command(no_scripts.path(), no_scripts.path()), None);
     }
 }

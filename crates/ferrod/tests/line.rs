@@ -120,6 +120,12 @@ fn add_check(project: &Project, name: &str, run: &str) {
     commit_all(&project.path, "add checks");
 }
 
+fn write_config(project: &Project, text: &str) {
+    let folder = project.path.join(".ferro");
+    fs::create_dir_all(&folder).expect("a .ferro folder");
+    fs::write(folder.join("project.toml"), text).expect("writes the project file");
+}
+
 fn approve(running: &Running) -> PathBuf {
     let file = running.dir.path().join("approve");
     fs::write(&file, "").expect("approves");
@@ -427,5 +433,70 @@ async fn a_change_waiting_to_ship_still_waits_after_a_restart() {
     assert_eq!(
         log(&mut client, &thread).await.last().map(String::as_str),
         Some("review approved: Does what was asked.")
+    );
+}
+
+#[tokio::test]
+async fn a_new_worktree_gets_its_files_and_setup_before_the_agent_starts() {
+    let running = factory(false).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    fs::write(project.path.join(".env"), "KEY=1").expect("writes .env");
+    write_config(
+        &project,
+        "setup = \"cat .env > set-up\"\ncopy = [\".env\", \"missing\"]\n",
+    );
+
+    let thread = create_on(&mut client, &project, "Fix the typo", Some("quickFix")).await;
+    reaches(&mut client, &thread, |line| line.gate == Some(Gate::Ship)).await;
+
+    assert_eq!(
+        log(&mut client, &thread).await[..2],
+        ["setup passed", "started: Fix the typo"]
+    );
+    assert_eq!(
+        fs::read_to_string(thread.worktree.path.join("set-up")).expect("set up"),
+        "KEY=1",
+        "setup ran after the listed files were copied in"
+    );
+}
+
+#[tokio::test]
+async fn a_failed_setup_is_shown_and_handed_to_the_agent() {
+    let running = factory(false).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    write_config(&project, "setup = \"echo no network; exit 4\"\n");
+
+    let thread = create_on(&mut client, &project, "Fix the typo", Some("quickFix")).await;
+    reaches(&mut client, &thread, |line| line.gate == Some(Gate::Ship)).await;
+
+    let entries = log(&mut client, &thread).await;
+    assert_eq!(entries[0], "setup failed");
+    assert!(
+        entries[1].starts_with("started: Fix the typo\n\nThe project's setup command"),
+        "{}",
+        entries[1]
+    );
+    assert!(entries[1].contains("no network"), "{}", entries[1]);
+}
+
+#[tokio::test]
+async fn the_project_sets_how_many_fix_rounds_a_change_gets() {
+    let running = factory(false).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    write_config(&project, "fix_rounds = 1\n");
+
+    let thread = create_on(&mut client, &project, "Add the calculator", Some("ship")).await;
+    let stopped = reaches(&mut client, &thread, |line| {
+        matches!(line.gate, Some(Gate::Stuck { .. }))
+    })
+    .await;
+
+    assert_eq!(stopped.line.expect("a line").rounds, 1);
+    assert_eq!(
+        log(&mut client, &thread).await.last().map(String::as_str),
+        Some("stopped: The Reviewer still wants changes after 1 fix round.")
     );
 }

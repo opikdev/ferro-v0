@@ -8,12 +8,12 @@ use crate::{
     CreateProject, CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued, EditTask,
     FileChange, FileContent, FileSides, GetChanges, GetFileSides, GitIdentity, GoalRef,
     InterruptTurn, Issue, LineAction, ListCommands, ListFiles, ListTerminals, LocateProject,
-    MoveTask, NamedAgent, NewTask, OpenTerminal, PinThread, Project, ProjectRef, ProjectSetup,
-    QueuedRef, ReadFile, Readiness, RenameThread, ResizeTerminal, RevertChange, RevertUndo,
-    RewindTurn, RpcError, RunSetup, SaveNamedAgent, SendTurn, SetCommitter, SetMergeWhenGreen,
-    SetModel, SetTaskStatus, SetTrust, Settings, SpeechModel, Spend, Task, TaskRef, Terminal,
-    TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef, UpdateProject,
-    WorktreeFile, WriteTerminal,
+    MoveTask, NamedAgent, NewTask, OpenTerminal, PinThread, Project, ProjectConfigView, ProjectRef,
+    ProjectSetup, QueuedRef, ReadFile, Readiness, RenameThread, ResizeTerminal, RevertChange,
+    RevertUndo, RewindTurn, RpcError, RunSetup, SaveNamedAgent, SendTurn, SetCommitter,
+    SetMergeWhenGreen, SetModel, SetProjectConfig, SetTaskStatus, SetTrust, Settings, SetupReview,
+    SpeechModel, Spend, SpendDay, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread,
+    ThreadEvent, ThreadEvents, ThreadRef, UpdateProject, WorktreeFile, WriteTerminal,
 };
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
@@ -94,10 +94,18 @@ methods! {
     project_committer: "project.committer" (ProjectRef) -> Option<GitIdentity>;
     /// Sets who the project's commits are made as, in its own git config only.
     project_set_committer: "project.setCommitter" (SetCommitter) -> GitIdentity;
+    /// What the project's `.ferro/project.toml` says, read from its own folder.
+    project_config: "project.config" (ProjectRef) -> ProjectConfigView;
+    /// Writes the project's `.ferro/project.toml`, keeping its comments and anything else in it.
+    project_set_config: "project.setConfig" (SetProjectConfig) -> ProjectConfigView;
+    /// What the project runs now beside what the user last trusted.
+    project_review: "project.review" (ProjectRef) -> SetupReview;
 
     settings_get: "settings.get" (()) -> Settings;
     settings_set: "settings.set" (Settings) -> Settings;
     spend_today: "spend.today" (()) -> Spend;
+    /// What agents spent on each of the last seven days, today last.
+    spend_history: "spend.history" (()) -> Vec<SpendDay>;
     /// The agent CLIs on this machine and their models; slow the first time, then cached.
     agent_list: "agent.list" (()) -> Vec<Agent>;
     /// Lists the agents again, after one was installed or signed in.
@@ -650,6 +658,31 @@ mod tests {
         }
 
         fn spend_today(&self, (): ()) -> impl Future<Output = Result<Spend, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn spend_history(&self, (): ()) -> impl Future<Output = Result<Vec<SpendDay>, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn project_config(
+            &self,
+            _: ProjectRef,
+        ) -> impl Future<Output = Result<ProjectConfigView, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn project_set_config(
+            &self,
+            _: SetProjectConfig,
+        ) -> impl Future<Output = Result<ProjectConfigView, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn project_review(
+            &self,
+            _: ProjectRef,
+        ) -> impl Future<Output = Result<SetupReview, RpcError>> {
             ready(Err(unused()))
         }
     }

@@ -1,5 +1,6 @@
 import type {
   Attachment,
+  CheckResult,
   ContextUsage,
   EventBody,
   Item,
@@ -14,8 +15,16 @@ import type {
 /** What the line did after a turn: checks, review, shipping, CI, merging, or stopping. */
 export type LineNote = Exclude<
   EventBody,
-  { type: 'turnStarted' | 'steered' | 'item' | 'context' | 'turnEnded' | 'turnsRewound' }
+  {
+    type: 'turnStarted' | 'steered' | 'item' | 'context' | 'turnEnded' | 'turnsRewound' | 'setupRan'
+  }
 > & { at: Millis }
+
+/** The project's setup command, as it ran in the new worktree before the agent started. */
+export interface SetupNote {
+  result: CheckResult
+  at: Millis
+}
 
 /** A message the user added while the turn ran, which the agent read at its next step. */
 export interface Steer {
@@ -47,6 +56,8 @@ export interface Turn {
   endedAt: Millis | null
   /** What the agent reported for the whole turn, once it ended. */
   totals: TurnTotals
+  /** The worktree's setup, which ran just before this, the first turn. */
+  setup: SetupNote | null
   after: LineNote[]
 }
 
@@ -63,9 +74,11 @@ export interface Transcript {
   seq: number
   turns: Turn[]
   context: ContextUsage | null
+  /** A setup that ran with no turn after it yet; the next turn takes it. */
+  setup: SetupNote | null
 }
 
-export const EMPTY_TRANSCRIPT: Transcript = { seq: 0, turns: [], context: null }
+export const EMPTY_TRANSCRIPT: Transcript = { seq: 0, turns: [], context: null, setup: null }
 
 /** `gap` means events were missed and the log must be fetched again from `seq`. */
 export type Applied = { transcript: Transcript } | 'gap' | 'seen'
@@ -76,10 +89,13 @@ export function applyEvent(transcript: Transcript, event: ThreadEvent): Applied 
   const { body } = event
   const next = { ...transcript, seq: event.seq }
   switch (body.type) {
+    case 'setupRan':
+      return { transcript: { ...next, setup: { result: body.result, at: event.at } } }
     case 'turnStarted':
       return {
         transcript: {
           ...next,
+          setup: null,
           turns: [
             ...transcript.turns,
             {
@@ -95,6 +111,7 @@ export function applyEvent(transcript: Transcript, event: ThreadEvent): Applied 
               startedAt: event.at,
               endedAt: null,
               totals: NO_TOTALS,
+              setup: transcript.setup,
               after: [],
             },
           ],

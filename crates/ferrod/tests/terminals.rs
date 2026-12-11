@@ -154,7 +154,7 @@ async fn a_dev_server_needs_a_command_restarts_in_place_and_keeps_its_port() {
         .await;
     assert_eq!(listed, [stopped], "a stopped server stays to be read");
 
-    let project_file = thread.worktree.path.join(".ferro/project.toml");
+    let project_file = project.path.join(".ferro/project.toml");
     std::fs::create_dir_all(project_file.parent().expect("a folder")).expect("makes .ferro");
     std::fs::write(&project_file, "dev = \"exit 3\"").expect("writes project.toml");
     let failing: Terminal = client.result("terminal.open", open).await;

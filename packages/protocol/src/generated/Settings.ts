@@ -13,4 +13,17 @@ access: Access,
  * The most Ferro spends on its own in a day, in millionths of a US dollar. Once it is
  * reached, nothing starts by itself until the next day; what the user sends still runs.
  */
-dailyBudget: number | null, };
+dailyBudget: number | null, 
+/**
+ * The most one thread spends before Ferro stops starting work in it by itself, in
+ * millionths of a US dollar.
+ */
+threadBudget: number | null, 
+/**
+ * The percentage of a cap at which Ferro warns.
+ */
+warnAt: number, 
+/**
+ * How many of a project's tasks agents work on at once.
+ */
+tasksAtOnce: number, };

@@ -400,6 +400,13 @@ pub(crate) async fn status(dir: &Path) -> Result<String, GitError> {
 }
 
 /// Whether the worktree has changes git would commit, untracked files included.
+/// Whether one file has changes git hasn't committed, a new file included.
+pub(crate) async fn is_dirty_path(dir: &Path, path: &str) -> Result<bool, GitError> {
+    Ok(!git(dir, ["status", "--porcelain", "--", path])
+        .await?
+        .is_empty())
+}
+
 pub(crate) async fn is_dirty(dir: &Path) -> Result<bool, GitError> {
     Ok(!git(dir, ["status", "--porcelain"]).await?.is_empty())
 }

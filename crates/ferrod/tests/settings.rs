@@ -3,7 +3,9 @@ mod common;
 use std::fs;
 use std::path::Path;
 
-use ferro_protocol::{Gate, Project, Runtime, Spend, Thread, ThreadState, Trust};
+use ferro_protocol::{
+    Gate, Project, Runtime, Settings, Spend, SpendDay, Thread, ThreadState, Trust,
+};
 use ferrod::Options;
 use serde_json::json;
 
@@ -110,6 +112,66 @@ async fn a_spent_budget_stops_the_fix_rounds_and_every_turn_counts() {
         spend.today, 4000,
         "the builder's turn and the Reviewer's both count"
     );
+}
+
+#[tokio::test]
+async fn a_thread_that_spent_its_budget_stops_its_fix_rounds() {
+    let running = factory().await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    let _: Settings = client
+        .result(
+            "settings.set",
+            json!({ "access": "auto", "dailyBudget": null, "threadBudget": 3000, "warnAt": 80, "tasksAtOnce": 2 }),
+        )
+        .await;
+
+    let thread = create_on(&mut client, &project, "Make a change", Some("ship")).await;
+    let stopped: Thread = client
+        .notification("thread.updated", |updated: &Thread| {
+            updated.id == thread.id
+                && updated
+                    .line
+                    .as_ref()
+                    .is_some_and(|line| matches!(line.gate, Some(Gate::Stuck { .. })))
+        })
+        .await;
+
+    assert_eq!(stopped.line.expect("a line").rounds, 0);
+    assert_eq!(
+        log(&mut client, &thread).await.last().map(String::as_str),
+        Some(
+            "stopped: This thread reached its budget, so Ferro stopped here. Send a message to \
+             carry on, or raise the budget in Settings."
+        )
+    );
+    let history: Vec<SpendDay> = client.result("spend.history", json!(null)).await;
+    assert_eq!(history.len(), 7);
+    let today = history.last().expect("today");
+    assert_eq!(today.projects.len(), 1);
+    assert_eq!(
+        (today.projects[0].project, today.projects[0].micros),
+        (project.id, 4000)
+    );
+    assert!(history[..6].iter().all(|day| day.projects.is_empty()));
+}
+
+#[tokio::test]
+async fn settings_out_of_range_are_refused() {
+    let running = factory().await;
+    let mut client = Client::connect(&running.home).await;
+    let refused = client
+        .call(
+            "settings.set",
+            json!({ "access": "auto", "dailyBudget": null, "threadBudget": null, "warnAt": 80, "tasksAtOnce": 0 }),
+        )
+        .await;
+    assert!(
+        format!("{refused:?}").contains("Tasks at once go from 1 to 5."),
+        "{refused:?}"
+    );
+    let kept: Settings = client.result("settings.get", json!(null)).await;
+    assert_eq!(kept.tasks_at_once, 2);
 }
 
 #[tokio::test]

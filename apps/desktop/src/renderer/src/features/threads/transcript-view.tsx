@@ -17,7 +17,7 @@ import { Icon, IconAction } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 import { Marker, MarkerContent, MarkerIcon } from '@/components/ui/marker'
 import { MessageScrollerItem } from '@/components/ui/message-scroller'
-import { LineNoteView } from '@/features/line/line-note'
+import { LineNoteView, SetupNoteView } from '@/features/line/line-note'
 import { cn } from '@/lib/utils'
 
 import { seconds } from './durations'
@@ -163,6 +163,7 @@ function TurnView({
         )}
       </MessageScrollerItem>
       <MessageScrollerItem messageId={`${turn.id}:body`} className="group/turn">
+        {turn.setup && <SetupNoteView result={turn.setup.result} />}
         {!running && (work.length > 0 || turn.totals.durationMs !== null) && (
           <WorkFold
             took={turn.totals.durationMs}

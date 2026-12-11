@@ -1,7 +1,7 @@
 //! Shells and dev servers running in threads' worktrees, and setup steps in the user's home,
 //! each in its own pseudo-terminal.
 
-mod dev_script;
+pub(crate) mod dev_script;
 mod output;
 mod process;
 
@@ -98,6 +98,7 @@ impl Terminals {
         &self,
         thread: ThreadId,
         worktree: &Path,
+        project: &Path,
         purpose: TerminalPurpose,
         size: TerminalSize,
     ) -> Result<Terminal, TerminalError> {
@@ -121,7 +122,11 @@ impl Terminals {
             TerminalPurpose::Shell => (Program::Shell, None),
             TerminalPurpose::DevServer => {
                 let port = self.port_for(thread);
-                (Program::DevServer { port }, port)
+                let program = Program::DevServer {
+                    port,
+                    project: project.to_path_buf(),
+                };
+                (program, port)
             }
             TerminalPurpose::Setup => return Err(TerminalError::SetupInThread),
         };

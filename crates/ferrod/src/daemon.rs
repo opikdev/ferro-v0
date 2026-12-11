@@ -8,11 +8,12 @@ use ferro_protocol::{
     FileChange, FileContent, FileSides, GetChanges, GetFileSides, GitIdentity, GoalRef, Handler,
     InterruptTurn, Issue, LineAction, ListCommands, ListFiles, ListTerminals, LocateProject,
     MoveTask, NamedAgent, NewTask, Notice, OpenTerminal, PROTOCOL_VERSION, PinThread, Project,
-    ProjectRef, ProjectSetup, QueuedRef, ReadFile, Readiness, RenameThread, ResizeTerminal,
-    RevertChange, RevertUndo, RewindTurn, RpcError, RunSetup, SaveNamedAgent, SendTurn,
-    SetCommitter, SetMergeWhenGreen, SetModel, SetTaskStatus, SetTrust, Settings, SpeechModel,
-    Spend, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent,
-    ThreadEvents, ThreadRef, UpdateProject, VersionInfo, WorktreeFile, WriteTerminal,
+    ProjectConfigView, ProjectRef, ProjectSetup, QueuedRef, ReadFile, Readiness, RenameThread,
+    ResizeTerminal, RevertChange, RevertUndo, RewindTurn, RpcError, RunSetup, SaveNamedAgent,
+    SendTurn, SetCommitter, SetMergeWhenGreen, SetModel, SetProjectConfig, SetTaskStatus, SetTrust,
+    Settings, SetupReview, SpeechModel, Spend, SpendDay, Task, TaskRef, Terminal, TerminalRef,
+    TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef, UpdateProject, VersionInfo,
+    WorktreeFile, WriteTerminal,
 };
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
@@ -177,6 +178,28 @@ impl Handler for Daemon {
         ready(self.threads.spend().map_err(RpcError::from))
     }
 
+    fn spend_history(&self, (): ()) -> impl Future<Output = Result<Vec<SpendDay>, RpcError>> {
+        ready(self.threads.spend_history().map_err(RpcError::from))
+    }
+
+    async fn project_config(&self, params: ProjectRef) -> Result<ProjectConfigView, RpcError> {
+        Ok(self.threads.project_config(params.project).await?)
+    }
+
+    async fn project_set_config(
+        &self,
+        params: SetProjectConfig,
+    ) -> Result<ProjectConfigView, RpcError> {
+        Ok(self
+            .threads
+            .set_project_config(params.project, params.config)
+            .await?)
+    }
+
+    async fn project_review(&self, params: ProjectRef) -> Result<SetupReview, RpcError> {
+        Ok(self.threads.review_setup(params.project).await?)
+    }
+
     async fn changes_get(&self, params: GetChanges) -> Result<Vec<FileChange>, RpcError> {
         Ok(self.threads.changes(params).await?)
     }
@@ -211,11 +234,17 @@ impl Handler for Daemon {
     ) -> impl Future<Output = Result<Terminal, RpcError>> {
         let opened = self
             .threads
-            .worktree(params.thread)
+            .worktree_and_folder(params.thread)
             .map_err(RpcError::from)
-            .and_then(|worktree| {
+            .and_then(|(worktree, folder)| {
                 self.terminals
-                    .open(params.thread, &worktree, params.purpose, params.size)
+                    .open(
+                        params.thread,
+                        &worktree,
+                        &folder,
+                        params.purpose,
+                        params.size,
+                    )
                     .map_err(RpcError::from)
             });
         ready(opened)

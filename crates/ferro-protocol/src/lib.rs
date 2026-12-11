@@ -14,6 +14,7 @@ mod named_agent;
 mod notifications;
 mod params;
 mod project;
+mod project_config;
 mod queue;
 mod readiness;
 mod rpc;
@@ -54,13 +55,19 @@ pub use project::{
     AgentFile, Branch, CloneProgress, CloneProject, CloneRef, CreateProject, Hook, LocateProject,
     McpServer, Project, ProjectColor, ProjectSetup, SetTrust, Trust, UpdateProject,
 };
+pub use project_config::{
+    CheckCommand, DEFAULT_FIX_ROUNDS, MAX_FIX_ROUNDS, ProjectConfig, ProjectConfigView,
+    SetProjectConfig, SetupReview,
+};
 pub use queue::{EditQueued, Queue, QueuedPrompt, QueuedRef, SendMode};
 pub use readiness::{
     AgentReadiness, CheckSetup, GitHubReadiness, GitIdentity, GitReadiness, Readiness, RunSetup,
     SetCommitter, SetupStep, SignIn,
 };
 pub use rpc::{JsonRpcVersion, Notification, Outcome, Request, RequestId, Response, RpcError};
-pub use settings::{Access, Settings, Spend};
+pub use settings::{
+    Access, DEFAULT_TASKS_AT_ONCE, DEFAULT_WARN_AT, ProjectSpend, Settings, Spend, SpendDay,
+};
 pub use speech::{DictationAudio, DictationText, SpeechModel};
 pub use task::{
     Delegate, EditTask, GoalRef, Issue, MadeBy, MoveTask, NewTask, Priority, ProjectRef,

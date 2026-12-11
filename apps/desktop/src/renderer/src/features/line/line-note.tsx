@@ -54,6 +54,32 @@ export function LineNoteView({ note, caughtUp }: { note: LineNote; caughtUp: boo
   }
 }
 
+/** The worktree's setup command, as it ran before the agent started. */
+export function SetupNoteView({ result }: { result: CheckResult }) {
+  return (
+    <Note
+      icon={TestTube01Icon}
+      title={result.passed ? `Ran setup · ${seconds(result.durationMs)}` : 'Setup failed'}
+      tone={result.passed ? 'plain' : 'attention'}
+    >
+      <Detail>
+        <code className="font-mono text-[11.5px]">{result.command}</code>
+        {!result.passed && ' · the agent was told to fix it first'}
+      </Detail>
+      {!result.passed && (
+        <details className="mt-2 text-[12px]">
+          <summary className="cursor-default text-muted-foreground hover:text-subtle-foreground">
+            What setup printed
+          </summary>
+          <pre className="mt-1.5 max-h-60 overflow-auto rounded-md bg-card p-2.5 font-mono text-[11.5px] leading-[1.5] whitespace-pre-wrap text-subtle-foreground">
+            {result.output}
+          </pre>
+        </details>
+      )}
+    </Note>
+  )
+}
+
 function ChecksNote({
   results,
   round,

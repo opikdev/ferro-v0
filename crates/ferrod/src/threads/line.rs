@@ -15,13 +15,11 @@ use tokio_util::sync::CancellationToken;
 
 use super::queue::WorkEnded;
 use super::{HEAD, ThreadError, Threads};
-use crate::git;
 use crate::lifecycle::{Counter, Hold};
 use crate::stations::forge::{CiRun, GitHub, Outcome, PrState, PrStatus};
 use crate::stations::{checks, commit_message, review};
+use crate::{git, project_config};
 
-/// Automatic fix rounds in a row before the line stops and asks the user.
-pub(crate) const MAX_FIX_ROUNDS: u32 = 2;
 /// How much of the agent's last reply opens the pull request's description.
 const MAX_SUMMARY_CHARS: usize = 2000;
 const INTERRUPTED_CHECKS: &str =
@@ -102,8 +100,9 @@ impl Threads {
         round: u32,
     ) -> Result<Vec<CheckResult>, ThreadError> {
         let worktree = &record.worktree.path;
+        let folder = self.folder(record.project)?;
         let mut results = Vec::new();
-        for check in checks::detect(worktree) {
+        for check in checks::for_project(&folder, worktree) {
             results.push(checks::run(worktree, &check).await);
         }
         self.append(
@@ -181,11 +180,16 @@ impl Threads {
         source: PromptSource,
         prompt: &str,
     ) -> Result<(), ThreadError> {
-        let line = self.record(thread)?.line.ok_or(ThreadError::NoLine)?;
+        let record = self.record(thread)?;
+        let line = record.line.ok_or(ThreadError::NoLine)?;
         if !self.within_budget()? {
             return Err(ThreadError::OverBudget);
         }
-        if line.rounds >= MAX_FIX_ROUNDS {
+        if self.over_thread_budget(thread)? {
+            return Err(ThreadError::ThreadOverBudget);
+        }
+        let rounds = u32::from(project_config::config(&self.folder(record.project)?).fix_rounds);
+        if line.rounds >= rounds {
             let what = match source {
                 PromptSource::Review => "The Reviewer still wants changes",
                 PromptSource::Ci => "CI still fails",
@@ -193,7 +197,8 @@ impl Threads {
                 PromptSource::Checks | PromptSource::User => "The checks still fail",
             };
             return Err(ThreadError::OutOfRounds(format!(
-                "{what} after {MAX_FIX_ROUNDS} fix rounds."
+                "{what} after {rounds} fix {}.",
+                if rounds == 1 { "round" } else { "rounds" }
             )));
         }
         self.update_line(thread, |line| {

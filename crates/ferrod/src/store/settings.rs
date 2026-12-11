@@ -3,7 +3,7 @@
 use ferro_protocol::{Millis, ProjectId, ProjectSetup, Settings, ThreadId};
 use rusqlite::{OptionalExtension as _, params};
 
-use super::{Store, conversion, to_json};
+use super::{Store, conversion, parsed, to_json};
 
 impl Store {
     pub(crate) fn settings(&self) -> rusqlite::Result<Settings> {
@@ -51,6 +51,48 @@ impl Store {
         )
     }
 
+    /// Everything the thread's turns cost.
+    pub(crate) fn spent_on(&self, thread: ThreadId) -> rusqlite::Result<u64> {
+        self.db().query_row(
+            "SELECT COALESCE(SUM(micros), 0) FROM spend WHERE thread = ?1",
+            [thread.to_string()],
+            |row| row.get(0),
+        )
+    }
+
+    /// What each project spent on each of the last `days` days on the machine's clock, as
+    /// `(YYYY-MM-DD, project, micros)`, oldest first.
+    pub(crate) fn spend_by_day(
+        &self,
+        days: u32,
+    ) -> rusqlite::Result<Vec<(String, ProjectId, u64)>> {
+        let db = self.db();
+        let mut statement = db.prepare(
+            "SELECT date(spend.at / 1000, 'unixepoch', 'localtime') AS day, threads.project,
+                    SUM(spend.micros)
+             FROM spend JOIN threads ON threads.id = spend.thread
+             WHERE spend.at >= unixepoch('now', 'localtime', 'start of day', ?1, 'utc') * 1000
+             GROUP BY day, threads.project
+             ORDER BY day, threads.project",
+        )?;
+        let since = format!("-{} days", days.saturating_sub(1));
+        statement
+            .query_map([since], |row| {
+                Ok((row.get(0)?, parsed(row, 1)?, row.get(2)?))
+            })?
+            .collect()
+    }
+
+    /// The last `days` dates on the machine's clock as `YYYY-MM-DD`, today last.
+    pub(crate) fn recent_days(&self, days: u32) -> rusqlite::Result<Vec<String>> {
+        let db = self.db();
+        let mut statement = db.prepare(
+            "WITH RECURSIVE back (n) AS (SELECT ?1 - 1 UNION ALL SELECT n - 1 FROM back WHERE n > 0)
+             SELECT date('now', 'localtime', '-' || n || ' days') FROM back",
+        )?;
+        statement.query_map([days], |row| row.get(0))?.collect()
+    }
+
     pub(crate) fn set_trusted_setup(
         &self,
         project: ProjectId,
@@ -85,6 +127,31 @@ mod tests {
             .expect("recorded");
 
         assert_eq!(store.spent_today().expect("summed"), 4000);
+        assert_eq!(store.spent_on(thread).expect("summed"), 13000);
+    }
+
+    #[test]
+    fn spend_by_day_leaves_out_what_came_before() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Store::open(&dir.path().join("ferro.db")).expect("the store opens");
+        let thread = store_thread(&store);
+        let day = 24 * 60 * 60 * 1000;
+        store
+            .add_spend(thread, Millis::now(), 1000)
+            .expect("recorded");
+        store
+            .add_spend(thread, Millis::now(), 500)
+            .expect("recorded");
+        store
+            .add_spend(thread, Millis(Millis::now().0 - 30 * day), 9000)
+            .expect("recorded");
+
+        let days = store.spend_by_day(7).expect("grouped");
+        assert_eq!(days.len(), 1);
+        assert_eq!(days[0].2, 1500);
+        let dates = store.recent_days(7).expect("dated");
+        assert_eq!(dates.len(), 7);
+        assert_eq!(dates.last(), Some(&days[0].0));
     }
 
     fn store_thread(store: &Store) -> ThreadId {

@@ -20,6 +20,7 @@ function turn(id: string, prompt: string, items: Item[]): Turn {
     endedAt: 1,
     totals: { durationMs: null, costMicros: null, model: null },
     steers: [],
+    setup: null,
     after: [],
   }
 }

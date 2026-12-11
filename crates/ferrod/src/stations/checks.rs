@@ -4,16 +4,13 @@ use std::path::Path;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
-use ferro_protocol::CheckResult;
-use serde::Deserialize;
+use ferro_protocol::{CheckCommand, CheckResult};
 use tokio::io::AsyncReadExt as _;
 use tokio::process::Command;
 
 use crate::ansi::strip_escapes;
 use crate::package_json::PackageJson;
-
-/// Where a project names its own checks, shared with its team.
-pub(crate) const PROJECT_FILE: &str = ".ferro/project.toml";
+use crate::project_config;
 /// A check that runs longer is stopped and counts as failed.
 const CHECK_TIMEOUT: Duration = Duration::from_mins(15);
 /// Lines of a failed check's output kept, from its end, where the errors usually are.
@@ -27,30 +24,35 @@ const NODE_ALL_CHECKS: &str = "check";
 const NPM_PLACEHOLDER_TEST: &str = "no test specified";
 const FALLBACK_SHELL: &str = "/bin/zsh";
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Check {
     pub(crate) name: String,
-    #[serde(rename = "run")]
     pub(crate) command: String,
 }
 
-#[derive(Deserialize)]
-struct ProjectFile {
-    /// Absent when the file only sets other things, such as the dev server.
-    checks: Option<Vec<Check>>,
+impl From<CheckCommand> for Check {
+    fn from(CheckCommand { name, run }: CheckCommand) -> Self {
+        Self { name, command: run }
+    }
 }
 
-/// The project's own list when it keeps one, otherwise what its build files suggest.
-pub(crate) fn detect(worktree: &Path) -> Vec<Check> {
-    if let Ok(text) = std::fs::read_to_string(worktree.join(PROJECT_FILE)) {
-        match toml::from_str::<ProjectFile>(&text) {
-            Ok(ProjectFile {
-                checks: Some(checks),
-            }) => return checks,
-            Ok(_) => {}
-            Err(error) => tracing::warn!(%error, "couldn't read {PROJECT_FILE}"),
-        }
+impl From<Check> for CheckCommand {
+    fn from(Check { name, command }: Check) -> Self {
+        Self { name, run: command }
     }
+}
+
+/// The project's own list when its folder's config keeps one, otherwise what the worktree's
+/// build files suggest.
+pub(crate) fn for_project(root: &Path, worktree: &Path) -> Vec<Check> {
+    match project_config::config(root).checks {
+        Some(checks) => checks.into_iter().map(Check::from).collect(),
+        None => suggested(worktree),
+    }
+}
+
+/// What the build files in `folder` suggest: package.json scripts, cargo, go or make.
+pub(crate) fn suggested(worktree: &Path) -> Vec<Check> {
     let check = |name: &str, command: String| Check {
         name: name.to_owned(),
         command,
@@ -157,6 +159,7 @@ fn tail(output: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::project_config::PROJECT_FILE;
 
     fn project(files: &[(&str, &str)]) -> tempfile::TempDir {
         let dir = tempfile::tempdir().expect("a temp dir");
@@ -184,7 +187,10 @@ mod tests {
             ),
             ("package.json", r#"{"scripts":{"test":"vitest"}}"#),
         ]);
-        assert_eq!(names(&detect(dir.path())), ["unit: just test"]);
+        assert_eq!(
+            names(&for_project(dir.path(), dir.path())),
+            ["unit: just test"]
+        );
     }
 
     #[test]
@@ -197,7 +203,7 @@ mod tests {
             ("pnpm-lock.yaml", ""),
         ]);
         assert_eq!(
-            names(&detect(node.path())),
+            names(&suggested(node.path())),
             ["lint: pnpm lint", "test: pnpm test"]
         );
 
@@ -205,19 +211,22 @@ mod tests {
             "package.json",
             r#"{"scripts":{"check":"pnpm lint && pnpm test","test":"vitest"}}"#,
         )]);
-        assert_eq!(names(&detect(all_in_one.path())), ["check: npm run check"]);
+        assert_eq!(
+            names(&suggested(all_in_one.path())),
+            ["check: npm run check"]
+        );
 
         let placeholder = project(&[(
             "package.json",
             r#"{"scripts":{"test":"echo \"Error: no test specified\" && exit 1"}}"#,
         )]);
-        assert_eq!(names(&detect(placeholder.path())), Vec::<String>::new());
+        assert_eq!(names(&suggested(placeholder.path())), Vec::<String>::new());
 
         let rust = project(&[("Cargo.toml", "[package]\n")]);
-        assert_eq!(names(&detect(rust.path())), ["test: cargo test"]);
+        assert_eq!(names(&suggested(rust.path())), ["test: cargo test"]);
 
         let make = project(&[("Makefile", "build:\n\tcc x.c\ntest:\n\t./run\n")]);
-        assert_eq!(names(&detect(make.path())), ["test: make test"]);
+        assert_eq!(names(&suggested(make.path())), ["test: make test"]);
     }
 
     #[tokio::test]

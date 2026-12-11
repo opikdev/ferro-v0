@@ -1,7 +1,7 @@
 //! Starting a terminal's program in a pseudo-terminal, and reading how it ended.
 
 use std::net::TcpListener;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use ferro_protocol::TerminalSize;
 use nix::unistd::Pid;
@@ -26,8 +26,9 @@ pub(super) struct Process {
 pub(super) enum Program {
     /// The user's login shell.
     Shell,
-    /// The project's dev script, told which port to use.
-    DevServer { port: Option<u16> },
+    /// The project's dev script, told which port to use. `project` is the project's own folder,
+    /// whose config names the command.
+    DevServer { port: Option<u16>, project: PathBuf },
     /// A setup step's command.
     Setup(&'static str),
 }
@@ -54,8 +55,8 @@ pub(super) fn spawn(
                 .file_name()
                 .map_or_else(|| shell.clone(), |name| name.to_string_lossy().into_owned())
         }
-        Program::DevServer { port } => {
-            let dev = dev_script::dev_command(cwd).ok_or(TerminalError::NoDevScript)?;
+        Program::DevServer { port, project } => {
+            let dev = dev_script::dev_command(project, cwd).ok_or(TerminalError::NoDevScript)?;
             // Through a login shell, so the PATH has the user's node and package manager.
             command.args(["-lc", &dev]);
             if let Some(port) = port {

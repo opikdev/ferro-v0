@@ -1,4 +1,5 @@
 mod board;
+mod config;
 mod goals;
 mod line;
 mod manage;
@@ -20,8 +21,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use ferro_agents::{AgentEvent, Mode, Session, SessionError, SessionParams};
 use ferro_protocol::{
-    Access, Agent, AgentRequest, Answer, Ask, Attachment, CreateThread, Effort, EventBody,
-    FileContent, Item, ItemDelta, ItemKind, ItemStatus, Line, Millis, Notice, ProjectId,
+    Access, Agent, AgentRequest, Answer, Ask, Attachment, CheckResult, CreateThread, Effort,
+    EventBody, FileContent, Item, ItemDelta, ItemKind, ItemStatus, Line, Millis, Notice, ProjectId,
     PromptSource, Queue, RpcError, Runtime, Stage, TaskId, Thread, ThreadEvent, ThreadId,
     ThreadKind, ThreadState, TurnId, TurnStatus, WorkIn, Worktree, WorktreeFile,
 };
@@ -39,6 +40,8 @@ use crate::git::{self, GitError};
 use crate::home::Home;
 use crate::lifecycle::{Activity, Counter, Hold};
 use crate::named_agents;
+use crate::project_config::{self, ConfigError};
+use crate::stations::checks;
 use crate::stations::forge::ForgeError;
 use crate::stations::planner::PlanError;
 use crate::stations::review::ReviewError;
@@ -48,6 +51,8 @@ use crate::terminals::Terminals;
 pub(crate) const BRANCH_PREFIX: &str = "ferro/";
 /// Enough of a thread's id to name its branch and folder without clashing.
 const SHORT_ID_CHARS: usize = 8;
+/// What the setup command is called where its result shows.
+const SETUP_CHECK: &str = "setup";
 const STOPPED: &str = "Ferro stopped while this was running.";
 /// Where each turn's snapshot commits are kept, as `<turn>/start` and `<turn>/end`.
 pub(super) const SNAPSHOT_REFS: &str = "refs/ferro/turns/";
@@ -104,6 +109,15 @@ pub(crate) enum ThreadError {
     LineStopped,
     #[error("{0}")]
     OutOfRounds(String),
+    #[error(
+        "This thread reached its budget, so Ferro stopped here. Send a message to carry on, or \
+         raise the budget in Settings."
+    )]
+    ThreadOverBudget,
+    #[error("{0}")]
+    BadSettings(&'static str),
+    #[error(transparent)]
+    Config(#[from] ConfigError),
     #[error(
         "Today's budget is spent, so Ferro stopped here. Send a message to carry on, or raise \
          the budget in Settings."
@@ -485,8 +499,46 @@ impl Threads {
         }
         self.notify(Notice::ThreadUpdated(Box::new(thread)));
         let attachments = self.attachments.adopt(id, &attachments).await?;
-        self.send(id, prompt, attachments).await?;
+        self.begin(id, &project, prompt, attachments).await?;
         self.store.thread(id)?.ok_or(ThreadError::NoThread(id))
+    }
+
+    /// Starts a new thread's first turn, after the project's setup command when it has one.
+    /// Setup can take minutes, so then the turn starts once it's done, and the thread is
+    /// returned now.
+    pub(super) async fn begin(
+        self: &Arc<Self>,
+        thread: ThreadId,
+        project: &StoredProject,
+        prompt: String,
+        attachments: Vec<Attachment>,
+    ) -> Result<(), ThreadError> {
+        let record = self.record(thread)?;
+        let setup = project_config::config(&project.path).setup;
+        let Some(command) = setup.filter(|_| record.worktree.path != project.path) else {
+            return self.send(thread, prompt, attachments).await;
+        };
+        let threads = Arc::clone(self);
+        tokio::spawn(async move {
+            let check = checks::Check {
+                name: SETUP_CHECK.to_owned(),
+                command,
+            };
+            let result = checks::run(&record.worktree.path, &check).await;
+            let prompt = if result.passed {
+                prompt
+            } else {
+                format!("{prompt}\n\n{}", setup_failed_note(&result))
+            };
+            let started = match threads.append(thread, EventBody::SetupRan { result }) {
+                Ok(()) => threads.send(thread, prompt, attachments).await,
+                Err(error) => Err(error.into()),
+            };
+            if let Err(error) = started {
+                tracing::error!(%thread, %error, "couldn't start the thread after its setup");
+            }
+        });
+        Ok(())
     }
 
     /// Starts a turn with the user's message, which also starts the thread's line over.
@@ -584,6 +636,8 @@ impl Threads {
         // A project added before Ferro filled in a missing name for commits gets one now.
         self.sign_commits(&project.path).await;
         let base = git::add_worktree(&project.path, &path, &branch, &start_at).await?;
+        let copy = project_config::config(&project.path).copy;
+        project_config::copy_into(&project.path, &path, &copy);
         Ok(Worktree {
             path,
             branch,
@@ -847,11 +901,20 @@ impl Threads {
     }
 
     pub(crate) fn worktree(&self, thread: ThreadId) -> Result<PathBuf, ThreadError> {
-        let record = self
+        Ok(self.record(thread)?.worktree.path)
+    }
+
+    /// Where the thread works, and its project's own folder.
+    pub(crate) fn worktree_and_folder(
+        &self,
+        thread: ThreadId,
+    ) -> Result<(PathBuf, PathBuf), ThreadError> {
+        let record = self.record(thread)?;
+        let project = self
             .store
-            .thread(thread)?
-            .ok_or(ThreadError::NoThread(thread))?;
-        Ok(record.worktree.path)
+            .project(record.project)?
+            .ok_or(ThreadError::NoProject(record.project))?;
+        Ok((record.worktree.path, project.path))
     }
 
     /// Records one thing the agent did; returns the turn it ended and how, if it ended one.
@@ -1024,6 +1087,14 @@ impl Threads {
 }
 
 const HEAD: &str = "HEAD";
+
+/// Told to the agent when the worktree's setup failed, so it can fix that first.
+fn setup_failed_note(result: &CheckResult) -> String {
+    format!(
+        "The project's setup command (`{}`) failed in this worktree. Fix that first. It printed:\n\n```\n{}\n```",
+        result.command, result.output
+    )
+}
 
 /// Snapshots the worktree at one edge of a turn, for its diff. A failure costs only that diff,
 /// so it's logged rather than failing the turn.

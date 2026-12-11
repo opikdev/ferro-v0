@@ -17,9 +17,6 @@ use super::{Start, ThreadError, Threads};
 use crate::stations::forge::GitHub;
 use crate::stations::planner::PlannedTask;
 
-/// Tasks of one project whose agents work at once; the rest wait their turn. A task waiting on
-/// the user, or on CI, doesn't hold a slot. Kept low because the user's review is the limit.
-const SLOTS_PER_PROJECT: usize = 2;
 /// How often waiting tasks are looked at again, so a new day under the budget starts them.
 const BUDGET_RECHECK: Duration = Duration::from_hours(1);
 /// The gap between neighbouring ranks.
@@ -488,7 +485,8 @@ impl Threads {
             })
             .collect();
         ready.sort_by_key(|task| (task.priority, task.rank));
-        let free = SLOTS_PER_PROJECT.saturating_sub(running);
+        let slots = usize::from(self.store.settings()?.tasks_at_once);
+        let free = slots.saturating_sub(running);
         for task in ready.into_iter().take(free) {
             self.start_task(task, &tasks).await?;
         }
@@ -604,7 +602,8 @@ impl Threads {
             ..task.clone()
         })?;
         tracing::info!(task = %task.id, thread = %id, "started a task");
-        self.send(id, task_prompt(task), Vec::new()).await
+        self.begin(id, &project, task_prompt(task), Vec::new())
+            .await
     }
 
     /// The task that stands for a goal thread, made now for a goal that has none.

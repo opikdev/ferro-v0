@@ -66,6 +66,10 @@ pub enum EventBody {
         #[ts(optional)]
         model: Option<String>,
     },
+    /// Ferro ran the project's setup command in the new worktree, before the agent started.
+    SetupRan {
+        result: CheckResult,
+    },
     /// Ferro ran the project's checks; `round` counts the fix rounds before this run.
     ChecksRan {
         round: u32,

@@ -18,6 +18,7 @@ mod logging;
 mod mcp;
 mod named_agents;
 mod package_json;
+mod project_config;
 mod readiness;
 mod setup;
 mod speech;

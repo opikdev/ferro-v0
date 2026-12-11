@@ -134,6 +134,9 @@ fn describe(body: &EventBody) -> String {
                 None => format!("ended {}", status.as_str().expect("a name")),
             }
         }
+        EventBody::SetupRan { result } => {
+            format!("setup {}", if result.passed { "passed" } else { "failed" })
+        }
         EventBody::ChecksRan { results, .. } => {
             let results: Vec<String> = results
                 .iter()

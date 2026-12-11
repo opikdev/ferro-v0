@@ -16,4 +16,4 @@ pub use codex::CodexSession;
 pub use discovery::{find, user_path};
 pub use event::AgentEvent;
 pub use mode::Mode;
-pub use session::{Session, SessionError, SessionParams, Untrusted, models, program};
+pub use session::{Session, SessionError, SessionParams, Untrusted, models, program, steers};

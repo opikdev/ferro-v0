@@ -41,6 +41,8 @@ struct State {
     turn: Option<String>,
     /// Prompts sent before the thread was ready.
     queued: Vec<String>,
+    /// Messages for the running turn sent before Codex said which turn that is.
+    steers: Vec<String>,
     /// Stop was asked for before Codex said which turn is running.
     stopping: bool,
     pending: HashMap<String, PendingRequest>,
@@ -53,6 +55,7 @@ enum Purpose {
     StartThread,
     ResumeThread,
     StartTurn,
+    Steer,
     Other,
 }
 
@@ -107,6 +110,7 @@ impl CodexSession {
             thread: None,
             turn: None,
             queued: Vec::new(),
+            steers: Vec::new(),
             stopping: false,
             pending: HashMap::new(),
         }));
@@ -134,6 +138,24 @@ impl CodexSession {
         let mut state = lock(&self.state);
         state.stopping = false;
         state.start_turn(prompt.to_owned())
+    }
+
+    /// Adds a message to the running turn.
+    ///
+    /// # Errors
+    ///
+    /// `SessionError::Stopped` once Codex has exited.
+    pub fn steer(&mut self, prompt: &str) -> Result<(), SessionError> {
+        let mut state = lock(&self.state);
+        let (Some(thread), Some(turn)) = (state.thread.clone(), state.turn.clone()) else {
+            state.steers.push(prompt.to_owned());
+            return Ok(());
+        };
+        state.rpc.request(
+            Purpose::Steer,
+            "turn/steer",
+            &steer_params(&thread, &turn, prompt),
+        )
     }
 
     /// Stops the running turn, which then ends as interrupted.
@@ -264,6 +286,16 @@ impl Reader {
                     let mut state = lock(&self.state);
                     let stop = std::mem::take(&mut state.stopping);
                     state.turn = Some(turn.clone());
+                    if let Some(thread) = state.thread.clone() {
+                        for prompt in std::mem::take(&mut state.steers) {
+                            let params = steer_params(&thread, &turn, &prompt);
+                            // Fails only once Codex has exited, which ends the reader.
+                            state
+                                .rpc
+                                .request(Purpose::Steer, "turn/steer", &params)
+                                .ok();
+                        }
+                    }
                     if stop && let Some(thread) = state.thread.clone() {
                         let params = json!({ "threadId": thread, "turnId": turn });
                         // Fails only once Codex has exited, which ends the reader.
@@ -338,7 +370,20 @@ impl Reader {
             // Without a thread nothing would ever run, so the session ends and the next message
             // starts a new one.
             (Purpose::Initialize | Purpose::StartThread, Some(error)) => Err(error),
-            (Purpose::StartTurn | Purpose::Other, None) | (Purpose::Other, Some(_)) => Ok(()),
+            // The turn ended before the message reached it; it goes on without it.
+            (Purpose::Steer, Some(error)) => {
+                drop(state);
+                self.emit(AgentEvent::Item(Item {
+                    id: format!("codex-error-{}", message["id"]),
+                    status: ItemStatus::Failed,
+                    kind: ItemKind::Error {
+                        message: format!("Codex didn't take the message: {error}"),
+                    },
+                }));
+                return;
+            }
+            (Purpose::StartTurn | Purpose::Steer | Purpose::Other, None)
+            | (Purpose::Other, Some(_)) => Ok(()),
         };
         if let Err(error) = outcome {
             self.emit(AgentEvent::Item(Item {
@@ -437,6 +482,14 @@ fn initialize_params() -> Value {
     json!({
         "clientInfo": { "name": CLIENT_NAME, "title": CLIENT_TITLE, "version": env!("CARGO_PKG_VERSION") },
         "capabilities": { "experimentalApi": true, "optOutNotificationMethods": ["turn/diff/updated"] },
+    })
+}
+
+fn steer_params(thread: &str, turn: &str, prompt: &str) -> Value {
+    json!({
+        "threadId": thread,
+        "expectedTurnId": turn,
+        "input": [{ "type": "text", "text": prompt, "text_elements": [] }],
     })
 }
 

@@ -38,6 +38,8 @@ pub enum SessionError {
     Stopped,
     #[error("the agent is no longer waiting for this answer")]
     NotWaiting,
+    #[error("this agent can't take a message while it works")]
+    CantSteer,
 }
 
 /// A conversation with one of the agents Ferro runs. Dropping it stops the agent and every
@@ -79,6 +81,20 @@ impl Session {
         }
     }
 
+    /// Adds a message to the running turn, which the agent reads at its next step.
+    ///
+    /// # Errors
+    ///
+    /// `SessionError::CantSteer` for an agent that takes messages only between turns, and
+    /// `SessionError::Stopped` once the agent has exited.
+    pub fn steer(&mut self, prompt: &str) -> Result<(), SessionError> {
+        match self {
+            Self::Claude(session) => session.steer(prompt),
+            Self::Codex(session) => session.steer(prompt),
+            Self::Acp(_) => Err(SessionError::CantSteer),
+        }
+    }
+
     /// Stops the running turn, which then ends as interrupted.
     ///
     /// # Errors
@@ -115,6 +131,15 @@ impl Session {
             Self::Codex(session) => session.set_mode(mode),
             Self::Acp(session) => session.set_mode(mode),
         }
+    }
+}
+
+/// Whether a runtime takes a message in the middle of a turn.
+#[must_use]
+pub const fn steers(runtime: Runtime) -> bool {
+    match runtime {
+        Runtime::Claude | Runtime::Codex => true,
+        Runtime::Antigravity => false,
     }
 }
 

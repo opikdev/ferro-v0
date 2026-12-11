@@ -45,13 +45,14 @@ export function ThreadHeader({
   const goal = useThreads((state) => state.threads.find((each) => each.id === thread.goal))
 
   return (
-    <header className="pt-2.5 pb-3.5">
-      {(project || goal) && <Crumbs project={project} goal={goal} />}
-      <div className="flex items-center gap-2.5">
+    // One row, since it stays on screen above the whole thread.
+    <header className="@container flex h-11 items-center gap-2.5">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+        {(project || goal) && <Crumbs project={project} goal={goal} />}
         {renaming ? (
           <TitleField thread={thread} onDone={() => setRenaming(false)} />
         ) : (
-          <h1 className="min-w-0 flex-1 text-[14px] leading-5.5 font-medium tracking-[-0.01em]">
+          <h1 className="min-w-0 flex-1 text-[13.5px] leading-5.5 font-medium tracking-[-0.01em]">
             <button
               type="button"
               title="Double-click to rename"
@@ -62,14 +63,14 @@ export function ThreadHeader({
             </button>
           </h1>
         )}
-        {thread.kind === 'goal' ? <GoalChip goal={thread} /> : <BranchChip thread={thread} />}
-        <MoreMenu
-          thread={thread}
-          transcript={transcript}
-          agent={agent}
-          onRename={() => setRenaming(true)}
-        />
       </div>
+      {thread.kind === 'goal' ? <GoalChip goal={thread} /> : <BranchChip thread={thread} />}
+      <MoreMenu
+        thread={thread}
+        transcript={transcript}
+        agent={agent}
+        onRename={() => setRenaming(true)}
+      />
     </header>
   )
 }
@@ -80,8 +81,8 @@ const CRUMB_CLASS =
 /** Where the thread sits: its project, which starts a new thread there, and its goal, if any. */
 function Crumbs({ project, goal }: { project: Project | undefined; goal: Thread | undefined }) {
   return (
-    <nav aria-label="Where this thread is" className="mb-1.5">
-      <ol className="flex min-w-0 items-center gap-1.5 text-[12px]">
+    <nav aria-label="Where this thread is" className="max-w-1/2 min-w-0 shrink-0">
+      <ol className="flex min-w-0 items-center gap-1.5 text-[13px]">
         {project && (
           <li className="flex min-w-0 shrink-0 items-center">
             <Tooltip>
@@ -114,6 +115,9 @@ function Crumbs({ project, goal }: { project: Project | undefined; goal: Thread 
             </button>
           </li>
         )}
+        <li aria-hidden className="text-faint">
+          /
+        </li>
       </ol>
     </nav>
   )
@@ -176,14 +180,15 @@ function BranchChip({ thread }: { thread: Thread }) {
             type="button"
             aria-label={`Copy branch name ${thread.worktree.branch}`}
             onClick={() => copy(thread.worktree.branch)}
-            className="inline-flex h-6 max-w-[45%] items-center gap-1.5 rounded-full bg-raised px-2.25 font-mono text-[12px] tracking-normal text-subtle-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="inline-flex h-6 max-w-[35%] items-center gap-1.5 rounded-full bg-raised px-2.25 font-mono text-[12px] tracking-normal text-subtle-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
           />
         }
       >
         <Icon icon={GitBranchIcon} />
-        <span className="truncate">{thread.worktree.branch}</span>
+        {/* In a narrow pane the title needs the room; the tooltip still names the branch. */}
+        <span className="hidden truncate @lg:inline">{thread.worktree.branch}</span>
       </TooltipTrigger>
-      <TooltipContent>{copied ? 'Copied' : 'Copy branch name'}</TooltipContent>
+      <TooltipContent>{copied ? 'Copied' : `Copy ${thread.worktree.branch}`}</TooltipContent>
     </Tooltip>
   )
 }

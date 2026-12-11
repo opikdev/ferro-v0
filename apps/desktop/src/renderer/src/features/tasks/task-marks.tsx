@@ -18,6 +18,8 @@ import {
 import type { IconSvgElement } from '@hugeicons/react'
 
 import { Icon } from '@/components/icon'
+import { AgentTile } from '@/features/agents/agent-tile'
+import { useRoster } from '@/features/agents/named'
 import { StageBar } from '@/features/line/stage-bar'
 import { useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
@@ -70,6 +72,15 @@ export function GroupIcon({ group }: { group: Group }) {
 
 export function DelegateIcon({ task }: { task: Task }) {
   const you = task.delegate === 'you'
+  const roster = useRoster(task.project)
+  if (!you && task.agent) {
+    const found = roster.find((each) => each.name === task.agent)
+    return (
+      <span title={found ? task.agent : `${task.agent} (missing)`} className="flex">
+        <AgentTile agent={found ?? { name: task.agent, color: null }} small />
+      </span>
+    )
+  }
   return (
     <span title={you ? 'Yours' : 'An agent does it'} className="flex">
       <Icon icon={you ? UserIcon : BotIcon} className="text-muted-foreground" />

@@ -45,6 +45,7 @@ const FIELD_KEYS = [
   'runtime',
   'model',
   'effort',
+  'agent',
 ] as const
 
 const STATUSES: readonly TaskStatus[] = ['triage', 'backlog', 'todo', 'started', 'done', 'canceled']
@@ -95,6 +96,7 @@ export function callSampleTask(board: SampleBoard, method: string, params: unkno
         rank: Math.max(0, ...mine.map((each) => each.rank)) + RANK_STEP,
         thread: null,
         source: null,
+        agent: null,
         createdAt: now,
         updatedAt: now,
       }

@@ -10,7 +10,7 @@ import { Page, Row, Section } from './parts'
 import { showProject, useSettings } from './store'
 
 const LEAD =
-  "Each project's details, and what it runs for agents beyond their own tools. A project's hooks, MCP servers and plugins stay off until you trust them as they are."
+  "Each project's details, and what it runs for agents beyond their own tools. A project's hooks, MCP servers, plugins and named agents stay off until you trust them as they are."
 
 export function ProjectsPage() {
   const projects = useThreads((state) => state.projects)
@@ -88,7 +88,7 @@ export function TrustRow({ project }: { project: Project }) {
       return (
         <Row
           title="Nothing to trust"
-          detail="This project has no hooks, MCP servers or plugins of its own."
+          detail="This project has no hooks, MCP servers, plugins or named agents of its own."
         />
       )
     case 'trusted':
@@ -130,6 +130,11 @@ export function SetupRows({ setup }: { setup: ProjectSetup }) {
       {setup.plugins.map((plugin) => (
         <Row key={plugin} title="Plugin">
           <Code>{plugin}</Code>
+        </Row>
+      ))}
+      {setup.agents.map((agent) => (
+        <Row key={agent.path} title={`Named agent · ${agent.path}`}>
+          <Code>{agent.text}</Code>
         </Row>
       ))}
     </>

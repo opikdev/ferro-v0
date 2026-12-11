@@ -5,6 +5,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { AGENT_NAMES } from '@/features/agents/names'
 import { useAgents } from '@/features/agents/store'
 
+import { NamedAgentsSection } from './named-agents'
 import { Page, Row, Section } from './parts'
 import { saveSettings, useSettings } from './store'
 
@@ -47,6 +48,7 @@ export function AgentsPage() {
           </Row>
         ))}
       </Section>
+      <NamedAgentsSection />
       {chosen && (
         <Section title="Access">
           <Row

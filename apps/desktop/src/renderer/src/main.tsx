@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { App } from './app'
+import { syncNamedAgents } from './features/agents/named'
 import { syncAgents } from './features/agents/store'
 import { registerAppCommands } from './features/commands/app-commands'
 import { startEscape } from './features/commands/escape'
@@ -25,6 +26,7 @@ if (!root) throw new Error('index.html is missing #root')
 watchDaemonStatus()
 syncThreads()
 syncAgents()
+syncNamedAgents()
 syncTerminals()
 syncTasks()
 syncSettings()

@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { ModelPicker } from '@/features/agents/model-picker'
+import { choiceFor, useRoster } from '@/features/agents/named'
 import { choose, resolve, useAgents } from '@/features/agents/store'
 import { useEscape } from '@/features/commands/escape'
 import { useFetched } from '@/features/daemon/use-fetched'
@@ -92,6 +93,11 @@ export function NewThread() {
     projects.at(0)
 
   const from = project && picked?.project === project.id ? picked.branch : null
+  const roster = useRoster(project?.id)
+  const [namedPick, setNamedPick] = useState<string | null>(null)
+  // A goal is split by the Planner, which no named agent replaces.
+  const named =
+    approach === 'goal' ? null : (roster.find((each) => each.name === namedPick) ?? null)
   const { workIn } = useWorkIn(project)
   const files = useFetched(
     project?.id ?? null,
@@ -131,6 +137,7 @@ export function NewThread() {
         workflow: how === 'goal' ? null : how,
         workIn: inFolder ? 'checkout' : here ? workIn : 'worktree',
         from: here && !inFolder ? from : null,
+        agent: here ? (named?.name ?? null) : null,
       },
       attachments,
     )
@@ -167,7 +174,21 @@ export function NewThread() {
             <>
               {!plain && <WorkflowPicker />}
               {agents && agentChoice && (
-                <ModelPicker agents={agents} choice={agentChoice} onChoose={choose} />
+                <ModelPicker
+                  agents={agents}
+                  choice={agentChoice}
+                  onChoose={choose}
+                  {...(approach !== 'goal' && {
+                    named: {
+                      agents: roster,
+                      chosen: named?.name ?? null,
+                      onChoose: (agent) => {
+                        setNamedPick(agent?.name ?? null)
+                        if (agent) choose(choiceFor(agent, agents, agentChoice))
+                      },
+                    },
+                  })}
+                />
               )}
             </>
           }

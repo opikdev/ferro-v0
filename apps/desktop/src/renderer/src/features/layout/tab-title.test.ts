@@ -23,6 +23,7 @@ function thread(id: string, title: string, state: Thread['state'] = 'idle'): Thr
     pinnedAt: null,
     asks: null,
     queue: { prompts: [], paused: false },
+    agent: null,
   }
 }
 

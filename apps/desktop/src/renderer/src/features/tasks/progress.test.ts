@@ -36,6 +36,7 @@ function task(id: string, status: Task['status'], extra: Partial<Task> = {}): Ta
     rank: 0,
     thread: null,
     source: null,
+    agent: null,
     createdAt: 0,
     updatedAt: 0,
     ...extra,
@@ -69,6 +70,7 @@ function thread(id: string, state: Thread['state'], line: Partial<Line> | null):
     pinnedAt: null,
     asks: null,
     queue: { prompts: [], paused: false },
+    agent: null,
   }
 }
 

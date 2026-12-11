@@ -10,6 +10,7 @@ import type {
   ThreadEvent,
 } from '@ferro/protocol'
 
+import { callSampleAgent, isSampleAgentCall } from './sample-agents'
 import { callSampleChanges, isSampleChangesCall } from './sample-changes'
 import { appendSample, noteFiledSample, sampleEvents } from './sample-events'
 import { readSampleFile, sampleFiles } from './sample-files'
@@ -96,6 +97,7 @@ const thread = (title: string, ago: number, more: Partial<Thread> = {}): Thread 
     pinnedAt: null,
     asks: null,
     queue: { prompts: [], paused: false },
+    agent: null,
     ...more,
   }
 }
@@ -127,6 +129,7 @@ const task = (inProject: string, title: string, more: Partial<Task> = {}): Task 
     rank: serial * RANK_STEP,
     thread: null,
     source: null,
+    agent: null,
     createdAt: now - DAY,
     updatedAt: now - DAY,
     ...more,
@@ -270,12 +273,14 @@ add(onboarding)
   const [merged, mergedTask] = piece(parent, 'Track onboarding events', {
     line: line('done', { pr: pr(131) }),
   })
+  waits.agent = 'Copywriter'
+  waitsTask.agent = 'Copywriter'
   add(waits, runs, merged)
   tasks.push(
     waitsTask,
     runsTask,
     mergedTask,
-    child(parent, 'Empty states for new teams', { status: 'triage' }),
+    child(parent, 'Empty states for new teams', { status: 'triage', agent: 'Copywriter' }),
   )
 }
 
@@ -520,13 +525,19 @@ export function sampleThreadTitle(id: string): string | undefined {
 
 /** Whether a method is answered here rather than by ferrod. */
 export function isSampleMethod(method: string): boolean {
-  return SAMPLE_METHODS.has(method) || isSampleChangesCall(method) || isSampleTaskCall(method)
+  return (
+    SAMPLE_METHODS.has(method) ||
+    isSampleChangesCall(method) ||
+    isSampleTaskCall(method) ||
+    isSampleAgentCall(method)
+  )
 }
 
 /** Answers a sample method, in the shape ferrod would. */
 export function callSample(method: string, params: unknown): unknown {
   if (isSampleChangesCall(method)) return callSampleChanges(find(params).title, method, params)
   if (isSampleTaskCall(method)) return callSampleTask(board, method, params)
+  if (isSampleAgentCall(method)) return callSampleAgent(method, params)
   switch (method) {
     case 'project.list':
       return projects

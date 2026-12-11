@@ -31,6 +31,7 @@ function thread(id: string, title: string, state: Thread['state'], updatedAt: nu
     pinnedAt: null,
     asks: null,
     queue: { prompts: [], paused: false },
+    agent: null,
   }
 }
 

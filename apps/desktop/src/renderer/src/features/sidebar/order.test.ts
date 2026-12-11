@@ -24,6 +24,7 @@ function thread(id: string, extra: Partial<Thread> = {}): Thread {
     pinnedAt: null,
     asks: null,
     queue: { prompts: [], paused: false },
+    agent: null,
     ...extra,
   }
 }

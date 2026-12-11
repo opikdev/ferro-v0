@@ -148,7 +148,7 @@ export async function createThread(
   prompt: string,
   choice: Pick<
     CreateThread,
-    'runtime' | 'model' | 'effort' | 'workflow' | 'kind' | 'workIn' | 'from'
+    'runtime' | 'model' | 'effort' | 'workflow' | 'kind' | 'workIn' | 'from' | 'agent'
   >,
   attachments: readonly Attachment[] = [],
 ): Promise<boolean> {

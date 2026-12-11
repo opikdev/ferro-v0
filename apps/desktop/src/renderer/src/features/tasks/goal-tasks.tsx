@@ -4,6 +4,8 @@ import { useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
+import { AgentTile } from '@/features/agents/agent-tile'
+import { useRoster } from '@/features/agents/named'
 import { openThread, useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
 
@@ -63,6 +65,7 @@ function PieceRow({
 }) {
   const { task, thread } = piece
   const status = pieceStatus(piece, tasks)
+  const named = useRoster(task.project).find((each) => each.name === task.agent)
 
   return (
     <>
@@ -70,12 +73,20 @@ function PieceRow({
         type="button"
         aria-expanded={thread ? undefined : open}
         onClick={thread ? () => openThread(thread.id) : onToggle}
-        className="grid w-full grid-cols-[14px_1fr_auto] items-center gap-2.5 rounded-md px-1.5 py-2 text-left hover:bg-hover"
+        className="grid w-full grid-cols-[14px_1fr_auto_auto] items-center gap-2.5 rounded-md px-1.5 py-2 text-left hover:bg-hover"
       >
         <span className="flex justify-center">
           <StatusIcon column={status.column} />
         </span>
         <span className="truncate">{task.title}</span>
+        {task.agent ? (
+          <span className="flex items-center gap-1.5 text-[12px] text-subtle-foreground">
+            <AgentTile agent={named ?? { name: task.agent, color: null }} small />
+            {named ? task.agent : `${task.agent} (missing)`}
+          </span>
+        ) : (
+          <span />
+        )}
         <span
           className={cn(
             'truncate text-[12px] text-muted-foreground',

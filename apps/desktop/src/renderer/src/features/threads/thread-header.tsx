@@ -12,6 +12,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { AgentTile } from '@/features/agents/agent-tile'
+import { useRoster } from '@/features/agents/named'
 import { groupOf } from '@/features/sidebar/order'
 import { ThreadMenuItems } from '@/features/sidebar/thread-menu'
 import { GoalChip } from '@/features/tasks/goal-chip'
@@ -64,6 +66,7 @@ export function ThreadHeader({
           </h1>
         )}
       </div>
+      {thread.agent && <NamedAgentChip thread={thread} name={thread.agent} />}
       {thread.kind === 'goal' ? (
         <GoalChip goal={thread} />
       ) : (
@@ -172,6 +175,30 @@ function useCopied(): [boolean, (text: string) => void] {
     return () => clearTimeout(timer)
   }, [copied])
   return [copied, (text) => void window.ferro.copyText(text).then(() => setCopied(true))]
+}
+
+/** The named agent whose instructions the thread's agent follows. */
+function NamedAgentChip({ thread, name }: { thread: Thread; name: string }) {
+  const found = useRoster(thread.project).find((each) => each.name === name)
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <span className="inline-flex h-6 max-w-[30%] items-center gap-1.5 rounded-full bg-raised pr-2.25 pl-1 text-[12px] text-subtle-foreground" />
+        }
+      >
+        <AgentTile agent={found ?? { name, color: null }} small />
+        <span className="hidden truncate @lg:inline">{name}</span>
+      </TooltipTrigger>
+      <TooltipContent>
+        {!found
+          ? `${name} is gone; its next session can't start`
+          : found.description
+            ? `${name}: ${found.description}`
+            : name}
+      </TooltipContent>
+    </Tooltip>
+  )
 }
 
 function BranchChip({ thread }: { thread: Thread }) {

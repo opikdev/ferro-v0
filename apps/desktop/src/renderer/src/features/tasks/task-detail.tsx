@@ -14,7 +14,9 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { AgentTile } from '@/features/agents/agent-tile'
 import { ModelPicker } from '@/features/agents/model-picker'
+import { choiceFor, useRoster } from '@/features/agents/named'
 import { useAgents } from '@/features/agents/store'
 import { useEscape } from '@/features/commands/escape'
 import { useIsHere, usePlace } from '@/features/layout/place'
@@ -56,6 +58,9 @@ const DELEGATES: readonly { value: Task['delegate']; label: string; icon: IconSv
   { value: 'you', label: 'You', icon: UserIcon },
 ]
 
+/** Marks a Done-by choice as a named agent's, apart from the plain ones. */
+const NAMED_PREFIX = 'named:'
+
 const NEW_STATUSES: readonly { value: TaskStatus; label: string }[] = [
   { value: 'todo', label: 'Todo' },
   { value: 'backlog', label: 'Backlog' },
@@ -63,7 +68,7 @@ const NEW_STATUSES: readonly { value: TaskStatus; label: string }[] = [
 
 function fieldsOf(task: Task): TaskFields {
   const { title, description, criteria, priority, parent, blockedBy, delegate } = task
-  const { workflow, runtime, model, effort } = task
+  const { workflow, runtime, model, effort, agent } = task
   return {
     title,
     description,
@@ -76,6 +81,7 @@ function fieldsOf(task: Task): TaskFields {
     runtime,
     model,
     effort,
+    agent,
   }
 }
 
@@ -218,6 +224,7 @@ function NewTask({ project, defaults, tasks, onClose }: DetailProps) {
     blockedBy: [],
     delegate: 'agent',
     workflow: 'ship',
+    agent: null,
     ...defaults,
   })
   const [status, setStatus] = useState<TaskStatus>('todo')
@@ -504,7 +511,6 @@ function Fields({
   const agents = useAgents((state) => state.agents)
   const projectInfo = useThreads((state) => state.projects.find((each) => each.id === project))
   const priority = PRIORITIES.find(({ id }) => id === fields.priority)
-  const delegate = DELEGATES.find(({ value }) => value === fields.delegate)
   const parent = tasks.find((each) => each.id === fields.parent)
   const parents = parentOptions(task, project, tasks)
   const blockers = blockerOptions(task, project, tasks)
@@ -531,18 +537,7 @@ function Fields({
       </Property>
       {!isParent && (
         <Property label="Done by">
-          {editable ? (
-            <Choice
-              label="Who does it"
-              current={delegate?.label ?? ''}
-              icon={delegate && <Icon icon={delegate.icon} className="text-muted-foreground" />}
-              options={DELEGATES}
-              value={fields.delegate}
-              onPick={(value) => onChange({ delegate: value })}
-            />
-          ) : (
-            <ReadOnly text={delegate?.label ?? ''} />
-          )}
+          <DoneBy fields={fields} project={project} editable={editable} onChange={onChange} />
         </Property>
       )}
       {!isParent && fields.delegate === 'agent' && (
@@ -635,6 +630,86 @@ function Fields({
         </Property>
       )}
     </>
+  )
+}
+
+/** Who does a task: an agent, one of the user's named agents, or the user. */
+function DoneBy({
+  fields,
+  project,
+  editable,
+  onChange,
+}: {
+  fields: TaskFields
+  project: string
+  editable: boolean
+  onChange: (more: Partial<TaskFields>) => void
+}) {
+  const roster = useRoster(project)
+  const agents = useAgents((state) => state.agents)
+  const named = fields.delegate === 'agent' ? fields.agent : null
+  const found = roster.find((each) => each.name === named)
+  const plain = DELEGATES.find(({ value }) => value === fields.delegate)
+  const current = named ? (
+    <>
+      <AgentTile agent={found ?? { name: named, color: null }} small />
+      <span className="truncate">{found ? named : `${named} (missing)`}</span>
+    </>
+  ) : (
+    plain && (
+      <>
+        <Icon icon={plain.icon} className="text-muted-foreground" />
+        <span className="truncate">{plain.label}</span>
+      </>
+    )
+  )
+  if (!editable) return <span className="flex items-center gap-1.5 px-2">{current}</span>
+  const pickNamed = (name: string) => {
+    const agent = roster.find((each) => each.name === name)
+    if (!agent) return
+    const own = { runtime: fields.runtime, model: fields.model ?? '', effort: fields.effort }
+    const picked = agents ? choiceFor(agent, agents, own) : own
+    // Only the agent's own setup changes the model; otherwise the task keeps its own.
+    onChange({ delegate: 'agent', agent: name, ...(picked !== own && picked) })
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label="Who does it"
+        className={cn(buttonVariants({ variant: 'ghost', size: 'pick' }), 'max-w-full')}
+      >
+        {current}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="max-h-80 min-w-48">
+        <DropdownMenuRadioGroup value={named ? `${NAMED_PREFIX}${named}` : fields.delegate}>
+          <DropdownMenuRadioItem
+            value="agent"
+            onClick={() => onChange({ delegate: 'agent', agent: null })}
+          >
+            <Icon icon={BotIcon} className="text-muted-foreground" />
+            <span className="flex-1 truncate">An agent</span>
+          </DropdownMenuRadioItem>
+          {roster.map((agent) => (
+            <DropdownMenuRadioItem
+              key={`${agent.scope}/${agent.name}`}
+              value={`${NAMED_PREFIX}${agent.name}`}
+              title={agent.description}
+              onClick={() => pickNamed(agent.name)}
+            >
+              <AgentTile agent={agent} small />
+              <span className="flex-1 truncate">{agent.name}</span>
+            </DropdownMenuRadioItem>
+          ))}
+          <DropdownMenuRadioItem
+            value="you"
+            onClick={() => onChange({ delegate: 'you', agent: null })}
+          >
+            <Icon icon={UserIcon} className="text-muted-foreground" />
+            <span className="flex-1 truncate">You</span>
+          </DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 

@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils'
 
 import { attachFiles } from './attach'
 import { AttachmentChips } from './attachment-chips'
+import { takeFocusRequest, useComposerFocus } from './composer-focus'
 import { contextLevel, tokens } from './context-level'
 import {
   clearDraft,
@@ -97,6 +98,16 @@ export function Composer({
   useEffect(() => {
     if (focusOnShow) input.current?.focus()
   }, [focusOnShow])
+  useEffect(() => {
+    const answer = () => {
+      const box = input.current
+      if (!box || !takeFocusRequest(draft)) return
+      box.focus()
+      box.setSelectionRange(box.value.length, box.value.length)
+    }
+    answer()
+    return useComposerFocus.subscribe(answer)
+  }, [draft])
 
   const anchor = useRef<Anchor | null>(null)
   const dictation = useDictation({

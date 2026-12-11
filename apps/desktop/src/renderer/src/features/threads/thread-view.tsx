@@ -25,6 +25,8 @@ import { useAgents } from '@/features/agents/store'
 import { ThreadModelPicker } from '@/features/agents/thread-model-picker'
 import { CommentChips } from '@/features/changes/comment-chips'
 import { clearComments, useComments, withComments } from '@/features/changes/comments'
+import { useWorktreeVersion } from '@/features/files/use-worktree-version'
+import { usePlaceCommand } from '@/features/layout/use-place-command'
 import { LineWidget } from '@/features/line/line-widget'
 import { GoalTasks } from '@/features/tasks/goal-tasks'
 
@@ -32,7 +34,7 @@ import { commandSuggest, useCommands } from './command-suggest'
 import { Composer } from './composer'
 import { recalled, threadDraft } from './drafts'
 import { fileSuggest } from './file-suggest'
-import { MessageNav, useThreadCommand } from './message-nav'
+import { MessageNav } from './message-nav'
 import { QueueBand } from './queue-band'
 import { RequestDock } from './request-dock'
 import { resend, rewindTo } from './rewind'
@@ -101,11 +103,12 @@ export function ThreadView({ thread }: { thread: Thread }) {
   )
 
   const panel = useRef<HTMLDivElement>(null)
+  const worktreeVersion = useWorktreeVersion(thread.id)
   const search = useThreadSearch(transcript, thread.worktree.path)
-  useThreadCommand('findInThread', panel, search.summon)
+  usePlaceCommand('find', panel, search.summon)
 
   return (
-    <ThreadFilesProvider thread={thread} version={transcript?.seq ?? 0}>
+    <ThreadFilesProvider thread={thread} version={worktreeVersion}>
       <MessageScrollerProvider
         autoScroll
         scrollEdgeThreshold={EDGE_PX}

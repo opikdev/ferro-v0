@@ -28,6 +28,7 @@ export const IpcChannel = {
   revealPath: 'shell:reveal-path',
   editors: 'shell:editors',
   openInEditor: 'shell:open-in-editor',
+  openPath: 'shell:open-path',
 } as const
 
 /** Code editors Ferro can open a worktree in, by the URL scheme each registers. */
@@ -155,5 +156,8 @@ export interface FerroApi {
   revealPath(path: string): Promise<void>
   /** The editors installed on this Mac, in `EDITORS` order. */
   editors(): Promise<EditorId[]>
-  openInEditor(editor: EditorId, path: string): Promise<void>
+  /** Opens `path` in the editor, at `line` when given. */
+  openInEditor(editor: EditorId, path: string, line?: number): Promise<void>
+  /** Opens a file with the app macOS picks for it. */
+  openPath(path: string): Promise<void>
 }

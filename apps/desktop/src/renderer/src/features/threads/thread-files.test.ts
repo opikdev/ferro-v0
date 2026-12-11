@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { resolvePath } from './thread-files'
+import { lineOf, resolvePath } from './thread-files'
 
 const ROOT = '/work/tree'
 const PATHS = new Set(['src/calc.py', 'README.md'])
@@ -20,5 +20,13 @@ describe('resolvePath', () => {
     expect(resolvePath('foo.py', ROOT, PATHS)).toBeNull()
     expect(resolvePath('applyTheme', ROOT, PATHS)).toBeNull()
     expect(resolvePath('/elsewhere/src/calc.py', ROOT, PATHS)).toBeNull()
+  })
+})
+
+describe('lineOf', () => {
+  it('reads the line a trailing :42 or :42:7 points at', () => {
+    expect(lineOf('src/calc.py:42')).toBe(42)
+    expect(lineOf('src/calc.py:42:7')).toBe(42)
+    expect(lineOf('src/calc.py')).toBeUndefined()
   })
 })

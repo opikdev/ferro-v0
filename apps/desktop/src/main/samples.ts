@@ -11,7 +11,7 @@ import type {
 } from '@ferro/protocol'
 
 import { appendSample, sampleEvents } from './sample-events'
-import { SAMPLE_IMAGE_PATH, SAMPLE_IMAGE_SVG } from './sample-showcase'
+import { readSampleFile, sampleFiles } from './sample-files'
 
 /*
  * Dev only: with FERRO_SAMPLES=1, the window sees these threads instead of ferrod's, one for
@@ -320,18 +320,6 @@ add(
   thread('Prototype voice input', 12 * DAY, { archivedAt: now - 10 * DAY, project: 'p-otto' }),
 )
 
-/** Every sample thread's worktree, enough for links in its messages to open. */
-const SAMPLE_FILES = [
-  'README.md',
-  'src/settings/theme.ts',
-  'src/settings/theme-picker.tsx',
-  'src/settings/store.ts',
-  'src/auth/refresh.ts',
-  'src/session.ts',
-  'src/api/client.ts',
-  SAMPLE_IMAGE_PATH,
-]
-
 const SAMPLE_BRANCHES = [
   { name: 'main', remote: false, current: true },
   { name: 'release/2.4', remote: false, current: false },
@@ -462,23 +450,11 @@ export function callSample(method: string, params: unknown): unknown {
     case 'project.commands':
       return SAMPLE_COMMANDS
     case 'project.files':
-      return SAMPLE_FILES.map((path) => ({ path, status: null }))
+      return sampleFiles().map(({ path }) => ({ path, status: null }))
     case 'files.list':
-      return SAMPLE_FILES.map((path) => ({
-        path,
-        status: path.startsWith('src/settings/') ? 'modified' : null,
-      }))
-    case 'files.read': {
-      const path = String(field(params, 'path'))
-      if (path === SAMPLE_IMAGE_PATH) {
-        return {
-          type: 'image',
-          mime: 'image/svg+xml',
-          data: Buffer.from(SAMPLE_IMAGE_SVG).toString('base64'),
-        }
-      }
-      return { type: 'text', text: `// ${path}\nexport {}\n`, truncated: false }
-    }
+      return sampleFiles()
+    case 'files.read':
+      return readSampleFile(String(field(params, 'path')))
     case 'thread.rename':
       return change(params, { title: String(field(params, 'title')).trim() })
     case 'thread.setModel':

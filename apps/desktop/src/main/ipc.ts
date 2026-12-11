@@ -125,10 +125,22 @@ export function registerIpc(daemon: Daemon, updates: Updates): void {
       .map(([id]) => id)
       .filter(isEditorId)
   })
-  ipcMain.handle(IpcChannel.openInEditor, async (event, editor: unknown, path: unknown) => {
+  ipcMain.handle(
+    IpcChannel.openInEditor,
+    async (event, editor: unknown, path: unknown, line: unknown) => {
+      trusted(event)
+      if (!isEditorId(editor)) throw new Error(`unknown editor ${String(editor)}`)
+      // Each editor's `file` URL takes `:line` after the path, as VS Code's does.
+      const at = typeof line === 'number' && Number.isInteger(line) && line > 0 ? `:${line}` : ''
+      await shell.openExternal(
+        `${EDITORS[editor].scheme}://file${encodeURI(absolutePath(path))}${at}`,
+      )
+    },
+  )
+  ipcMain.handle(IpcChannel.openPath, async (event, path: unknown) => {
     trusted(event)
-    if (!isEditorId(editor)) throw new Error(`unknown editor ${String(editor)}`)
-    await shell.openExternal(`${EDITORS[editor].scheme}://file${encodeURI(absolutePath(path))}`)
+    const failure = await shell.openPath(absolutePath(path))
+    if (failure !== '') throw new Error(failure)
   })
   updates.onStatus((status) => broadcast(IpcChannel.updateStatusChanged, status))
   daemon.onStatus((status) => broadcast(IpcChannel.daemonStatusChanged, status))

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 import { useFetched } from '@/features/daemon/use-fetched'
-import { revealFile } from '@/features/files/reveal'
+import { revealFile } from '@/features/files/store'
 
 import { resolvePath, useThreadFiles } from './thread-files'
 

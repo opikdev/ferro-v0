@@ -1,16 +1,25 @@
 import type { FileChange, Thread } from '@ferro/protocol'
-import { CheckmarkCircle02Icon, Comment01Icon, File01Icon } from '@hugeicons/core-free-icons'
-import { useState } from 'react'
+import { CheckmarkCircle02Icon, Comment01Icon } from '@hugeicons/core-free-icons'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
 import { AGENT_NAMES } from '@/features/agents/names'
+import { FileIcon } from '@/features/files/file-icon'
+import { useWorktreeVersion } from '@/features/files/use-worktree-version'
 import { sendTurn, useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
 
-import { clearComments, setReviewed, useComments, useReview, withComments } from './comments'
+import {
+  clearComments,
+  isReference,
+  setReviewed,
+  useComments,
+  useReview,
+  withComments,
+} from './comments'
 import { DiffView } from './diff-view'
+import { setChangesPlace, useChangesPlace } from './selection'
 import { fingerprint, type ScopeName, useChanges } from './use-changes'
 
 const SCOPES = [
@@ -29,10 +38,13 @@ const NOTHING: Record<ScopeName, string> = {
 export function ChangesView({ thread }: { thread: Thread }) {
   const transcript = useThreads((state) => state.transcripts[thread.id])
   const lastTurn = transcript?.turns.at(-1)
-  const [scope, setScope] = useState<ScopeName>('turn')
-  const changes = useChanges(thread.id, scope, lastTurn?.id, transcript?.seq ?? 0)
-  const [chosen, setChosen] = useState<string | null>(null)
-  const comments = useComments(thread.id)
+  const { scope, chosen } = useChangesPlace(thread.id)
+  const setScope = (next: ScopeName) => setChangesPlace(thread.id, { scope: next })
+  const setChosen = (path: string) => setChangesPlace(thread.id, { chosen: path })
+  const changes = useChanges(thread.id, scope, lastTurn?.id, useWorktreeVersion(thread.id))
+  const waiting = useComments(thread.id)
+  // Code picked in Files goes with the message too, but isn't a note on the diff.
+  const comments = waiting.filter((comment) => !isReference(comment))
   const reviewed = useReview((state) => state.reviewed[thread.id])
   const files = changes.state === 'ready' ? changes.value : []
   const file = files.find((each) => each.path === chosen) ?? files[0]
@@ -43,7 +55,7 @@ export function ChangesView({ thread }: { thread: Thread }) {
   const running = lastTurn?.status === 'running'
 
   const sendComments = async () => {
-    if (await sendTurn(thread.id, withComments('', comments))) clearComments(thread.id)
+    if (await sendTurn(thread.id, withComments('', waiting))) clearComments(thread.id)
   }
 
   return (
@@ -148,10 +160,11 @@ function FileRow({
         chosen && 'bg-raised text-foreground',
       )}
     >
-      <Icon
-        icon={review === 'reviewed' ? CheckmarkCircle02Icon : File01Icon}
-        className={cn(review === 'reviewed' && 'text-primary')}
-      />
+      {review === 'reviewed' ? (
+        <Icon icon={CheckmarkCircle02Icon} className="text-primary" />
+      ) : (
+        <FileIcon name={file.path.slice(slash + 1)} />
+      )}
       <span className="min-w-0 flex-1 truncate">
         {slash >= 0 && (
           <span className="text-muted-foreground">{file.path.slice(0, slash + 1)}</span>

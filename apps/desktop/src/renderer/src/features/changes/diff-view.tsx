@@ -1,11 +1,12 @@
 import type { DiffLine, FileChange, ThreadId } from '@ferro/protocol'
-import { Cancel01Icon, Comment01Icon, File01Icon, UserIcon } from '@hugeicons/core-free-icons'
+import { Cancel01Icon, Comment01Icon, UserIcon } from '@hugeicons/core-free-icons'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import type { ThemedToken } from 'shiki/core'
 
 import { Icon, IconAction } from '@/components/icon'
 import { CodeTokens } from '@/features/code/code-tokens'
 import { useHighlight } from '@/features/code/use-highlight'
+import { FileIcon } from '@/features/files/file-icon'
 import { cn } from '@/lib/utils'
 
 import { addComment, type LineComment, removeComment } from './comments'
@@ -39,7 +40,7 @@ export function DiffView({ thread, file, comments }: DiffViewProps) {
       className="overflow-hidden rounded-lg bg-background font-mono text-[12px] leading-5 tracking-normal"
     >
       <header className="flex items-center gap-2 bg-raised px-2.5 py-1.5 font-sans text-[12px] text-muted-foreground">
-        <Icon icon={File01Icon} />
+        <FileIcon name={file.path.split('/').at(-1) ?? file.path} />
         <span className="truncate font-mono text-subtle-foreground">
           {file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
         </span>

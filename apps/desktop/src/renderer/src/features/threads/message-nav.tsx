@@ -1,13 +1,11 @@
 import { ArrowUp02Icon } from '@hugeicons/core-free-icons'
-import { type RefObject, useEffect, useRef } from 'react'
+import type { RefObject } from 'react'
 
 import { Icon } from '@/components/icon'
 import { useMessageScroller, useMessageScrollerVisibility } from '@/components/ui/message-scroller'
 import { isEditable } from '@/features/commands/keys'
-import { registerCommand } from '@/features/commands/registry'
-import { isHere, type Place, usePlace } from '@/features/layout/place'
+import { usePlaceCommand } from '@/features/layout/use-place-command'
 
-import type { CommandId } from '../../../../shared/commands'
 import type { Transcript } from './transcript'
 
 /** How much of a prompt the peek shows. */
@@ -24,33 +22,6 @@ const TOP_SLACK_PX = 12
  */
 export function stopFollowing(viewport: Element): void {
   viewport.dispatchEvent(new WheelEvent('wheel', { bubbles: true }))
-}
-
-/** Whether keys meant for the thread should go to this one: focus is in it, or the user is in its tab. */
-function threadFocused(root: HTMLElement | null, place: Place | null): boolean {
-  return Boolean(root?.contains(document.activeElement)) || isHere(place)
-}
-
-/** Runs `run` for command `id` while the thread has focus and `when` holds. */
-export function useThreadCommand(
-  id: CommandId,
-  root: RefObject<HTMLElement | null>,
-  run: () => void,
-  when: () => boolean = () => true,
-): void {
-  const place = usePlace()
-  const latest = useRef({ run, when, place })
-  useEffect(() => {
-    latest.current = { run, when, place }
-  })
-  useEffect(
-    () =>
-      registerCommand(id, {
-        run: () => latest.current.run(),
-        enabled: () => threadFocused(root.current, latest.current.place) && latest.current.when(),
-      }),
-    [id, root],
-  )
 }
 
 /** A field with text keeps ⌘↑ and ⌘↓ for moving its caret. */
@@ -96,8 +67,8 @@ export function MessageNav({
     const target = prompts[by === -1 ? back : current + 1]
     if (target !== undefined) bringToTop(viewport, target)
   }
-  useThreadCommand('previousMessage', root, () => jump(-1), keysFree)
-  useThreadCommand('nextMessage', root, () => jump(1), keysFree)
+  usePlaceCommand('previousMessage', root, () => jump(-1), keysFree)
+  usePlaceCommand('nextMessage', root, () => jump(1), keysFree)
 
   const { visibleMessageIds } = useMessageScrollerVisibility()
   const last = transcript.turns.findLast((turn) => turn.source === 'user')

@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 
 import { Icon } from '@/components/icon'
 import { ITEM } from '@/components/ui/dropdown-menu'
+import { FileIcon } from '@/features/files/file-icon'
 import { cn } from '@/lib/utils'
 
 /** One row of the menu that `@` and `/` open in the composer. */
@@ -15,6 +16,8 @@ export interface Suggestion {
   detail?: string
   /** Left out where the label says what it is, as a command's `/` does. */
   icon?: IconSvgElement
+  /** A file's name, drawn with its own icon in place of `icon`. */
+  fileIcon?: string
   /** Right-aligned, such as "Changed" or where a command comes from. */
   tag?: string
   /** Replaces what was typed; `run` acts instead. */
@@ -82,6 +85,7 @@ export function SuggestionList({
           onClick={() => onPick(item)}
           className={cn(ITEM, 'min-h-7 text-[12.5px]')}
         >
+          {item.fileIcon !== undefined && <FileIcon name={item.fileIcon} className="size-3.5" />}
           {item.icon && <Icon icon={item.icon} size="sm" />}
           <span className="shrink-0 text-foreground">{item.label}</span>
           {item.hint && <span className="max-w-40 shrink-0 truncate text-faint">{item.hint}</span>}

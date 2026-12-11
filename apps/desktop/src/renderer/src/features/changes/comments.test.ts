@@ -27,4 +27,12 @@ describe('withComments', () => {
       'Also rename it.\n\nReview comments:\n\nsrc/calc.py:9 (removed line)\n> return a - b\nHandle floats too.',
     )
   })
+
+  it('sends picked code after the message, fenced, with its line range', () => {
+    const picked: LineComment = { ...COMMENT, line: 3, endLine: 4, code: 'a\nb', text: '' }
+    expect(withComments('Why so slow?', [picked, COMMENT])).toBe(
+      'Why so slow?\n\nReview comments:\n\nsrc/calc.py:5\n> return a - b\nHandle floats too.' +
+        '\n\nThe code I mean:\n\nsrc/calc.py:3-4\n```\na\nb\n```',
+    )
+  })
 })

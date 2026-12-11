@@ -3,7 +3,7 @@ import type { FileContent, ThreadId, WorktreeFile } from '@ferro/protocol'
 import { type Fetched, useFetched } from '@/features/daemon/use-fetched'
 
 /** The thread's worktree files, fetched again as `version` moves. */
-export function useFiles(thread: ThreadId, version: number): Fetched<WorktreeFile[]> {
+export function useFileList(thread: ThreadId, version: number): Fetched<WorktreeFile[]> {
   return useFetched(thread, () => window.ferro.request('files.list', { thread }), version)
 }
 

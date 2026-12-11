@@ -1,5 +1,4 @@
 import type { WorktreeFile } from '@ferro/protocol'
-import { File01Icon, FileEditIcon } from '@hugeicons/core-free-icons'
 
 import { rankFiles } from './mentions'
 import type { Suggestion } from './suggestions'
@@ -19,11 +18,12 @@ export function fileSuggest(files: readonly WorktreeFile[], rest?: Suggest): Sug
 
 function fileRow(file: WorktreeFile): Suggestion {
   const slash = file.path.lastIndexOf('/')
+  const name = file.path.slice(slash + 1)
   return {
     id: file.path,
-    label: file.path.slice(slash + 1),
+    label: name,
     ...(slash > 0 && { detail: file.path.slice(0, slash) }),
-    icon: file.status ? FileEditIcon : File01Icon,
+    fileIcon: name,
     ...(file.status && { tag: 'Changed' }),
     insert: `@${file.path}`,
   }

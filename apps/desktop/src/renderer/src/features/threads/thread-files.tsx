@@ -1,10 +1,9 @@
 import type { Thread, ThreadId, WorktreeFile } from '@ferro/protocol'
-import { File01Icon } from '@hugeicons/core-free-icons'
 import { createContext, type ReactNode, use, useMemo } from 'react'
 
-import { Icon } from '@/components/icon'
 import { useFetched } from '@/features/daemon/use-fetched'
-import { revealFile } from '@/features/files/reveal'
+import { FileIcon } from '@/features/files/file-icon'
+import { revealFile } from '@/features/files/store'
 
 /** The worktree files a thread's messages may name, so a name that exists can open its file. */
 interface ThreadFiles {
@@ -19,8 +18,8 @@ const NO_FILES: readonly WorktreeFile[] = []
 
 const FilesContext = createContext<ThreadFiles | null>(null)
 
-/** A trailing `:42` or `:42:7` points at a line, which the Files card doesn't take yet. */
-const LINE_SUFFIX = /:\d+(?::\d+)?$/
+/** A trailing `:42` or `:42:7` points at a line (and column, which the Files card leaves aside). */
+const LINE_SUFFIX = /:(\d+)(?::\d+)?$/
 
 export function ThreadFilesProvider({
   thread,
@@ -65,6 +64,12 @@ export function resolvePath(text: string, root: string, paths: ReadonlySet<strin
   return paths.has(path) ? path : null
 }
 
+/** The line a trailing `:42` or `:42:7` points at, if `text` ends with one. */
+export function lineOf(text: string): number | undefined {
+  const line = LINE_SUFFIX.exec(text.trim())?.[1]
+  return line ? Number(line) : undefined
+}
+
 /** `children` as a link to the file `text` names, or as `fallback` when it names none. */
 export function FileLink({
   text,
@@ -82,10 +87,10 @@ export function FileLink({
     <button
       type="button"
       title={`Open ${path}`}
-      onClick={() => revealFile(files.thread, path)}
+      onClick={() => revealFile(files.thread, path, lineOf(text))}
       className="inline-flex max-w-full items-baseline gap-1 rounded-xs bg-raised px-1.25 py-px align-baseline font-mono text-[12px] tracking-normal text-foreground decoration-muted-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
     >
-      <Icon icon={File01Icon} className="relative top-0.5 size-3 flex-none text-muted-foreground" />
+      <FileIcon name={path.split('/').at(-1) ?? path} className="relative top-0.5 size-3" />
       <span className="truncate">{children}</span>
     </button>
   )

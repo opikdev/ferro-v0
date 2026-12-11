@@ -278,20 +278,23 @@ export function Composer({
               <Icon icon={StopIcon} size="md" />
             </RoundButton>
           ) : (
-            // Only with something to send: an empty box has no Send to press.
-            (hasText || sending) && (
-              <RoundButton
-                label="Send"
-                onClick={() => void send('now')}
-                className="bg-primary text-primary-foreground hover:bg-primary-hover"
-              >
-                <Icon
-                  icon={sending ? Loading03Icon : ArrowUp02Icon}
-                  size="md"
-                  className={cn(sending && 'animate-spin motion-reduce:animate-none')}
-                />
-              </RoundButton>
-            )
+            // Stays in place when the box is empty, greyed, so the row doesn't shift as you type.
+            <RoundButton
+              label="Send"
+              onClick={() => void send('now')}
+              disabled={!hasText && !sending}
+              className={
+                hasText || sending
+                  ? 'bg-primary text-primary-foreground hover:bg-primary-hover'
+                  : 'bg-selected text-faint'
+              }
+            >
+              <Icon
+                icon={sending ? Loading03Icon : ArrowUp02Icon}
+                size="md"
+                className={cn(sending && 'animate-spin motion-reduce:animate-none')}
+              />
+            </RoundButton>
           )}
         </div>
       </div>
@@ -309,25 +312,29 @@ export function Composer({
 function RoundButton({
   label,
   onClick,
+  disabled = false,
   className,
   children,
 }: {
   label: string
   onClick: () => void
+  disabled?: boolean
   className: string
   children: ReactNode
 }) {
+  const shape = `grid size-7.5 flex-none place-items-center rounded-full ${className}`
+  // A disabled button gets no hover, so there's no tooltip to show.
+  if (disabled) {
+    return (
+      <button type="button" aria-label={label} disabled className={shape}>
+        {children}
+      </button>
+    )
+  }
   return (
     <Tooltip>
       <TooltipTrigger
-        render={
-          <button
-            type="button"
-            aria-label={label}
-            onClick={onClick}
-            className={`grid size-7.5 flex-none place-items-center rounded-full ${className}`}
-          />
-        }
+        render={<button type="button" aria-label={label} onClick={onClick} className={shape} />}
       >
         {children}
       </TooltipTrigger>

@@ -1,5 +1,8 @@
-/** A cap for speed and sense; how many fit is otherwise up to the space they share. */
-export const MAX_CARDS = 6
+/**
+ * A ceiling for speed, far above what a screen fits: how many cards open is up to the room
+ * each keeps, so a wide display holds more than a laptop.
+ */
+export const MAX_CARDS = 16
 
 export type CardId = number & { readonly brand: 'CardId' }
 export type Axis = 'row' | 'column'

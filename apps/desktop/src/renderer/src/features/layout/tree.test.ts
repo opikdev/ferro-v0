@@ -83,11 +83,12 @@ describe('card tree', () => {
     expect(canSplit(tree, cardId(4))).toBe(true)
   })
 
-  it('stops at the maximum number of cards', () => {
-    const tree = splits(createTree(), [0, 'row'], [1, 'row'], [2, 'row'], [3, 'row'], [4, 'row'])
+  it('stops at sixteen cards, whatever the room', () => {
+    const steps = Array.from({ length: 15 }, (_, index): [number, 'row'] => [index, 'row'])
+    const tree = splits(createTree(), ...steps)
 
-    expect(cardIds(tree.root)).toHaveLength(6)
-    expect(splitCard(tree, cardId(5), 'column')).toBeUndefined()
+    expect(cardIds(tree.root)).toHaveLength(16)
+    expect(splitCard(tree, cardId(15), 'column')).toBeUndefined()
   })
 
   it('lists cards in layout order', () => {

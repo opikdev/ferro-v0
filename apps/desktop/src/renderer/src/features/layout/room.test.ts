@@ -10,17 +10,34 @@ describe('canSplitCard', () => {
   it('splits a thread card only when both halves keep room to read', () => {
     const layout = openThread(createLayout(), 'a')
 
-    expect(canSplitCard(layout, first, 'row', { width: 700, height: 600 })).toBe(true)
-    expect(canSplitCard(layout, first, 'row', { width: 600, height: 600 })).toBe(false)
-    expect(canSplitCard(layout, first, 'column', { width: 600, height: 400 })).toBe(false)
-    expect(canSplitCard(layout, first, 'column', { width: 600, height: 420 })).toBe(true)
+    expect(canSplitCard(layout, first, 'row', { width: 860, height: 600 })).toBe(true)
+    expect(canSplitCard(layout, first, 'row', { width: 840, height: 600 })).toBe(false)
+    expect(canSplitCard(layout, first, 'column', { width: 600, height: 480 })).toBe(false)
+    expect(canSplitCard(layout, first, 'column', { width: 600, height: 490 })).toBe(true)
   })
 
-  it('lets smaller kinds split tighter', () => {
+  it('lets a card still choosing what to show split tighter', () => {
     const layout = splitCard(createLayout(), first, 'row')
 
-    expect(canSplitCard(layout, cardId(1), 'row', { width: 1000, height: 600 })).toBe(true)
-    expect(canSplitCard(layout, cardId(1), 'row', { width: 900, height: 600 })).toBe(false)
+    expect(canSplitCard(layout, cardId(1), 'row', { width: 1140, height: 600 })).toBe(true)
+    expect(canSplitCard(layout, cardId(1), 'row', { width: 1120, height: 600 })).toBe(false)
+  })
+
+  it('keeps room for the kind being added', () => {
+    const layout = splitCard(createLayout(), first, 'row')
+    const picker = cardId(1)
+
+    expect(canSplitCard(layout, picker, 'row', { width: 1280, height: 600 }, 'files')).toBe(false)
+    expect(canSplitCard(layout, picker, 'row', { width: 1300, height: 600 }, 'files')).toBe(true)
+    expect(canSplitCard(layout, picker, 'row', { width: 1300, height: 600 }, 'shell')).toBe(false)
+  })
+
+  it('opens more than six cards when the screen has room', () => {
+    let layout = createLayout()
+    for (let card = 0; card < 6; card += 1) layout = splitCard(layout, cardId(card), 'column')
+
+    expect(canSplitCard(layout, first, 'row', { width: 2560, height: 1440 })).toBe(true)
+    expect(canSplitCard(layout, first, 'row', { width: 840, height: 1440 })).toBe(false)
   })
 
   it('counts only cards before the workspace is measured', () => {

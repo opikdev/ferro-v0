@@ -17,17 +17,35 @@ interface Size {
   height: number
 }
 
-/** A thread needs room to read; the other kinds get by with less. */
-const THREAD_MIN: Size = { width: 320, height: 200 }
-const OTHER_MIN: Size = { width: 240, height: 160 }
+/** The least room each kind stays readable in: a thread's text and composer, a diff, a shell's lines. */
+const READABLE: Record<CardKind, Size> = {
+  thread: { width: 420, height: 240 },
+  changes: { width: 400, height: 200 },
+  shell: { width: 360, height: 160 },
+  devServer: { width: 360, height: 160 },
+  preview: { width: 360, height: 200 },
+  files: { width: 320, height: 200 },
+  board: { width: 320, height: 200 },
+}
 
+/** A card still choosing what to show, and the least any card may be dragged down to. */
+const FLOOR: Size = { width: 280, height: 160 }
+
+/** Below this a card is unusable, so the window shows one card at a time; under `FLOOR` so a
+ * layout made before the floor rose still shows whole. */
+const CRAMPED: Size = { width: 240, height: 160 }
+
+/** The room a card needs to show any of its tabs well. */
 export function minSize(kinds: readonly (CardKind | null)[]): Size {
-  return kinds.includes('thread') ? THREAD_MIN : OTHER_MIN
+  return kinds.reduce<Size>((most, kind) => {
+    const need = kind ? READABLE[kind] : FLOOR
+    return { width: Math.max(most.width, need.width), height: Math.max(most.height, need.height) }
+  }, FLOOR)
 }
 
 /** The smallest a card may be dragged to along `axis`. */
 export function minLength(axis: Axis): number {
-  return axis === 'row' ? OTHER_MIN.width : OTHER_MIN.height
+  return axis === 'row' ? FLOOR.width : FLOOR.height
 }
 
 /**
@@ -74,7 +92,7 @@ export function isCramped(layout: Layout, area: Area | null): boolean {
   if (cards.length < 2) return false
   return cards.some(
     ({ rect }) =>
-      rect.w * area.width - GAP_PX < OTHER_MIN.width ||
-      rect.h * area.height - GAP_PX < OTHER_MIN.height,
+      rect.w * area.width - GAP_PX < CRAMPED.width ||
+      rect.h * area.height - GAP_PX < CRAMPED.height,
   )
 }

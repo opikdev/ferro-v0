@@ -54,6 +54,29 @@ export function blocks(items: readonly Item[]): Block[] {
   return result
 }
 
+/** Where the answer a turn ended on begins: the agent's messages after its last other block. */
+export function answerStart(all: readonly Block[]): number {
+  let start = all.length
+  while (start > 0) {
+    const block = all[start - 1]
+    if (block?.type !== 'item' || block.item.kind.type !== 'assistantMessage') break
+    start -= 1
+  }
+  return start
+}
+
+/** The items a block shows, nested helper steps included, so search can open what holds them. */
+export function blockItemIds(block: Block): string[] {
+  switch (block.type) {
+    case 'steps':
+      return rowItems(block.rows).map((item) => item.id)
+    case 'helper':
+      return [block.id, ...block.steps.map((item) => item.id)]
+    case 'item':
+      return [block.id]
+  }
+}
+
 function toRows(items: readonly Item[]): Row[] {
   const result: Row[] = []
   let group: Item[] = []

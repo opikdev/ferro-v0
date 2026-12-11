@@ -78,6 +78,15 @@ export function StepsBlock({
   const denied = items.filter((item) => item.status === 'denied').length
   const hidden = running && !all && !holds ? Math.max(0, rows.length - LIVE_ROWS) : 0
   const thinking = running && !items.some((item) => item.status === 'running')
+  const lone = rows.length === 1 && rows[0]?.type === 'step' ? rows[0].item : null
+  // One finished step needs no line above it saying what it did.
+  if (lone && !running) {
+    return (
+      <Trace className="my-2">
+        <StepRow item={lone} context={context} now={now} />
+      </Trace>
+    )
+  }
   return (
     <TraceCollapsible open={open} onOpenChange={setManual} className="mt-4 mb-2">
       <TraceCollapsibleTrigger>
@@ -115,6 +124,35 @@ export function StepsBlock({
           {thinking && live && <ThinkingRow since={live.since} now={now} />}
         </Trace>
       </TraceCollapsibleContent>
+    </TraceCollapsible>
+  )
+}
+
+/**
+ * A finished turn's work, under one line that says how long it took: folded, so the answer reads
+ * first, and opened by a search hit inside it.
+ */
+export function WorkFold({
+  took,
+  ids,
+  failed,
+  children,
+}: {
+  took: number | null
+  ids: readonly string[]
+  failed: boolean
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const holds = useHoldsFocus(ids)
+  return (
+    <TraceCollapsible open={holds || open} onOpenChange={setOpen} className="mt-4 mb-2">
+      <TraceCollapsibleTrigger>
+        <TraceLine status={failed ? 'error' : undefined}>
+          <TraceTitle>{took === null ? 'Worked' : `Worked for ${duration(took)}`}</TraceTitle>
+        </TraceLine>
+      </TraceCollapsibleTrigger>
+      <TraceCollapsibleContent>{children}</TraceCollapsibleContent>
     </TraceCollapsible>
   )
 }

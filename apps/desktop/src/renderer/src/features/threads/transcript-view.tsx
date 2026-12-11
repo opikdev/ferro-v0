@@ -26,8 +26,8 @@ import { cost, duration, seconds } from './durations'
 import { Markdown } from './markdown'
 import { useClock } from './now'
 import { promptHolder } from './search'
-import { blocks } from './steps'
-import { HelperBlock, StepsBlock, ThinkingRow, type TraceContext } from './trace-steps'
+import { answerStart, type Block, blockItemIds, blocks } from './steps'
+import { HelperBlock, StepsBlock, ThinkingRow, type TraceContext, WorkFold } from './trace-steps'
 import type { Transcript, Turn } from './transcript'
 import { CopyText, type MessageActions, UserMessage } from './user-message'
 
@@ -122,6 +122,35 @@ function TurnView({
     turn.startedAt,
     ...Object.values(turn.times).map((time) => time.end ?? time.start),
   )
+  // Once the turn ends, its work folds under one line and the answer it ended on stays out.
+  const split = running ? 0 : answerStart(turnBlocks)
+  const work = turnBlocks.slice(0, split)
+  const answer = turnBlocks.slice(split)
+  const show = (block: Block) => {
+    switch (block.type) {
+      case 'steps':
+        return (
+          <StepsBlock
+            key={block.id}
+            rows={block.rows}
+            context={context}
+            live={running && block === tail && !waiting ? { since: lastEnd } : null}
+          />
+        )
+      case 'helper':
+        return block.item.kind.type === 'tool' ? (
+          <HelperBlock
+            key={block.id}
+            item={block.item}
+            tool={block.item.kind}
+            steps={block.steps}
+            context={context}
+          />
+        ) : null
+      case 'item':
+        return <ItemView key={block.id} item={block.item} agent={agent} />
+    }
+  }
   return (
     <>
       <MessageScrollerItem messageId={turn.id} scrollAnchor={turn.source === 'user'}>
@@ -142,31 +171,16 @@ function TurnView({
         )}
       </MessageScrollerItem>
       <MessageScrollerItem messageId={`${turn.id}:body`} className="group/turn">
-        {turnBlocks.map((block) => {
-          switch (block.type) {
-            case 'steps':
-              return (
-                <StepsBlock
-                  key={block.id}
-                  rows={block.rows}
-                  context={context}
-                  live={running && block === tail && !waiting ? { since: lastEnd } : null}
-                />
-              )
-            case 'helper':
-              return block.item.kind.type === 'tool' ? (
-                <HelperBlock
-                  key={block.id}
-                  item={block.item}
-                  tool={block.item.kind}
-                  steps={block.steps}
-                  context={context}
-                />
-              ) : null
-            case 'item':
-              return <ItemView key={block.id} item={block.item} agent={agent} />
-          }
-        })}
+        {work.length > 0 && (
+          <WorkFold
+            took={turn.totals.durationMs}
+            ids={work.flatMap(blockItemIds)}
+            failed={turn.status === 'failed'}
+          >
+            {work.map(show)}
+          </WorkFold>
+        )}
+        {answer.map(show)}
         {running &&
           tail?.type !== 'steps' &&
           tail?.item.status !== 'running' &&
@@ -174,6 +188,7 @@ function TurnView({
           !waiting && <LoneThinking since={lastEnd} />}
         <TurnEnd
           turn={turn}
+          folded={work.length > 0}
           last={last}
           runtime={runtime}
           onContinue={onContinue}
@@ -353,12 +368,15 @@ function answered({ kind, answer }: AgentRequest): string {
 /** How the turn ended: an error to read, a stop to pick up from, or what the work took. */
 function TurnEnd({
   turn,
+  folded,
   last,
   runtime,
   onContinue,
   onRetry,
 }: {
   turn: Turn
+  /** The turn's work folded under a line that already says how long it took. */
+  folded: boolean
   last: boolean
   runtime: Runtime
   onContinue: (() => void) | null
@@ -392,7 +410,7 @@ function TurnEnd({
       )
     case 'completed': {
       const parts = [
-        took !== null && `Worked for ${duration(took)}`,
+        took !== null && !folded && `Worked for ${duration(took)}`,
         turn.totals.model && modelName(turn.totals.model, models ?? []),
         turn.totals.costMicros !== null && cost(turn.totals.costMicros),
       ].filter(Boolean)

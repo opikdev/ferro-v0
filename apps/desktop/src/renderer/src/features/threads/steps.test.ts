@@ -1,7 +1,7 @@
 import type { Item, ToolKind } from '@ferro/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { activity, blocks, span, summary } from './steps'
+import { activity, answerStart, blocks, span, summary } from './steps'
 
 let ids = 0
 function tool(kind: ToolKind, target: string, status: Item['status'] = 'done'): Item {
@@ -69,6 +69,24 @@ describe('blocks', () => {
     const result = blocks([plan('p1', 'Draft'), thought, plan('p2', 'Final')])
 
     expect(result.map((block) => block.type === 'item' && block.item.id)).toEqual([false, 'p2'])
+  })
+})
+
+describe('answerStart', () => {
+  it('starts at the messages after the last step, however many there are', () => {
+    const turn = blocks([read('a.ts'), say('Found it'), edit('a.ts'), say('Done.'), say('Also…')])
+
+    expect(answerStart(turn)).toBe(3)
+  })
+
+  it('leaves no answer when the turn ended on a step', () => {
+    const turn = blocks([say('Looking'), read('a.ts')])
+
+    expect(answerStart(turn)).toBe(2)
+  })
+
+  it('is all answer when the turn only spoke', () => {
+    expect(answerStart(blocks([say('Hi')]))).toBe(0)
   })
 })
 

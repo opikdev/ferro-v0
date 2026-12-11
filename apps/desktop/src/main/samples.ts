@@ -512,6 +512,23 @@ export function callSample(method: string, params: unknown): unknown {
     case 'goal.interrupt': {
       const stopped = find(params)
       const { queue } = stopped
+      // A turn the user started here has no scripted end, so stopping ends it, as ferrod does.
+      const started = sampleEvents(stopped, Date.now()).findLast(
+        (each) => each.body.type === 'turnStarted',
+      )
+      const ended = sampleEvents(stopped, Date.now()).some(
+        (each) =>
+          each.body.type === 'turnEnded' &&
+          started?.body.type === 'turnStarted' &&
+          each.body.turn === started.body.turn,
+      )
+      if (started?.body.type === 'turnStarted' && !ended)
+        logSample(stopped, {
+          type: 'turnEnded',
+          turn: started.body.turn,
+          status: 'interrupted',
+          error: null,
+        })
       announce(
         change(params, { state: 'idle', queue: { ...queue, paused: queue.prompts.length > 0 } }),
       )
@@ -522,9 +539,9 @@ export function callSample(method: string, params: unknown): unknown {
       const prompt = String(field(params, 'prompt'))
       const mode = field(params, 'mode')
       const ids = field(params, 'attachments')
+      // Kept once sent, as ferrod keeps a thread's files for a resend.
       const attachments = (Array.isArray(ids) ? ids : []).flatMap((id) => {
         const kept = staged.get(String(id))
-        staged.delete(String(id))
         return kept ? [kept] : []
       })
       if (target.state === 'running' && mode === 'steer') steerSample(target, prompt, attachments)

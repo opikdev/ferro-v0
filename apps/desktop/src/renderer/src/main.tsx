@@ -9,6 +9,7 @@ import { startEscape } from './features/commands/escape'
 import { startKeymap } from './features/commands/registry'
 import { watchDaemonStatus } from './features/daemon/status'
 import { syncSpeech } from './features/dictation/store'
+import { mountFileIcons } from './features/files/file-icon'
 import { startNotifications } from './features/notifications/store'
 import { syncSettings } from './features/settings/store'
 import { syncNarrow } from './features/sidebar/store'
@@ -36,6 +37,7 @@ startEscape()
 syncFullScreen()
 syncTitle()
 syncNarrow()
+mountFileIcons()
 createRoot(root).render(
   <StrictMode>
     <App />

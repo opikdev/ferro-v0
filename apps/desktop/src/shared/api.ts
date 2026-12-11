@@ -68,6 +68,7 @@ export const WINDOW_METHODS = [
   'thread.create',
   'thread.events',
   'thread.rename',
+  'thread.setModel',
   'thread.pin',
   'thread.archive',
   'thread.unarchive',

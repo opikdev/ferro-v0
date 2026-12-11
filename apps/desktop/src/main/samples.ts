@@ -1,4 +1,4 @@
-import type { Line, Notice, Project, Task, Thread, ThreadEvent } from '@ferro/protocol'
+import type { Effort, Line, Notice, Project, Task, Thread, ThreadEvent } from '@ferro/protocol'
 
 import { appendSample, sampleEvents } from './sample-events'
 import { SAMPLE_IMAGE_PATH, SAMPLE_IMAGE_SVG } from './sample-showcase'
@@ -329,6 +329,8 @@ const SAMPLE_BRANCHES = [
   { name: 'origin/fix/login-redirect', remote: true, current: false },
 ]
 
+const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max']
+
 const SAMPLE_METHODS = new Set([
   'project.list',
   'project.branches',
@@ -340,6 +342,7 @@ const SAMPLE_METHODS = new Set([
   'files.list',
   'files.read',
   'thread.rename',
+  'thread.setModel',
   'thread.pin',
   'thread.archive',
   'thread.unarchive',
@@ -425,6 +428,11 @@ export function callSample(method: string, params: unknown): unknown {
     }
     case 'thread.rename':
       return change(params, { title: String(field(params, 'title')).trim() })
+    case 'thread.setModel':
+      return change(params, {
+        model: String(field(params, 'model')),
+        effort: EFFORTS.find((each) => each === field(params, 'effort')) ?? null,
+      })
     case 'thread.pin':
       return change(params, {
         pinnedAt: field(params, 'pinned') === true ? Date.now() : null,

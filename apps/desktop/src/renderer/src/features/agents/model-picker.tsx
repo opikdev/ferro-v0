@@ -59,7 +59,9 @@ export function ModelPicker({
           {ready.map((agent, index) => (
             <DropdownMenuGroup key={agent.runtime}>
               {index > 0 && <DropdownMenuSeparator />}
-              <DropdownMenuLabel>{AGENT_NAMES[agent.runtime]}</DropdownMenuLabel>
+              {ready.length > 1 && (
+                <DropdownMenuLabel>{AGENT_NAMES[agent.runtime]}</DropdownMenuLabel>
+              )}
               {agent.models.map((each) => (
                 <DropdownMenuRadioItem
                   key={each.id}

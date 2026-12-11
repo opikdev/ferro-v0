@@ -20,9 +20,9 @@ import {
   useMessageScrollerScrollable,
 } from '@/components/ui/message-scroller'
 import { Skeleton } from '@/components/ui/skeleton'
-import { AgentLabel } from '@/features/agents/agent-label'
 import { AGENT_NAMES } from '@/features/agents/names'
 import { useAgents } from '@/features/agents/store'
+import { ThreadModelPicker } from '@/features/agents/thread-model-picker'
 import { CommentChips } from '@/features/changes/comment-chips'
 import { clearComments, useComments, withComments } from '@/features/changes/comments'
 import { LineWidget } from '@/features/line/line-widget'
@@ -211,7 +211,7 @@ export function ThreadView({ thread }: { thread: Thread }) {
                             ? 'Ask the Planner to change the plan…'
                             : 'Reply…'
                     }
-                    controls={<AgentLabel thread={thread} />}
+                    controls={<ThreadModelPicker thread={thread} />}
                     running={running}
                     steers={steers}
                     context={transcript?.context ?? null}

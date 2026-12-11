@@ -1,4 +1,4 @@
-import type { GoalTasks, Thread, ThreadId } from '@ferro/protocol'
+import type { Effort, GoalTasks, Thread, ThreadId } from '@ferro/protocol'
 
 import { showError, showUndo } from '@/features/notices/show'
 
@@ -18,6 +18,23 @@ export async function renameThread(id: ThreadId, title: string): Promise<void> {
   } catch (error) {
     upsertThread(before)
     showError(`Couldn't rename “${before.title}”`, messageOf(error))
+  }
+}
+
+/** Shows the new model at once and puts the old one back if ferrod refuses it. */
+export async function setThreadModel(
+  id: ThreadId,
+  model: string,
+  effort: Effort | null,
+): Promise<void> {
+  const before = useThreads.getState().threads.find((thread) => thread.id === id)
+  if (!before) return
+  upsertThread({ ...before, model, effort })
+  try {
+    upsertThread(await window.ferro.request('thread.setModel', { thread: id, model, effort }))
+  } catch (error) {
+    upsertThread(before)
+    showError(`Couldn't switch the model of “${before.title}”`, messageOf(error))
   }
 }
 

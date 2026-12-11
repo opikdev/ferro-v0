@@ -41,6 +41,7 @@ import {
   type StoredLayout,
   storedLayout,
 } from './persisted'
+import { applyPreset, type Preset } from './presets'
 import { type Area, canSplitCard } from './room'
 import { activeTab, boundThread, type CardKind, isDraft, type TabContent, type TabId } from './tabs'
 import { type Axis, type CardId, cardIds, type Side } from './tree'
@@ -93,6 +94,7 @@ interface LayoutActions {
   /** Closes the draft the user is in, unless it is all there is. */
   closeDraft: () => void
   releaseThreads: (threads: readonly ThreadId[], next?: ThreadId) => void
+  applyPreset: (preset: Preset) => void
 }
 
 type LayoutStore = Layout & LayoutView & LayoutActions
@@ -297,6 +299,7 @@ export const useLayout = create<LayoutStore>()(
         },
         releaseThreads: (threads, next) =>
           update((layout) => releaseThreads(layout, threads, next)),
+        applyPreset: (preset) => update((layout) => applyPreset(layout, preset)),
       }
     },
     {

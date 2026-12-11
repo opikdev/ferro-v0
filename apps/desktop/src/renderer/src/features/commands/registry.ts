@@ -25,6 +25,11 @@ export function registerCommand(id: CommandId, handler: Handler): () => void {
     )
 }
 
+/** Whether `id` would run now. */
+export function canRun(id: CommandId): boolean {
+  return (handlers.get(id) ?? []).some((each) => each.enabled?.() ?? true)
+}
+
 /** Runs `id`; `false` when nothing takes it now. */
 export function runCommand(id: CommandId): boolean {
   const handler = (handlers.get(id) ?? []).findLast((each) => each.enabled?.() ?? true)

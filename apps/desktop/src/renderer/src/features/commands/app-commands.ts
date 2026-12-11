@@ -1,3 +1,4 @@
+import { registerLayoutCommands } from '@/features/layout/layout-commands'
 import { useLayout } from '@/features/layout/store'
 import { showError, showInfo } from '@/features/notices/show'
 import { openNextWaiting, togglePalette } from '@/features/palette/store'
@@ -59,6 +60,7 @@ export function registerAppCommands(): () => void {
     registerCommand('previousThread', { run: () => openAdjacent(-1) }),
     registerCommand('nextThread', { run: () => openAdjacent(1) }),
     registerCommand('keyboardShortcuts', { run: () => openSettings('keyboard') }),
+    registerLayoutCommands(),
   ]
   return () => {
     for (const stop of stops) stop()

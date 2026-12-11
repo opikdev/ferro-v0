@@ -1,4 +1,5 @@
 mod parse;
+mod plan;
 mod results;
 mod steering;
 mod tools;
@@ -24,6 +25,8 @@ use crate::{AgentEvent, Mode, SessionError, SessionParams, Untrusted, stderr};
 const HOST_VARIABLES: [&str; 2] = ["CLAUDECODE", "CLAUDE_CODE_SESSION_ID"];
 const CANCEL_REQUEST: &str = "ferro-cancel";
 const NO_BACKGROUND_TASKS: &str = "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS";
+/// Headless Claude has no plan tool otherwise, so a thread would never show its plan.
+const PLAN_TOOLS: &str = "CLAUDE_CODE_ENABLE_TODO_TOOLS";
 
 type Pending = Arc<Mutex<HashMap<String, PendingRequest>>>;
 
@@ -94,6 +97,7 @@ impl ClaudeSession {
         }
         // A helper left running past its turn would keep editing while the line runs checks.
         command.env(NO_BACKGROUND_TASKS, "1");
+        command.env(PLAN_TOOLS, "1");
         command.current_dir(&params.cwd);
         let (process, pipes) = Process::spawn(command).await?;
         let input = json_lines(pipes.stdin);

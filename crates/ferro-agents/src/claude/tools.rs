@@ -6,6 +6,8 @@ use ferro_protocol::{PlanStep, Question, QuestionOption, StepStatus, Tool, ToolK
 pub(super) enum ToolUse {
     Tool(Box<Tool>),
     Plan(Vec<PlanStep>),
+    /// One of the task tools that build Claude's plan a step at a time.
+    PlanStep,
     /// Shown through the permission request it raises instead.
     AsRequest,
 }
@@ -63,6 +65,7 @@ pub(super) fn classify(name: &str, input: &Value) -> ToolUse {
         "WebSearch" => tool(ToolKind::Web, text("query")),
         "Task" | "Agent" => tool(ToolKind::Agent { steps: 0 }, text("description")),
         "TodoWrite" => ToolUse::Plan(todos(input)),
+        "TaskCreate" | "TaskUpdate" | "TaskList" | "TaskGet" => ToolUse::PlanStep,
         "AskUserQuestion" | "ExitPlanMode" => ToolUse::AsRequest,
         other => match mcp(other) {
             Some((server, name)) => {
@@ -91,7 +94,9 @@ pub(super) fn approval(name: &str, input: &Value) -> (ToolKind, String, Option<S
             let detail = (!tool.target.is_empty()).then_some(tool.target);
             (tool.kind, summary, detail)
         }
-        ToolUse::Plan(_) | ToolUse::AsRequest => (ToolKind::Other, format!("Use {name}"), None),
+        ToolUse::Plan(_) | ToolUse::PlanStep | ToolUse::AsRequest => {
+            (ToolKind::Other, format!("Use {name}"), None)
+        }
     }
 }
 

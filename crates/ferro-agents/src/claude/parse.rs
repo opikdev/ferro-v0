@@ -7,6 +7,7 @@ use ferro_protocol::{
     ToolKind, TurnStatus,
 };
 
+use super::plan::Plan;
 use super::results;
 use super::tools::{self, ToolUse};
 use crate::AgentEvent;
@@ -55,6 +56,7 @@ pub(super) struct Parser {
     compactions: usize,
     /// Claude reports the session's cost so far, so a turn's cost is the difference.
     session_cost: f64,
+    plan: Plan,
 }
 
 struct Block {
@@ -331,7 +333,8 @@ impl Parser {
                     self.settle(&id, BlockKind::ToolUse);
                     let tool_id = str_at(block, "id").to_string();
                     let input = block.get("input").cloned().unwrap_or(Value::Null);
-                    let item = match tools::classify(str_at(block, "name"), &input) {
+                    let name = str_at(block, "name");
+                    let item = match tools::classify(name, &input) {
                         ToolUse::Tool(tool) => Item {
                             id: tool_id.clone(),
                             status: ItemStatus::Running,
@@ -342,6 +345,19 @@ impl Parser {
                             status: ItemStatus::Done,
                             kind: ItemKind::Plan { steps },
                         },
+                        ToolUse::PlanStep => {
+                            let steps = match name {
+                                "TaskCreate" => Some(self.plan.create(&tool_id, &input)),
+                                "TaskUpdate" => self.plan.update(&input),
+                                _ => None,
+                            };
+                            let Some(steps) = steps else { continue };
+                            Item {
+                                id: tool_id.clone(),
+                                status: ItemStatus::Done,
+                                kind: ItemKind::Plan { steps },
+                            }
+                        }
                         ToolUse::AsRequest => continue,
                     };
                     if item.status == ItemStatus::Running {
@@ -381,6 +397,12 @@ impl Parser {
         };
         // What the tool returned in structured form; one per message, as Claude sends results.
         let structured = message.get("tool_use_result").unwrap_or(&Value::Null);
+        for block in blocks
+            .iter()
+            .filter(|block| str_at(block, "type") == "tool_result")
+        {
+            self.plan.created(str_at(block, "tool_use_id"), structured);
+        }
         blocks
             .iter()
             .filter(|block| str_at(block, "type") == "tool_result")
@@ -603,12 +625,13 @@ pub(super) fn models(list: &Value) -> Vec<AgentModel> {
 
 #[cfg(test)]
 mod tests {
-    use ferro_protocol::Tool;
+    use ferro_protocol::{StepStatus, Tool};
 
     use super::*;
 
     const RECORDING: &str = include_str!("../../tests/fixtures/claude-approval-compact.jsonl");
     const HELPER_RECORDING: &str = include_str!("../../tests/fixtures/claude-helper.jsonl");
+    const PLAN_RECORDING: &str = include_str!("../../tests/fixtures/claude-task-plan.jsonl");
 
     /// Replays a recorded session the way ferrod applies it to a turn's items.
     fn replay() -> (Vec<Item>, Vec<AgentEvent>, Vec<PendingRequest>) {
@@ -837,6 +860,46 @@ mod tests {
                     used: 12_830,
                     window: 1_000_000
                 },
+            ]
+        );
+    }
+
+    #[test]
+    fn task_tools_show_as_the_whole_plan_each_time_it_changes() {
+        let mut parser = Parser::default();
+        let plans: Vec<Vec<(String, StepStatus)>> = PLAN_RECORDING
+            .lines()
+            .flat_map(|line| parser.line(line))
+            .filter_map(|output| match output {
+                Output::Event(AgentEvent::Item(Item {
+                    kind: ItemKind::Plan { steps },
+                    ..
+                })) => Some(
+                    steps
+                        .into_iter()
+                        .map(|step| (step.text, step.status))
+                        .collect(),
+                ),
+                _ => None,
+            })
+            .collect();
+        let step = |text: &str, status| (text.to_string(), status);
+        assert_eq!(
+            plans,
+            [
+                vec![step("Write hello", StepStatus::Pending)],
+                vec![
+                    step("Write hello", StepStatus::Pending),
+                    step("Test hello", StepStatus::Pending)
+                ],
+                vec![
+                    step("Write hello", StepStatus::Active),
+                    step("Test hello", StepStatus::Pending)
+                ],
+                vec![
+                    step("Write hello", StepStatus::Done),
+                    step("Test hello", StepStatus::Pending)
+                ],
             ]
         );
     }

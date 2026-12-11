@@ -112,6 +112,8 @@ pub(crate) enum ThreadError {
     FolderTaken(String),
     #[error("{0} isn't a folder")]
     NotAFolder(PathBuf),
+    #[error("{} couldn't list its commands: {problem}", .runtime.name())]
+    NoCommands { runtime: Runtime, problem: String },
     #[error("the agent isn't waiting on that request")]
     NotWaiting,
     #[error("Ferro has no record of what that turn changed")]

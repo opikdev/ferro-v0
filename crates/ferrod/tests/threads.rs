@@ -13,6 +13,18 @@ use self::common::{
     stopped,
 };
 
+/// Answers `initialize` with its commands, noting the folder of each start in `starts`.
+const OFFERS: &str = r#"#!/bin/sh
+pwd >> "$(dirname "$0")/starts"
+while IFS= read -r line; do
+  case "$line" in
+    *'"initialize"'*)
+      echo '{"type":"control_response","response":{"subtype":"success","request_id":"x","response":{"models":[],"commands":[{"name":"review","description":"Review the diff","argumentHint":"[pr]"},{"name":"clear","description":"Start over","argumentHint":""}]}}}'
+      ;;
+  esac
+done
+"#;
+
 /// Notes where it runs, then answers each message with one reply.
 const REPLIES: &str = r#"#!/bin/sh
 pwd -P > ran-in
@@ -680,4 +692,42 @@ async fn rewinding_takes_back_the_turns_files_and_the_next_session_hears_what_wa
         "{last}"
     );
     assert!(last.contains("Third") && !last.contains("Second"), "{last}");
+}
+
+#[tokio::test]
+async fn a_projects_commands_come_from_its_folder_and_are_kept_a_while() {
+    let running = daemon(Some(OFFERS), LONG_IDLE).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+
+    for _ in 0..2 {
+        let commands: Vec<ferro_protocol::AgentCommand> = client
+            .result(
+                "project.commands",
+                json!({ "project": project.id, "runtime": "claude" }),
+            )
+            .await;
+        let listed: Vec<(&str, Option<&str>, &str)> = commands
+            .iter()
+            .map(|command| {
+                (
+                    command.name.as_str(),
+                    command.hint.as_deref(),
+                    command.text.as_str(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            listed,
+            [("review", Some("[pr]"), "/review")],
+            "what Ferro controls itself is left out"
+        );
+    }
+    let starts = std::fs::read_to_string(running.dir.path().join("starts")).expect("starts");
+    let starts: Vec<&Path> = starts.lines().map(Path::new).collect();
+    assert_eq!(
+        starts,
+        [project.path.as_path()],
+        "listed once, in the project"
+    );
 }

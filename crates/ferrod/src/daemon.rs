@@ -2,13 +2,13 @@ use std::future::ready;
 use std::sync::Arc;
 
 use ferro_protocol::{
-    AddProject, Agent, AnswerRequest, Branch, CreateThread, DeleteThread, EditQueued, FileChange,
-    FileContent, GetChanges, GoalRef, Handler, InterruptTurn, Issue, LineAction, ListFiles,
-    ListTerminals, Notice, OpenTerminal, PROTOCOL_VERSION, PinThread, Project, ProjectRef,
-    ProjectSetup, QueuedRef, ReadFile, RenameThread, ResizeTerminal, RewindTurn, RpcError,
-    SendTurn, SetMergeWhenGreen, SetModel, SetTrust, Settings, Spend, Task, TaskRef, Terminal,
-    TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef, VersionInfo,
-    WorktreeFile, WriteTerminal,
+    AddProject, Agent, AgentCommand, AnswerRequest, Branch, CreateThread, DeleteThread, EditQueued,
+    FileChange, FileContent, GetChanges, GoalRef, Handler, InterruptTurn, Issue, LineAction,
+    ListCommands, ListFiles, ListTerminals, Notice, OpenTerminal, PROTOCOL_VERSION, PinThread,
+    Project, ProjectRef, ProjectSetup, QueuedRef, ReadFile, RenameThread, ResizeTerminal,
+    RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetModel, SetTrust, Settings, Spend, Task,
+    TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents,
+    ThreadRef, VersionInfo, WorktreeFile, WriteTerminal,
 };
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
@@ -79,6 +79,13 @@ impl Handler for Daemon {
 
     async fn project_branches(&self, params: ProjectRef) -> Result<Vec<Branch>, RpcError> {
         Ok(self.threads.project_branches(params.project).await?)
+    }
+
+    async fn project_commands(&self, params: ListCommands) -> Result<Vec<AgentCommand>, RpcError> {
+        Ok(self
+            .threads
+            .project_commands(params.project, params.runtime)
+            .await?)
     }
 
     async fn project_files(&self, params: ProjectRef) -> Result<Vec<WorktreeFile>, RpcError> {

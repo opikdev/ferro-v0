@@ -3,12 +3,12 @@ use serde_json::Value;
 use crate::daemon::VersionInfo;
 use crate::typescript::Binding;
 use crate::{
-    AddProject, Agent, AnswerRequest, Branch, CreateThread, DeleteThread, EditQueued, FileChange,
-    FileContent, GetChanges, GoalRef, InterruptTurn, Issue, LineAction, ListFiles, ListTerminals,
-    OpenTerminal, PinThread, Project, ProjectRef, ProjectSetup, QueuedRef, ReadFile, RenameThread,
-    ResizeTerminal, RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetModel, SetTrust,
-    Settings, Spend, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent,
-    ThreadEvents, ThreadRef, WorktreeFile, WriteTerminal,
+    AddProject, Agent, AgentCommand, AnswerRequest, Branch, CreateThread, DeleteThread, EditQueued,
+    FileChange, FileContent, GetChanges, GoalRef, InterruptTurn, Issue, LineAction, ListCommands,
+    ListFiles, ListTerminals, OpenTerminal, PinThread, Project, ProjectRef, ProjectSetup,
+    QueuedRef, ReadFile, RenameThread, ResizeTerminal, RewindTurn, RpcError, SendTurn,
+    SetMergeWhenGreen, SetModel, SetTrust, Settings, Spend, Task, TaskRef, Terminal, TerminalRef,
+    TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef, WorktreeFile, WriteTerminal,
 };
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
@@ -64,6 +64,8 @@ methods! {
     project_set_trust: "project.setTrust" (SetTrust) -> Project;
     /// The files in the project's own folder, ignored ones left out, for a new thread to name.
     project_files: "project.files" (ProjectRef) -> Vec<WorktreeFile>;
+    /// The commands and skills an agent offers in the project, for `/` to list.
+    project_commands: "project.commands" (ListCommands) -> Vec<AgentCommand>;
 
     settings_get: "settings.get" (()) -> Settings;
     settings_set: "settings.set" (Settings) -> Settings;
@@ -223,6 +225,13 @@ mod tests {
         }
 
         fn turn_interrupt(&self, _: InterruptTurn) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn project_commands(
+            &self,
+            _: ListCommands,
+        ) -> impl Future<Output = Result<Vec<AgentCommand>, RpcError>> {
             ready(Err(unused()))
         }
 

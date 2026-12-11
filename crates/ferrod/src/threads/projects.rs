@@ -3,7 +3,9 @@
 use std::path::{Path, PathBuf};
 
 use ferro_agents::Untrusted;
-use ferro_protocol::{Branch, Millis, Notice, Project, ProjectId, ProjectSetup, WorktreeFile};
+use ferro_protocol::{
+    AgentCommand, Branch, Millis, Notice, Project, ProjectId, ProjectSetup, Runtime, WorktreeFile,
+};
 
 use super::{BRANCH_PREFIX, ThreadError, Threads};
 use crate::files;
@@ -60,6 +62,19 @@ impl Threads {
         } else {
             files::list_plain(&project.path).await?
         })
+    }
+
+    pub(crate) async fn project_commands(
+        &self,
+        id: ProjectId,
+        runtime: Runtime,
+    ) -> Result<Vec<AgentCommand>, ThreadError> {
+        let project = self.store.project(id)?.ok_or(ThreadError::NoProject(id))?;
+        let program = self.agents.program(runtime).await??;
+        self.agents
+            .commands(runtime, &program, &project.path)
+            .await
+            .map_err(|problem| ThreadError::NoCommands { runtime, problem })
     }
 
     /// The branches a new thread can start from: the default first, then the rest as git lists

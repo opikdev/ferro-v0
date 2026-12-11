@@ -2,6 +2,7 @@
 export * from "./Access";
 export * from "./AddProject";
 export * from "./Agent";
+export * from "./AgentCommand";
 export * from "./AgentModel";
 export * from "./AgentRequest";
 export * from "./Answer";
@@ -38,6 +39,7 @@ export * from "./ItemStatus";
 export * from "./Line";
 export * from "./LineAction";
 export * from "./LineKind";
+export * from "./ListCommands";
 export * from "./ListFiles";
 export * from "./ListTerminals";
 export * from "./McpServer";

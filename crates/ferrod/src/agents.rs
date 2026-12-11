@@ -1,19 +1,33 @@
 use std::collections::HashMap;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
-use ferro_protocol::{Agent, Capabilities, Runtime};
-use tokio::sync::OnceCell;
+use ferro_protocol::{Agent, AgentCommand, Capabilities, Runtime};
+use tokio::sync::{Mutex, OnceCell};
 
 #[derive(Debug, thiserror::Error)]
 #[error("{} isn't installed: there's no `{}` on your PATH", .0.name(), ferro_agents::program(*.0))]
 pub(crate) struct NotInstalled(pub Runtime);
+
+/// How long a folder's commands are kept: long enough that `/` opens at once while writing a
+/// message, short enough that a skill just added turns up.
+const COMMANDS_KEPT: Duration = Duration::from_secs(120);
 
 /// The agent CLIs on this machine. Listing their models starts each CLI, so it's done once.
 pub(crate) struct Agents {
     /// Where to find a CLI instead of on the user's `PATH`.
     overrides: HashMap<Runtime, PathBuf>,
     listed: OnceCell<Vec<Agent>>,
+    /// Each runtime's commands in a folder, and when they were listed. Held while listing, so
+    /// two asks at once start the CLI once.
+    commands: Mutex<HashMap<(Runtime, PathBuf), Listed>>,
+}
+
+/// Commands as listed at a moment.
+struct Listed {
+    at: Instant,
+    commands: Vec<AgentCommand>,
 }
 
 impl Agents {
@@ -21,7 +35,31 @@ impl Agents {
         Self {
             overrides,
             listed: OnceCell::new(),
+            commands: Mutex::default(),
         }
+    }
+
+    /// The commands `runtime` offers in `cwd`, listed again once they're a while old.
+    pub(crate) async fn commands(
+        &self,
+        runtime: Runtime,
+        program: &Path,
+        cwd: &Path,
+    ) -> Result<Vec<AgentCommand>, String> {
+        let mut kept = self.commands.lock().await;
+        let key = (runtime, cwd.to_path_buf());
+        if let Some(listed) = kept.get(&key)
+            && listed.at.elapsed() < COMMANDS_KEPT
+        {
+            return Ok(listed.commands.clone());
+        }
+        let commands = ferro_agents::commands(runtime, program, cwd).await?;
+        let listed = Listed {
+            at: Instant::now(),
+            commands: commands.clone(),
+        };
+        kept.insert(key, listed);
+        Ok(commands)
     }
 
     pub(crate) async fn program(

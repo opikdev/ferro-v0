@@ -99,10 +99,33 @@ export function chooseKind(layout: Layout, card: CardId, tab: TabId, kind: CardK
   return strip ? withStrip(layout, card, setTabKind(strip, tab, kind)) : layout
 }
 
+/** The thread is what Ferro is for, so its last tab stays open, and so does the card holding it. */
+export function isLastThreadTab(layout: Layout, tab: TabId): boolean {
+  const threads = cardIds(layout.tree.root).flatMap(
+    (card) => stripOf(layout, card)?.tabs.filter((each) => each.kind === 'thread') ?? [],
+  )
+  return threads.length === 1 && threads[0]?.id === tab
+}
+
+export function canCloseCard(layout: Layout, card: CardId): boolean {
+  const strip = stripOf(layout, card)
+  return (
+    strip !== undefined &&
+    cardIds(layout.tree.root).length > 1 &&
+    !strip.tabs.some((each) => isLastThreadTab(layout, each.id))
+  )
+}
+
+export function canCloseTab(layout: Layout, card: CardId, tab: TabId): boolean {
+  const strip = stripOf(layout, card)
+  if (!strip || isLastThreadTab(layout, tab)) return false
+  return strip.tabs.length > 1 || canCloseCard(layout, card)
+}
+
 /** Closes a tab; closing a card's last tab closes the card, unless it is the only one. */
 export function closeTab(layout: Layout, card: CardId, tab: TabId): Layout {
   const strip = stripOf(layout, card)
-  if (!strip) return layout
+  if (!strip || !canCloseTab(layout, card, tab)) return layout
   const remaining = closeStripTab(strip, tab)
   return remaining ? withStrip(layout, card, remaining) : closeCard(layout, card)
 }

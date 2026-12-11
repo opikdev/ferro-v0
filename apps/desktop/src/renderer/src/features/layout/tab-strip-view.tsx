@@ -5,6 +5,7 @@ import { Icon } from '@/components/icon'
 import { cn } from '@/lib/utils'
 
 import { KIND_INFO } from './kinds'
+import { isLastThreadTab } from './layout'
 import { useLayout } from './store'
 import { activeTab, type Tab, type TabStrip, tabId } from './tabs'
 import type { CardId } from './tree'
@@ -24,6 +25,7 @@ interface TabStripViewProps {
 
 /** The card's tabs; drag one to reorder it or onto another card's tabs to move it there. */
 export function TabStripView({ card, strip }: TabStripViewProps) {
+  const fixed = useLayout((layout) => strip.tabs.find((tab) => isLastThreadTab(layout, tab.id))?.id)
   const moveTab = useLayout((layout) => layout.moveTab)
   const [dropIndex, setDropIndex] = useState<number | null>(null)
   const active = activeTab(strip).id
@@ -57,7 +59,7 @@ export function TabStripView({ card, strip }: TabStripViewProps) {
             card={card}
             tab={tab}
             selected={tab.id === active}
-            closable={strip.tabs.length > 1}
+            closable={strip.tabs.length > 1 && tab.id !== fixed}
             dropTarget={dropIndex === index}
             onDragOver={(event) => {
               event.stopPropagation()

@@ -12,6 +12,7 @@ import { useSidebarShown } from '@/features/sidebar/store'
 import { cn } from '@/lib/utils'
 
 import { CardBody } from './card-body'
+import { canCloseCard } from './layout'
 import { useLayout } from './store'
 import { TabStripView } from './tab-strip-view'
 import { activeTab } from './tabs'
@@ -20,6 +21,7 @@ import { type CardId, canSplit, cardIds } from './tree'
 export function CardView({ card }: { card: CardId }) {
   const strip = useLayout((layout) => layout.strips[card])
   const tree = useLayout((layout) => layout.tree)
+  const closable = useLayout((layout) => canCloseCard(layout, card))
   const maximizedCard = useLayout((layout) => layout.maximized)
   const split = useLayout((layout) => layout.split)
   const close = useLayout((layout) => layout.close)
@@ -31,7 +33,6 @@ export function CardView({ card }: { card: CardId }) {
 
   const maximized = maximizedCard === card
   const ids = cardIds(tree.root)
-  const alone = ids.length === 1
   // With the sidebar hidden, the top-left card's header makes room for the lights and the
   // toggle, Search and New thread beside them.
   const firstInRow = !sidebarShown && card === (maximizedCard ?? ids[0])
@@ -71,7 +72,7 @@ export function CardView({ card }: { card: CardId }) {
             label={maximized ? 'Restore' : 'Maximize'}
             onClick={() => toggleMaximized(card)}
           />
-          {!alone && (
+          {closable && (
             <IconAction icon={Cancel01Icon} label="Close card" onClick={() => close(card)} />
           )}
         </div>

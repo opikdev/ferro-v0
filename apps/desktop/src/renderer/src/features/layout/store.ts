@@ -3,6 +3,8 @@ import { persist } from 'zustand/middleware'
 
 import {
   chooseKind,
+  canCloseCard,
+  canCloseTab,
   closeCard,
   closeTab,
   createLayout,
@@ -87,7 +89,7 @@ export const useLayout = create<LayoutStore>()(
       const close = (card: CardId) => {
         settle()
         const layout = get()
-        if (closeCard(layout, card) === layout) return
+        if (!canCloseCard(layout, card)) return
         if (reducedMotion()) {
           set(closeCard(layout, card))
           return
@@ -121,6 +123,7 @@ export const useLayout = create<LayoutStore>()(
         openTab: (card) => update((layout) => openTab(layout, card)),
         selectTab: (card, tab) => update((layout) => selectTab(layout, card, tab)),
         closeTab: (card, tab) => {
+          if (!canCloseTab(get(), card, tab)) return
           // Closing a card's last tab closes the card, which eases out like any other.
           if (get().strips[card]?.tabs.length === 1) close(card)
           else update((layout) => closeTab(layout, card, tab))
@@ -155,6 +158,7 @@ export const useLayout = create<LayoutStore>()(
           const strip = card === undefined ? undefined : strips[card]
           if (card === undefined || !strip) return
           const tab = activeTab(strip)
+          if (!canCloseTab(get(), card, tab.id)) return
           if (strip.tabs.length === 1) close(card)
           else update((layout) => closeTab(layout, card, tab.id))
         },

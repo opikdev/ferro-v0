@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  canCloseCard,
   chooseKind,
   closeCard,
   closeTab,
@@ -42,6 +43,28 @@ describe('layout', () => {
     expect(cardIds(closed.tree.root)).toEqual([first])
     expect(stripOf(closed, second)).toBeUndefined()
     expect(tabsOf(kept, first)).toEqual([[0, 'thread']])
+  })
+
+  it('keeps the last thread tab open, and the card holding it', () => {
+    const layout = openTab(splitCard(createLayout(), first, 'row'), first)
+
+    expect(closeTab(layout, first, tabId(0))).toBe(layout)
+    expect(canCloseCard(layout, first)).toBe(false)
+    expect(canCloseCard(layout, second)).toBe(true)
+  })
+
+  it('closes a thread tab while another one stays', () => {
+    const twoThreads = chooseKind(
+      splitCard(createLayout(), first, 'row'),
+      second,
+      tabId(1),
+      'thread',
+    )
+
+    const closed = closeTab(twoThreads, second, tabId(1))
+
+    expect(cardIds(closed.tree.root)).toEqual([first])
+    expect(closeTab(closed, first, tabId(0))).toBe(closed)
   })
 
   it('moves a tab to another card and closes the card it emptied', () => {

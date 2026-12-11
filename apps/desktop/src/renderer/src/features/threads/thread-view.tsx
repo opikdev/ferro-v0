@@ -20,7 +20,7 @@ import {
   useMessageScrollerScrollable,
 } from '@/components/ui/message-scroller'
 import { Skeleton } from '@/components/ui/skeleton'
-import { AGENT_NAMES } from '@/features/agents/names'
+import { AGENT_ROLE } from '@/features/agents/names'
 import { useAgents } from '@/features/agents/store'
 import { ThreadModelPicker } from '@/features/agents/thread-model-picker'
 import { CommentChips } from '@/features/changes/comment-chips'
@@ -70,7 +70,7 @@ export function ThreadView({ thread }: { thread: Thread }) {
   const { line } = thread
   const merged = line?.stage === 'done' && transcript?.turns.at(-1)?.after.some(isMerge)
   const goal = thread.kind === 'goal'
-  const agent = goal ? PLANNER : AGENT_NAMES[thread.runtime]
+  const agent = goal ? PLANNER : AGENT_ROLE
   const comments = useComments(thread.id)
   const steers = useAgents(
     (state) =>

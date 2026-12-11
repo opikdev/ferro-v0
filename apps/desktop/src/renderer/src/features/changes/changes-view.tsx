@@ -4,7 +4,6 @@ import { CheckmarkCircle02Icon, Comment01Icon } from '@hugeicons/core-free-icons
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
-import { AGENT_NAMES } from '@/features/agents/names'
 import { FileIcon } from '@/features/files/file-icon'
 import { useWorktreeVersion } from '@/features/files/use-worktree-version'
 import { sendTurn, useThreads } from '@/features/threads/store'
@@ -110,8 +109,7 @@ export function ChangesView({ thread }: { thread: Thread }) {
           {comments.length > 0 && !running && (
             <Button onClick={() => void sendComments()}>
               <Icon icon={Comment01Icon} />
-              Send {comments.length === 1 ? '1 comment' : `${comments.length} comments`} to{' '}
-              {AGENT_NAMES[thread.runtime]}
+              Send {comments.length === 1 ? '1 comment' : `${comments.length} comments`}
             </Button>
           )}
           {comments.length > 0 && running && (

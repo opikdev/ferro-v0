@@ -26,8 +26,6 @@ interface CodeViewProps {
   wrap: boolean
   lines: Lines | null
   onPick: (lines: Lines | null) => void
-  /** Who "Ask" sends the picked lines to, such as "Claude". */
-  agent: string
   onAsk: (lines: Lines, code: string) => void
   className?: string
 }
@@ -58,16 +56,7 @@ export function difference(before: string, after: string) {
  * A text file in a read-only CodeMirror: highlighted by language, searchable with ⌘F, and with
  * lines to pick and ask the agent about. New text from the agent keeps the scroll and the pick.
  */
-export function CodeView({
-  path,
-  text,
-  wrap,
-  lines,
-  onPick,
-  agent,
-  onAsk,
-  className,
-}: CodeViewProps) {
+export function CodeView({ path, text, wrap, lines, onPick, onAsk, className }: CodeViewProps) {
   const host = useRef<HTMLDivElement>(null)
   const [bar] = useState(() => document.createElement('div'))
   const [view, setView] = useState<EditorView | null>(null)
@@ -191,7 +180,7 @@ export function CodeView({
             className="flex gap-1 rounded-lg bg-popover p-1 font-sans shadow-lg ring-1 ring-border"
           >
             <Button size="pick" onClick={picked((code) => onAsk(lines, code))}>
-              Ask {agent}
+              Ask
             </Button>
             <Button
               size="pick"

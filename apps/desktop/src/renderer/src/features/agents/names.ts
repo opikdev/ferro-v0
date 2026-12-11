@@ -6,6 +6,12 @@ export const AGENT_NAMES: Record<Runtime, string> = {
   antigravity: 'Antigravity',
 }
 
+/**
+ * What threads call whoever does the work. Buttons and status lines never name a provider or a
+ * model, so they read the same whichever runtime runs the thread.
+ */
+export const AGENT_ROLE = 'Agent'
+
 export const EFFORT_NAMES: Record<Effort, string> = {
   low: 'Low',
   medium: 'Medium',

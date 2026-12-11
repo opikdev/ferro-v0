@@ -12,7 +12,6 @@ import {
 import { Segmented } from '@/components/ui/segmented'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { AGENT_NAMES } from '@/features/agents/names'
 import { showChange } from '@/features/changes/selection'
 import { Surface } from '@/features/layout/surface'
 import { useEditors } from '@/features/sidebar/editors'
@@ -263,7 +262,6 @@ function Body({
         wrap={wrap}
         lines={place.lines}
         onPick={(lines) => pickLines(thread.id, lines)}
-        agent={AGENT_NAMES[thread.runtime]}
         onAsk={(lines, code) => {
           askAbout(thread.id, path, lines, code)
           pickLines(thread.id, null)

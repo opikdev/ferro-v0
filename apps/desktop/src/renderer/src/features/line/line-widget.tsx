@@ -236,7 +236,7 @@ function Actions({
             )
           }
         >
-          Ask {agent} to fix
+          Ask the {agent.toLowerCase()} to fix
         </Button>
       )
     case null:

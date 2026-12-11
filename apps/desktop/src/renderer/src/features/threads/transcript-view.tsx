@@ -262,7 +262,7 @@ function FerroPrompt({
           className={cn('transition-transform duration-150', open && 'rotate-90')}
         />
         <span>
-          Ferro sent {SENT_BACK[source]} to {agent}
+          Ferro sent {SENT_BACK[source]} to the {agent.toLowerCase()}
         </span>
       </button>
       {open && (

@@ -15,6 +15,17 @@ export function FileViewer({ path, content }: { path: string; content: FileConte
   if (content.type === 'binary') {
     return <p className="py-6 text-center text-muted-foreground">This is a binary file.</p>
   }
+  if (content.type === 'image') {
+    return (
+      <div className="grid place-items-center p-4">
+        <img
+          src={`data:${content.mime};base64,${content.data}`}
+          alt={path}
+          className="max-h-full max-w-full rounded-md bg-[repeating-conic-gradient(var(--hover)_0_25%,transparent_0_50%)] bg-size-[16px_16px]"
+        />
+      </div>
+    )
+  }
   return <TextFile path={path} text={content.text} truncated={content.truncated} />
 }
 

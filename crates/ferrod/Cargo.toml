@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 anyhow.workspace = true
 axum.workspace = true
+base64.workspace = true
 ferro-agents.workspace = true
 ferro-protocol.workspace = true
 futures-util.workspace = true

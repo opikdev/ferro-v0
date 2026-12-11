@@ -4,4 +4,4 @@ export type FileContent = { "type": "text", text: string,
 /**
  * The file was too big to send whole; `text` is its start.
  */
-truncated: boolean, } | { "type": "binary" };
+truncated: boolean, } | { "type": "binary" } | { "type": "image", mime: string, data: string, };

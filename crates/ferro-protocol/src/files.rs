@@ -36,4 +36,9 @@ pub enum FileContent {
         truncated: bool,
     },
     Binary,
+    /// An image small enough to show, as its media type and its bytes in base64.
+    Image {
+        mime: String,
+        data: String,
+    },
 }

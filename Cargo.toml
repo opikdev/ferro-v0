@@ -12,6 +12,7 @@ publish = false
 ferro-agents = { path = "crates/ferro-agents" }
 ferro-protocol = { path = "crates/ferro-protocol" }
 anyhow = "1.0.105"
+base64 = "0.22.1"
 axum = { version = "0.8.9", features = ["ws"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 portable-pty = "0.9.0"

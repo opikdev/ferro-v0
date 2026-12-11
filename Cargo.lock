@@ -327,6 +327,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "axum",
+ "base64",
  "ferro-agents",
  "ferro-protocol",
  "futures-util",

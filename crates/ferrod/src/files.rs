@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 use std::io::{self, Read as _};
 use std::path::{Component, Path};
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use ferro_protocol::{FileContent, FileStatus, WorktreeFile};
 
 use crate::git::{self, GitError};
@@ -12,6 +14,17 @@ use crate::git::{self, GitError};
 const MAX_READ_BYTES: usize = 1024 * 1024;
 /// How far into a file to look for the NUL byte that marks it as binary, as git does.
 const SNIFF_BYTES: usize = 8000;
+/// Images up to this size are sent to be shown; bigger ones are only named.
+const MAX_IMAGE_BYTES: usize = 8 * 1024 * 1024;
+/// The images the app can show, by extension.
+const IMAGE_TYPES: [(&str, &str); 6] = [
+    ("png", "image/png"),
+    ("jpg", "image/jpeg"),
+    ("jpeg", "image/jpeg"),
+    ("gif", "image/gif"),
+    ("webp", "image/webp"),
+    ("svg", "image/svg+xml"),
+];
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum FileError {
@@ -61,21 +74,42 @@ pub(crate) async fn read(worktree: &Path, path: &str) -> Result<FileContent, Fil
         if !file.starts_with(&root) {
             return Err(FileError::Outside(path.clone()));
         }
+        let image = image_type(&file);
+        let limit = if image.is_some() {
+            MAX_IMAGE_BYTES
+        } else {
+            MAX_READ_BYTES
+        };
         let mut bytes = Vec::new();
         std::fs::File::open(&file)
             .and_then(|opened| {
                 opened
-                    .take(u64::try_from(MAX_READ_BYTES + 1).unwrap_or(u64::MAX))
+                    .take(u64::try_from(limit + 1).unwrap_or(u64::MAX))
                     .read_to_end(&mut bytes)
             })
             .map_err(read_error)?;
-        Ok(content(&bytes))
+        Ok(match image {
+            Some(_) if bytes.len() > MAX_IMAGE_BYTES => FileContent::Binary,
+            Some(mime) => FileContent::Image {
+                mime: mime.to_owned(),
+                data: BASE64.encode(&bytes),
+            },
+            None => content(&bytes),
+        })
     })
     .await
     .map_err(|join| FileError::Read {
         path: String::new(),
         source: io::Error::other(join),
     })?
+}
+
+fn image_type(file: &Path) -> Option<&'static str> {
+    let extension = file.extension()?.to_str()?.to_ascii_lowercase();
+    IMAGE_TYPES
+        .iter()
+        .find(|(known, _)| *known == extension)
+        .map(|(_, mime)| *mime)
 }
 
 fn content(bytes: &[u8]) -> FileContent {
@@ -174,6 +208,26 @@ mod tests {
                 text: "yes".into(),
                 truncated: false
             }
+        );
+    }
+
+    #[tokio::test]
+    async fn sends_an_image_to_show_and_only_names_a_huge_one() {
+        let dir = tempfile::tempdir().expect("a temp dir");
+        std::fs::write(dir.path().join("shot.PNG"), b"\x89PNG\0").expect("an image");
+        std::fs::write(dir.path().join("huge.png"), vec![0; MAX_IMAGE_BYTES + 1])
+            .expect("a huge image");
+
+        assert_eq!(
+            read(dir.path(), "shot.PNG").await.expect("reads"),
+            FileContent::Image {
+                mime: "image/png".into(),
+                data: "iVBORwA=".into()
+            }
+        );
+        assert_eq!(
+            read(dir.path(), "huge.png").await.expect("reads"),
+            FileContent::Binary
         );
     }
 }

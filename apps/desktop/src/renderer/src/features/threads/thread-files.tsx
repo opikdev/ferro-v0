@@ -47,6 +47,11 @@ export function ThreadFilesProvider({
   return <FilesContext value={value}>{children}</FilesContext>
 }
 
+/** The open thread's worktree files, outside a thread nothing. */
+export function useThreadFiles(): ThreadFiles | null {
+  return use(FilesContext)
+}
+
 /** The worktree path `text` names, if it names a file that exists there. */
 export function resolvePath(text: string, root: string, paths: ReadonlySet<string>): string | null {
   const bare = text.trim().replace(LINE_SUFFIX, '').replace(/^\.\//, '')

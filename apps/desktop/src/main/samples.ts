@@ -418,6 +418,11 @@ export function isSampleThread(id: unknown): boolean {
   return threads.some((each) => each.id === id)
 }
 
+/** A sample thread's title, which picks what its dev server runs. */
+export function sampleThreadTitle(id: string): string | undefined {
+  return threads.find((each) => each.id === id)?.title
+}
+
 /** Whether a method is answered here rather than by ferrod. */
 export function isSampleMethod(method: string): boolean {
   return SAMPLE_METHODS.has(method) || isSampleChangesCall(method)

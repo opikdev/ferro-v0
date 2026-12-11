@@ -2,13 +2,29 @@
 
 use std::path::Path;
 
+use serde::Deserialize;
+
 use crate::package_json::PackageJson;
+use crate::stations::checks::PROJECT_FILE;
 
 /// Scripts that start a dev server, best first.
 const DEV_SCRIPTS: [&str; 2] = ["dev", "start"];
 
-/// The command that runs the worktree's dev script, such as `pnpm dev`, if it has one.
+#[derive(Deserialize)]
+struct ProjectFile {
+    dev: Option<String>,
+}
+
+/// The command that starts the worktree's dev server: the project's own choice in
+/// `.ferro/project.toml`, else its package.json dev script, such as `pnpm dev`.
 pub(crate) fn dev_command(worktree: &Path) -> Option<String> {
+    if let Ok(text) = std::fs::read_to_string(worktree.join(PROJECT_FILE)) {
+        match toml::from_str::<ProjectFile>(&text) {
+            Ok(ProjectFile { dev: Some(dev) }) if !dev.trim().is_empty() => return Some(dev),
+            Ok(_) => {}
+            Err(error) => tracing::warn!(%error, "couldn't read {PROJECT_FILE}"),
+        }
+    }
     let package = PackageJson::read(worktree)?;
     let script = DEV_SCRIPTS
         .into_iter()
@@ -23,7 +39,9 @@ mod tests {
     fn project(files: &[(&str, &str)]) -> tempfile::TempDir {
         let dir = tempfile::tempdir().expect("a temp dir");
         for (name, text) in files {
-            std::fs::write(dir.path().join(name), text).expect("writes a project file");
+            let path = dir.path().join(name);
+            std::fs::create_dir_all(path.parent().expect("a parent")).expect("makes the folder");
+            std::fs::write(path, text).expect("writes a project file");
         }
         dir
     }
@@ -55,6 +73,29 @@ mod tests {
                 Some(command)
             );
         }
+    }
+
+    #[test]
+    fn prefers_the_command_the_project_names() {
+        let named = project(&[
+            (PROJECT_FILE, "dev = \"cargo run -p web\""),
+            ("package.json", r#"{"scripts":{"dev":"vite"}}"#),
+        ]);
+        assert_eq!(
+            dev_command(named.path()).as_deref(),
+            Some("cargo run -p web")
+        );
+        let checks_only = project(&[
+            (
+                PROJECT_FILE,
+                "[[checks]]\nname = \"test\"\nrun = \"cargo test\"",
+            ),
+            ("package.json", r#"{"scripts":{"dev":"vite"}}"#),
+        ]);
+        assert_eq!(
+            dev_command(checks_only.path()).as_deref(),
+            Some("npm run dev")
+        );
     }
 
     #[test]

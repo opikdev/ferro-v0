@@ -96,6 +96,8 @@ export const WINDOW_METHODS = [
   'terminal.write',
   'terminal.resize',
   'terminal.close',
+  'terminal.restart',
+  'terminal.stop',
   'line.ship',
   'line.merge',
   'line.setMergeWhenGreen',

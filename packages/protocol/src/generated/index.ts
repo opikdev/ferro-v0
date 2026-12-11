@@ -93,6 +93,7 @@ export * from "./TerminalPurpose";
 export * from "./TerminalRef";
 export * from "./TerminalScrollback";
 export * from "./TerminalSize";
+export * from "./TerminalState";
 export * from "./Thread";
 export * from "./ThreadEvent";
 export * from "./ThreadEvents";

@@ -66,7 +66,7 @@ export function registerIpc(daemon: Daemon, updates: Updates): void {
       if (!isWindowMethod(method)) throw new Error(`the window may not call ${String(method)}`)
       try {
         if (SAMPLES && isSampleTerminalCall(method, params))
-          return { ok: true, result: callSampleTerminal(method, params) }
+          return { ok: true, result: await callSampleTerminal(method, params) }
         if (SAMPLES && isSampleMethod(method))
           return { ok: true, result: callSample(method, params) }
         return { ok: true, result: await daemon.call(method, params) }

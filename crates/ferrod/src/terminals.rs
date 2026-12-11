@@ -2,23 +2,24 @@
 
 mod dev_script;
 mod output;
+mod process;
 
+use std::collections::HashMap;
 use std::io::{Read as _, Write as _};
-use std::net::TcpListener;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use ferro_protocol::{
-    Notice, RpcError, Terminal, TerminalId, TerminalOutput, TerminalPurpose, TerminalScrollback,
-    TerminalSize, ThreadId,
+    Millis, Notice, RpcError, Terminal, TerminalId, TerminalOutput, TerminalPurpose,
+    TerminalScrollback, TerminalSize, TerminalState, ThreadId,
 };
 use nix::sys::signal::{Signal, killpg};
-use nix::unistd::Pid;
-use portable_pty::{CommandBuilder, MasterPty, PtySize, native_pty_system};
 use tokio::sync::{broadcast, mpsc};
 
 use self::output::{Decoder, Scrollback};
+use self::process::{Launch, Process};
 
 /// Bytes read from a terminal at once.
 const READ_BYTES: usize = 16 * 1024;
@@ -26,13 +27,19 @@ const READ_BYTES: usize = 16 * 1024;
 const READ_QUEUE: usize = 64;
 /// Output gathered before it's sent, so a burst becomes one notice, not thousands.
 const FLUSH_EVERY: Duration = Duration::from_millis(8);
-const FALLBACK_SHELL: &str = "/bin/zsh";
+/// Addresses kept per terminal; a dev server prints a few at most.
+const MAX_URLS: usize = 4;
+/// How often a quiet shell is checked for a command that started or finished without printing.
+const BUSY_CHECK: Duration = Duration::from_millis(500);
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum TerminalError {
     #[error("no terminal {0}")]
     NoTerminal(TerminalId),
-    #[error("Ferro found no dev or start script in this worktree's package.json")]
+    #[error(
+        "Ferro found no dev server command. It looks for `dev = \"…\"` in .ferro/project.toml, \
+         then a dev or start script in package.json."
+    )]
     NoDevScript,
     #[error("starting the terminal: {0}")]
     Start(anyhow::Error),
@@ -50,15 +57,19 @@ impl From<TerminalError> for RpcError {
 pub(crate) struct Terminals {
     notices: broadcast::Sender<Notice>,
     open: Mutex<Vec<Arc<Session>>>,
+    /// Each thread's dev server port, kept so its address survives a restart.
+    ports: Mutex<HashMap<ThreadId, u16>>,
 }
 
 struct Session {
     info: Mutex<Terminal>,
-    master: Mutex<Box<dyn MasterPty + Send>>,
-    writer: Mutex<Box<dyn std::io::Write + Send>>,
+    worktree: PathBuf,
+    process: Mutex<Process>,
     scrollback: Mutex<Scrollback>,
-    /// The process group the program leads, so stopping it stops what it started too.
-    group: Option<Pid>,
+    /// Counts restarts, so the pump of a program that was replaced leaves the session alone.
+    generation: AtomicU64,
+    /// Set when the user stops it, so its ending reads as stopped rather than crashed.
+    stopping: AtomicBool,
 }
 
 impl Terminals {
@@ -66,6 +77,7 @@ impl Terminals {
         Self {
             notices,
             open: Mutex::default(),
+            ports: Mutex::default(),
         }
     }
 
@@ -76,81 +88,95 @@ impl Terminals {
         purpose: TerminalPurpose,
         size: TerminalSize,
     ) -> Result<Terminal, TerminalError> {
-        if let Some(running) = self.sessions().into_iter().find(|session| {
+        let same = |session: &Session| {
             let info = lock(&session.info);
-            info.thread == thread && info.purpose == purpose && !info.ended
-        }) {
-            lock(&running.master)
-                .resize(pty_size(size))
+            info.thread == thread && info.purpose == purpose
+        };
+        if let Some(running) = self
+            .sessions()
+            .into_iter()
+            .find(|session| same(session) && !lock(&session.info).state.ended())
+        {
+            lock(&running.process)
+                .master
+                .resize(process::pty_size(size))
                 .map_err(TerminalError::Start)?;
             return Ok(lock(&running.info).clone());
         }
 
-        let shell = std::env::var("SHELL").unwrap_or_else(|_| FALLBACK_SHELL.to_owned());
-        let mut command = CommandBuilder::new(&shell);
-        let shown = match purpose {
-            TerminalPurpose::Shell => {
-                command.arg("-l");
-                Path::new(&shell)
-                    .file_name()
-                    .map_or_else(|| shell.clone(), |name| name.to_string_lossy().into_owned())
-            }
-            TerminalPurpose::DevServer => {
-                let dev = dev_script::dev_command(worktree).ok_or(TerminalError::NoDevScript)?;
-                // Through a login shell, so the PATH has the user's node and package manager.
-                command.args(["-lc", &dev]);
-                if let Some(port) = free_port() {
-                    command.env("PORT", port.to_string());
-                }
-                dev
-            }
-        };
-        command.cwd(worktree);
-        command.env("TERM", "xterm-256color");
-        command.env("COLORTERM", "truecolor");
-        command.env("TERM_PROGRAM", "Ferro");
-
-        let pair = native_pty_system()
-            .openpty(pty_size(size))
-            .map_err(TerminalError::Start)?;
-        let child = pair
-            .slave
-            .spawn_command(command)
-            .map_err(TerminalError::Start)?;
-        drop(pair.slave);
-        let reader = pair
-            .master
-            .try_clone_reader()
-            .map_err(TerminalError::Start)?;
-        let writer = pair.master.take_writer().map_err(TerminalError::Start)?;
-
+        let port = (purpose == TerminalPurpose::DevServer)
+            .then(|| self.port_for(thread))
+            .flatten();
+        let (process, launch) = process::spawn(worktree, purpose, size, port)?;
         let info = Terminal {
             id: TerminalId::new(),
             thread,
             purpose,
-            command: shown,
+            command: launch.shown.clone(),
+            state: first_state(purpose),
             exit_code: None,
-            ended: false,
-            url: None,
+            urls: Vec::new(),
+            port,
+            busy: false,
+            started_at: Millis::now(),
         };
         let session = Arc::new(Session {
             info: Mutex::new(info.clone()),
-            master: Mutex::new(pair.master),
-            writer: Mutex::new(writer),
+            worktree: worktree.to_owned(),
+            process: Mutex::new(process),
             scrollback: Mutex::default(),
-            group: child
-                .process_id()
-                .and_then(|pid| i32::try_from(pid).ok())
-                .map(Pid::from_raw),
+            generation: AtomicU64::new(0),
+            stopping: AtomicBool::new(false),
         });
-        lock(&self.open).push(Arc::clone(&session));
+        {
+            // The ended one it replaces has nothing left to show.
+            let mut open = lock(&self.open);
+            open.retain(|old| !same(old));
+            open.push(Arc::clone(&session));
+        }
         tracing::info!(terminal = %info.id, %thread, command = %info.command, "terminal opened");
-
-        let (reads, received) = mpsc::channel(READ_QUEUE);
-        std::thread::spawn(move || read(reader, &reads));
-        tokio::spawn(pump(session, child, received, self.notices.clone()));
+        // Announced before it runs, so a program that ends at once can't be reported ended first.
         let _ = self.notices.send(Notice::TerminalUpdated(info.clone()));
+        self.run(session, launch, 0);
         Ok(info)
+    }
+
+    /// Stops the terminal's program and starts it again in the same terminal, output cleared.
+    pub(crate) fn restart(&self, id: TerminalId) -> Result<Terminal, TerminalError> {
+        let session = self.session(id)?;
+        let (purpose, port) = {
+            let info = lock(&session.info);
+            (info.purpose, info.port)
+        };
+        let size = lock(&session.process).size();
+        let generation = session.generation.fetch_add(1, Ordering::SeqCst) + 1;
+        session.hang_up();
+        let (process, launch) = process::spawn(&session.worktree, purpose, size, port)?;
+        *lock(&session.process) = process;
+        session.stopping.store(false, Ordering::SeqCst);
+        lock(&session.scrollback).clear();
+        let info = {
+            let mut info = lock(&session.info);
+            info.command.clone_from(&launch.shown);
+            info.state = first_state(purpose);
+            info.exit_code = None;
+            info.urls.clear();
+            info.busy = false;
+            info.started_at = Millis::now();
+            info.clone()
+        };
+        tracing::info!(terminal = %id, "terminal restarted");
+        let _ = self.notices.send(Notice::TerminalUpdated(info.clone()));
+        self.run(Arc::clone(&session), launch, generation);
+        Ok(info)
+    }
+
+    /// Stops the terminal's program but keeps the terminal, so its output can still be read.
+    pub(crate) fn stop(&self, id: TerminalId) -> Result<(), TerminalError> {
+        let session = self.session(id)?;
+        session.stopping.store(true, Ordering::SeqCst);
+        session.hang_up();
+        Ok(())
     }
 
     pub(crate) fn list(&self, thread: ThreadId) -> Vec<Terminal> {
@@ -172,22 +198,25 @@ impl Terminals {
 
     pub(crate) fn write(&self, id: TerminalId, data: &str) -> Result<(), TerminalError> {
         let session = self.session(id)?;
-        let mut writer = lock(&session.writer);
-        writer.write_all(data.as_bytes())?;
-        writer.flush()?;
+        let mut process = lock(&session.process);
+        process.writer.write_all(data.as_bytes())?;
+        process.writer.flush()?;
         Ok(())
     }
 
     pub(crate) fn resize(&self, id: TerminalId, size: TerminalSize) -> Result<(), TerminalError> {
         let session = self.session(id)?;
-        lock(&session.master)
-            .resize(pty_size(size))
+        lock(&session.process)
+            .master
+            .resize(process::pty_size(size))
             .map_err(TerminalError::Start)
     }
 
+    /// Stops the terminal's program and forgets the terminal.
     pub(crate) fn close(&self, id: TerminalId) -> Result<(), TerminalError> {
         let session = self.session(id)?;
         lock(&self.open).retain(|open| !Arc::ptr_eq(open, &session));
+        session.stopping.store(true, Ordering::SeqCst);
         session.hang_up();
         tracing::info!(terminal = %id, "terminal closed");
         Ok(())
@@ -203,9 +232,37 @@ impl Terminals {
             *open = kept;
             closed
         };
+        lock(&self.ports).remove(&thread);
         for session in closed {
+            session.stopping.store(true, Ordering::SeqCst);
             session.hang_up();
         }
+    }
+
+    /// The thread's dev server port: the one it had while that's still free, else a new one.
+    fn port_for(&self, thread: ThreadId) -> Option<u16> {
+        let mut ports = lock(&self.ports);
+        if let Some(&port) = ports.get(&thread)
+            && process::port_is_free(port)
+        {
+            return Some(port);
+        }
+        let port = process::free_port()?;
+        ports.insert(thread, port);
+        Some(port)
+    }
+
+    fn run(&self, session: Arc<Session>, launch: Launch, generation: u64) {
+        let (reads, received) = mpsc::channel(READ_QUEUE);
+        let reader = launch.reader;
+        std::thread::spawn(move || read(reader, &reads));
+        tokio::spawn(pump(
+            session,
+            launch.child,
+            received,
+            self.notices.clone(),
+            generation,
+        ));
     }
 
     fn sessions(&self) -> Vec<Arc<Session>> {
@@ -231,12 +288,24 @@ impl Drop for Terminals {
 impl Session {
     /// Hangs up on the program and everything it started, as closing a terminal window does.
     fn hang_up(&self) {
-        if let Some(group) = self.group
+        if let Some(group) = lock(&self.process).group
             && let Err(error) = killpg(group, Signal::SIGHUP)
             && error != nix::errno::Errno::ESRCH
         {
             tracing::warn!(%error, "couldn't hang up on a terminal");
         }
+    }
+
+    fn current(&self, generation: u64) -> bool {
+        self.generation.load(Ordering::SeqCst) == generation
+    }
+}
+
+/// A dev server starts until it prints where it listens; a shell is ready at once.
+fn first_state(purpose: TerminalPurpose) -> TerminalState {
+    match purpose {
+        TerminalPurpose::Shell => TerminalState::Running,
+        TerminalPurpose::DevServer => TerminalState::Starting,
     }
 }
 
@@ -261,23 +330,35 @@ async fn pump(
     mut child: Box<dyn portable_pty::Child + Send + Sync>,
     mut reads: mpsc::Receiver<Vec<u8>>,
     notices: broadcast::Sender<Notice>,
+    generation: u64,
 ) {
     let mut decoder = Decoder::default();
-    while let Some(first) = reads.recv().await {
+    loop {
+        let first = match tokio::time::timeout(BUSY_CHECK, reads.recv()).await {
+            Ok(Some(first)) => first,
+            Ok(None) => break,
+            Err(_) => {
+                let busy = lock(&session.process).busy();
+                if session.current(generation)
+                    && let Some(info) = noticed(&session, Vec::new(), busy)
+                {
+                    let _ = notices.send(Notice::TerminalUpdated(info));
+                }
+                continue;
+            }
+        };
         let mut bytes = first;
         tokio::time::sleep(FLUSH_EVERY).await;
         while let Ok(more) = reads.try_recv() {
             bytes.extend_from_slice(&more);
         }
         let text = decoder.decode(&bytes);
-        if text.is_empty() {
+        if text.is_empty() || !session.current(generation) {
             continue;
         }
-        let (offset, url) = {
+        let (offset, urls) = {
             let mut scrollback = lock(&session.scrollback);
-            let offset = scrollback.push(&text);
-            let needs_url = lock(&session.info).url.is_none();
-            (offset, needs_url.then(|| scrollback.local_url()).flatten())
+            (scrollback.push(&text), scrollback.local_urls())
         };
         let terminal = lock(&session.info).id;
         let _ = notices.send(Notice::TerminalOutput(TerminalOutput {
@@ -285,43 +366,54 @@ async fn pump(
             offset,
             data: text,
         }));
-        if let Some(url) = url {
-            let info = {
-                let mut info = lock(&session.info);
-                info.url = Some(url);
-                info.clone()
-            };
+        let busy = lock(&session.process).busy();
+        if let Some(info) = noticed(&session, urls, busy) {
             let _ = notices.send(Notice::TerminalUpdated(info));
         }
     }
 
     let status = tokio::task::spawn_blocking(move || child.wait()).await;
+    if !session.current(generation) {
+        return;
+    }
+    let exit_code = match status {
+        Ok(Ok(status)) => process::exit_code(&status),
+        _ => None,
+    };
     let info = {
         let mut info = lock(&session.info);
-        info.ended = true;
-        info.exit_code = match status {
-            Ok(Ok(status)) if status.signal().is_none() => i32::try_from(status.exit_code()).ok(),
-            _ => None,
+        info.exit_code = exit_code;
+        info.busy = false;
+        info.state = if session.stopping.load(Ordering::SeqCst) {
+            TerminalState::Stopped
+        } else if exit_code == Some(0) {
+            TerminalState::Exited
+        } else {
+            TerminalState::Crashed
         };
         info.clone()
     };
-    tracing::info!(terminal = %info.id, code = ?info.exit_code, "terminal ended");
+    tracing::info!(terminal = %info.id, code = ?info.exit_code, state = ?info.state, "terminal ended");
     let _ = notices.send(Notice::TerminalUpdated(info));
 }
 
-/// A port no one listens on now, for a dev server that reads `PORT`.
-fn free_port() -> Option<u16> {
-    let listener = TcpListener::bind(("127.0.0.1", 0)).ok()?;
-    Some(listener.local_addr().ok()?.port())
-}
-
-fn pty_size(size: TerminalSize) -> PtySize {
-    PtySize {
-        rows: size.rows,
-        cols: size.cols,
-        pixel_width: 0,
-        pixel_height: 0,
+/// Takes in the addresses and busy state the latest output shows; returns the terminal if that
+/// changed it.
+fn noticed(session: &Session, urls: Vec<String>, busy: bool) -> Option<Terminal> {
+    let mut info = lock(&session.info);
+    let before = info.clone();
+    for url in urls {
+        if info.urls.len() < MAX_URLS && !info.urls.contains(&url) {
+            info.urls.push(url);
+        }
     }
+    if info.state == TerminalState::Starting && !info.urls.is_empty() {
+        info.state = TerminalState::Running;
+    }
+    if info.purpose == TerminalPurpose::Shell {
+        info.busy = busy;
+    }
+    (*info != before).then(|| info.clone())
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

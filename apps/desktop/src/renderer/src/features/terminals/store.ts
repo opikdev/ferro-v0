@@ -50,6 +50,20 @@ export async function closeTerminal(terminal: TerminalId): Promise<void> {
   await window.ferro.request('terminal.close', { terminal })
 }
 
+/** Starts the terminal's program again in the same terminal. */
+export async function restartTerminal(terminal: TerminalId): Promise<void> {
+  remember(await window.ferro.request('terminal.restart', { terminal }))
+}
+
+/** Stops the terminal's program; the terminal stays, with what it printed. */
+export async function stopTerminal(terminal: TerminalId): Promise<void> {
+  await window.ferro.request('terminal.stop', { terminal })
+}
+
+export function isEnded(terminal: Terminal): boolean {
+  return terminal.state === 'stopped' || terminal.state === 'exited' || terminal.state === 'crashed'
+}
+
 /** Keeps the store in step with ferrod; returns a function that stops. */
 export function syncTerminals(): () => void {
   const stopNotices = window.ferro.onNotice((notice: Notice) => {

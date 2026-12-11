@@ -36,15 +36,18 @@ pub(crate) struct Check {
 
 #[derive(Deserialize)]
 struct ProjectFile {
-    #[serde(default)]
-    checks: Vec<Check>,
+    /// Absent when the file only sets other things, such as the dev server.
+    checks: Option<Vec<Check>>,
 }
 
 /// The project's own list when it keeps one, otherwise what its build files suggest.
 pub(crate) fn detect(worktree: &Path) -> Vec<Check> {
     if let Ok(text) = std::fs::read_to_string(worktree.join(PROJECT_FILE)) {
         match toml::from_str::<ProjectFile>(&text) {
-            Ok(file) => return file.checks,
+            Ok(ProjectFile {
+                checks: Some(checks),
+            }) => return checks,
+            Ok(_) => {}
             Err(error) => tracing::warn!(%error, "couldn't read {PROJECT_FILE}"),
         }
     }

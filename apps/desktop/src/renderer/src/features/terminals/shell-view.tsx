@@ -1,32 +1,112 @@
-import type { Thread } from '@ferro/protocol'
-import { CommandLineIcon } from '@hugeicons/core-free-icons'
+import type { Terminal, Thread } from '@ferro/protocol'
+import { CommandLineIcon, GitBranchIcon, Refresh01Icon } from '@hugeicons/core-free-icons'
+import { useRef, useState } from 'react'
 
-import { Icon } from '@/components/icon'
+import { Icon, IconAction } from '@/components/icon'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import { usePlaceCommand } from '@/features/layout/use-place-command'
 
-import { TerminalScreen } from './terminal-screen'
+import { isEnded, restartTerminal } from './store'
+import { EndedBanner, OutputMenu, Quiet, shortPath, TerminalHeader } from './terminal-parts'
+import { TerminalScreen, type TerminalScreenHandle } from './terminal-screen'
 import { useStartedTerminal } from './use-start'
 
 /** A Shell card's body: the user's shell in the thread's worktree. */
 export function ShellView({ thread }: { thread: Thread }) {
   const { terminal, failure, start } = useStartedTerminal(thread, 'shell')
+  const root = useRef<HTMLDivElement>(null)
+  const screen = useRef<TerminalScreenHandle>(null)
+  const [confirming, setConfirming] = useState(false)
+  usePlaceCommand('find', root, () => screen.current?.find())
+
+  const restart = (shell: Terminal) => {
+    setConfirming(false)
+    restartTerminal(shell.id).catch(() => start())
+  }
+  const { path, branch } = thread.worktree
 
   return (
-    <div role="tabpanel" className="flex min-h-0 flex-1 flex-col">
-      {failure && <p className="py-6 text-center text-muted-foreground">{failure}</p>}
-      {terminal && <TerminalScreen key={terminal.id} terminal={terminal} />}
-      {terminal?.ended && (
-        <div className="flex flex-none items-center gap-2 border-t border-border px-3.5 py-2 text-[12.5px] text-muted-foreground">
-          <span className="flex-1">The shell ended.</span>
-          <button
-            type="button"
-            onClick={() => void start()}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-subtle-foreground hover:bg-hover hover:text-foreground"
-          >
-            <Icon icon={CommandLineIcon} />
-            Start a new shell
-          </button>
-        </div>
+    <div ref={root} role="tabpanel" className="flex min-h-0 flex-1 flex-col">
+      <TerminalHeader>
+        <Icon icon={CommandLineIcon} className="text-muted-foreground" />
+        <span
+          title={path}
+          className="min-w-0 truncate font-mono text-[12px] tracking-normal text-subtle-foreground"
+        >
+          {shortPath(path)}
+        </span>
+        {branch !== '' && (
+          <span className="inline-flex h-5 min-w-0 flex-none items-center gap-1 rounded-md bg-raised px-1.5 font-mono text-[11.5px] tracking-normal text-muted-foreground">
+            <Icon icon={GitBranchIcon} size="xs" />
+            <span className="max-w-40 truncate">{branch}</span>
+          </span>
+        )}
+        <span className="flex-1" />
+        {terminal && !isEnded(terminal) && (
+          <IconAction
+            icon={Refresh01Icon}
+            label="Restart the shell"
+            onClick={() => (terminal.busy ? setConfirming(true) : restart(terminal))}
+          />
+        )}
+        {terminal && <OutputMenu screen={screen} />}
+      </TerminalHeader>
+      {failure && (
+        <Quiet icon={CommandLineIcon} title="Couldn’t start the shell" hint={failure}>
+          <Button variant="secondary" onClick={() => void start()}>
+            Try again
+          </Button>
+        </Quiet>
       )}
+      {terminal && (
+        <TerminalScreen
+          // A restart is a new program in the same terminal, so the screen starts over.
+          key={`${terminal.id}:${terminal.startedAt}`}
+          handle={screen}
+          thread={thread}
+          terminal={terminal}
+        />
+      )}
+      {terminal && isEnded(terminal) && (
+        <EndedBanner
+          actions={
+            <Button variant="ghost" size="pick" onClick={() => restart(terminal)}>
+              <Icon icon={CommandLineIcon} />
+              Start a new shell
+            </Button>
+          }
+        >
+          {terminal.exitCode === null || terminal.exitCode === 0
+            ? 'The shell exited.'
+            : `The shell exited with code ${terminal.exitCode}.`}
+        </EndedBanner>
+      )}
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Restart the shell?</AlertDialogTitle>
+            <AlertDialogDescription>
+              A command is still running in it, and restarting stops it.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => terminal && restart(terminal)}>
+              Restart shell
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

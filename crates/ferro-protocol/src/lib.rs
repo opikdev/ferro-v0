@@ -53,7 +53,7 @@ pub use speech::{DictationAudio, DictationText, SpeechModel};
 pub use task::{GoalRef, Issue, ProjectRef, Task, TaskRef, TaskState, ThreadKind, WorkIn};
 pub use terminal::{
     ListTerminals, OpenTerminal, ResizeTerminal, Terminal, TerminalOutput, TerminalPurpose,
-    TerminalRef, TerminalScrollback, TerminalSize, WriteTerminal,
+    TerminalRef, TerminalScrollback, TerminalSize, TerminalState, WriteTerminal,
 };
 pub use thread::{Ask, Thread, ThreadState, Worktree};
 pub use time::Millis;

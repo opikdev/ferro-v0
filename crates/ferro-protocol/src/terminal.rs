@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{TerminalId, ThreadId};
+use crate::{Millis, TerminalId, ThreadId};
 
 /// What a terminal is for, which decides what it runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -13,6 +13,28 @@ pub enum TerminalPurpose {
     DevServer,
 }
 
+/// Where a terminal's program is in its life, decided by the daemon so every client agrees.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum TerminalState {
+    /// A dev server that hasn't printed its address yet.
+    Starting,
+    Running,
+    /// Stopped by the user.
+    Stopped,
+    /// Ended by itself, with code 0.
+    Exited,
+    /// Ended by itself with another code, or killed by a signal it didn't ask for.
+    Crashed,
+}
+
+impl TerminalState {
+    #[must_use]
+    pub fn ended(self) -> bool {
+        matches!(self, Self::Stopped | Self::Exited | Self::Crashed)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Terminal {
@@ -21,12 +43,17 @@ pub struct Terminal {
     pub purpose: TerminalPurpose,
     /// What it runs, as the user would type it.
     pub command: String,
-    /// The exit code once it has ended; `None` while it runs.
+    pub state: TerminalState,
+    /// How it ended: its exit code, or 128 plus the signal that killed it. `None` while it runs.
     pub exit_code: Option<i32>,
-    /// Whether it has ended.
-    pub ended: bool,
-    /// The first local web address it printed, for a dev server's preview.
-    pub url: Option<String>,
+    /// The local web addresses it printed, first seen first.
+    pub urls: Vec<String>,
+    /// The port given to a dev server in `PORT`, the same for the thread across restarts.
+    pub port: Option<u16>,
+    /// Whether a shell runs a command of the user's, so restarting it would stop that command.
+    pub busy: bool,
+    /// When the program now running started; a restart starts it again.
+    pub started_at: Millis,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

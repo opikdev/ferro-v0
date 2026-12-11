@@ -198,6 +198,21 @@ impl Handler for Daemon {
         )
     }
 
+    fn terminal_restart(
+        &self,
+        params: TerminalRef,
+    ) -> impl Future<Output = Result<Terminal, RpcError>> {
+        ready(
+            self.terminals
+                .restart(params.terminal)
+                .map_err(RpcError::from),
+        )
+    }
+
+    fn terminal_stop(&self, params: TerminalRef) -> impl Future<Output = Result<(), RpcError>> {
+        ready(self.terminals.stop(params.terminal).map_err(RpcError::from))
+    }
+
     fn terminal_close(&self, params: TerminalRef) -> impl Future<Output = Result<(), RpcError>> {
         ready(
             self.terminals

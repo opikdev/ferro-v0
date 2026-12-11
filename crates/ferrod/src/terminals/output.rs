@@ -1,5 +1,5 @@
 //! What a terminal printed: text decoded across reads, a bounded scrollback, and the local web
-//! address a dev server announces.
+//! addresses a dev server announces.
 
 use crate::ansi::strip_escapes;
 
@@ -68,19 +68,24 @@ impl Scrollback {
         self.end
     }
 
-    /// The first local web address in the recent output, ready to open.
-    pub(crate) fn local_url(&self) -> Option<String> {
+    /// Forgets the text, as when the program starts again, but keeps counting from where it was.
+    pub(crate) fn clear(&mut self) {
+        self.text.clear();
+    }
+
+    /// The local web addresses in the recent output, ready to open, in the order printed.
+    pub(crate) fn local_urls(&self) -> Vec<String> {
         let mut start = self.text.len().saturating_sub(URL_SEARCH_BYTES);
         while !self.text.is_char_boundary(start) {
             start += 1;
         }
-        local_url(&strip_escapes(&self.text[start..]))
+        local_urls(&strip_escapes(&self.text[start..]))
     }
 }
 
-fn local_url(text: &str) -> Option<String> {
+fn local_urls(text: &str) -> Vec<String> {
     text.split(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | '(' | ')'))
-        .find_map(|word| {
+        .filter_map(|word| {
             let rest = word
                 .strip_prefix("http://")
                 .or_else(|| word.strip_prefix("https://"))?;
@@ -104,6 +109,7 @@ fn local_url(text: &str) -> Option<String> {
             };
             Some(format!("{scheme}://{host}:{port}{path}"))
         })
+        .collect()
 }
 
 #[cfg(test)]
@@ -138,27 +144,23 @@ mod tests {
         let vite = "\u{1b}[32m  ➜\u{1b}[39m  \u{1b}[1mLocal\u{1b}[22m:   \u{1b}[36mhttp://localhost:\u{1b}[1m5173\u{1b}[22m/\u{1b}[39m\n";
         let mut scrollback = Scrollback::default();
         scrollback.push(vite);
-        assert_eq!(
-            scrollback.local_url().as_deref(),
-            Some("http://localhost:5173/")
-        );
+        assert_eq!(scrollback.local_urls(), ["http://localhost:5173/"]);
 
         assert_eq!(
-            local_url("ready - started server on 0.0.0.0:3000, url: http://0.0.0.0:3000.")
-                .as_deref(),
-            Some("http://localhost:3000")
+            local_urls("ready - started server on 0.0.0.0:3000, url: http://0.0.0.0:3000."),
+            ["http://localhost:3000"]
         );
         assert_eq!(
-            local_url("Serving HTTP on :: port 8000 (http://[::]:8000/) ...").as_deref(),
-            Some("http://localhost:8000/")
+            local_urls("Serving HTTP on :: port 8000 (http://[::]:8000/) ..."),
+            ["http://localhost:8000/"]
         );
         assert_eq!(
-            local_url("(http://127.0.0.1:8000/)").as_deref(),
-            Some("http://127.0.0.1:8000/")
+            local_urls("Local: http://localhost:5173/ (http://127.0.0.1:8000/)"),
+            ["http://localhost:5173/", "http://127.0.0.1:8000/"]
         );
         assert_eq!(
-            local_url("see https://vitejs.dev or http://localhost:"),
-            None
+            local_urls("see https://vitejs.dev or http://localhost:"),
+            Vec::<String>::new()
         );
     }
 }

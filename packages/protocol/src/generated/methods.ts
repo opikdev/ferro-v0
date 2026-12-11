@@ -56,7 +56,7 @@ import type { VersionInfo } from "./VersionInfo";
 import type { WorktreeFile } from "./WorktreeFile";
 import type { WriteTerminal } from "./WriteTerminal";
 
-export const PROTOCOL_VERSION = 18;
+export const PROTOCOL_VERSION = 19;
 
 export interface Methods {
   "daemon.version": { params: null; result: VersionInfo };
@@ -110,6 +110,8 @@ export interface Methods {
   "terminal.scrollback": { params: TerminalRef; result: TerminalScrollback };
   "terminal.write": { params: WriteTerminal; result: null };
   "terminal.resize": { params: ResizeTerminal; result: null };
+  "terminal.restart": { params: TerminalRef; result: Terminal };
+  "terminal.stop": { params: TerminalRef; result: null };
   "terminal.close": { params: TerminalRef; result: null };
   "line.ship": { params: LineAction; result: null };
   "line.merge": { params: LineAction; result: null };

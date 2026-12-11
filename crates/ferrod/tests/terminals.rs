@@ -1,6 +1,8 @@
 mod common;
 
-use ferro_protocol::{Terminal, TerminalPurpose, TerminalScrollback, TerminalSize, ThreadState};
+use ferro_protocol::{
+    Terminal, TerminalPurpose, TerminalScrollback, TerminalSize, TerminalState, ThreadState,
+};
 use serde_json::json;
 
 use self::common::{Client, LONG_IDLE, add_project, create, daemon, settled};
@@ -22,7 +24,7 @@ const SIZE: TerminalSize = TerminalSize { cols: 80, rows: 24 };
 async fn ended(client: &mut Client, terminal: &Terminal) -> Terminal {
     client
         .notification("terminal.updated", |updated: &Terminal| {
-            updated.id == terminal.id && updated.ended
+            updated.id == terminal.id && updated.state.ended()
         })
         .await
 }
@@ -49,6 +51,25 @@ async fn a_shell_runs_in_the_worktree_keeps_its_output_and_spots_addresses() {
         )
         .await;
     assert_eq!(again.id, shell.id);
+    assert_eq!(shell.state, TerminalState::Running);
+
+    client
+        .result::<()>(
+            "terminal.write",
+            json!({ "terminal": shell.id, "data": "sleep 1\n" }),
+        )
+        .await;
+    client
+        .notification("terminal.updated", |updated: &Terminal| {
+            updated.id == shell.id && updated.busy
+        })
+        .await;
+    client
+        .notification("terminal.updated", |updated: &Terminal| {
+            updated.id == shell.id && !updated.busy
+        })
+        .await;
+
     // Typed out whole, a URL could be quoted by the user's shell setup before it runs.
     client
         .result::<()>(
@@ -57,8 +78,9 @@ async fn a_shell_runs_in_the_worktree_keeps_its_output_and_spots_addresses() {
         )
         .await;
     let ended = ended(&mut client, &shell).await;
+    assert_eq!(ended.state, TerminalState::Crashed);
     assert_eq!(ended.exit_code, Some(7));
-    assert_eq!(ended.url.as_deref(), Some("http://localhost:4002/"));
+    assert_eq!(ended.urls, ["http://localhost:4002/"]);
 
     let scrollback: TerminalScrollback = client
         .result("terminal.scrollback", json!({ "terminal": shell.id }))
@@ -87,7 +109,7 @@ async fn a_shell_runs_in_the_worktree_keeps_its_output_and_spots_addresses() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_dev_server_needs_a_script_and_stops_when_closed() {
+async fn a_dev_server_needs_a_command_restarts_in_place_and_keeps_its_port() {
     let running = daemon(Some(QUIET), LONG_IDLE).await;
     let mut client = Client::connect(&running.home).await;
     let project = add_project(&mut client, running.dir.path()).await;
@@ -97,23 +119,49 @@ async fn a_dev_server_needs_a_script_and_stops_when_closed() {
     let open = json!({ "thread": thread.id, "purpose": "devServer", "size": SIZE });
     let refused = client.call("terminal.open", open.clone()).await;
     assert!(
-        format!("{refused:?}").contains("no dev or start script"),
+        format!("{refused:?}").contains("no dev server command"),
         "{refused:?}"
     );
 
-    std::fs::write(
-        thread.worktree.path.join("package.json"),
-        r#"{ "scripts": { "dev": "sleep 30" } }"#,
-    )
-    .expect("writes package.json");
+    let package = thread.worktree.path.join("package.json");
+    std::fs::write(&package, r#"{ "scripts": { "dev": "sleep 30" } }"#)
+        .expect("writes package.json");
     let server: Terminal = client.result("terminal.open", open.clone()).await;
     assert_eq!(server.command, "npm run dev");
-    let again: Terminal = client.result("terminal.open", open).await;
+    assert_eq!(server.state, TerminalState::Starting);
+    let port = server.port.expect("a port of its own");
+    let again: Terminal = client.result("terminal.open", open.clone()).await;
     assert_eq!(again.id, server.id);
 
+    let restarted: Terminal = client
+        .result("terminal.restart", json!({ "terminal": server.id }))
+        .await;
+    assert_eq!(restarted.id, server.id);
+    assert_eq!(restarted.port, Some(port));
+    assert!(restarted.started_at >= server.started_at);
+
     client
-        .result::<()>("terminal.close", json!({ "terminal": server.id }))
+        .result::<()>("terminal.stop", json!({ "terminal": server.id }))
         .await;
     let stopped = ended(&mut client, &server).await;
-    assert_eq!(stopped.exit_code, None, "a hung-up server ends by signal");
+    assert_eq!(stopped.state, TerminalState::Stopped);
+    let listed: Vec<Terminal> = client
+        .result("terminal.list", json!({ "thread": thread.id }))
+        .await;
+    assert_eq!(listed, [stopped], "a stopped server stays to be read");
+
+    let project_file = thread.worktree.path.join(".ferro/project.toml");
+    std::fs::create_dir_all(project_file.parent().expect("a folder")).expect("makes .ferro");
+    std::fs::write(&project_file, "dev = \"exit 3\"").expect("writes project.toml");
+    let failing: Terminal = client.result("terminal.open", open).await;
+    assert_eq!(failing.command, "exit 3");
+    assert_ne!(failing.id, server.id);
+    assert_eq!(failing.port, Some(port), "the thread keeps its port");
+    let crashed = ended(&mut client, &failing).await;
+    assert_eq!(crashed.state, TerminalState::Crashed);
+    assert_eq!(crashed.exit_code, Some(3));
+    let listed: Vec<Terminal> = client
+        .result("terminal.list", json!({ "thread": thread.id }))
+        .await;
+    assert_eq!(listed, [crashed], "the new server replaces the stopped one");
 }

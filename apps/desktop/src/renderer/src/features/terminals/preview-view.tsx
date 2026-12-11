@@ -5,12 +5,13 @@ import { useEffect, useState } from 'react'
 import { Icon, IconAction } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 
-import { loadTerminals, openTerminal, useTerminal } from './store'
+import { isEnded, loadTerminals, openTerminal, useTerminal } from './store'
 
 /** A Preview card's body: the thread's dev server, as a page. */
 export function PreviewView({ thread }: { thread: Thread }) {
   const server = useTerminal(thread.id, 'devServer')
-  const running = server && !server.ended ? server : undefined
+  const running = server && !isEnded(server) ? server : undefined
+  const url = running?.urls[0]
   const [reloads, setReloads] = useState(0)
   const [failure, setFailure] = useState<string | null>(null)
 
@@ -27,7 +28,7 @@ export function PreviewView({ thread }: { thread: Thread }) {
     }
   }
 
-  if (!running?.url) {
+  if (!url) {
     return (
       <div role="tabpanel" className="grid flex-1 place-items-center p-5 text-center">
         <div className="flex max-w-64 flex-col items-center gap-1">
@@ -52,7 +53,6 @@ export function PreviewView({ thread }: { thread: Thread }) {
     )
   }
 
-  const { url } = running
   return (
     <div role="tabpanel" className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-8 flex-none items-center gap-1 px-2 text-[12.5px]">

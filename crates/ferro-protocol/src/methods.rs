@@ -140,6 +140,10 @@ methods! {
     terminal_scrollback: "terminal.scrollback" (TerminalRef) -> TerminalScrollback;
     terminal_write: "terminal.write" (WriteTerminal) -> ();
     terminal_resize: "terminal.resize" (ResizeTerminal) -> ();
+    /// Stops what the terminal runs and starts it again, keeping its id and clearing its output.
+    terminal_restart: "terminal.restart" (TerminalRef) -> Terminal;
+    /// Stops what the terminal runs but keeps it, so its output can still be read.
+    terminal_stop: "terminal.stop" (TerminalRef) -> ();
     /// Stops what the terminal runs and forgets it.
     terminal_close: "terminal.close" (TerminalRef) -> ();
     /// Commits the thread's change and opens its pull request, or readies a local merge.
@@ -401,6 +405,17 @@ mod tests {
         }
 
         fn terminal_resize(&self, _: ResizeTerminal) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn terminal_restart(
+            &self,
+            _: TerminalRef,
+        ) -> impl Future<Output = Result<Terminal, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn terminal_stop(&self, _: TerminalRef) -> impl Future<Output = Result<(), RpcError>> {
             ready(Err(unused()))
         }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { eventKey, matches } from '../../../../shared/chords'
 import { parseChord } from '../../../../shared/commands'
-import { eventKey, matches } from './keys'
 
 const press = (
   key: string,

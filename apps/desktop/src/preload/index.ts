@@ -6,6 +6,7 @@ import {
   type FerroApi,
   IpcChannel,
   type Outcome,
+  type PreviewBlocked,
   type UpdateStatus,
 } from '../shared/api'
 import { type CommandId, isCommandId } from '../shared/commands'
@@ -68,6 +69,16 @@ const api: FerroApi = {
   openInEditor: (editor, path, line) =>
     ipcRenderer.invoke(IpcChannel.openInEditor, editor, path, line),
   openPath: (path) => ipcRenderer.invoke(IpcChannel.openPath, path),
+  preview: {
+    onBlocked(listener) {
+      const forward = (_event: IpcRendererEvent, blocked: PreviewBlocked) => listener(blocked)
+      ipcRenderer.on(IpcChannel.previewBlocked, forward)
+      return () => ipcRenderer.off(IpcChannel.previewBlocked, forward)
+    },
+    toggleDevtools: (guest) => ipcRenderer.invoke(IpcChannel.previewDevtools, guest),
+    capture: (guest) => ipcRenderer.invoke(IpcChannel.previewCapture, guest),
+    clearSiteData: (partition) => ipcRenderer.invoke(IpcChannel.previewClearData, partition),
+  },
 }
 
 contextBridge.exposeInMainWorld('ferro', api)

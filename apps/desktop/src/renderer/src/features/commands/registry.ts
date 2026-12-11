@@ -1,5 +1,6 @@
+import { matches } from '../../../../shared/chords'
 import { COMMANDS, type CommandId, isCommandId, parseChord } from '../../../../shared/commands'
-import { inTerminal, isEditable, matches } from './keys'
+import { inTerminal, isEditable } from './keys'
 
 interface Handler {
   run: () => void

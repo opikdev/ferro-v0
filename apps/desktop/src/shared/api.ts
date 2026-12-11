@@ -29,6 +29,10 @@ export const IpcChannel = {
   editors: 'shell:editors',
   openInEditor: 'shell:open-in-editor',
   openPath: 'shell:open-path',
+  previewBlocked: 'preview:blocked',
+  previewDevtools: 'preview:devtools',
+  previewCapture: 'preview:capture',
+  previewClearData: 'preview:clear-data',
 } as const
 
 /** Code editors Ferro can open a worktree in, by the URL scheme each registers. */
@@ -166,4 +170,18 @@ export interface FerroApi {
   openInEditor(editor: EditorId, path: string, line?: number): Promise<void>
   /** Opens a file with the app macOS picks for it. */
   openPath(path: string): Promise<void>
+  preview: {
+    /** Called when a Preview page tried to leave for an address that isn't local. */
+    onBlocked(listener: (blocked: PreviewBlocked) => void): () => void
+    /** Opens or closes a Preview page's developer tools; `guest` is its web contents id. */
+    toggleDevtools(guest: number): Promise<void>
+    /** The page as a base64 PNG. */
+    capture(guest: number): Promise<string>
+    clearSiteData(partition: string): Promise<void>
+  }
+}
+
+export interface PreviewBlocked {
+  guest: number
+  url: string
 }

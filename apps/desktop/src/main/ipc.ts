@@ -21,6 +21,7 @@ import {
 } from '../shared/api'
 import type { Daemon } from './daemon'
 import { isSystemNote, notify, setBadge } from './notifications'
+import { capturePage, clearSiteData, toggleDevtools } from './preview'
 import { callSampleTerminal, isSampleTerminalCall, startSampleTerminals } from './sample-terminals'
 import { callSample, isSampleMethod, startSamples } from './samples'
 import { isTrustedSender } from './security'
@@ -33,6 +34,12 @@ function trusted(event: IpcMainInvokeEvent): void {
   if (!isTrustedSender(event.sender, event.senderFrame?.url)) {
     throw new Error(`refused IPC from ${event.senderFrame?.url ?? 'an unknown frame'}`)
   }
+}
+
+function guestId(guest: unknown): number {
+  if (typeof guest !== 'number' || !Number.isInteger(guest))
+    throw new Error('a page id is a number')
+  return guest
 }
 
 function absolutePath(path: unknown): string {
@@ -144,6 +151,19 @@ export function registerIpc(daemon: Daemon, updates: Updates): void {
     trusted(event)
     const failure = await shell.openPath(absolutePath(path))
     if (failure !== '') throw new Error(failure)
+  })
+  ipcMain.handle(IpcChannel.previewDevtools, (event, guest: unknown) => {
+    trusted(event)
+    toggleDevtools(event.sender, guestId(guest))
+  })
+  ipcMain.handle(IpcChannel.previewCapture, (event, guest: unknown) => {
+    trusted(event)
+    return capturePage(event.sender, guestId(guest))
+  })
+  ipcMain.handle(IpcChannel.previewClearData, (event, partition: unknown) => {
+    trusted(event)
+    if (typeof partition !== 'string') throw new Error('a partition is text')
+    return clearSiteData(partition)
   })
   updates.onStatus((status) => broadcast(IpcChannel.updateStatusChanged, status))
   daemon.onStatus((status) => broadcast(IpcChannel.daemonStatusChanged, status))

@@ -1,7 +1,10 @@
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-import { app, net, protocol, session, shell, type WebContents } from 'electron'
+import { app, net, protocol, session, type WebContents } from 'electron'
+
+import { openExternally } from './external'
+import { allowWebview, guardPreview } from './preview'
 
 const APP_SCHEME = 'app'
 const APP_HOST = 'ferro'
@@ -40,7 +43,8 @@ export function serveRenderer(root: string): void {
 
 /**
  * Denies every permission but the microphone, which dictation needs, and every navigation, new
- * window and webview, in every window created later.
+ * window and webview but Preview's, in every window created later. Preview pages keep their own
+ * rules (`guardPreview`).
  */
 export function harden(): void {
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) =>
@@ -56,7 +60,11 @@ export function harden(): void {
   )
 
   app.on('web-contents-created', (_event, contents) => {
-    contents.on('will-attach-webview', (event) => event.preventDefault())
+    if (contents.getType() === 'webview') return
+    contents.on('will-attach-webview', (event, preferences, params) => {
+      if (!isAppUrl(contents.getURL()) || !allowWebview(preferences, params)) event.preventDefault()
+    })
+    contents.on('did-attach-webview', (_attached, guest) => guardPreview(guest, contents))
     contents.on('will-navigate', (event, url) => {
       if (url !== contents.getURL()) event.preventDefault()
     })
@@ -64,20 +72,6 @@ export function harden(): void {
       openExternally(url)
       return { action: 'deny' }
     })
-  })
-}
-
-/** The hosts a dev server is reached on, which may use plain http. */
-const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
-
-/** Only web links leave the app, and only to the default browser. */
-function openExternally(url: string): void {
-  const link = new URL(url)
-  const web =
-    link.protocol === 'https:' || (link.protocol === 'http:' && LOOPBACK_HOSTS.has(link.hostname))
-  if (!web) return
-  shell.openExternal(url).catch((error: unknown) => {
-    console.error(`could not open ${url}:`, error)
   })
 }
 

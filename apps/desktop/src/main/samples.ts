@@ -10,6 +10,7 @@ import type {
   ThreadEvent,
 } from '@ferro/protocol'
 
+import { callSampleChanges, isSampleChangesCall } from './sample-changes'
 import { appendSample, sampleEvents } from './sample-events'
 import { readSampleFile, sampleFiles } from './sample-files'
 
@@ -419,11 +420,12 @@ export function isSampleThread(id: unknown): boolean {
 
 /** Whether a method is answered here rather than by ferrod. */
 export function isSampleMethod(method: string): boolean {
-  return SAMPLE_METHODS.has(method)
+  return SAMPLE_METHODS.has(method) || isSampleChangesCall(method)
 }
 
 /** Answers a sample method, in the shape ferrod would. */
 export function callSample(method: string, params: unknown): unknown {
+  if (isSampleChangesCall(method)) return callSampleChanges(find(params).title, method, params)
   switch (method) {
     case 'project.list':
       return projects

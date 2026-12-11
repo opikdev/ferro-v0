@@ -1,85 +1,172 @@
-//! Reads git's unified diff into files, hunks and numbered lines.
+//! Reads git's unified diff into one patch per file, with what the patch says about the file.
 
-use ferro_protocol::{DiffLine, FileChange, FileStatus, Hunk, LineKind};
+use std::fmt::Write as _;
+
+use ferro_protocol::{FileChange, FileStatus};
 
 /// Lines sent per file before the rest is cut, so one huge file can't stall the app.
 const MAX_LINES_PER_FILE: usize = 3000;
 const NO_FILE: &str = "/dev/null";
+const HUNK_START: &str = "@@ ";
 
 pub(crate) fn parse(diff: &str) -> Vec<FileChange> {
     let mut files = Vec::new();
-    let mut file: Option<FileChange> = None;
-    let mut old_line = 0;
-    let mut new_line = 0;
+    let mut file: Option<Reading> = None;
     for line in diff.lines() {
         if let Some(header) = line.strip_prefix("diff --git ") {
-            files.extend(file.take());
-            file = Some(new_file(header));
+            files.extend(file.take().map(Reading::finish));
+            file = Some(Reading::new(header, line));
             continue;
         }
-        let Some(file) = file.as_mut() else { continue };
-        if file.hunks.is_empty() && !line.starts_with("@@") {
-            header_line(file, line);
-            continue;
-        }
-        if let Some(range) = line.strip_prefix("@@ ") {
-            let Some((old, new, section)) = hunk_header(range) else {
-                continue;
-            };
-            (old_line, new_line) = (old, new);
-            file.hunks.push(Hunk {
-                section: section.to_owned(),
-                lines: Vec::new(),
-            });
-            continue;
-        }
-        let (kind, text) = match line.split_at_checked(1) {
-            Some(("+", text)) => (LineKind::Added, text),
-            Some(("-", text)) => (LineKind::Removed, text),
-            Some((" ", text)) => (LineKind::Context, text),
-            // "\ No newline at end of file", or an empty context line some tools trim.
-            _ if line.is_empty() => (LineKind::Context, ""),
-            _ => continue,
-        };
-        let (old, new) = match kind {
-            LineKind::Added => (None, Some(next(&mut new_line))),
-            LineKind::Removed => (Some(next(&mut old_line)), None),
-            LineKind::Context => (Some(next(&mut old_line)), Some(next(&mut new_line))),
-        };
-        match kind {
-            LineKind::Added => file.added += 1,
-            LineKind::Removed => file.removed += 1,
-            LineKind::Context => {}
-        }
-        let sent: usize = file.hunks.iter().map(|hunk| hunk.lines.len()).sum();
-        if sent >= MAX_LINES_PER_FILE {
-            file.truncated = true;
-            continue;
-        }
-        if let Some(hunk) = file.hunks.last_mut() {
-            hunk.lines.push(DiffLine {
-                kind,
-                old,
-                new,
-                text: text.to_owned(),
-            });
+        if let Some(file) = file.as_mut() {
+            file.line(line);
         }
     }
-    files.extend(file);
+    files.extend(file.map(Reading::finish));
     files
 }
 
-fn new_file(header: &str) -> FileChange {
-    FileChange {
-        path: same_path(header).unwrap_or_default(),
-        old_path: None,
-        status: FileStatus::Modified,
-        added: 0,
-        removed: 0,
-        binary: false,
-        truncated: false,
-        hunks: Vec::new(),
+/// The patch for hunk `index` of a one-file patch alone: its file header and that hunk, as
+/// `git apply` takes it.
+pub(crate) fn hunk_patch(patch: &str, index: usize) -> Option<String> {
+    let mut header = String::new();
+    let mut hunks: Vec<String> = Vec::new();
+    for line in patch.lines() {
+        if line.starts_with(HUNK_START) {
+            hunks.push(String::new());
+        }
+        let into = hunks.last_mut().unwrap_or(&mut header);
+        push_line(into, line);
     }
+    let hunk = hunks.get(index)?;
+    Some(header + hunk)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Context,
+    Added,
+    Removed,
+}
+
+/// A file's diff as it is read: the header so far, and the hunk being read.
+struct Reading {
+    file: FileChange,
+    hunk: Option<Hunk>,
+    /// Lines put in the patch so far, which stops at `MAX_LINES_PER_FILE`.
+    sent: usize,
+}
+
+/// A hunk's lines, kept until it ends so its header counts only the lines that were sent.
+struct Hunk {
+    old_start: u32,
+    new_start: u32,
+    section: String,
+    old_count: u32,
+    new_count: u32,
+    body: String,
+}
+
+impl Reading {
+    fn new(header: &str, line: &str) -> Self {
+        let mut patch = String::new();
+        push_line(&mut patch, line);
+        Self {
+            file: FileChange {
+                path: same_path(header).unwrap_or_default(),
+                old_path: None,
+                status: FileStatus::Modified,
+                added: 0,
+                removed: 0,
+                binary: false,
+                truncated: false,
+                similarity: None,
+                old_mode: None,
+                new_mode: None,
+                patch,
+            },
+            hunk: None,
+            sent: 0,
+        }
+    }
+
+    fn line(&mut self, line: &str) {
+        if let Some(range) = line.strip_prefix(HUNK_START) {
+            self.end_hunk();
+            self.hunk = hunk_header(range).map(|(old_start, new_start, section)| Hunk {
+                old_start,
+                new_start,
+                section: section.to_owned(),
+                old_count: 0,
+                new_count: 0,
+                body: String::new(),
+            });
+            return;
+        }
+        let Some(hunk) = self.hunk.as_mut() else {
+            header_line(&mut self.file, line);
+            push_line(&mut self.file.patch, line);
+            return;
+        };
+        let kind = match line.as_bytes().first() {
+            Some(b'+') => Kind::Added,
+            Some(b'-') => Kind::Removed,
+            // "\ No newline at end of file" belongs to the line before it.
+            Some(b'\\') => {
+                if self.sent < MAX_LINES_PER_FILE {
+                    push_line(&mut hunk.body, line);
+                }
+                return;
+            }
+            // A context line, or an empty one some tools trim the space from.
+            _ => Kind::Context,
+        };
+        match kind {
+            Kind::Added => self.file.added += 1,
+            Kind::Removed => self.file.removed += 1,
+            Kind::Context => {}
+        }
+        if self.sent >= MAX_LINES_PER_FILE {
+            self.file.truncated = true;
+            return;
+        }
+        self.sent += 1;
+        if kind != Kind::Added {
+            hunk.old_count += 1;
+        }
+        if kind != Kind::Removed {
+            hunk.new_count += 1;
+        }
+        push_line(&mut hunk.body, if line.is_empty() { " " } else { line });
+    }
+
+    fn end_hunk(&mut self) {
+        let Some(hunk) = self.hunk.take() else { return };
+        if hunk.old_count + hunk.new_count == 0 {
+            return;
+        }
+        let section = if hunk.section.is_empty() {
+            String::new()
+        } else {
+            format!(" {}", hunk.section)
+        };
+        let _ = writeln!(
+            self.file.patch,
+            "@@ -{},{} +{},{} @@{section}",
+            hunk.old_start, hunk.old_count, hunk.new_start, hunk.new_count,
+        );
+        self.file.patch.push_str(&hunk.body);
+    }
+
+    fn finish(mut self) -> FileChange {
+        self.end_hunk();
+        self.file
+    }
+}
+
+fn push_line(into: &mut String, line: &str) {
+    into.push_str(line);
+    into.push('\n');
 }
 
 /// The path in `a/<path> b/<path>` when both sides name the same file, as they do unless it was
@@ -93,10 +180,18 @@ fn same_path(header: &str) -> Option<String> {
 
 /// The lines between `diff --git` and the first hunk, which say what happened to the file.
 fn header_line(file: &mut FileChange, line: &str) {
-    if line.starts_with("new file mode") {
+    if let Some(mode) = line.strip_prefix("new file mode ") {
         file.status = FileStatus::Added;
-    } else if line.starts_with("deleted file mode") {
+        file.new_mode = Some(mode.to_owned());
+    } else if let Some(mode) = line.strip_prefix("deleted file mode ") {
         file.status = FileStatus::Deleted;
+        file.old_mode = Some(mode.to_owned());
+    } else if let Some(mode) = line.strip_prefix("old mode ") {
+        file.old_mode = Some(mode.to_owned());
+    } else if let Some(mode) = line.strip_prefix("new mode ") {
+        file.new_mode = Some(mode.to_owned());
+    } else if let Some(percent) = line.strip_prefix("similarity index ") {
+        file.similarity = percent.trim_end_matches('%').parse().ok();
     } else if let Some(path) = line.strip_prefix("rename from ") {
         file.status = FileStatus::Renamed;
         file.old_path = Some(path.to_owned());
@@ -129,28 +224,11 @@ fn hunk_header(range: &str) -> Option<(u32, u32, &str)> {
     Some((start(old, '-')?, start(new, '+')?, section.trim_start()))
 }
 
-fn next(line: &mut u32) -> u32 {
-    let current = *line;
-    *line += 1;
-    current
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn line(kind: LineKind, old: Option<u32>, new: Option<u32>, text: &str) -> DiffLine {
-        DiffLine {
-            kind,
-            old,
-            new,
-            text: text.into(),
-        }
-    }
-
-    #[test]
-    fn numbers_each_side_of_a_modified_file() {
-        let diff = "\
+    const MODIFIED: &str = "\
 diff --git a/src/calc.py b/src/calc.py
 index 1111111..2222222 100644
 --- a/src/calc.py
@@ -161,29 +239,27 @@ index 1111111..2222222 100644
 +    return a - b
 +
  # end
+@@ -20,2 +21,2 @@ def mul(a, b):
+-    return a / b
++    return a * b
+ # tail
 ";
-        let files = parse(diff);
+
+    #[test]
+    fn keeps_each_files_patch_and_counts_its_lines() {
+        let files = parse(MODIFIED);
         assert_eq!(files.len(), 1);
         let file = &files[0];
         assert_eq!(
             (file.path.as_str(), file.status, file.added, file.removed),
-            ("src/calc.py", FileStatus::Modified, 2, 1)
+            ("src/calc.py", FileStatus::Modified, 3, 2)
         );
-        assert_eq!(file.hunks[0].section, "def add(a, b):");
-        assert_eq!(
-            file.hunks[0].lines,
-            [
-                line(LineKind::Context, Some(4), Some(4), "def sub(a, b):"),
-                line(LineKind::Removed, Some(5), None, "    return a + b"),
-                line(LineKind::Added, None, Some(5), "    return a - b"),
-                line(LineKind::Added, None, Some(6), ""),
-                line(LineKind::Context, Some(6), Some(7), "# end"),
-            ]
-        );
+        assert!(!file.truncated);
+        assert_eq!(file.patch, MODIFIED);
     }
 
     #[test]
-    fn tells_added_deleted_renamed_and_binary_files_apart() {
+    fn tells_added_deleted_renamed_binary_and_mode_changes_apart() {
         let diff = "\
 diff --git a/new file.txt b/new file.txt
 new file mode 100644
@@ -201,12 +277,15 @@ index 3b18e51..0000000
 -bye
 \\ No newline at end of file
 diff --git a/a.txt b/b.txt
-similarity index 100%
+similarity index 94%
 rename from a.txt
 rename to b.txt
 diff --git a/logo.png b/logo.png
 index 1111111..2222222 100644
 Binary files a/logo.png and b/logo.png differ
+diff --git a/run.sh b/run.sh
+old mode 100644
+new mode 100755
 ";
         let files = parse(diff);
         let summary: Vec<_> = files
@@ -229,23 +308,51 @@ Binary files a/logo.png and b/logo.png differ
                 ("old.txt", None, FileStatus::Deleted, false, 0, 1),
                 ("b.txt", Some("a.txt"), FileStatus::Renamed, false, 0, 0),
                 ("logo.png", None, FileStatus::Modified, true, 0, 0),
+                ("run.sh", None, FileStatus::Modified, false, 0, 0),
             ]
         );
+        assert_eq!(files[0].new_mode.as_deref(), Some("100644"));
+        assert_eq!(files[2].similarity, Some(94));
         assert_eq!(
-            files[1].hunks[0].lines,
-            [line(LineKind::Removed, Some(1), None, "bye")]
+            (files[4].old_mode.as_deref(), files[4].new_mode.as_deref()),
+            (Some("100644"), Some("100755"))
+        );
+        assert!(
+            files[1]
+                .patch
+                .ends_with("@@ -1,1 +0,0 @@\n-bye\n\\ No newline at end of file\n")
         );
     }
 
     #[test]
-    fn a_long_file_is_cut_but_still_counted() {
+    fn a_long_file_is_cut_to_a_patch_that_still_applies() {
         let added = "+line\n".repeat(3005);
         let diff = format!(
             "diff --git a/big.txt b/big.txt\nnew file mode 100644\n--- /dev/null\n+++ b/big.txt\n@@ -0,0 +1,3005 @@\n{added}"
         );
         let files = parse(&diff);
         assert!(files[0].truncated);
-        assert_eq!(files[0].hunks[0].lines.len(), 3000);
         assert_eq!(files[0].added, 3005);
+        assert!(files[0].patch.contains("@@ -0,0 +1,3000 @@\n"));
+        assert_eq!(files[0].patch.matches("+line\n").count(), 3000);
+    }
+
+    #[test]
+    fn picks_one_hunk_with_its_file_header() {
+        let second = hunk_patch(MODIFIED, 1).expect("a second hunk");
+        assert_eq!(
+            second,
+            "\
+diff --git a/src/calc.py b/src/calc.py
+index 1111111..2222222 100644
+--- a/src/calc.py
++++ b/src/calc.py
+@@ -20,2 +21,2 @@ def mul(a, b):
+-    return a / b
++    return a * b
+ # tail
+"
+        );
+        assert_eq!(hunk_patch(MODIFIED, 2), None);
     }
 }

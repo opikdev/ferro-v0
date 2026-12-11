@@ -1,48 +1,60 @@
-import type { ChangeScope, FileChange, ThreadId, TurnId } from '@ferro/protocol'
+import type { BranchCommit, ChangeScope, FileChange, ThreadId, TurnId } from '@ferro/protocol'
 
 import { type Fetched, useFetched } from '@/features/daemon/use-fetched'
 
-export type ScopeName = ChangeScope['type']
+import type { ChangesPlace } from './selection'
 
-/** A thread's diff for `scope`, fetched again as `version` moves. The turn scope needs `turn`. */
+/** A thread's diff for the place a Changes card shows, fetched again as `version` moves. */
 export function useChanges(
   thread: ThreadId,
-  scope: ScopeName,
+  place: ChangesPlace,
   turn: TurnId | undefined,
   version: number,
 ): Fetched<FileChange[]> {
-  const request = toScope(scope, turn)
+  const scope = toScope(place, turn)
   return useFetched(
-    request && `${thread}/${scope}/${turn ?? ''}`,
-    () => window.ferro.request('changes.get', { thread, scope: request ?? { type: 'branch' } }),
+    scope && `${thread}/${scopeKey(scope)}`,
+    () => window.ferro.request('changes.get', { thread, scope: scope ?? { type: 'branch' } }),
     version,
   )
 }
 
-function toScope(scope: ScopeName, turn: TurnId | undefined): ChangeScope | null {
-  switch (scope) {
+/** The commits on the thread's branch, newest first; fetched only when `wanted`. */
+export function useCommits(
+  thread: ThreadId,
+  wanted: boolean,
+  version: number,
+): Fetched<BranchCommit[]> {
+  return useFetched(
+    wanted ? `${thread}/commits` : null,
+    () => window.ferro.request('changes.commits', { thread }),
+    version,
+  )
+}
+
+/** What to ask the daemon for; the turn scope needs a turn, which a new thread doesn't have. */
+export function toScope(place: ChangesPlace, turn: TurnId | undefined): ChangeScope | null {
+  switch (place.scope) {
     case 'turn':
       return turn === undefined ? null : { type: 'turn', turn }
     case 'uncommitted':
       return { type: 'uncommitted' }
     case 'branch':
       return { type: 'branch' }
+    case 'commits':
+      return place.commits && { type: 'commits', ...place.commits }
   }
 }
 
-/** Identifies a file's diff, so a review mark can tell when the file changed again. */
-export function fingerprint(file: FileChange): string {
-  let hash = FNV_OFFSET
-  for (const hunk of file.hunks) {
-    for (const line of hunk.lines) {
-      const text = `${line.kind}${line.text}\n`
-      for (let index = 0; index < text.length; index += 1) {
-        hash = Math.imul(hash ^ text.charCodeAt(index), FNV_PRIME) >>> 0
-      }
-    }
+/** Names a scope, so marks and fetches made in one view of the changes stay in it. */
+export function scopeKey(scope: ChangeScope): string {
+  switch (scope.type) {
+    case 'turn':
+      return `turn:${scope.turn}`
+    case 'commits':
+      return `commits:${scope.first}..${scope.last}`
+    case 'uncommitted':
+    case 'branch':
+      return scope.type
   }
-  return `${file.added}-${file.removed}-${hash.toString(36)}`
 }
-
-const FNV_OFFSET = 0x811c9dc5
-const FNV_PRIME = 0x01000193

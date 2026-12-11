@@ -7,6 +7,7 @@ use ferro_protocol::{
     ThreadRef, ThreadState,
 };
 
+use super::review::UNDO_REFS;
 use super::{SNAPSHOT_REFS, ThreadError, Threads};
 use crate::git;
 
@@ -166,6 +167,14 @@ impl Threads {
                     .map(|edge| format!("{SNAPSHOT_REFS}{turn}/{edge}"))
             })
             .collect();
+        let undo = format!("{UNDO_REFS}{}/", record.id);
+        let refs = match git::refs_under(&project.path, &undo).await {
+            Ok(undo) => refs.into_iter().chain(undo).collect(),
+            Err(error) => {
+                tracing::warn!(thread = %record.id, %error, "couldn't list the thread's undo refs");
+                refs
+            }
+        };
         if let Err(error) = git::delete_refs(&project.path, &refs).await {
             tracing::warn!(thread = %record.id, %error, "kept the deleted thread's snapshots");
         }

@@ -6,6 +6,7 @@ import type { AgentCommand } from "./AgentCommand";
 import type { AnswerRequest } from "./AnswerRequest";
 import type { Attachment } from "./Attachment";
 import type { Branch } from "./Branch";
+import type { BranchCommit } from "./BranchCommit";
 import type { CreateThread } from "./CreateThread";
 import type { DeleteThread } from "./DeleteThread";
 import type { DictationAudio } from "./DictationAudio";
@@ -13,7 +14,9 @@ import type { DictationText } from "./DictationText";
 import type { EditQueued } from "./EditQueued";
 import type { FileChange } from "./FileChange";
 import type { FileContent } from "./FileContent";
+import type { FileSides } from "./FileSides";
 import type { GetChanges } from "./GetChanges";
+import type { GetFileSides } from "./GetFileSides";
 import type { GoalRef } from "./GoalRef";
 import type { InterruptTurn } from "./InterruptTurn";
 import type { Issue } from "./Issue";
@@ -30,6 +33,8 @@ import type { QueuedRef } from "./QueuedRef";
 import type { ReadFile } from "./ReadFile";
 import type { RenameThread } from "./RenameThread";
 import type { ResizeTerminal } from "./ResizeTerminal";
+import type { RevertChange } from "./RevertChange";
+import type { RevertUndo } from "./RevertUndo";
 import type { RewindTurn } from "./RewindTurn";
 import type { SendTurn } from "./SendTurn";
 import type { SetMergeWhenGreen } from "./SetMergeWhenGreen";
@@ -51,7 +56,7 @@ import type { VersionInfo } from "./VersionInfo";
 import type { WorktreeFile } from "./WorktreeFile";
 import type { WriteTerminal } from "./WriteTerminal";
 
-export const PROTOCOL_VERSION = 17;
+export const PROTOCOL_VERSION = 18;
 
 export interface Methods {
   "daemon.version": { params: null; result: VersionInfo };
@@ -94,6 +99,10 @@ export interface Methods {
   "turn.rewind": { params: RewindTurn; result: Thread };
   "request.answer": { params: AnswerRequest; result: null };
   "changes.get": { params: GetChanges; result: Array<FileChange> };
+  "changes.commits": { params: ThreadRef; result: Array<BranchCommit> };
+  "changes.sides": { params: GetFileSides; result: FileSides };
+  "changes.revert": { params: RevertChange; result: RevertUndo };
+  "changes.undo": { params: RevertUndo; result: null };
   "files.list": { params: ListFiles; result: Array<WorktreeFile> };
   "files.read": { params: ReadFile; result: FileContent };
   "terminal.open": { params: OpenTerminal; result: Terminal };

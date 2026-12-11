@@ -3,15 +3,24 @@ import { create } from 'zustand'
 
 import { useLayout } from '@/features/layout/store'
 
-import type { ScopeName } from './use-changes'
+/** Which changes a card shows: one turn's, what isn't committed, the branch's or some commits'. */
+export type ScopeName = 'turn' | 'uncommitted' | 'branch' | 'commits'
 
-/** What a thread's Changes card shows: which changes, and which file of them. */
-export interface ChangesPlace {
-  scope: ScopeName
-  chosen: string | null
+/** The commits picked, oldest and newest; one commit when they are the same. */
+export interface CommitRange {
+  first: string
+  last: string
 }
 
-const START: ChangesPlace = { scope: 'turn', chosen: null }
+/** What a thread's Changes card shows: which changes, and the file to bring into view. */
+export interface ChangesPlace {
+  scope: ScopeName
+  commits: CommitRange | null
+  /** A file to scroll to; it clears once shown. */
+  reveal: string | null
+}
+
+const START: ChangesPlace = { scope: 'turn', commits: null, reveal: null }
 
 export const useChangesPlaces = create<{ places: Partial<Record<ThreadId, ChangesPlace>> }>()(
   () => ({ places: {} }),
@@ -29,6 +38,6 @@ export function setChangesPlace(thread: ThreadId, change: Partial<ChangesPlace>)
 
 /** Shows `path`'s uncommitted diff in a Changes card, bringing one on screen beside the thread. */
 export function showChange(thread: ThreadId, path: string): void {
-  setChangesPlace(thread, { scope: 'uncommitted', chosen: path })
+  setChangesPlace(thread, { scope: 'uncommitted', commits: null, reveal: path })
   useLayout.getState().show('changes')
 }

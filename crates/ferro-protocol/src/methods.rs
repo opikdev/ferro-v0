@@ -4,11 +4,12 @@ use crate::daemon::VersionInfo;
 use crate::typescript::Binding;
 use crate::{
     AddAttachment, AddProject, Agent, AgentCommand, AnswerRequest, Attachment, Branch,
-    CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued, FileChange, FileContent,
-    GetChanges, GoalRef, InterruptTurn, Issue, LineAction, ListCommands, ListFiles, ListTerminals,
-    OpenTerminal, PinThread, Project, ProjectRef, ProjectSetup, QueuedRef, ReadFile, RenameThread,
-    ResizeTerminal, RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetModel, SetTrust,
-    Settings, SpeechModel, Spend, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread,
+    BranchCommit, CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued,
+    FileChange, FileContent, FileSides, GetChanges, GetFileSides, GoalRef, InterruptTurn, Issue,
+    LineAction, ListCommands, ListFiles, ListTerminals, OpenTerminal, PinThread, Project,
+    ProjectRef, ProjectSetup, QueuedRef, ReadFile, RenameThread, ResizeTerminal, RevertChange,
+    RevertUndo, RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetModel, SetTrust, Settings,
+    SpeechModel, Spend, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread,
     ThreadEvent, ThreadEvents, ThreadRef, WorktreeFile, WriteTerminal,
 };
 
@@ -120,6 +121,15 @@ methods! {
     request_answer: "request.answer" (AnswerRequest) -> ();
     /// A thread's diff, file by file.
     changes_get: "changes.get" (GetChanges) -> Vec<FileChange>;
+    /// The commits on a thread's branch since it started, newest first.
+    changes_commits: "changes.commits" (ThreadRef) -> Vec<BranchCommit>;
+    /// A changed file's whole text on each side, so a diff can show the lines it left out.
+    changes_sides: "changes.sides" (GetFileSides) -> FileSides;
+    /// Puts uncommitted lines back as the last commit has them. Refused while the agent works,
+    /// as it may be editing the same file. Returns how to undo it.
+    changes_revert: "changes.revert" (RevertChange) -> RevertUndo;
+    /// Puts back what a revert took away.
+    changes_undo: "changes.undo" (RevertUndo) -> ();
     /// Every file in a thread's worktree, ignored ones left out.
     files_list: "files.list" (ListFiles) -> Vec<WorktreeFile>;
     files_read: "files.read" (ReadFile) -> FileContent;
@@ -326,6 +336,31 @@ mod tests {
             &self,
             _: GetChanges,
         ) -> impl Future<Output = Result<Vec<FileChange>, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn changes_commits(
+            &self,
+            _: ThreadRef,
+        ) -> impl Future<Output = Result<Vec<BranchCommit>, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn changes_sides(
+            &self,
+            _: GetFileSides,
+        ) -> impl Future<Output = Result<FileSides, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn changes_revert(
+            &self,
+            _: RevertChange,
+        ) -> impl Future<Output = Result<RevertUndo, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn changes_undo(&self, _: RevertUndo) -> impl Future<Output = Result<(), RpcError>> {
             ready(Err(unused()))
         }
 

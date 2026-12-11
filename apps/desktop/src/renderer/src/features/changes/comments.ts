@@ -64,6 +64,25 @@ export function removeComment(thread: ThreadId, id: string): void {
   }))
 }
 
+export function updateComment(thread: ThreadId, id: string, text: string): void {
+  useReview.setState((state) => {
+    const comments = [...(state.comments[thread] ?? [])]
+    const at = comments.findIndex((comment) => comment.id === id)
+    const before = comments[at]
+    if (before) comments[at] = { ...before, text }
+    return { comments: { ...state.comments, [thread]: comments } }
+  })
+}
+
+/** Puts a removed comment back where it was in the list. */
+export function restoreComment(thread: ThreadId, comment: LineComment, at: number): void {
+  useReview.setState((state) => {
+    const comments = [...(state.comments[thread] ?? [])]
+    comments.splice(Math.min(at, comments.length), 0, comment)
+    return { comments: { ...state.comments, [thread]: comments } }
+  })
+}
+
 export function clearComments(thread: ThreadId): void {
   useReview.setState((state) => ({ comments: { ...state.comments, [thread]: [] } }))
 }

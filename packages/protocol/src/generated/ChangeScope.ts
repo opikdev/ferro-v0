@@ -4,4 +4,4 @@ import type { TurnId } from "./TurnId";
 /**
  * Which changes to show for a thread.
  */
-export type ChangeScope = { "type": "turn", turn: TurnId, } | { "type": "uncommitted" } | { "type": "branch" };
+export type ChangeScope = { "type": "turn", turn: TurnId, } | { "type": "uncommitted" } | { "type": "branch" } | { "type": "commits", first: string, last: string, };

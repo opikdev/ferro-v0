@@ -3,6 +3,7 @@ mod line;
 mod manage;
 mod projects;
 mod queue;
+mod review;
 mod rewind;
 mod settings;
 mod tasks;
@@ -17,11 +18,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use ferro_agents::{AgentEvent, Mode, Session, SessionError, SessionParams};
 use ferro_protocol::{
-    Access, Agent, AgentRequest, Answer, Ask, Attachment, ChangeScope, CreateThread, Effort,
-    EventBody, FileChange, FileContent, GetChanges, Item, ItemDelta, ItemKind, ItemStatus, Line,
-    Millis, Notice, ProjectId, PromptSource, Queue, RpcError, Runtime, Stage, TaskId, Thread,
-    ThreadEvent, ThreadId, ThreadKind, ThreadState, TurnId, TurnStatus, WorkIn, Worktree,
-    WorktreeFile,
+    Access, Agent, AgentRequest, Answer, Ask, Attachment, CreateThread, Effort, EventBody,
+    FileContent, Item, ItemDelta, ItemKind, ItemStatus, Line, Millis, Notice, ProjectId,
+    PromptSource, Queue, RpcError, Runtime, Stage, TaskId, Thread, ThreadEvent, ThreadId,
+    ThreadKind, ThreadState, TurnId, TurnStatus, WorkIn, Worktree, WorktreeFile,
 };
 use tokio::sync::{Mutex, broadcast, mpsc, watch};
 use tokio_util::sync::CancellationToken;
@@ -31,7 +31,6 @@ use self::queue::WorkEnded;
 use self::title::title;
 use crate::agents::{Agents, NotInstalled};
 use crate::attachments::{AttachmentError, Attachments, STAGED_KEPT, with_attachments};
-use crate::changes;
 use crate::files::{self, FileError};
 use crate::git::{self, GitError};
 use crate::home::Home;
@@ -123,6 +122,12 @@ pub(crate) enum ThreadError {
     NotWaiting,
     #[error("Ferro has no record of what that turn changed")]
     NoSnapshot,
+    #[error("there's no commit {0} on the thread's branch")]
+    NoCommit(String),
+    #[error("{0} has no uncommitted change to put back")]
+    NothingToRevert(String),
+    #[error("{0} is too big to show whole")]
+    TooBig(String),
     #[error("the thread can't be rewound: {0}")]
     NotRewindable(&'static str),
     #[error(transparent)]
@@ -746,7 +751,7 @@ impl Threads {
 
     /// Whether the thread's project is in git; a plain folder's threads have no branches,
     /// snapshots or changes to show.
-    fn in_git(&self, record: &Thread) -> Result<bool, ThreadError> {
+    pub(super) fn in_git(&self, record: &Thread) -> Result<bool, ThreadError> {
         let project = self
             .store
             .project(record.project)?
@@ -768,40 +773,6 @@ impl Threads {
             .thread(thread)?
             .ok_or(ThreadError::NoThread(thread))?;
         Ok(record.worktree.path)
-    }
-
-    /// A thread's diff: one turn's, what isn't committed, or the whole branch's.
-    pub(crate) async fn changes(
-        &self,
-        GetChanges { thread, scope }: GetChanges,
-    ) -> Result<Vec<FileChange>, ThreadError> {
-        let record = self
-            .store
-            .thread(thread)?
-            .ok_or(ThreadError::NoThread(thread))?;
-        if !self.in_git(&record)? {
-            return Err(ThreadError::PlainFolder);
-        }
-        let worktree = &record.worktree.path;
-        let (from, to) = match scope {
-            ChangeScope::Turn { turn } => {
-                let (start, end) = self
-                    .store
-                    .turn_snapshots(thread, turn)?
-                    .ok_or(ThreadError::NoSnapshot)?;
-                let end = match end {
-                    Some(end) => end,
-                    None => git::snapshot(worktree, None).await?,
-                };
-                (start, end)
-            }
-            ChangeScope::Uncommitted => (HEAD.to_owned(), git::snapshot(worktree, None).await?),
-            ChangeScope::Branch => (
-                record.worktree.base.clone(),
-                git::snapshot(worktree, None).await?,
-            ),
-        };
-        Ok(changes::parse(&git::diff(worktree, &from, &to).await?))
     }
 
     /// Records one thing the agent did; returns the turn it ended and how, if it ended one.

@@ -1,9 +1,11 @@
 use std::ffi::OsStr;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use ferro_protocol::Branch;
+use tokio::io::AsyncWriteExt as _;
 use tokio::process::Command;
 
 const REMOTE_PREFIX: &str = "origin/";
@@ -257,6 +259,110 @@ pub(crate) async fn diff(dir: &Path, from: &str, to: &str) -> Result<String, Git
     )
     .await?;
     Ok(String::from_utf8_lossy(&output).into_owned())
+}
+
+/// The diff from `from` to `to` for `paths` alone, renames among them found.
+pub(crate) async fn diff_paths(
+    dir: &Path,
+    from: &str,
+    to: &str,
+    paths: &[&str],
+) -> Result<String, GitError> {
+    let mut args = vec![
+        "-c",
+        "core.quotePath=false",
+        "diff",
+        "--no-color",
+        "--no-ext-diff",
+        "--find-renames",
+        "--unified=3",
+        from,
+        to,
+        "--",
+    ];
+    args.extend_from_slice(paths);
+    let output = output(dir, args, NO_ENV).await?;
+    Ok(String::from_utf8_lossy(&output).into_owned())
+}
+
+/// The commits `from..to` adds, newest first: per commit a line of `sha`, subject, author and
+/// commit time in seconds split by `\x1f`, then its numstat lines.
+pub(crate) async fn log_numstat(dir: &Path, from: &str, to: &str) -> Result<String, GitError> {
+    git(
+        dir,
+        [
+            "log",
+            "--no-color",
+            "--numstat",
+            "--format=%x1e%H%x1f%s%x1f%an%x1f%ct",
+            &format!("{from}..{to}"),
+        ],
+    )
+    .await
+}
+
+/// A file's bytes as commit `rev` has it, or `None` when `rev` has no such file.
+pub(crate) async fn file_at(
+    dir: &Path,
+    rev: &str,
+    path: &str,
+) -> Result<Option<Vec<u8>>, GitError> {
+    let listed = git(dir, ["ls-tree", "--name-only", rev, "--", path]).await?;
+    if listed.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(
+        output(dir, ["cat-file", "blob", &format!("{rev}:{path}")], NO_ENV).await?,
+    ))
+}
+
+/// Writes `paths` as commit `rev` has them into the worktree, then puts their index entries back
+/// to HEAD's, so a file that was untracked stays untracked. A path `rev` lacks is deleted.
+pub(crate) async fn checkout_paths(dir: &Path, rev: &str, paths: &[&str]) -> Result<(), GitError> {
+    for path in paths {
+        if file_at(dir, rev, path).await?.is_some() {
+            git(dir, ["checkout", rev, "--", path]).await?;
+        } else {
+            match tokio::fs::remove_file(dir.join(path)).await {
+                Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
+                _ => {}
+            }
+        }
+    }
+    let mut reset = vec!["reset", "--quiet", "--"];
+    reset.extend_from_slice(paths);
+    git(dir, reset).await?;
+    Ok(())
+}
+
+/// Takes `patch` back out of the worktree, leaving the index alone.
+pub(crate) async fn apply_reverse(dir: &Path, patch: &str) -> Result<(), GitError> {
+    let mut child = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["apply", "--reverse", "--whitespace=nowarn", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin.write_all(patch.as_bytes()).await?;
+    }
+    let output = child.wait_with_output().await?;
+    if output.status.success() {
+        Ok(())
+    } else {
+        Err(GitError::Failed(
+            String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        ))
+    }
+}
+
+/// The names of the refs under `prefix`, such as `refs/ferro/undo/<thread>/`.
+pub(crate) async fn refs_under(repo: &Path, prefix: &str) -> Result<Vec<String>, GitError> {
+    let refs = git(repo, ["for-each-ref", "--format=%(refname)", prefix]).await?;
+    Ok(refs.lines().map(str::to_owned).collect())
 }
 
 /// Every file git would show in `dir`: tracked, or untracked and not ignored. Paths are relative to

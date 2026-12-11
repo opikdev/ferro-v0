@@ -27,7 +27,10 @@ pub use agent::{
     Agent, AgentCommand, AgentModel, Capabilities, Effort, ListCommands, Runtime, UnknownName,
 };
 pub use attachment::{AddAttachment, Attachment};
-pub use changes::{ChangeScope, DiffLine, FileChange, FileStatus, GetChanges, Hunk, LineKind};
+pub use changes::{
+    BranchCommit, ChangeScope, FileChange, FileSides, FileStatus, GetChanges, GetFileSides,
+    RevertChange, RevertUndo,
+};
 pub use daemon::{PROTOCOL_VERSION, VersionInfo};
 pub use events::{EventBody, ItemDelta, ThreadEvent};
 pub use files::{FileContent, ListFiles, ReadFile, WorktreeFile};

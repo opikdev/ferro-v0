@@ -3,7 +3,8 @@ mod common;
 use std::path::Path;
 
 use ferro_protocol::{
-    Ask, Branch, EventBody, FileChange, Project, Runtime, Thread, ThreadEvent, ThreadState, TurnId,
+    Ask, Branch, BranchCommit, EventBody, FileChange, FileSides, Project, RevertUndo, Runtime,
+    Thread, ThreadEvent, ThreadState, TurnId,
 };
 use ferrod::Options;
 use serde_json::{Value, json};
@@ -584,6 +585,119 @@ async fn changes_show_each_turn_what_is_uncommitted_and_the_whole_branch() {
         git(worktree, &["log", "--format=%s", "main..HEAD"]),
         "notes",
         "the branch holds only the user's commit"
+    );
+}
+
+/// Commits the notes the fake agent took, as `author`.
+fn commit_notes(worktree: &Path, author: &str) {
+    git(worktree, &["add", "notes.txt"]);
+    git(
+        worktree,
+        &[
+            "-c",
+            &format!("user.name={author}"),
+            "-c",
+            "user.email=notes@example.com",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "--quiet",
+            "-m",
+            "notes",
+        ],
+    );
+}
+
+#[tokio::test]
+async fn review_narrows_to_a_commit_shows_whole_files_and_reverts_with_undo() {
+    let running = daemon(Some(TAKES_NOTES), LONG_IDLE).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    let thread = create(&mut client, &project, "Take a note").await;
+    settled(&mut client, &thread, ThreadState::Idle).await;
+    let worktree = &thread.worktree.path;
+    commit_notes(worktree, "Ada");
+    client
+        .result::<()>(
+            "turn.send",
+            json!({ "thread": thread.id, "prompt": "Another" }),
+        )
+        .await;
+    settled(&mut client, &thread, ThreadState::Idle).await;
+
+    let commits: Vec<BranchCommit> = client
+        .result("changes.commits", json!({ "thread": thread.id }))
+        .await;
+    let [commit] = &commits[..] else {
+        panic!("one commit on the branch: {commits:?}");
+    };
+    assert_eq!(
+        (
+            commit.subject.as_str(),
+            commit.author.as_str(),
+            commit.added,
+            commit.removed
+        ),
+        ("notes", "Ada", 1, 0)
+    );
+    assert_eq!(
+        changes(
+            &mut client,
+            &thread,
+            json!({ "type": "commits", "first": commit.sha, "last": commit.sha })
+        )
+        .await,
+        ["notes.txt added +1 -0"]
+    );
+    let refused = client
+        .call(
+            "changes.get",
+            json!({ "thread": thread.id, "scope": { "type": "commits", "first": "--all", "last": "--all" } }),
+        )
+        .await;
+    assert!(refusal(refused).contains("no commit"));
+
+    let sides: FileSides = client
+        .result(
+            "changes.sides",
+            json!({ "thread": thread.id, "scope": { "type": "uncommitted" }, "path": "notes.txt", "oldPath": null }),
+        )
+        .await;
+    assert_eq!(
+        (sides.old.as_deref(), sides.new.as_deref()),
+        (Some("note\n"), Some("note\nnote\n"))
+    );
+
+    let undo: RevertUndo = client
+        .result(
+            "changes.revert",
+            json!({ "thread": thread.id, "path": "notes.txt", "hunk": null }),
+        )
+        .await;
+    assert_eq!(
+        changes(&mut client, &thread, json!({ "type": "uncommitted" })).await,
+        Vec::<String>::new()
+    );
+    client.result::<()>("changes.undo", json!(undo)).await;
+    assert_eq!(
+        changes(&mut client, &thread, json!({ "type": "uncommitted" })).await,
+        ["notes.txt modified +1 -0"]
+    );
+    assert_eq!(
+        git(worktree, &["status", "--porcelain"]),
+        "M notes.txt",
+        "undo leaves the index as it was"
+    );
+
+    client
+        .result::<RevertUndo>(
+            "changes.revert",
+            json!({ "thread": thread.id, "path": "notes.txt", "hunk": 0 }),
+        )
+        .await;
+    assert_eq!(
+        changes(&mut client, &thread, json!({ "type": "uncommitted" })).await,
+        Vec::<String>::new()
     );
 }
 

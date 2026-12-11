@@ -1,14 +1,15 @@
-import type { FileChange, Thread } from '@ferro/protocol'
-import { CheckmarkCircle02Icon, Comment01Icon } from '@hugeicons/core-free-icons'
+import type { ChangeScope, FileChange, Thread } from '@ferro/protocol'
+import { Comment01Icon, GitCompareIcon } from '@hugeicons/core-free-icons'
+import { type ReactNode, type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
-import { Segmented } from '@/components/ui/segmented'
-import { FileIcon } from '@/features/files/file-icon'
+import { Kbd } from '@/components/ui/kbd'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useWorktreeVersion } from '@/features/files/use-worktree-version'
 import { sendTurn, useThreads } from '@/features/threads/store'
-import { cn } from '@/lib/utils'
 
+import { ChangesHeader } from './changes-header'
 import {
   clearComments,
   isReference,
@@ -17,106 +18,329 @@ import {
   useReview,
   withComments,
 } from './comments'
-import { DiffView } from './diff-view'
-import { setChangesPlace, useChangesPlace } from './selection'
-import { fingerprint, type ScopeName, useChanges } from './use-changes'
+import { DiffList, type DiffListHandle } from './diff-list'
+import type { ReviewState } from './file-header'
+import { FileList } from './file-list'
+import { fingerprint, hasLines, isGenerated, isTest, startsFolded } from './patches'
+import { revertChange } from './revert'
+import { type ChangesPlace, type ScopeName, setChangesPlace, useChangesPlace } from './selection'
+import { scopeKey, toScope, useChanges } from './use-changes'
+import { setViewPrefs, useViewPrefs } from './view-prefs'
 
-const SCOPES = [
-  { value: 'turn', label: 'This turn' },
-  { value: 'uncommitted', label: 'Uncommitted' },
-  { value: 'branch', label: 'Branch' },
-] as const satisfies readonly { value: ScopeName; label: string }[]
+/** At this width the file list sits beside the diff; narrower, it opens from the header. */
+const SIDE_LIST_MIN_WIDTH = 720
+/** Below this width two columns of code can't be read. */
+const SPLIT_MIN_WIDTH = 640
+/** A read this quick shows no placeholder, so a fast switch doesn't flash one. */
+const QUIET_MS = 200
+const NO_REVIEWS: ReadonlyMap<string, ReviewState> = new Map()
 
 const NOTHING: Record<ScopeName, string> = {
   turn: 'This turn changed no files.',
   uncommitted: 'Everything is committed.',
   branch: 'The branch has no changes yet.',
+  commits: 'These commits changed no files.',
 }
 
-/** A Changes card's body: the thread's diff, reviewed file by file. */
+/** A Changes card's body: the thread's diff, every file in one scroll, reviewed and commented. */
 export function ChangesView({ thread }: { thread: Thread }) {
   const transcript = useThreads((state) => state.transcripts[thread.id])
   const lastTurn = transcript?.turns.at(-1)
-  const { scope, chosen } = useChangesPlace(thread.id)
-  const setScope = (next: ScopeName) => setChangesPlace(thread.id, { scope: next })
-  const setChosen = (path: string) => setChangesPlace(thread.id, { chosen: path })
-  const changes = useChanges(thread.id, scope, lastTurn?.id, useWorktreeVersion(thread.id))
+  const place = useChangesPlace(thread.id)
+  const [refreshes, setRefreshes] = useState(0)
+  const version = useWorktreeVersion(thread.id) + refreshes
+  const scope = toScope(place, lastTurn?.id)
+  const changes = useChanges(thread.id, place, lastTurn?.id, version)
+  const root = useRef<HTMLDivElement>(null)
+  const width = useWidth(root)
+
+  const setScope = (next: ScopeName) =>
+    setChangesPlace(thread.id, { scope: next, commits: next === 'commits' ? place.commits : null })
+
+  return (
+    <div ref={root} role="tabpanel" className="flex min-h-0 flex-1 flex-col">
+      {scope === null ? (
+        <>
+          <ChangesHeader
+            thread={thread}
+            place={place}
+            onScope={setScope}
+            onCommits={(commits) => setChangesPlace(thread.id, { scope: 'commits', commits })}
+            files={[]}
+            hidden={0}
+            reviews={NO_REVIEWS}
+            current={null}
+            onPick={() => {}}
+            listInHeader={false}
+            canSplit={false}
+            anyOpen={false}
+            onFoldAll={() => {}}
+            onMarkAllViewed={undefined}
+          />
+          <Quiet
+            title="No turns yet"
+            hint="What the agent changes in a turn shows here once it starts."
+          />
+        </>
+      ) : (
+        <ScopeView
+          // Folds and the file in view belong to one view of the changes.
+          key={scopeKey(scope)}
+          thread={thread}
+          place={place}
+          scope={scope}
+          changes={changes}
+          width={width}
+          running={lastTurn?.status === 'running'}
+          onScope={setScope}
+          onRefresh={() => setRefreshes((count) => count + 1)}
+        />
+      )}
+    </div>
+  )
+}
+
+interface ScopeViewProps {
+  thread: Thread
+  place: ChangesPlace
+  scope: ChangeScope
+  changes: ReturnType<typeof useChanges>
+  width: number
+  running: boolean
+  onScope: (scope: ScopeName) => void
+  onRefresh: () => void
+}
+
+function ScopeView({
+  thread,
+  place,
+  scope,
+  changes,
+  width,
+  running,
+  onScope,
+  onRefresh,
+}: ScopeViewProps) {
+  const prefs = useViewPrefs()
   const waiting = useComments(thread.id)
   // Code picked in Files goes with the message too, but isn't a note on the diff.
   const comments = waiting.filter((comment) => !isReference(comment))
-  const reviewed = useReview((state) => state.reviewed[thread.id])
-  const files = changes.state === 'ready' ? changes.value : []
-  const file = files.find((each) => each.path === chosen) ?? files[0]
-  const totals = files.reduce(
-    (sum, each) => ({ added: sum.added + each.added, removed: sum.removed + each.removed }),
-    { added: 0, removed: 0 },
+  const marks = useReview((state) => state.reviewed[thread.id])
+  const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map())
+  const [current, setCurrent] = useState<string | null>(null)
+  const list = useRef<DiffListHandle>(null)
+  const body = useRef<HTMLDivElement>(null)
+  const key = scopeKey(scope)
+
+  const all = changes.state === 'ready' ? changes.value : []
+  const files = all.filter(
+    (file) =>
+      !(prefs.hideTests && isTest(file.path)) && !(prefs.hideGenerated && isGenerated(file.path)),
   )
-  const running = lastTurn?.status === 'running'
+  const reviews: ReadonlyMap<string, ReviewState> = new Map(
+    files.map((file) => [file.path, reviewState(file, marks?.[`${key}:${file.path}`])]),
+  )
+  const folded = (file: FileChange) =>
+    !hasLines(file) ||
+    (folds.get(file.path) ?? (reviews.get(file.path) === 'viewed' || startsFolded(file)))
+  const shownPath = current ?? files[0]?.path ?? null
+  const canSplit = width >= SPLIT_MIN_WIDTH
+  const sideList = width >= SIDE_LIST_MIN_WIDTH && files.length > 1
+  // Only uncommitted lines can go back, and not while the agent may be writing them.
+  const revertable = scope.type === 'uncommitted' && !running
+  const unviewed = files.filter((file) => reviews.get(file.path) !== 'viewed')
+
+  const setFold = (path: string, fold: boolean | null) =>
+    setFolds((before) => {
+      const next = new Map(before)
+      if (fold === null) next.delete(path)
+      else next.set(path, fold)
+      return next
+    })
+
+  const show = (path: string) => {
+    const file = files.find((each) => each.path === path)
+    if (file && folded(file) && hasLines(file)) setFold(path, false)
+    setCurrent(path)
+    list.current?.showFile(path)
+  }
+
+  const setViewed = (path: string, viewed: boolean) => {
+    const file = files.find((each) => each.path === path)
+    if (!file) return
+    setReviewed(thread.id, `${key}:${path}`, viewed ? fingerprint(file) : null)
+    setFold(path, null)
+    if (!viewed || !prefs.nextAfterViewed) return
+    const at = files.indexOf(file)
+    const next = [...files.slice(at + 1), ...files.slice(0, at)].find(
+      (each) => reviews.get(each.path) !== 'viewed',
+    )
+    if (next) requestAnimationFrame(() => list.current?.showFile(next.path))
+  }
+
+  // A file asked for from elsewhere, such as Files' "Show diff", comes into view once loaded.
+  const reveal = place.reveal
+  const ready = changes.state === 'ready'
+  useEffect(() => {
+    if (reveal === null || !ready) return
+    const frame = requestAnimationFrame(() => {
+      setChangesPlace(thread.id, { reveal: null })
+      setFolds((before) => new Map(before).set(reveal, false))
+      setCurrent(reveal)
+      list.current?.showFile(reveal)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [reveal, ready, thread.id, list])
 
   const sendComments = async () => {
+    if (running || comments.length === 0) return
     if (await sendTurn(thread.id, withComments('', waiting))) clearComments(thread.id)
   }
 
+  const onKey = (pressed: string): boolean => {
+    const at = files.findIndex((file) => file.path === shownPath)
+    const step = (by: 1 | -1) => {
+      const next = files[at + by]
+      if (next) show(next.path)
+    }
+    switch (pressed) {
+      case 'j':
+        step(1)
+        return true
+      case 'k':
+        step(-1)
+        return true
+      case ']':
+        list.current?.stepHunk(1)
+        return true
+      case '[':
+        list.current?.stepHunk(-1)
+        return true
+      case 'v':
+        if (shownPath) setViewed(shownPath, reviews.get(shownPath) !== 'viewed')
+        return shownPath !== null
+      case 'c':
+        return list.current?.commentOnSelection() ?? false
+      case 'u':
+        if (canSplit) setViewPrefs({ diffStyle: prefs.diffStyle === 'split' ? 'unified' : 'split' })
+        return canSplit
+      default:
+        return false
+    }
+  }
+
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.target && isTyping(event.target)) return
+    if (event.key === 'Enter' && event.metaKey && event.shiftKey) {
+      event.preventDefault()
+      void sendComments()
+      return
+    }
+    if (event.metaKey || event.ctrlKey || event.altKey) return
+    if (onKey(event.key)) event.preventDefault()
+  })
+  // Listened for here rather than in JSX: the keys belong to the whole card, not one control.
+  useEffect(() => {
+    const element = body.current
+    if (!element) return
+    const listener = (event: KeyboardEvent) => onKeyDown(event)
+    element.addEventListener('keydown', listener)
+    return () => element.removeEventListener('keydown', listener)
+  }, [])
+
   return (
-    <div role="tabpanel" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-none flex-wrap items-center gap-2 px-1.5 pb-1.5">
-        <Segmented label="Changes to show" value={scope} options={SCOPES} onChange={setScope} />
-        <span className="flex-1" />
-        {files.length > 0 && (
-          <span className="font-mono text-[12px] tracking-normal">
-            <span className="text-primary">+{totals.added}</span>{' '}
-            <span className="text-destructive">−{totals.removed}</span>
-          </span>
-        )}
-      </div>
-      <div className="min-h-0 flex-1 overflow-auto px-3.5 pb-3.5">
-        {changes.state === 'loading' && <Quiet>Reading the changes…</Quiet>}
-        {changes.state === 'failed' && <Quiet>{changes.message}</Quiet>}
-        {changes.state === 'ready' && files.length === 0 && <Quiet>{NOTHING[scope]}</Quiet>}
-        {files.length > 0 && (
-          <ul aria-label="Changed files" className="mb-2.5 flex flex-col gap-px">
-            {files.map((each) => (
-              <li key={each.path}>
-                <FileRow
-                  file={each}
-                  chosen={each === file}
-                  review={reviewState(each, reviewed?.[reviewKey(scope, each.path)])}
-                  onChoose={() => setChosen(each.path)}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-        {file && (
-          <DiffView
-            key={file.path}
-            thread={thread.id}
-            file={file}
-            comments={comments.filter((comment) => comment.path === file.path)}
-          />
-        )}
-      </div>
-      {(file || comments.length > 0) && (
-        <div className="flex flex-none flex-wrap items-center justify-end gap-1.5 border-t border-border px-3.5 py-2.5">
-          {file && (
-            <ReviewButton
-              reviewed={reviewState(file, reviewed?.[reviewKey(scope, file.path)]) === 'reviewed'}
-              onToggle={(on) =>
-                setReviewed(thread.id, reviewKey(scope, file.path), on ? fingerprint(file) : null)
+    // The card takes focus on a click anywhere in it, so its keys work after one.
+    <div ref={body} tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
+      <ChangesHeader
+        thread={thread}
+        place={place}
+        onScope={onScope}
+        onCommits={(commits) => setChangesPlace(thread.id, { scope: 'commits', commits })}
+        files={files}
+        hidden={all.length - files.length}
+        reviews={reviews}
+        current={shownPath}
+        onPick={show}
+        listInHeader={!sideList}
+        canSplit={canSplit}
+        anyOpen={files.some((file) => !folded(file))}
+        onFoldAll={(fold) => setFolds(new Map(files.map((file) => [file.path, fold])))}
+        onMarkAllViewed={
+          unviewed.length > 1
+            ? () => {
+                for (const file of unviewed)
+                  setReviewed(thread.id, `${key}:${file.path}`, fingerprint(file))
+                setFolds(new Map())
               }
-            />
-          )}
-          {comments.length > 0 && !running && (
-            <Button onClick={() => void sendComments()}>
-              <Icon icon={Comment01Icon} />
-              Send {comments.length === 1 ? '1 comment' : `${comments.length} comments`}
+            : undefined
+        }
+      />
+      {changes.state === 'loading' && <Loading />}
+      {changes.state === 'failed' && (
+        <Quiet title="Couldn't read the changes" hint={changes.message}>
+          <Button variant="secondary" onClick={onRefresh}>
+            Try again
+          </Button>
+        </Quiet>
+      )}
+      {changes.state === 'ready' && all.length === 0 && (
+        <Quiet title="No changes" hint={NOTHING[place.scope]}>
+          {place.scope !== 'uncommitted' && (
+            <Button variant="secondary" onClick={() => onScope('uncommitted')}>
+              Show uncommitted
             </Button>
           )}
-          {comments.length > 0 && running && (
+        </Quiet>
+      )}
+      {changes.state === 'ready' && all.length > 0 && files.length === 0 && (
+        <Quiet
+          title="Every file is hidden"
+          hint="Tests or generated files are hidden; show them again from the ⋯ menu."
+        />
+      )}
+      {files.length > 0 && (
+        <div className="mx-1.5 mb-1.5 flex min-h-0 flex-1 gap-1.5">
+          {sideList && (
+            <FileList
+              files={files}
+              reviews={reviews}
+              current={shownPath}
+              onPick={show}
+              className="-ml-1.5 w-55 flex-none"
+            />
+          )}
+          <div className="min-w-0 flex-1 overflow-hidden rounded-lg bg-card">
+            <DiffList
+              handle={list}
+              thread={thread}
+              scope={scope}
+              files={files}
+              reviews={reviews}
+              comments={comments}
+              folded={folded}
+              diffStyle={canSplit ? prefs.diffStyle : 'unified'}
+              revertable={revertable}
+              onFold={setFold}
+              onViewed={setViewed}
+              onRevert={(path, hunk) => void revertChange(thread.id, path, hunk, onRefresh)}
+              onCurrent={setCurrent}
+            />
+          </div>
+        </div>
+      )}
+      {comments.length > 0 && (
+        <div className="flex flex-none items-center justify-end gap-2 border-t border-border px-3.5 py-2">
+          {running ? (
             <span className="text-[12px] text-muted-foreground">
               {comments.length === 1 ? 'Your comment goes' : 'Your comments go'} with your next
               message.
             </span>
+          ) : (
+            <Button onClick={() => void sendComments()}>
+              <Icon icon={Comment01Icon} />
+              Send {comments.length === 1 ? '1 comment' : `${comments.length} comments`}
+              <Kbd>⌘⇧↵</Kbd>
+            </Button>
           )}
         </div>
       )}
@@ -124,82 +348,57 @@ export function ChangesView({ thread }: { thread: Thread }) {
   )
 }
 
-type ReviewState = 'unreviewed' | 'reviewed' | 'changedSince'
-
-/** A file reviewed in one view of the changes isn't reviewed in another. */
-function reviewKey(scope: ScopeName, path: string): string {
-  return `${scope}:${path}`
-}
-
+/** A file viewed in one view of the changes isn't viewed in another. */
 function reviewState(file: FileChange, marked: string | undefined): ReviewState {
-  if (marked === undefined) return 'unreviewed'
-  return marked === fingerprint(file) ? 'reviewed' : 'changedSince'
+  if (marked === undefined) return 'unviewed'
+  return marked === fingerprint(file) ? 'viewed' : 'changedSince'
 }
 
-function FileRow({
-  file,
-  chosen,
-  review,
-  onChoose,
-}: {
-  file: FileChange
-  chosen: boolean
-  review: ReviewState
-  onChoose: () => void
-}) {
-  const slash = file.path.lastIndexOf('/')
+function isTyping(target: EventTarget): boolean {
   return (
-    <button
-      type="button"
-      aria-current={chosen}
-      onClick={onChoose}
-      className={cn(
-        'flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[12.5px] text-subtle-foreground hover:bg-hover',
-        chosen && 'bg-raised text-foreground',
-      )}
-    >
-      {review === 'reviewed' ? (
-        <Icon icon={CheckmarkCircle02Icon} className="text-primary" />
-      ) : (
-        <FileIcon name={file.path.slice(slash + 1)} />
-      )}
-      <span className="min-w-0 flex-1 truncate">
-        {slash >= 0 && (
-          <span className="text-muted-foreground">{file.path.slice(0, slash + 1)}</span>
-        )}
-        {file.path.slice(slash + 1)}
-      </span>
-      {review === 'changedSince' && (
-        <span title="Changed since you reviewed it" className="size-1.5 rounded-full bg-primary" />
-      )}
-      <span className="font-mono text-[11.5px] tracking-normal whitespace-nowrap">
-        <span className="text-primary">+{file.added}</span>{' '}
-        <span className="text-destructive">−{file.removed}</span>
-      </span>
-    </button>
+    target instanceof HTMLElement &&
+    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
   )
 }
 
-function ReviewButton({
-  reviewed,
-  onToggle,
-}: {
-  reviewed: boolean
-  onToggle: (reviewed: boolean) => void
-}) {
+function useWidth(ref: RefObject<HTMLElement | null>): number {
+  const [width, setWidth] = useState(0)
+  useEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setWidth(entry.contentRect.width)
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [ref])
+  return width
+}
+
+/** Placeholder rows, shown only when the read takes long enough to notice. */
+function Loading() {
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setShown(true), QUIET_MS)
+    return () => clearTimeout(timer)
+  }, [])
   return (
-    <Button
-      variant="ghost"
-      aria-pressed={reviewed}
-      onClick={() => onToggle(!reviewed)}
-      className="aria-pressed:text-primary"
-    >
-      <Icon icon={CheckmarkCircle02Icon} />
-      {reviewed ? 'Reviewed' : 'Mark file reviewed'}
-    </Button>
+    <div aria-busy className="flex flex-col gap-1 px-1.5">
+      <span className="sr-only">Reading the changes…</span>
+      {shown && [0, 1, 2].map((row) => <Skeleton key={row} className="h-7 opacity-40" />)}
+    </div>
   )
 }
 
-function Quiet({ children }: { children: string }) {
-  return <p className="py-6 text-center text-muted-foreground">{children}</p>
+function Quiet({ title, hint, children }: { title: string; hint: string; children?: ReactNode }) {
+  return (
+    <div className="grid flex-1 place-items-center p-5 text-center">
+      <div className="flex max-w-72 flex-col items-center gap-1">
+        <Icon icon={GitCompareIcon} className="mb-1.5 text-muted-foreground" />
+        <p className="text-subtle-foreground">{title}</p>
+        <p className="text-muted-foreground">{hint}</p>
+        {children && <div className="mt-2">{children}</div>}
+      </div>
+    </div>
+  )
 }

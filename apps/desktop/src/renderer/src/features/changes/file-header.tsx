@@ -1,0 +1,190 @@
+import type { FileChange, Thread } from '@ferro/protocol'
+import {
+  ArrowDown01Icon,
+  ArrowRight01Icon,
+  CheckmarkSquare02Icon,
+  MoreHorizontalIcon,
+  SquareIcon,
+} from '@hugeicons/core-free-icons'
+import { useState } from 'react'
+
+import { Icon } from '@/components/icon'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { FileIcon } from '@/features/files/file-icon'
+import { FileMenuItems, useCloseThen } from '@/features/files/file-menu-items'
+import { revealFile } from '@/features/files/store'
+import { cn } from '@/lib/utils'
+
+import { fileNote, hasLines, isGenerated } from './patches'
+
+export type ReviewState = 'unviewed' | 'viewed' | 'changedSince'
+
+const STATUS = {
+  added: 'New',
+  modified: null,
+  deleted: 'Deleted',
+  renamed: 'Renamed',
+} as const
+
+interface FileHeaderProps {
+  thread: Thread
+  file: FileChange
+  folded: boolean
+  review: ReviewState
+  onFold: (folded: boolean) => void
+  onViewed: (viewed: boolean) => void
+  /** Puts the file back as the last commit has it; absent where that can't apply. */
+  onRevert: (() => void) | undefined
+}
+
+/** A file's sticky header in the diff: fold, path, what happened to it, viewed and its menu. */
+export function FileHeader({
+  thread,
+  file,
+  folded,
+  review,
+  onFold,
+  onViewed,
+  onRevert,
+}: FileHeaderProps) {
+  const foldable = hasLines(file)
+  const status = STATUS[file.status]
+  const note = fileNote(file)
+  const slash = file.path.lastIndexOf('/')
+  const viewed = review === 'viewed'
+
+  return (
+    <div className="flex h-8 w-full min-w-0 items-center gap-1.5 pr-1.5 pl-1 font-sans text-[12.5px] tracking-normal">
+      <button
+        type="button"
+        aria-expanded={foldable ? !folded : undefined}
+        aria-label={foldable ? `${folded ? 'Show' : 'Fold'} ${file.path}` : undefined}
+        disabled={!foldable}
+        onClick={() => onFold(!folded)}
+        className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 text-left enabled:hover:bg-hover"
+      >
+        <span className="grid size-4 flex-none place-items-center text-faint">
+          {foldable && <Icon icon={folded ? ArrowRight01Icon : ArrowDown01Icon} size="xs" />}
+        </span>
+        <FileIcon name={file.path.slice(slash + 1)} />
+        <span className="min-w-0 truncate text-foreground" title={file.path}>
+          {file.oldPath !== null && (
+            <span className="text-muted-foreground">{file.oldPath} → </span>
+          )}
+          {slash >= 0 && (
+            <span className="text-muted-foreground">{file.path.slice(0, slash + 1)}</span>
+          )}
+          {file.path.slice(slash + 1)}
+        </span>
+        {status && file.status !== 'modified' && (
+          <Chip tone={file.status}>
+            {file.status === 'renamed' && file.similarity !== null && file.similarity < 100
+              ? `${status} ${file.similarity}%`
+              : status}
+          </Chip>
+        )}
+        {note && <Chip tone="note">{note}</Chip>}
+        {isGenerated(file.path) && <Chip tone="note">Generated</Chip>}
+        {review === 'changedSince' && (
+          <span className="flex flex-none items-center gap-1 text-[11.5px] text-primary">
+            <span className="size-1.5 rounded-full bg-primary" />
+            Changed since you viewed it
+          </span>
+        )}
+      </button>
+      {file.added + file.removed > 0 && (
+        <span className="flex-none font-mono text-[11.5px] tracking-normal whitespace-nowrap">
+          <span className="text-primary">+{file.added}</span>{' '}
+          <span className="text-destructive">−{file.removed}</span>
+        </span>
+      )}
+      <Button
+        variant="ghost"
+        aria-pressed={viewed}
+        onClick={() => onViewed(!viewed)}
+        className={cn('h-6.5 flex-none gap-1.5 px-1.5 text-[12px]', viewed && 'text-primary')}
+      >
+        <Icon icon={viewed ? CheckmarkSquare02Icon : SquareIcon} />
+        Viewed
+      </Button>
+      <FileMenu thread={thread} file={file} onRevert={onRevert} />
+    </div>
+  )
+}
+
+const CHIP_TONES = {
+  added: 'bg-progress-tint text-primary',
+  deleted: 'bg-destructive-tint text-destructive',
+  renamed: 'bg-info-tint text-info',
+  note: 'bg-hover text-subtle-foreground',
+} as const
+
+function Chip({ tone, children }: { tone: keyof typeof CHIP_TONES; children: string }) {
+  return (
+    <span
+      className={cn(
+        'flex-none rounded-sm px-1.5 py-px text-[11px] whitespace-nowrap',
+        CHIP_TONES[tone],
+      )}
+    >
+      {children}
+    </span>
+  )
+}
+
+function FileMenu({
+  thread,
+  file,
+  onRevert,
+}: {
+  thread: Thread
+  file: FileChange
+  onRevert: (() => void) | undefined
+}) {
+  const [open, setOpen] = useState(false)
+  const closing = useCloseThen(() => setOpen(false))
+  return (
+    <DropdownMenu
+      open={open}
+      onOpenChange={setOpen}
+      onOpenChangeComplete={closing.onOpenChangeComplete}
+    >
+      <DropdownMenuTrigger
+        render={<Button variant="ghost" size="icon" aria-label={`${file.path} actions`} />}
+      >
+        <Icon icon={MoreHorizontalIcon} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {file.status !== 'deleted' && (
+          <>
+            <DropdownMenuItem onClick={() => closing.done(() => revealFile(thread.id, file.path))}>
+              Open in Files
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        <FileMenuItems
+          thread={thread}
+          target={{ path: file.path, folder: false, status: file.status }}
+          onDone={closing.done}
+          inDiff
+        />
+        {onRevert && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onClick={() => closing.done(onRevert)}>
+              Revert file
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}

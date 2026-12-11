@@ -3,13 +3,14 @@ use std::sync::Arc;
 
 use ferro_protocol::{
     AddAttachment, AddProject, Agent, AgentCommand, AnswerRequest, Attachment, Branch,
-    CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued, FileChange, FileContent,
-    GetChanges, GoalRef, Handler, InterruptTurn, Issue, LineAction, ListCommands, ListFiles,
-    ListTerminals, Notice, OpenTerminal, PROTOCOL_VERSION, PinThread, Project, ProjectRef,
-    ProjectSetup, QueuedRef, ReadFile, RenameThread, ResizeTerminal, RewindTurn, RpcError,
-    SendTurn, SetMergeWhenGreen, SetModel, SetTrust, Settings, SpeechModel, Spend, Task, TaskRef,
-    Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef,
-    VersionInfo, WorktreeFile, WriteTerminal,
+    BranchCommit, CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued,
+    FileChange, FileContent, FileSides, GetChanges, GetFileSides, GoalRef, Handler, InterruptTurn,
+    Issue, LineAction, ListCommands, ListFiles, ListTerminals, Notice, OpenTerminal,
+    PROTOCOL_VERSION, PinThread, Project, ProjectRef, ProjectSetup, QueuedRef, ReadFile,
+    RenameThread, ResizeTerminal, RevertChange, RevertUndo, RewindTurn, RpcError, SendTurn,
+    SetMergeWhenGreen, SetModel, SetTrust, Settings, SpeechModel, Spend, Task, TaskRef, Terminal,
+    TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef, VersionInfo,
+    WorktreeFile, WriteTerminal,
 };
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
@@ -118,6 +119,22 @@ impl Handler for Daemon {
 
     async fn changes_get(&self, params: GetChanges) -> Result<Vec<FileChange>, RpcError> {
         Ok(self.threads.changes(params).await?)
+    }
+
+    async fn changes_commits(&self, params: ThreadRef) -> Result<Vec<BranchCommit>, RpcError> {
+        Ok(self.threads.commits(params.thread).await?)
+    }
+
+    async fn changes_sides(&self, params: GetFileSides) -> Result<FileSides, RpcError> {
+        Ok(self.threads.sides(params).await?)
+    }
+
+    async fn changes_revert(&self, params: RevertChange) -> Result<RevertUndo, RpcError> {
+        Ok(self.threads.revert(params).await?)
+    }
+
+    async fn changes_undo(&self, params: RevertUndo) -> Result<(), RpcError> {
+        Ok(self.threads.undo_revert(params).await?)
     }
 
     async fn files_list(&self, params: ListFiles) -> Result<Vec<WorktreeFile>, RpcError> {

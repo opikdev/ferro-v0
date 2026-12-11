@@ -48,6 +48,7 @@ export function FileMenuItems({
   target,
   line,
   onDone,
+  inDiff = false,
 }: {
   thread: Thread
   target: MenuTarget
@@ -55,6 +56,8 @@ export function FileMenuItems({
   line?: number | undefined
   /** Closes the menu, then runs `then`; see `useCloseThen`. */
   onDone: (then?: () => void) => void
+  /** The menu is in the file's diff already, so it doesn't offer to show it. */
+  inDiff?: boolean
 }) {
   const editors = useEditors()
   const [copied, setCopied] = useState<'path' | 'relative' | null>(null)
@@ -78,17 +81,18 @@ export function FileMenuItems({
 
   return (
     <>
-      {editors.map((editor) => (
-        <DropdownMenuItem
-          key={editor}
-          onClick={run(
-            () => window.ferro.openInEditor(editor, full, line),
-            `Couldn't open “${name}” in ${EDITORS[editor].name}`,
-          )}
-        >
-          Open in {EDITORS[editor].name}
-        </DropdownMenuItem>
-      ))}
+      {target.status !== 'deleted' &&
+        editors.map((editor) => (
+          <DropdownMenuItem
+            key={editor}
+            onClick={run(
+              () => window.ferro.openInEditor(editor, full, line),
+              `Couldn't open “${name}” in ${EDITORS[editor].name}`,
+            )}
+          >
+            Open in {EDITORS[editor].name}
+          </DropdownMenuItem>
+        ))}
       {!target.folder && target.status !== 'deleted' && (
         <DropdownMenuItem
           onClick={run(() => window.ferro.openPath(full), `Couldn't open “${name}”`)}
@@ -117,7 +121,7 @@ export function FileMenuItems({
           <DropdownMenuItem onClick={run(() => addToMessage(thread.id, target.path), '')}>
             Add to message
           </DropdownMenuItem>
-          {target.status !== null && (
+          {target.status !== null && !inDiff && (
             <DropdownMenuItem onClick={run(() => showChange(thread.id, target.path), '')}>
               Show diff
             </DropdownMenuItem>

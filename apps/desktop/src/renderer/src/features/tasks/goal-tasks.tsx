@@ -39,7 +39,7 @@ export function GoalTasks({ goal }: { goal: Thread }) {
         ))}
       </ul>
       {drafts > 0 && (
-        <div className="px-1.5 pt-2">
+        <div className="flex justify-end px-1.5 pt-2">
           <Button onClick={() => approveGoal(goal.id)}>
             <Icon icon={Tick02Icon} />
             {drafts === 1 ? 'Approve the draft' : `Approve ${drafts} drafts`}
@@ -109,20 +109,20 @@ function DraftDetail({ task, tasks }: { task: Task; tasks: readonly Task[] }) {
           </ul>
         </>
       )}
-      <div className="mt-2.5 flex gap-1.5">
-        {task.state === 'draft' && (
-          <Button variant="secondary" onClick={() => approveTask(task.id)}>
-            Approve
-          </Button>
-        )}
+      <div className="mt-2.5 flex justify-end gap-1.5">
+        <Button variant="ghost" onClick={() => discardTask(task.id)}>
+          Discard
+        </Button>
         {!waiting && (
           <Button variant="secondary" onClick={() => startTask(task.id)}>
             Start now
           </Button>
         )}
-        <Button variant="ghost" onClick={() => discardTask(task.id)}>
-          Discard
-        </Button>
+        {task.state === 'draft' && (
+          <Button variant="secondary" onClick={() => approveTask(task.id)}>
+            Approve
+          </Button>
+        )}
       </div>
     </div>
   )

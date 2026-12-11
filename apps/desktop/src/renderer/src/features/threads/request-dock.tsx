@@ -59,13 +59,13 @@ function RequestBody({
             </div>
           )}
           <Buttons>
-            <Button onClick={() => answer({ type: 'allow' })}>Allow once</Button>
-            <Button variant="secondary" onClick={() => answer({ type: 'allowAlways' })}>
-              Allow in this thread
-            </Button>
             <Button variant="ghost" onClick={() => answer({ type: 'deny' })}>
               Deny
             </Button>
+            <Button variant="secondary" onClick={() => answer({ type: 'allowAlways' })}>
+              Allow in this thread
+            </Button>
+            <Button onClick={() => answer({ type: 'allow' })}>Allow once</Button>
           </Buttons>
         </Dock>
       )
@@ -161,10 +161,10 @@ function Questions({
         </div>
       ))}
       <Buttons>
-        <Button onClick={() => complete && onAnswer({ type: 'answers', answers })}>Answer</Button>
         <Button variant="ghost" onClick={() => onAnswer({ type: 'deny' })}>
           Skip
         </Button>
+        <Button onClick={() => complete && onAnswer({ type: 'answers', answers })}>Answer</Button>
       </Buttons>
     </Dock>
   )
@@ -234,6 +234,7 @@ function Dock({
   )
 }
 
+/** The answers, on the right with the main one last, as in the app's other action rows. */
 function Buttons({ children }: { children: ReactNode }) {
-  return <div className="mt-2.5 flex flex-wrap items-center gap-1.5">{children}</div>
+  return <div className="mt-2.5 flex flex-wrap items-center justify-end gap-1.5">{children}</div>
 }

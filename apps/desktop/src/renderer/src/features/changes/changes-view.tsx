@@ -86,7 +86,15 @@ export function ChangesView({ thread }: { thread: Thread }) {
         )}
       </div>
       {(file || comments.length > 0) && (
-        <div className="flex flex-none flex-wrap items-center gap-1.5 border-t border-border px-3.5 py-2.5">
+        <div className="flex flex-none flex-wrap items-center justify-end gap-1.5 border-t border-border px-3.5 py-2.5">
+          {file && (
+            <ReviewButton
+              reviewed={reviewState(file, reviewed?.[reviewKey(scope, file.path)]) === 'reviewed'}
+              onToggle={(on) =>
+                setReviewed(thread.id, reviewKey(scope, file.path), on ? fingerprint(file) : null)
+              }
+            />
+          )}
           {comments.length > 0 && !running && (
             <Button onClick={() => void sendComments()}>
               <Icon icon={Comment01Icon} />
@@ -99,14 +107,6 @@ export function ChangesView({ thread }: { thread: Thread }) {
               {comments.length === 1 ? 'Your comment goes' : 'Your comments go'} with your next
               message.
             </span>
-          )}
-          {file && (
-            <ReviewButton
-              reviewed={reviewState(file, reviewed?.[reviewKey(scope, file.path)]) === 'reviewed'}
-              onToggle={(on) =>
-                setReviewed(thread.id, reviewKey(scope, file.path), on ? fingerprint(file) : null)
-              }
-            />
           )}
         </div>
       )}

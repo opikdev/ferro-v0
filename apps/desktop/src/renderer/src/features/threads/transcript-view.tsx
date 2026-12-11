@@ -480,7 +480,7 @@ function Problem({
           </button>
         )}
         {onRetry && (
-          <div className="mt-2.5">
+          <div className="mt-2.5 flex justify-end">
             <Button variant="secondary" onClick={onRetry} className="h-7">
               Try again
             </Button>

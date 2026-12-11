@@ -9,6 +9,7 @@ import { loadKeybindings, registerKeybindings } from './keybindings'
 import { setAppMenu } from './menu'
 import { askBeforeQuitting, quitWithoutAsking } from './quit'
 import { harden, registerAppScheme, serveRenderer } from './security'
+import { keepStorageOnExit } from './storage'
 import { Updates } from './updates'
 import { createMainWindow } from './window'
 
@@ -67,6 +68,7 @@ if (!app.requestSingleInstanceLock()) {
     if (process.platform !== 'darwin') app.quit()
   })
   askBeforeQuitting(daemon)
+  keepStorageOnExit()
 
   const start = async () => {
     await app.whenReady()

@@ -105,10 +105,14 @@ export function registerLayoutCommands(): () => void {
     command('lastTab', () => selectAt((count) => count - 1)),
     ...NUMBERED.map((id, index) => command(id, () => selectAt(() => index))),
     ...DIRECTIONS.map((direction) =>
-      command(FOCUS[direction], () => {
-        const to = neighbour(layout().tree.root, layout().focused, direction)
-        if (to !== undefined) enter(to)
-      }),
+      command(
+        FOCUS[direction],
+        () => {
+          const to = neighbour(layout().tree.root, layout().focused, direction)
+          if (to !== undefined) enter(to)
+        },
+        () => neighbour(layout().tree.root, layout().focused, direction) !== undefined,
+      ),
     ),
     ...DIRECTIONS.map((direction) =>
       command(MOVE[direction], () => {

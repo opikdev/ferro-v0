@@ -63,6 +63,7 @@ import {
   togglePin,
   toggleSelected,
 } from './act'
+import { OpenItems } from './open-items'
 import type { Group } from './order'
 import { RenameField } from './rename-field'
 import { useSidebar, useSidebarUi } from './store'
@@ -205,6 +206,7 @@ function Row({ thread, group, tabStop }: RowProps) {
           {body}
         </ContextMenuTrigger>
         <ContextMenuContent>
+          <OpenItems thread={thread} onDone={() => setMenuOpen(false)} />
           <ThreadMenuItems thread={thread} group={group} onDone={() => setMenuOpen(false)} />
         </ContextMenuContent>
       </ContextMenu>
@@ -369,6 +371,7 @@ function RowActions({ thread, group }: { thread: Thread; group: Group }) {
           <TooltipContent>More</TooltipContent>
         </Tooltip>
         <DropdownMenuContent align="end">
+          <OpenItems thread={thread} onDone={() => setMenuOpen(false)} />
           <ThreadMenuItems thread={thread} group={group} onDone={() => setMenuOpen(false)} />
         </DropdownMenuContent>
       </DropdownMenu>

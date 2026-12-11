@@ -23,6 +23,8 @@ interface Context {
   anchor: ThreadId | null
   /** Before the first list arrives, a missing thread may just not be here yet. */
   loaded: boolean
+  /** More than one thread is open in tabs, so a companion says which it follows. */
+  several?: boolean
 }
 
 export function shorten(title: string): string {
@@ -30,8 +32,14 @@ export function shorten(title: string): string {
   return line.length > TITLE_CHARS ? `${line.slice(0, TITLE_CHARS).trimEnd()}…` : line
 }
 
-/** What a tab says: its thread's title, or its kind, and for a pinned companion both. */
-export function tabTitle(tab: Tab, { threads, anchor, loaded }: Context): TabTitle {
+/**
+ * What a tab says: its thread's title, or its kind, and both for a companion pinned elsewhere
+ * or one beside more than one thread.
+ */
+export function tabTitle(
+  tab: Tab,
+  { threads, anchor, loaded, several = false }: Context,
+): TabTitle {
   const find = (id: ThreadId) => threads.find((thread) => thread.id === id)
   if (tab.kind === null) return { label: 'New tab', hint: 'New tab', mark: null, muted: false }
   if (isDraft(tab)) return { label: 'New thread', hint: 'New thread', mark: null, muted: false }
@@ -55,7 +63,7 @@ export function tabTitle(tab: Tab, { threads, anchor, loaded }: Context): TabTit
   const pinned = tab.ref !== null && tab.ref !== 'follow' ? tab.ref.thread : null
   const thread = find(pinned ?? anchor ?? '')
   const hint = thread ? `${kind} · ${thread.title}` : kind
-  if (pinned !== null && pinned !== anchor && thread)
+  if (thread && ((pinned !== null && pinned !== anchor) || several))
     return { label: `${kind} · ${shorten(thread.title)}`, hint, mark: null, muted: false }
   return { label: kind, hint, mark: null, muted: false }
 }

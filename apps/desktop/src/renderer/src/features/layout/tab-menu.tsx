@@ -9,7 +9,7 @@ import {
 import { useThread, useThreads } from '@/features/threads/store'
 
 import { COMMANDS, type CommandId, formatChord } from '../../../../shared/commands'
-import { canCloseTab, stripOf } from './layout'
+import { canCloseTab, openThreads, stripOf } from './layout'
 import { canSplitCard } from './room'
 import { useLayout } from './store'
 import { shorten, tabTitle } from './tab-title'
@@ -83,7 +83,12 @@ export function TabMenuItems({ card, tab, onDone }: TabMenuItemsProps) {
               const strip = stripOf(layout, other)
               const shown = strip && activeTab(strip)
               const label = shown
-                ? tabTitle(shown, { threads, anchor: layout.anchor, loaded }).label
+                ? tabTitle(shown, {
+                    threads,
+                    anchor: layout.anchor,
+                    loaded,
+                    several: openThreads(layout).length > 1,
+                  }).label
                 : 'Card'
               return (
                 <DropdownMenuItem

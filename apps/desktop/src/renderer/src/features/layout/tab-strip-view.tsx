@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils'
 
 import { draggedOver, startDrag } from './drag'
 import { KIND_INFO } from './kinds'
-import { canCloseTab } from './layout'
+import { canCloseTab, openThreads } from './layout'
 import { useLayout } from './store'
 import { TabMenuItems } from './tab-menu'
 import { type TabTitle, tabTitle } from './tab-title'
@@ -45,7 +45,8 @@ function useTitles(strip: TabStrip): TabTitle[] {
   const threads = useThreads((state) => state.threads)
   const loaded = useThreads((state) => state.loaded)
   const anchor = useLayout((layout) => layout.anchor)
-  return strip.tabs.map((tab) => tabTitle(tab, { threads, anchor, loaded }))
+  const several = useLayout((layout) => openThreads(layout).length > 1)
+  return strip.tabs.map((tab) => tabTitle(tab, { threads, anchor, loaded, several }))
 }
 
 interface TabStripViewProps {

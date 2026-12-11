@@ -24,7 +24,7 @@ import { cn } from '@/lib/utils'
 import { COMMANDS, type CommandId, formatChord } from '../../../../shared/commands'
 import { CardBody } from './card-body'
 import { DropTarget } from './drop-target'
-import { canCloseCard } from './layout'
+import { canCloseCard, openThreads } from './layout'
 import { canSplitCard, isCramped, soleCard } from './room'
 import { useLayout } from './store'
 import { TabStripView } from './tab-strip-view'
@@ -187,6 +187,7 @@ function CardSwitcher() {
   const anchor = useLayout((layout) => layout.anchor)
   const threads = useThreads((state) => state.threads)
   const loaded = useThreads((state) => state.loaded)
+  const several = useLayout((layout) => openThreads(layout).length > 1)
   const focus = useLayout((layout) => layout.focus)
 
   return (
@@ -201,7 +202,7 @@ function CardSwitcher() {
       <DropdownMenuContent align="end">
         {cards.map((each) => {
           const strip = strips[each]
-          const title = strip && tabTitle(activeTab(strip), { threads, anchor, loaded })
+          const title = strip && tabTitle(activeTab(strip), { threads, anchor, loaded, several })
           return (
             <DropdownMenuItem key={each} onClick={() => focus(each)}>
               <span className="min-w-0 flex-1 truncate">{title?.label ?? 'Card'}</span>

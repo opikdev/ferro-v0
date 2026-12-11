@@ -60,4 +60,14 @@ describe('tabTitle', () => {
     expect(title(threadContent('z'), { loaded: false })).toMatchObject({ label: 'Loading…' })
     expect(title(threadContent('z'))).toMatchObject({ label: 'Thread gone', muted: true })
   })
+
+  it('names the thread a companion follows once more than one thread is open', () => {
+    expect(title({ kind: 'shell', ref: 'follow' }).label).toBe('Shell')
+    expect(title({ kind: 'shell', ref: 'follow' }, { several: true }).label).toBe(
+      'Shell · Fix the login redirect…',
+    )
+    expect(title({ kind: 'files', ref: { thread: 'a' } }, { several: true }).label).toBe(
+      'Files · Fix the login redirect…',
+    )
+  })
 })

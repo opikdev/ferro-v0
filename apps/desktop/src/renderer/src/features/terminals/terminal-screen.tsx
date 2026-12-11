@@ -7,6 +7,7 @@ import { Terminal as XTerm } from '@xterm/xterm'
 import { useEffect, useRef } from 'react'
 
 import { TERMINAL_THEME } from '@/features/code/theme'
+import { Surface } from '@/features/layout/surface'
 
 const FONT_FAMILY = "'Geist Mono Variable', ui-monospace, monospace"
 const FONT_SIZE = 12
@@ -104,5 +105,9 @@ export function TerminalScreen({ terminal }: { terminal: Terminal }) {
     if (xterm.current) xterm.current.options.disableStdin = terminal.ended
   }, [terminal.ended])
 
-  return <div ref={host} className="min-h-0 flex-1 overflow-hidden px-3 pt-1 pb-2" />
+  return (
+    <Surface>
+      <div ref={host} className="min-h-0 flex-1 overflow-hidden px-3 py-2.5" />
+    </Surface>
+  )
 }

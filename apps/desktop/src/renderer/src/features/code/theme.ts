@@ -78,12 +78,12 @@ export const FERRO_THEME: ThemeRegistration = {
   ],
 }
 
-/** The same colours for terminals, on the card's background. */
+/** The same colours for terminals; the background is `--background`, the well they sit in. */
 export const TERMINAL_THEME = {
-  background: '#151514',
+  background: '#0c0c0b',
   foreground: '#cfd0ca',
   cursor: '#c3ee70',
-  cursorAccent: '#151514',
+  cursorAccent: '#0c0c0b',
   selectionBackground: '#3a3a37',
   black: '#262624',
   red: '#ef8d84',

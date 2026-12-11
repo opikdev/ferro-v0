@@ -109,7 +109,7 @@ describe('layout', () => {
     expect(layout.anchor).toBe(A)
   })
 
-  it('swaps the anchor tab when the focused card shows a companion', () => {
+  it('swaps the anchor tab and shows it when the focused card shows a companion', () => {
     const files = openTab(openThread(createLayout(), A), first, FILES)
     const layout = openThread(files, B)
 
@@ -117,7 +117,7 @@ describe('layout', () => {
       [0, 'b'],
       [1, 'follow:files'],
     ])
-    expect(active(layout, first)).toBe(1)
+    expect(active(layout, first)).toBe(0)
     expect(layout.anchor).toBe(B)
   })
 

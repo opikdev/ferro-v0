@@ -320,7 +320,14 @@ function place(layout: Layout, thread: ThreadId, where: Placement): Layout {
     if (here?.kind === null || here?.kind === 'thread')
       return setTab(layout, layout.focused, here.id, content)
     const anchored = layout.anchor === null ? undefined : findThread(layout, layout.anchor)
-    if (anchored) return setTab(layout, anchored.card, anchored.tab.id, content)
+    // Brought to the front: a sidebar click that only changed a tab behind a companion would
+    // show nothing, while the companion quietly switched threads.
+    if (anchored)
+      return selectTab(
+        setTab(layout, anchored.card, anchored.tab.id, content),
+        anchored.card,
+        anchored.tab.id,
+      )
     return openTab(layout, layout.focused, content)
   }
   if ('beside' in where) {

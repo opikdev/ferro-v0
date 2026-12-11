@@ -1,8 +1,9 @@
-import type { ContextUsage } from '@ferro/protocol'
+import type { ContextUsage, SendMode } from '@ferro/protocol'
 import { ArrowUp02Icon, Loading03Icon, StopIcon } from '@hugeicons/core-free-icons'
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { Icon } from '@/components/icon'
+import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
@@ -11,11 +12,13 @@ import { type DraftKey, setDraft, useDraft } from './drafts'
 
 interface ComposerProps {
   placeholder: string
-  /** A turn is running: the button stops it instead of sending. */
+  /** Work is running: Stop shows, and a message waits in the queue unless steered. */
   running?: boolean
+  /** The running turn takes a message, so ⌘↵ adds it there instead of queueing it. */
+  steers?: boolean
   context?: ContextUsage | null
   /** Resolves `true` once sent, which clears the text. */
-  onSend: (prompt: string) => Promise<boolean>
+  onSend: (prompt: string, mode: SendMode) => Promise<boolean>
   onStop?: () => void
   /** Shown above the text, such as review comments that go with the message. */
   attachments?: ReactNode
@@ -42,6 +45,7 @@ const NO_HISTORY: readonly string[] = []
 export function Composer({
   placeholder,
   running = false,
+  steers = false,
   context = null,
   onSend,
   onStop,
@@ -61,14 +65,14 @@ export function Composer({
     if (focusOnShow) input.current?.focus()
   }, [focusOnShow])
 
-  const send = async () => {
+  const send = async (mode: SendMode) => {
     const prompt = text.trim()
-    if (prompt === '' || running || sending) {
+    if (prompt === '' || sending) {
       input.current?.focus()
       return
     }
     setSending(true)
-    const sent = await onSend(prompt)
+    const sent = await onSend(prompt, mode)
     setSending(false)
     if (sent) {
       setText('')
@@ -107,12 +111,18 @@ export function Composer({
     return false
   }
 
+  /** While work runs a message waits its turn; ⌘ hands it to the running turn instead. */
+  const mode = (command: boolean): SendMode => {
+    if (!running) return 'now'
+    return command && steers ? 'steer' : 'queue'
+  }
+
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey) return
+    if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey) return
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
-      void send()
-    } else if (!event.shiftKey && step(event)) {
+      void send(mode(event.metaKey))
+    } else if (!event.shiftKey && !event.metaKey && step(event)) {
       event.preventDefault()
     }
   }
@@ -140,6 +150,18 @@ export function Composer({
           {controls}
           <span className="flex-1" />
           {context && <ContextRing usage={context} />}
+          {running && hasText && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button size="pick" variant="secondary" onClick={() => void send('queue')} />
+                }
+              >
+                Queue
+              </TooltipTrigger>
+              <TooltipContent>Sends when the work ends ↵</TooltipContent>
+            </Tooltip>
+          )}
           {running && onStop ? (
             <RoundButton label="Stop" onClick={stop} className="bg-foreground text-background">
               <Icon icon={StopIcon} size="md" />
@@ -149,7 +171,7 @@ export function Composer({
             (hasText || sending) && (
               <RoundButton
                 label="Send"
-                onClick={() => void send()}
+                onClick={() => void send('now')}
                 className="bg-primary text-primary-foreground hover:bg-primary-hover"
               >
                 <Icon
@@ -162,6 +184,12 @@ export function Composer({
           )}
         </div>
       </div>
+      {running && hasText && (
+        <p className="flex gap-3 px-3.5 pt-1.5 text-[11.5px] text-faint">
+          <span>↵ queue</span>
+          {steers && <span>⌘↵ send to the running turn</span>}
+        </p>
+      )}
       {children}
     </div>
   )

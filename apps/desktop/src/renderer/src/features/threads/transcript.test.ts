@@ -8,6 +8,7 @@ import {
   conversationText,
   EMPTY_TRANSCRIPT,
   landmarks,
+  steerParts,
   type Transcript,
 } from './transcript'
 
@@ -49,6 +50,7 @@ describe('applyEvent', () => {
           prompt: 'Say hi',
           source: 'user',
           items: [reply('hi there', 'done')],
+          steers: [],
           times: { 'm1:0': { start: 1002, end: 1003 } },
           status: 'completed',
           error: null,
@@ -91,6 +93,40 @@ describe('applyEvent', () => {
     expect(
       applyEvent(transcript, event(3, { type: 'context', usage: { used: 1, window: 2 } })),
     ).toBe('gap')
+  })
+})
+
+function steer(before: number) {
+  return { prompt: `at ${before}`, at: 0, before }
+}
+
+describe('steered', () => {
+  it('keeps where in the turn the message went in', () => {
+    const transcript = fold([
+      started,
+      event(2, { type: 'item', turn: TURN, item: reply('Looking') }),
+      event(3, { type: 'steered', turn: TURN, prompt: 'Also cover logging' }),
+      event(4, { type: 'item', turn: TURN, item: { ...reply('Done'), id: 'm2:0' } }),
+    ])
+    expect(transcript.turns[0]?.steers).toEqual([
+      { prompt: 'Also cover logging', at: 1003, before: 1 },
+    ])
+    expect(transcript.turns[0]?.items).toHaveLength(2)
+  })
+
+  it('splits the turn where each message went in', () => {
+    const items = ['a', 'b', 'c'].map((id) => Object.assign(reply(id), { id }))
+    expect(
+      steerParts({ items, steers: [steer(1), steer(1)] }).map((part) => [
+        part.steer?.prompt ?? null,
+        part.items.map((item) => item.id),
+      ]),
+    ).toEqual([
+      [null, ['a']],
+      ['at 1', []],
+      ['at 1', ['b', 'c']],
+    ])
+    expect(steerParts({ items, steers: [] })).toEqual([{ steer: null, items }])
   })
 })
 

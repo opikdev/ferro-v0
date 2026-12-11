@@ -5,6 +5,8 @@ import type {
   Notice,
   Project,
   ProjectId,
+  PromptId,
+  SendMode,
   Thread,
   ThreadId,
 } from '@ferro/protocol'
@@ -142,9 +144,29 @@ export async function createThread(
   return true
 }
 
-export async function sendTurn(thread: ThreadId, prompt: string): Promise<boolean> {
-  const sent = await attempt(() => window.ferro.request('turn.send', { thread, prompt }))
+export async function sendTurn(
+  thread: ThreadId,
+  prompt: string,
+  mode: SendMode = 'now',
+): Promise<boolean> {
+  const sent = await attempt(() => window.ferro.request('turn.send', { thread, prompt, mode }))
   return sent !== undefined
+}
+
+export function editQueued(thread: ThreadId, id: PromptId, prompt: string): void {
+  void attempt(() => window.ferro.request('queue.edit', { thread, id, prompt }))
+}
+
+export function removeQueued(thread: ThreadId, id: PromptId): void {
+  void attempt(() => window.ferro.request('queue.remove', { thread, id }))
+}
+
+export function sendQueuedNow(thread: ThreadId, id: PromptId): void {
+  void attempt(() => window.ferro.request('queue.sendNow', { thread, id }))
+}
+
+export function resumeQueue(thread: ThreadId): void {
+  void attempt(() => window.ferro.request('queue.resume', { thread }))
 }
 
 export function interruptTurn(thread: ThreadId): void {

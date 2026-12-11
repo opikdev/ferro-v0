@@ -67,7 +67,7 @@ impl Threads {
             })?;
         }
         let rewound = self.record(thread)?;
-        self.notify(Notice::ThreadUpdated(rewound.clone()));
+        self.notify(Notice::ThreadUpdated(Box::new(rewound.clone())));
         Ok(rewound)
     }
 

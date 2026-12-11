@@ -124,6 +124,7 @@ fn describe(body: &EventBody) -> String {
             ItemKind::AssistantMessage { text } => format!("reply: {text}"),
             other => format!("item: {other:?}"),
         },
+        EventBody::Steered { prompt, .. } => format!("steered: {prompt}"),
         EventBody::Context { .. } => "context".to_owned(),
         EventBody::TurnsRewound { .. } => "rewound".to_owned(),
         EventBody::TurnEnded { status, error, .. } => {

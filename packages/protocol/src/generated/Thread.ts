@@ -4,6 +4,7 @@ import type { Effort } from "./Effort";
 import type { Line } from "./Line";
 import type { Millis } from "./Millis";
 import type { ProjectId } from "./ProjectId";
+import type { Queue } from "./Queue";
 import type { Runtime } from "./Runtime";
 import type { ThreadId } from "./ThreadId";
 import type { ThreadKind } from "./ThreadKind";
@@ -38,4 +39,4 @@ pinnedAt: Millis | null,
 /**
  * What its agent is waiting on the user to answer; `None` unless it asked something.
  */
-asks: Ask | null, };
+asks: Ask | null, queue: Queue, };

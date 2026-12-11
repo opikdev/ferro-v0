@@ -84,7 +84,7 @@ export function LineWidget({
         // A gate opening pulses the bar once, so it is noticed without a sound.
         key={status.action ?? 'none'}
         className={cn(
-          '@container mx-2.5 flex h-9 items-center gap-2.5 rounded-t-xl bg-raised pr-1.5 pl-3 text-[12.5px]',
+          '@container flex h-9 items-center gap-2.5 pr-1.5 pl-3 text-[12.5px]',
           status.action && 'motion-safe:animate-[gate-pulse_900ms_ease-out]',
         )}
       >

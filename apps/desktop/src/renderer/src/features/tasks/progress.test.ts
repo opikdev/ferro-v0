@@ -55,6 +55,7 @@ function thread(id: string, state: Thread['state'], line: Partial<Line> | null):
     archivedAt: null,
     pinnedAt: null,
     asks: null,
+    queue: { prompts: [], paused: false },
   }
 }
 

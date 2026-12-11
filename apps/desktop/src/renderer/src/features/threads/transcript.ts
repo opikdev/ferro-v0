@@ -13,8 +13,16 @@ import type {
 /** What the line did after a turn: checks, review, shipping, CI, merging, or stopping. */
 export type LineNote = Exclude<
   EventBody,
-  { type: 'turnStarted' | 'item' | 'context' | 'turnEnded' | 'turnsRewound' }
+  { type: 'turnStarted' | 'steered' | 'item' | 'context' | 'turnEnded' | 'turnsRewound' }
 > & { at: Millis }
+
+/** A message the user added while the turn ran, which the agent read at its next step. */
+export interface Steer {
+  prompt: string
+  at: Millis
+  /** How many of the turn's items came before it. */
+  before: number
+}
 
 /** When an item first showed and when it stopped running, from the times its events were logged. */
 export interface ItemTime {
@@ -28,6 +36,7 @@ export interface Turn {
   /** Who wrote the prompt: the user, or Ferro sending back what failed. */
   source: PromptSource
   items: Item[]
+  steers: Steer[]
   times: Readonly<Record<string, ItemTime>>
   status: TurnStatus
   error: string | null
@@ -75,6 +84,7 @@ export function applyEvent(transcript: Transcript, event: ThreadEvent): Applied 
               prompt: body.prompt,
               source: body.source,
               items: [],
+              steers: [],
               times: {},
               status: 'running',
               error: null,
@@ -94,6 +104,19 @@ export function applyEvent(transcript: Transcript, event: ThreadEvent): Applied 
             ...turn,
             items: upsert(turn.items, body.item),
             times: timed(turn.times, body.item, event.at),
+          })),
+        },
+      }
+    case 'steered':
+      return {
+        transcript: {
+          ...next,
+          turns: updateTurn(transcript.turns, body.turn, (turn) => ({
+            ...turn,
+            steers: [
+              ...turn.steers,
+              { prompt: body.prompt, at: event.at, before: turn.items.length },
+            ],
           })),
         },
       }
@@ -139,6 +162,22 @@ export function applyEvent(transcript: Transcript, event: ThreadEvent): Applied 
       }
     }
   }
+}
+
+/** A turn's items split where the user's messages went in, each part after the message that opened it. */
+export function steerParts(
+  turn: Pick<Turn, 'items' | 'steers'>,
+): { steer: Steer | null; items: Item[] }[] {
+  const parts: { steer: Steer | null; items: Item[] }[] = []
+  let from = 0
+  let steer: Steer | null = null
+  for (const next of turn.steers) {
+    parts.push({ steer, items: turn.items.slice(from, next.before) })
+    from = next.before
+    steer = next
+  }
+  parts.push({ steer, items: turn.items.slice(from) })
+  return parts
 }
 
 /** Applies events in order, stopping at a gap. */

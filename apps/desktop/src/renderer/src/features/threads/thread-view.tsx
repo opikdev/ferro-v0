@@ -1,4 +1,4 @@
-import type { AgentRequest, Thread } from '@ferro/protocol'
+import type { AgentRequest, SendMode, Thread } from '@ferro/protocol'
 import { ArrowDown02Icon } from '@hugeicons/core-free-icons'
 import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
@@ -14,6 +14,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { AgentLabel } from '@/features/agents/agent-label'
 import { AGENT_NAMES } from '@/features/agents/names'
+import { useAgents } from '@/features/agents/store'
 import { CommentChips } from '@/features/changes/comment-chips'
 import { clearComments, useComments, withComments } from '@/features/changes/comments'
 import { LineWidget } from '@/features/line/line-widget'
@@ -22,6 +23,7 @@ import { GoalTasks } from '@/features/tasks/goal-tasks'
 import { Composer } from './composer'
 import { recalled, threadDraft } from './drafts'
 import { MessageNav, useThreadCommand } from './message-nav'
+import { QueueBand } from './queue-band'
 import { RequestDock } from './request-dock'
 import { resend, rewindTo } from './rewind'
 import { SearchFocus } from './search-focus'
@@ -58,8 +60,13 @@ export function ThreadView({ thread }: { thread: Thread }) {
   const goal = thread.kind === 'goal'
   const agent = goal ? PLANNER : AGENT_NAMES[thread.runtime]
   const comments = useComments(thread.id)
-  const send = async (prompt: string) => {
-    const sent = await sendTurn(thread.id, withComments(prompt, comments))
+  const steers = useAgents(
+    (state) =>
+      turnRunning &&
+      (state.agents?.find((each) => each.runtime === thread.runtime)?.capabilities.steer ?? false),
+  )
+  const send = async (prompt: string, mode: SendMode) => {
+    const sent = await sendTurn(thread.id, withComments(prompt, comments), mode)
     if (sent) clearComments(thread.id)
     return sent
   }
@@ -116,7 +123,7 @@ export function ThreadView({ thread }: { thread: Thread }) {
                       transcript={transcript}
                       agent={agent}
                       root={thread.worktree.path}
-                      onContinue={canContinue ? () => void send(CONTINUE_PROMPT) : null}
+                      onContinue={canContinue ? () => void send(CONTINUE_PROMPT, 'now') : null}
                       rewind={
                         rewindable
                           ? {
@@ -154,16 +161,22 @@ export function ThreadView({ thread }: { thread: Thread }) {
           </MessageScroller>
           <div className="flex-none px-4 pb-3.5">
             <div className="mx-auto max-w-190">
-              {line && project && (
-                <LineWidget
-                  thread={thread}
-                  line={line}
-                  base={thread.worktree.target}
-                  agent={agent}
-                  transcript={transcript}
-                  waiting={waiting !== undefined}
-                />
-              )}
+              {/* What runs and what waits share one tray on top of the composer. */}
+              <div className="mx-2.5 divide-y divide-border rounded-t-xl bg-raised">
+                {line && project && (
+                  <LineWidget
+                    thread={thread}
+                    line={line}
+                    base={thread.worktree.target}
+                    agent={agent}
+                    transcript={transcript}
+                    waiting={waiting !== undefined}
+                  />
+                )}
+                {!merged && waiting === undefined && (
+                  <QueueBand thread={thread} running={running} steers={steers} />
+                )}
+              </div>
               {waiting && !merged && (
                 <RequestDock
                   key={waiting.id}
@@ -182,15 +195,16 @@ export function ThreadView({ thread }: { thread: Thread }) {
                     history={history}
                     placeholder={
                       turnRunning
-                        ? `${agent} is working. Stop it to change course.`
+                        ? `${agent} is working. Queue a message…`
                         : running
-                          ? 'Ferro is working. Stop it to change course.'
+                          ? 'Ferro is working. Queue a message…'
                           : goal
                             ? 'Ask the Planner to change the plan…'
                             : 'Reply…'
                     }
                     controls={<AgentLabel thread={thread} />}
                     running={running}
+                    steers={steers}
                     context={transcript?.context ?? null}
                     onSend={send}
                     attachments={

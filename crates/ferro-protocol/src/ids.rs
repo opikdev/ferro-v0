@@ -49,4 +49,6 @@ ids! {
     TerminalId;
     /// A piece of a goal.
     TaskId;
+    /// A message waiting in a thread's queue.
+    PromptId;
 }

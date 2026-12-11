@@ -11,7 +11,7 @@ import {
   StopCircleIcon,
 } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
-import { type ReactNode, useState } from 'react'
+import { Fragment, type ReactNode, useState } from 'react'
 
 import { Icon, IconAction } from '@/components/icon'
 import { Button } from '@/components/ui/button'
@@ -26,7 +26,7 @@ import { useClock } from './now'
 import { promptHolder } from './search'
 import { answerStart, type Block, blockItemIds, blocks } from './steps'
 import { HelperBlock, StepsBlock, ThinkingRow, type TraceContext, WorkFold } from './trace-steps'
-import type { Transcript, Turn } from './transcript'
+import { type Steer, steerParts, type Transcript, type Turn } from './transcript'
 import { CopyText, type MessageActions, UserMessage } from './user-message'
 
 const DAY = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
@@ -98,7 +98,11 @@ function TurnView({
   const running = turn.status === 'running'
   const turnBlocks = blocks(turn.items)
   const context: TraceContext = { root, times: turn.times }
-  const tail = turnBlocks.at(-1)
+  // While it runs, each message the user added sits where it went in.
+  const parts = running
+    ? steerParts(turn).map((part) => ({ steer: part.steer, blocks: blocks(part.items) }))
+    : []
+  const tail = running ? parts.at(-1)?.blocks.at(-1) : turnBlocks.at(-1)
   const streaming = turn.items.some(
     (item) => item.status === 'running' && item.kind.type === 'assistantMessage',
   )
@@ -167,7 +171,16 @@ function TurnView({
             {work.map(show)}
           </WorkFold>
         )}
-        {answer.map(show)}
+        {running
+          ? parts.map((part) => (
+              <Fragment key={part.steer?.at ?? 'start'}>
+                {part.steer && <SteerMessage steer={part.steer} />}
+                {part.blocks.map(show)}
+              </Fragment>
+            ))
+          : // Once it ends, the messages stay in view above the answer they shaped.
+            turn.steers.map((steer) => <SteerMessage key={steer.at} steer={steer} />)}
+        {!running && answer.map(show)}
         {running &&
           tail?.type !== 'steps' &&
           tail?.item.status !== 'running' &&
@@ -192,6 +205,10 @@ function TurnView({
       </MessageScrollerItem>
     </>
   )
+}
+
+function SteerMessage({ steer }: { steer: Steer }) {
+  return <UserMessage text={steer.prompt} at={steer.at} holder={null} actions={null} />
 }
 
 function LoneThinking({ since }: { since: number }) {

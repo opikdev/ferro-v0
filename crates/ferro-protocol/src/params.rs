@@ -3,7 +3,9 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Answer, Effort, ProjectId, Runtime, ThreadId, ThreadKind, TurnId, WorkIn, Workflow};
+use crate::{
+    Answer, Effort, ProjectId, Runtime, SendMode, ThreadId, ThreadKind, TurnId, WorkIn, Workflow,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -43,6 +45,8 @@ pub struct ThreadEvents {
 pub struct SendTurn {
     pub thread: ThreadId,
     pub prompt: String,
+    #[serde(default)]
+    pub mode: SendMode,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

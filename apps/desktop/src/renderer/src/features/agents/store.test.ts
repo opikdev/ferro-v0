@@ -17,8 +17,18 @@ const GPT: AgentModel = {
   efforts: ['low', 'medium'],
   defaultEffort: 'medium',
 }
-const CLAUDE: Agent = { runtime: 'claude', problem: null, models: [OPUS] }
-const CODEX: Agent = { runtime: 'codex', problem: null, models: [GPT] }
+const CLAUDE: Agent = {
+  runtime: 'claude',
+  problem: null,
+  models: [OPUS],
+  capabilities: { steer: true },
+}
+const CODEX: Agent = {
+  runtime: 'codex',
+  problem: null,
+  models: [GPT],
+  capabilities: { steer: true },
+}
 
 describe('resolve', () => {
   it('keeps a choice the agent can still run', () => {

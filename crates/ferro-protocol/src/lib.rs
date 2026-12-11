@@ -11,6 +11,7 @@ mod methods;
 mod notifications;
 mod params;
 mod project;
+mod queue;
 mod rpc;
 mod settings;
 mod task;
@@ -20,12 +21,12 @@ mod time;
 mod transcript;
 mod typescript;
 
-pub use agent::{Agent, AgentModel, Effort, Runtime, UnknownName};
+pub use agent::{Agent, AgentModel, Capabilities, Effort, Runtime, UnknownName};
 pub use changes::{ChangeScope, DiffLine, FileChange, FileStatus, GetChanges, Hunk, LineKind};
 pub use daemon::{PROTOCOL_VERSION, VersionInfo};
 pub use events::{EventBody, ItemDelta, ThreadEvent};
 pub use files::{FileContent, ListFiles, ReadFile, WorktreeFile};
-pub use ids::{ProjectId, TaskId, TerminalId, ThreadId, TurnId};
+pub use ids::{ProjectId, PromptId, TaskId, TerminalId, ThreadId, TurnId};
 pub use line::{
     CheckResult, CiCheck, CiState, Gate, Line, LineAction, PromptSource, PullRequest,
     SetMergeWhenGreen, Stage, Verdict, Workflow,
@@ -37,6 +38,7 @@ pub use params::{
     RenameThread, RewindTurn, SendTurn, ThreadEvents, ThreadRef,
 };
 pub use project::{Branch, Hook, McpServer, Project, ProjectSetup, SetTrust, Trust};
+pub use queue::{EditQueued, Queue, QueuedPrompt, QueuedRef, SendMode};
 pub use rpc::{JsonRpcVersion, Notification, Outcome, Request, RequestId, Response, RpcError};
 pub use settings::{Access, Settings, Spend};
 pub use task::{GoalRef, Issue, ProjectRef, Task, TaskRef, TaskState, ThreadKind, WorkIn};

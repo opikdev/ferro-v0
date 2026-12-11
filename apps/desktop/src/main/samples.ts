@@ -1,4 +1,4 @@
-import type { Line, Notice, Project, Task, Thread } from '@ferro/protocol'
+import type { Line, Notice, Project, Task, Thread, ThreadEvent } from '@ferro/protocol'
 
 import { appendSample, sampleEvents } from './sample-events'
 import { SAMPLE_IMAGE_PATH, SAMPLE_IMAGE_SVG } from './sample-showcase'
@@ -81,6 +81,7 @@ const thread = (title: string, ago: number, more: Partial<Thread> = {}): Thread 
     archivedAt: null,
     pinnedAt: null,
     asks: null,
+    queue: { prompts: [], paused: false },
     ...more,
   }
 }
@@ -212,7 +213,17 @@ add(onboarding)
 
 // Working
 add(
-  thread('Dark mode for settings', 3 * MINUTE, { state: 'running', line: line('build') }),
+  thread('Dark mode for settings', 3 * MINUTE, {
+    state: 'running',
+    line: line('build'),
+    queue: {
+      prompts: [
+        { id: 'q-1', prompt: 'Also cover the high-contrast theme' },
+        { id: 'q-2', prompt: 'Then update the screenshots in the docs' },
+      ],
+      paused: false,
+    },
+  }),
   thread('Speed up cold start', 9 * MINUTE, {
     state: 'running',
     runtime: 'codex',
@@ -339,7 +350,19 @@ const SAMPLE_METHODS = new Set([
   'task.start',
   'task.discard',
   'goal.approveAll',
+  'turn.send',
+  'queue.edit',
+  'queue.remove',
+  'queue.sendNow',
+  'queue.resume',
 ])
+
+/** Steering is up to the runtime; Antigravity takes messages only between turns. */
+const STEERS: Record<Thread['runtime'], boolean> = {
+  claude: true,
+  codex: true,
+  antigravity: false,
+}
 
 function field(params: unknown, key: string): unknown {
   return typeof params === 'object' && params !== null ? Reflect.get(params, key) : undefined
@@ -422,15 +445,99 @@ export function callSample(method: string, params: unknown): unknown {
       return change(params, { state: 'idle' })
     }
     case 'turn.interrupt':
-    case 'goal.interrupt':
-      change(params, { state: 'idle' })
+    case 'goal.interrupt': {
+      const stopped = find(params)
+      const { queue } = stopped
+      announce(
+        change(params, { state: 'idle', queue: { ...queue, paused: queue.prompts.length > 0 } }),
+      )
       return null
+    }
+    case 'turn.send': {
+      const target = find(params)
+      const prompt = String(field(params, 'prompt'))
+      const mode = field(params, 'mode')
+      if (target.state === 'running' && mode === 'steer') steerSample(target, prompt)
+      else if (target.state === 'running' || mode === 'queue')
+        queueSample(target, [...target.queue.prompts, { id: crypto.randomUUID(), prompt }])
+      else startSample(target, prompt)
+      return null
+    }
+    case 'queue.edit': {
+      const target = find(params)
+      const id = field(params, 'id')
+      const prompt = String(field(params, 'prompt'))
+      const edited = target.queue.prompts.find((each) => each.id === id)
+      if (edited) edited.prompt = prompt
+      queueSample(target, target.queue.prompts)
+      return null
+    }
+    case 'queue.remove': {
+      const target = find(params)
+      queueSample(
+        target,
+        target.queue.prompts.filter((each) => each.id !== field(params, 'id')),
+      )
+      return null
+    }
+    case 'queue.sendNow': {
+      const target = find(params)
+      const picked = target.queue.prompts.find((each) => each.id === field(params, 'id'))
+      if (!picked) return null
+      queueSample(
+        target,
+        target.queue.prompts.filter((each) => each !== picked),
+      )
+      if (target.state === 'running' && STEERS[target.runtime]) steerSample(target, picked.prompt)
+      else startSample(target, picked.prompt)
+      return null
+    }
+    case 'queue.resume': {
+      const target = find(params)
+      const [next, ...rest] = target.queue.prompts
+      queueSample(target, rest, false)
+      if (next) startSample(target, next.prompt)
+      return null
+    }
     default:
       return null
   }
 }
 
 let send: ((notice: Notice) => void) | null = null
+
+/** Tells the app a sample thread changed, after the reply as ferrod's notice comes. */
+function announce(sample: Thread): void {
+  setTimeout(() => send?.({ method: 'thread.updated', params: sample }), 0)
+}
+
+function logSample(sample: Thread, body: ThreadEvent['body']): void {
+  const event = appendSample(sample, Date.now(), body)
+  setTimeout(() => send?.({ method: 'thread.event', params: event }), 0)
+}
+
+function queueSample(
+  sample: Thread,
+  prompts: Thread['queue']['prompts'],
+  paused = sample.queue.paused,
+): void {
+  sample.queue = { prompts, paused: paused && prompts.length > 0 }
+  announce(sample)
+}
+
+function steerSample(sample: Thread, prompt: string): void {
+  const turn = sampleEvents(sample, Date.now()).findLast((each) => each.body.type === 'turnStarted')
+  if (turn?.body.type === 'turnStarted')
+    logSample(sample, { type: 'steered', turn: turn.body.turn, prompt })
+}
+
+/** Starts a turn that runs until stopped: samples have no agent to finish it. */
+function startSample(sample: Thread, prompt: string): void {
+  logSample(sample, { type: 'turnStarted', turn: crypto.randomUUID(), prompt, source: 'user' })
+  sample.state = 'running'
+  sample.updatedAt = Date.now()
+  announce(sample)
+}
 
 /** Where sample notices go, such as the one that marks a thread new. */
 export function startSamples(broadcast: (notice: Notice) => void): void {

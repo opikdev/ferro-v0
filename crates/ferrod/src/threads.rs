@@ -2,6 +2,7 @@ mod goals;
 mod line;
 mod manage;
 mod projects;
+mod queue;
 mod rewind;
 mod settings;
 mod tasks;
@@ -18,13 +19,14 @@ use ferro_agents::{AgentEvent, Mode, Session, SessionError, SessionParams};
 use ferro_protocol::{
     Access, Agent, AgentRequest, Answer, Ask, ChangeScope, CreateThread, EventBody, FileChange,
     FileContent, GetChanges, Item, ItemDelta, ItemKind, ItemStatus, Line, Millis, Notice,
-    ProjectId, PromptSource, RpcError, Runtime, Stage, TaskId, Thread, ThreadEvent, ThreadId,
-    ThreadKind, ThreadState, TurnId, TurnStatus, WorkIn, Worktree, WorktreeFile,
+    ProjectId, PromptSource, Queue, RpcError, Runtime, Stage, TaskId, Thread, ThreadEvent,
+    ThreadId, ThreadKind, ThreadState, TurnId, TurnStatus, WorkIn, Worktree, WorktreeFile,
 };
 use tokio::sync::{Mutex, broadcast, mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
 pub(crate) use self::line::ForgeOptions;
+use self::queue::WorkEnded;
 use self::title::title;
 use crate::agents::{Agents, NotInstalled};
 use crate::changes;
@@ -58,6 +60,8 @@ pub(crate) enum ThreadError {
     NoThread(ThreadId),
     #[error("the thread is already running")]
     Busy,
+    #[error("that message is no longer queued")]
+    NotQueued,
     #[error("the thread has no workflow")]
     NoLine,
     #[error("the thread is archived; restore it first")]
@@ -169,6 +173,10 @@ pub(crate) struct Threads {
     watching: std::sync::Mutex<HashSet<ThreadId>>,
     /// Held while deciding which tasks start, so two decisions can't start the same one.
     scheduling: Mutex<()>,
+    /// Held while a queue changes or sends, so a message can't be sent twice.
+    queues: Mutex<()>,
+    /// Threads whose work the user stopped to send a queued message next.
+    stop_then_send: std::sync::Mutex<HashSet<ThreadId>>,
 }
 
 /// A live agent session for a thread. It outlives its turns, so a follow-up starts at once.
@@ -249,8 +257,11 @@ impl Threads {
             line_work: std::sync::Mutex::default(),
             watching: std::sync::Mutex::default(),
             scheduling: Mutex::default(),
+            queues: Mutex::default(),
+            stop_then_send: std::sync::Mutex::default(),
         };
         threads.end_orphaned_turns()?;
+        threads.hold_queues()?;
         Ok(threads)
     }
 
@@ -375,10 +386,11 @@ impl Threads {
             archived_at: None,
             pinned_at: None,
             asks: None,
+            queue: Queue::default(),
         };
         self.store.insert_thread(&thread)?;
         tracing::info!(thread = %id, project = %project.id, "created a thread");
-        self.notify(Notice::ThreadUpdated(thread));
+        self.notify(Notice::ThreadUpdated(Box::new(thread)));
         self.send(id, prompt).await?;
         self.store.thread(id)?.ok_or(ThreadError::NoThread(id))
     }
@@ -660,6 +672,12 @@ impl Threads {
                 Ok(Some((ended, status))) => {
                     self.snapshot_end(thread, ended).await;
                     self.after_turn(thread, status);
+                    let ended = if status == TurnStatus::Completed {
+                        WorkEnded::Finished
+                    } else {
+                        WorkEnded::Stopped
+                    };
+                    self.after_work(thread, ended);
                 }
                 Ok(None) => {}
                 Err(error) => tracing::error!(%thread, %error, "couldn't record the agent's work"),
@@ -902,7 +920,7 @@ impl Threads {
 
     fn set_state(&self, thread: ThreadId, state: ThreadState) -> rusqlite::Result<()> {
         if let Some(updated) = self.store.set_state(thread, state, None, Millis::now())? {
-            self.notify(Notice::ThreadUpdated(updated));
+            self.notify(Notice::ThreadUpdated(Box::new(updated)));
         }
         Ok(())
     }
@@ -914,7 +932,7 @@ impl Threads {
             self.store
                 .set_state(thread, ThreadState::NeedsYou, Some(&asks), Millis::now())?;
         if let Some(updated) = updated {
-            self.notify(Notice::ThreadUpdated(updated));
+            self.notify(Notice::ThreadUpdated(Box::new(updated)));
         }
         Ok(())
     }

@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::io;
 use std::path::PathBuf;
 
-use ferro_protocol::{Agent, Runtime};
+use ferro_protocol::{Agent, Capabilities, Runtime};
 use tokio::sync::OnceCell;
 
 #[derive(Debug, thiserror::Error)]
@@ -63,6 +63,7 @@ impl Agents {
                 runtime,
                 problem: None,
                 models,
+                capabilities: capabilities(runtime),
             },
             Err(problem) => {
                 tracing::warn!(runtime = runtime.as_str(), %problem, "couldn't list an agent's models");
@@ -70,8 +71,15 @@ impl Agents {
                     runtime,
                     problem: Some(problem),
                     models: Vec::new(),
+                    capabilities: capabilities(runtime),
                 }
             }
         }
+    }
+}
+
+fn capabilities(runtime: Runtime) -> Capabilities {
+    Capabilities {
+        steer: ferro_agents::steers(runtime),
     }
 }

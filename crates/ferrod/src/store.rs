@@ -1,3 +1,4 @@
+mod queue;
 mod settings;
 mod tasks;
 
@@ -20,7 +21,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// Applied in order; append new ones, never edit one that has shipped.
-const MIGRATIONS: [&str; 10] = [
+const MIGRATIONS: [&str; 11] = [
     include_str!("store/001-threads.sql"),
     include_str!("store/002-runtimes.sql"),
     include_str!("store/003-snapshots.sql"),
@@ -31,10 +32,11 @@ const MIGRATIONS: [&str; 10] = [
     include_str!("store/008-asks.sql"),
     include_str!("store/009-target.sql"),
     include_str!("store/010-plain-folders.sql"),
+    include_str!("store/011-queue.sql"),
 ];
 const THREAD_COLUMNS: &str = "id, project, title, state, worktree_path, branch, base, created_at, \
                               updated_at, runtime, model, effort, line, kind, goal, archived_at, \
-                              pinned_at, asks, target";
+                              pinned_at, asks, target, queue";
 const PROJECT_COLUMNS: &str = "id, name, path, default_branch, added_at, trusted_setup";
 
 #[derive(Debug, thiserror::Error)]
@@ -496,6 +498,7 @@ fn thread(row: &Row<'_>) -> rusqlite::Result<Thread> {
         archived_at: row.get::<_, Option<i64>>(15)?.map(Millis),
         pinned_at: row.get::<_, Option<i64>>(16)?.map(Millis),
         asks: optional_json(row, 17)?,
+        queue: json(row, 19)?,
     })
 }
 

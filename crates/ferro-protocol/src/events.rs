@@ -30,6 +30,11 @@ pub enum EventBody {
         #[serde(default)]
         source: PromptSource,
     },
+    /// The user's message to a running turn, which the agent reads at its next step.
+    Steered {
+        turn: TurnId,
+        prompt: String,
+    },
     /// A new or changed item, sent whole.
     Item {
         turn: TurnId,

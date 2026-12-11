@@ -5,6 +5,7 @@ import type { AnswerRequest } from "./AnswerRequest";
 import type { Branch } from "./Branch";
 import type { CreateThread } from "./CreateThread";
 import type { DeleteThread } from "./DeleteThread";
+import type { EditQueued } from "./EditQueued";
 import type { FileChange } from "./FileChange";
 import type { FileContent } from "./FileContent";
 import type { GetChanges } from "./GetChanges";
@@ -19,6 +20,7 @@ import type { PinThread } from "./PinThread";
 import type { Project } from "./Project";
 import type { ProjectRef } from "./ProjectRef";
 import type { ProjectSetup } from "./ProjectSetup";
+import type { QueuedRef } from "./QueuedRef";
 import type { ReadFile } from "./ReadFile";
 import type { RenameThread } from "./RenameThread";
 import type { ResizeTerminal } from "./ResizeTerminal";
@@ -41,7 +43,7 @@ import type { VersionInfo } from "./VersionInfo";
 import type { WorktreeFile } from "./WorktreeFile";
 import type { WriteTerminal } from "./WriteTerminal";
 
-export const PROTOCOL_VERSION = 15;
+export const PROTOCOL_VERSION = 16;
 
 export interface Methods {
   "daemon.version": { params: null; result: VersionInfo };
@@ -65,6 +67,10 @@ export interface Methods {
   "thread.archived": { params: null; result: Array<Thread> };
   "thread.delete": { params: DeleteThread; result: null };
   "turn.send": { params: SendTurn; result: null };
+  "queue.edit": { params: EditQueued; result: null };
+  "queue.remove": { params: QueuedRef; result: null };
+  "queue.sendNow": { params: QueuedRef; result: null };
+  "queue.resume": { params: ThreadRef; result: null };
   "turn.interrupt": { params: InterruptTurn; result: null };
   "turn.rewind": { params: RewindTurn; result: Thread };
   "request.answer": { params: AnswerRequest; result: null };

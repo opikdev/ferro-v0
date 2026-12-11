@@ -3,12 +3,12 @@ use serde_json::Value;
 use crate::daemon::VersionInfo;
 use crate::typescript::Binding;
 use crate::{
-    AddProject, Agent, AnswerRequest, Branch, CreateThread, DeleteThread, FileChange, FileContent,
-    GetChanges, GoalRef, InterruptTurn, Issue, LineAction, ListFiles, ListTerminals, OpenTerminal,
-    PinThread, Project, ProjectRef, ProjectSetup, ReadFile, RenameThread, ResizeTerminal,
-    RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetTrust, Settings, Spend, Task, TaskRef,
-    Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef,
-    WorktreeFile, WriteTerminal,
+    AddProject, Agent, AnswerRequest, Branch, CreateThread, DeleteThread, EditQueued, FileChange,
+    FileContent, GetChanges, GoalRef, InterruptTurn, Issue, LineAction, ListFiles, ListTerminals,
+    OpenTerminal, PinThread, Project, ProjectRef, ProjectSetup, QueuedRef, ReadFile, RenameThread,
+    ResizeTerminal, RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetTrust, Settings, Spend,
+    Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents,
+    ThreadRef, WorktreeFile, WriteTerminal,
 };
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
@@ -83,8 +83,15 @@ methods! {
     /// Stops the thread and removes it with its worktree and branch. A goal's checkout is the
     /// project's own, so it stays.
     thread_delete: "thread.delete" (DeleteThread) -> ();
-    /// Starts a turn on a thread that isn't running.
+    /// Starts a turn, or queues or steers the message as its mode says.
     turn_send: "turn.send" (SendTurn) -> ();
+    queue_edit: "queue.edit" (EditQueued) -> ();
+    queue_remove: "queue.remove" (QueuedRef) -> ();
+    /// Gives a queued message to the running turn when the agent can take it, else stops the
+    /// turn and sends the message next.
+    queue_send_now: "queue.sendNow" (QueuedRef) -> ();
+    /// Sends the queue again after a stop or a failure held it.
+    queue_resume: "queue.resume" (ThreadRef) -> ();
     turn_interrupt: "turn.interrupt" (InterruptTurn) -> ();
     /// Takes back a turn and every later one: the worktree as it was before it, and the agent
     /// starting a new session that hears what came before. Refused while the thread works and
@@ -209,6 +216,22 @@ mod tests {
         }
 
         fn turn_interrupt(&self, _: InterruptTurn) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn queue_edit(&self, _: EditQueued) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn queue_remove(&self, _: QueuedRef) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn queue_send_now(&self, _: QueuedRef) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn queue_resume(&self, _: ThreadRef) -> impl Future<Output = Result<(), RpcError>> {
             ready(Err(unused()))
         }
 

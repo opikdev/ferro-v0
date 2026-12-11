@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ferro_protocol::{
-    Issue, Line, Millis, Notice, ProjectId, Stage, Task, TaskId, TaskRef, TaskState, Thread,
+    Issue, Line, Millis, Notice, ProjectId, Queue, Stage, Task, TaskId, TaskRef, TaskState, Thread,
     ThreadId, ThreadKind, ThreadState, Workflow,
 };
 use tokio::sync::broadcast::error::RecvError;
@@ -257,9 +257,10 @@ impl Threads {
             archived_at: None,
             pinned_at: None,
             asks: None,
+            queue: Queue::default(),
         };
         self.store.insert_thread(&thread)?;
-        self.notify(Notice::ThreadUpdated(thread));
+        self.notify(Notice::ThreadUpdated(Box::new(thread)));
         self.set_task(task.id, TaskState::Started, Some(id))?;
         tracing::info!(task = %task.id, thread = %id, "started a task");
         self.send(id, task_prompt(task)).await

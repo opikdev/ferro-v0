@@ -13,6 +13,7 @@ use ferro_protocol::{
 };
 use tokio_util::sync::CancellationToken;
 
+use super::queue::WorkEnded;
 use super::{HEAD, ThreadError, Threads};
 use crate::git;
 use crate::lifecycle::{Counter, Hold};
@@ -128,7 +129,7 @@ impl Threads {
             .store
             .set_base(thread, &fork)?
             .ok_or(ThreadError::NoThread(thread))?;
-        self.notify(Notice::ThreadUpdated(updated.clone()));
+        self.notify(Notice::ThreadUpdated(Box::new(updated.clone())));
         Ok(updated)
     }
 
@@ -701,6 +702,12 @@ impl Threads {
                 () = cancel.cancelled() => Err(ThreadError::LineStopped),
             };
             threads.end_line_work(thread);
+            let ended = if outcome.is_ok() {
+                WorkEnded::Finished
+            } else {
+                WorkEnded::Stopped
+            };
+            threads.after_work(thread, ended);
             if let Err(error) = outcome {
                 let reason = match failing {
                     Some(failing) => format!("{failing}: {error}"),
@@ -772,7 +779,7 @@ impl Threads {
         let mut line = self.record(thread)?.line.ok_or(ThreadError::NoLine)?;
         change(&mut line);
         if let Some(updated) = self.store.set_line(thread, &line, state, Millis::now())? {
-            self.notify(Notice::ThreadUpdated(updated));
+            self.notify(Notice::ThreadUpdated(Box::new(updated)));
         }
         Ok(line)
     }

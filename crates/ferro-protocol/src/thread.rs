@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Effort, Line, Millis, ProjectId, RequestKind, Runtime, ThreadId, ThreadKind};
+use crate::{Effort, Line, Millis, ProjectId, Queue, RequestKind, Runtime, ThreadId, ThreadKind};
 
 /// Work with an agent in a checkout of its own: a task that ends in a change, or a goal the
 /// Planner splits into tasks.
@@ -32,6 +32,8 @@ pub struct Thread {
     pub pinned_at: Option<Millis>,
     /// What its agent is waiting on the user to answer; `None` unless it asked something.
     pub asks: Option<Ask>,
+    #[serde(default)]
+    pub queue: Queue,
 }
 
 /// An agent's open request in brief: enough for a list to say why the thread waits.

@@ -110,4 +110,13 @@ pub struct Agent {
     pub problem: Option<String>,
     /// The first is the CLI's own default.
     pub models: Vec<AgentModel>,
+    pub capabilities: Capabilities,
+}
+
+/// What a runtime can take besides a message between turns.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Capabilities {
+    /// A message in the middle of a turn.
+    pub steer: bool,
 }

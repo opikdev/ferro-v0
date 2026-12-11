@@ -44,7 +44,7 @@ notifications! {
     /// Text streaming onto an item.
     ItemDelta: "thread.delta" (ItemDelta);
     /// A thread's title, state or times changed.
-    ThreadUpdated: "thread.updated" (Thread);
+    ThreadUpdated: "thread.updated" (Box<Thread>);
     /// A thread was deleted.
     ThreadRemoved: "thread.removed" (ThreadRef);
     TerminalOutput: "terminal.output" (TerminalOutput);

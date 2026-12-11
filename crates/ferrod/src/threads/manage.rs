@@ -28,7 +28,7 @@ impl Threads {
             .store
             .set_title(thread, &title)?
             .ok_or(ThreadError::NoThread(thread))?;
-        self.notify(Notice::ThreadUpdated(renamed.clone()));
+        self.notify(Notice::ThreadUpdated(Box::new(renamed.clone())));
         Ok(renamed)
     }
 
@@ -38,7 +38,7 @@ impl Threads {
             .store
             .set_pinned(thread, at)?
             .ok_or(ThreadError::NoThread(thread))?;
-        self.notify(Notice::ThreadUpdated(updated.clone()));
+        self.notify(Notice::ThreadUpdated(Box::new(updated.clone())));
         Ok(updated)
     }
 
@@ -60,7 +60,7 @@ impl Threads {
             .store
             .set_archived(thread, Some(Millis::now()))?
             .ok_or(ThreadError::NoThread(thread))?;
-        self.notify(Notice::ThreadUpdated(archived.clone()));
+        self.notify(Notice::ThreadUpdated(Box::new(archived.clone())));
         Ok(archived)
     }
 
@@ -77,7 +77,7 @@ impl Threads {
             .store
             .set_archived(thread, None)?
             .ok_or(ThreadError::NoThread(thread))?;
-        self.notify(Notice::ThreadUpdated(restored.clone()));
+        self.notify(Notice::ThreadUpdated(Box::new(restored.clone())));
         Ok(restored)
     }
 
@@ -98,7 +98,7 @@ impl Threads {
                 if tasks == Some(GoalTasks::Delete) {
                     Box::pin(self.delete(child.id, None)).await?;
                 } else if let Some(detached) = self.store.detach_from_goal(child.id)? {
-                    self.notify(Notice::ThreadUpdated(detached));
+                    self.notify(Notice::ThreadUpdated(Box::new(detached)));
                 }
             }
         }

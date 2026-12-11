@@ -2,12 +2,13 @@ use std::future::ready;
 use std::sync::Arc;
 
 use ferro_protocol::{
-    AddProject, Agent, AnswerRequest, Branch, CreateThread, DeleteThread, FileChange, FileContent,
-    GetChanges, GoalRef, Handler, InterruptTurn, Issue, LineAction, ListFiles, ListTerminals,
-    Notice, OpenTerminal, PROTOCOL_VERSION, PinThread, Project, ProjectRef, ProjectSetup, ReadFile,
-    RenameThread, ResizeTerminal, RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetTrust,
-    Settings, Spend, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent,
-    ThreadEvents, ThreadRef, VersionInfo, WorktreeFile, WriteTerminal,
+    AddProject, Agent, AnswerRequest, Branch, CreateThread, DeleteThread, EditQueued, FileChange,
+    FileContent, GetChanges, GoalRef, Handler, InterruptTurn, Issue, LineAction, ListFiles,
+    ListTerminals, Notice, OpenTerminal, PROTOCOL_VERSION, PinThread, Project, ProjectRef,
+    ProjectSetup, QueuedRef, ReadFile, RenameThread, ResizeTerminal, RewindTurn, RpcError,
+    SendTurn, SetMergeWhenGreen, SetTrust, Settings, Spend, Task, TaskRef, Terminal, TerminalRef,
+    TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef, VersionInfo, WorktreeFile,
+    WriteTerminal,
 };
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
@@ -297,7 +298,32 @@ impl Handler for Daemon {
     }
 
     async fn turn_send(&self, params: SendTurn) -> Result<(), RpcError> {
-        Ok(self.threads.send(params.thread, params.prompt).await?)
+        Ok(self
+            .threads
+            .send_with(params.thread, params.prompt, params.mode)
+            .await?)
+    }
+
+    async fn queue_edit(&self, params: EditQueued) -> Result<(), RpcError> {
+        Ok(self
+            .threads
+            .edit_queued(params.thread, params.id, params.prompt)
+            .await?)
+    }
+
+    async fn queue_remove(&self, params: QueuedRef) -> Result<(), RpcError> {
+        Ok(self.threads.remove_queued(params.thread, params.id).await?)
+    }
+
+    async fn queue_send_now(&self, params: QueuedRef) -> Result<(), RpcError> {
+        Ok(self
+            .threads
+            .send_queued_now(params.thread, params.id)
+            .await?)
+    }
+
+    async fn queue_resume(&self, params: ThreadRef) -> Result<(), RpcError> {
+        Ok(self.threads.resume_queue(params.thread).await?)
     }
 
     async fn turn_interrupt(&self, params: InterruptTurn) -> Result<(), RpcError> {

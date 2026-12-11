@@ -23,6 +23,7 @@ function thread(id: string, extra: Partial<Thread> = {}): Thread {
     archivedAt: null,
     pinnedAt: null,
     asks: null,
+    queue: { prompts: [], paused: false },
     ...extra,
   }
 }

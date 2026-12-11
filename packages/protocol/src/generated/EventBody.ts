@@ -9,7 +9,7 @@ import type { TurnId } from "./TurnId";
 import type { TurnStatus } from "./TurnStatus";
 import type { Verdict } from "./Verdict";
 
-export type EventBody = { "type": "turnStarted", turn: TurnId, prompt: string, source: PromptSource, } | { "type": "item", turn: TurnId, item: Item, } | { "type": "context", usage: ContextUsage, } | { "type": "turnEnded", turn: TurnId, status: TurnStatus, error: string | null, 
+export type EventBody = { "type": "turnStarted", turn: TurnId, prompt: string, source: PromptSource, } | { "type": "steered", turn: TurnId, prompt: string, } | { "type": "item", turn: TurnId, item: Item, } | { "type": "context", usage: ContextUsage, } | { "type": "turnEnded", turn: TurnId, status: TurnStatus, error: string | null, 
 /**
  * From the turn's start to its end. Missing in logs from before Ferro kept it.
  */

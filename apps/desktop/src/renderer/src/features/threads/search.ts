@@ -24,7 +24,7 @@ export function findMatches(transcript: Transcript, query: string, root: string)
   if (needle === '') return []
   const matches: SearchMatch[] = []
   const add = (anchor: string, holder: string, text: string) => {
-    const count = occurrences(text.toLowerCase(), needle)
+    const count = indexesOf(text.toLowerCase(), needle).length
     for (let nth = 0; nth < count; nth += 1) matches.push({ anchor, holder, nth })
   }
   for (const turn of transcript.turns) {
@@ -42,10 +42,12 @@ function searchable(item: Item, root: string): string {
   return ''
 }
 
-function occurrences(text: string, needle: string): number {
-  let count = 0
+/** Where `needle` starts in `text`, without overlaps; none for an empty needle, which is everywhere. */
+export function indexesOf(text: string, needle: string): number[] {
+  const found: number[] = []
+  if (needle === '') return found
   for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + needle.length)) {
-    count += 1
+    found.push(at)
   }
-  return count
+  return found
 }

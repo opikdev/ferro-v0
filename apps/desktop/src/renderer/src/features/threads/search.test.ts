@@ -1,7 +1,7 @@
 import type { Item } from '@ferro/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { findMatches } from './search'
+import { findMatches, indexesOf } from './search'
 import { EMPTY_TRANSCRIPT, type Transcript, type Turn } from './transcript'
 
 const ROOT = '/work/tree'
@@ -77,5 +77,20 @@ describe('findMatches', () => {
 
   it('finds nothing for a blank query', () => {
     expect(findMatches(transcript(turn('t1', 'Go', [reply])), '  ', ROOT)).toEqual([])
+  })
+})
+
+describe('indexesOf', () => {
+  it('finds each start without overlapping', () => {
+    expect(indexesOf('aaaa', 'aa')).toEqual([0, 2])
+    expect(indexesOf('dark mode, dark theme', 'dark')).toEqual([0, 11])
+  })
+
+  it('finds nothing for an empty needle rather than looping', () => {
+    expect(indexesOf('dark', '')).toEqual([])
+  })
+
+  it('finds nothing when the needle is absent', () => {
+    expect(indexesOf('light', 'dark')).toEqual([])
   })
 })

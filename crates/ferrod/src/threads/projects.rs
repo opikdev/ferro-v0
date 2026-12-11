@@ -3,9 +3,10 @@
 use std::path::{Path, PathBuf};
 
 use ferro_agents::Untrusted;
-use ferro_protocol::{Branch, Millis, Notice, Project, ProjectId, ProjectSetup};
+use ferro_protocol::{Branch, Millis, Notice, Project, ProjectId, ProjectSetup, WorktreeFile};
 
 use super::{BRANCH_PREFIX, ThreadError, Threads};
+use crate::files;
 use crate::git;
 use crate::setup;
 use crate::store::StoredProject;
@@ -47,6 +48,18 @@ impl Threads {
             projects.push(described(project).await);
         }
         Ok(projects)
+    }
+
+    pub(crate) async fn project_files(
+        &self,
+        id: ProjectId,
+    ) -> Result<Vec<WorktreeFile>, ThreadError> {
+        let project = self.store.project(id)?.ok_or(ThreadError::NoProject(id))?;
+        Ok(if project.default_branch.is_some() {
+            files::list(&project.path).await?
+        } else {
+            files::list_plain(&project.path).await?
+        })
     }
 
     /// The branches a new thread can start from: the default first, then the rest as git lists

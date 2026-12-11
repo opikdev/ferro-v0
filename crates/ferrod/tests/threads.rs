@@ -190,6 +190,16 @@ async fn a_task_starts_from_the_branch_picked_and_goes_back_into_it() {
         [("main", true), ("release", false)],
         "default first, threads' own left out"
     );
+
+    std::fs::write(project.path.join("notes.md"), "new\n").expect("a new file");
+    let files: Vec<ferro_protocol::WorktreeFile> = client
+        .result("project.files", json!({ "project": project.id }))
+        .await;
+    let listed: Vec<(&str, bool)> = files
+        .iter()
+        .map(|file| (file.path.as_str(), file.status.is_some()))
+        .collect();
+    assert_eq!(listed, [("README.md", false), ("notes.md", true)]);
 }
 
 #[tokio::test]
@@ -365,6 +375,10 @@ async fn a_folder_outside_git_is_a_project_whose_threads_work_in_it() {
         .await;
     let paths: Vec<&str> = listed.iter().map(|file| file.path.as_str()).collect();
     assert_eq!(paths, ["drafts/a.md", "ran-in", "todo.md"]);
+    let in_folder: Vec<ferro_protocol::WorktreeFile> = client
+        .result("project.files", json!({ "project": project.id }))
+        .await;
+    assert_eq!(in_folder, listed, "a plain folder is its own worktree");
     let branches: Vec<Branch> = client
         .result("project.branches", json!({ "project": project.id }))
         .await;

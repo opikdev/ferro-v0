@@ -62,6 +62,8 @@ methods! {
     /// The branches a new thread can start from, local ones first, newest first within each.
     project_branches: "project.branches" (ProjectRef) -> Vec<Branch>;
     project_set_trust: "project.setTrust" (SetTrust) -> Project;
+    /// The files in the project's own folder, ignored ones left out, for a new thread to name.
+    project_files: "project.files" (ProjectRef) -> Vec<WorktreeFile>;
 
     settings_get: "settings.get" (()) -> Settings;
     settings_set: "settings.set" (Settings) -> Settings;
@@ -216,6 +218,13 @@ mod tests {
         }
 
         fn turn_interrupt(&self, _: InterruptTurn) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn project_files(
+            &self,
+            _: ProjectRef,
+        ) -> impl Future<Output = Result<Vec<WorktreeFile>, RpcError>> {
             ready(Err(unused()))
         }
 

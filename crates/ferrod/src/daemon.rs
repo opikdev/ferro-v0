@@ -81,6 +81,10 @@ impl Handler for Daemon {
         Ok(self.threads.project_branches(params.project).await?)
     }
 
+    async fn project_files(&self, params: ProjectRef) -> Result<Vec<WorktreeFile>, RpcError> {
+        Ok(self.threads.project_files(params.project).await?)
+    }
+
     async fn project_set_trust(&self, params: SetTrust) -> Result<Project, RpcError> {
         Ok(self
             .threads

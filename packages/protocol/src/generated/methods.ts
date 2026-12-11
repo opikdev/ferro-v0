@@ -53,6 +53,7 @@ export interface Methods {
   "project.setup": { params: ProjectRef; result: ProjectSetup };
   "project.branches": { params: ProjectRef; result: Array<Branch> };
   "project.setTrust": { params: SetTrust; result: Project };
+  "project.files": { params: ProjectRef; result: Array<WorktreeFile> };
   "settings.get": { params: null; result: Settings };
   "settings.set": { params: Settings; result: Settings };
   "spend.today": { params: null; result: Spend };

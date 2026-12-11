@@ -332,6 +332,7 @@ const SAMPLE_BRANCHES = [
 const SAMPLE_METHODS = new Set([
   'project.list',
   'project.branches',
+  'project.files',
   'thread.list',
   'thread.archived',
   'task.list',
@@ -404,6 +405,8 @@ export function callSample(method: string, params: unknown): unknown {
     }
     case 'project.branches':
       return SAMPLE_BRANCHES
+    case 'project.files':
+      return SAMPLE_FILES.map((path) => ({ path, status: null }))
     case 'files.list':
       return SAMPLE_FILES.map((path) => ({
         path,

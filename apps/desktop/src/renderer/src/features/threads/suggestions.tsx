@@ -1,0 +1,90 @@
+import type { IconSvgElement } from '@hugeicons/react'
+import { useEffect, useRef } from 'react'
+
+import { Icon } from '@/components/icon'
+import { ITEM } from '@/components/ui/dropdown-menu'
+import { cn } from '@/lib/utils'
+
+/** One row of the menu that `@` and `/` open in the composer. */
+export interface Suggestion {
+  id: string
+  label: string
+  /** Quieter text after the label, such as a file's folder or what a command does. */
+  detail?: string
+  icon: IconSvgElement
+  /** Right-aligned, such as "Changed" or where a command comes from. */
+  tag?: string
+  /** Replaces what was typed; `run` acts instead. */
+  insert?: string
+  run?: () => void
+}
+
+export const SUGGESTIONS_ID = 'composer-suggestions'
+
+export function optionId(index: number): string {
+  return `${SUGGESTIONS_ID}-${index}`
+}
+
+/**
+ * The list above the composer. The caret stays in the box, which moves the highlight with the
+ * keys and names it through `aria-activedescendant`.
+ */
+export function SuggestionList({
+  items,
+  highlight,
+  label,
+  empty,
+  onHighlight,
+  onPick,
+}: {
+  items: readonly Suggestion[]
+  highlight: number
+  label: string
+  /** Said when nothing matches, so the menu doesn't vanish while the user is mid-word. */
+  empty: string
+  onHighlight: (index: number) => void
+  onPick: (item: Suggestion) => void
+}) {
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    list.current?.querySelector(`#${optionId(highlight)}`)?.scrollIntoView({ block: 'nearest' })
+  }, [highlight])
+
+  return (
+    <div
+      ref={list}
+      id={SUGGESTIONS_ID}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a native select can't drive a textarea's suggestions
+      role="listbox"
+      aria-label={label}
+      className="absolute inset-x-0 bottom-full z-popover mb-2 max-h-[min(15rem,40vh)] overflow-y-auto rounded-xl bg-raised p-1 shadow-popover"
+    >
+      {items.length === 0 && (
+        <p className="px-2.5 py-1.5 text-[12.5px] text-muted-foreground">{empty}</p>
+      )}
+      {items.map((item, index) => (
+        // The textarea holds the focus and the keys; options are named by aria-activedescendant.
+        // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the textarea takes the keys
+        <div
+          key={item.id}
+          id={optionId(index)}
+          tabIndex={-1}
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- see the listbox
+          role="option"
+          aria-selected={index === highlight}
+          data-highlighted={index === highlight ? '' : undefined}
+          // Keeps the caret in the box: a click picks without taking the focus.
+          onMouseDown={(event) => event.preventDefault()}
+          onMouseMove={() => onHighlight(index)}
+          onClick={() => onPick(item)}
+          className={cn(ITEM, 'min-h-7 text-[12.5px]')}
+        >
+          <Icon icon={item.icon} size="sm" />
+          <span className="truncate text-foreground">{item.label}</span>
+          {item.detail && <span className="min-w-0 flex-1 truncate">{item.detail}</span>}
+          {item.tag && <span className="ml-auto pl-2 text-[11.5px] text-faint">{item.tag}</span>}
+        </div>
+      ))}
+    </div>
+  )
+}

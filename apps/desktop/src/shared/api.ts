@@ -102,6 +102,7 @@ export const WINDOW_METHODS = [
   'issue.list',
   'project.setup',
   'project.branches',
+  'project.files',
   'project.setTrust',
   'settings.get',
   'settings.set',

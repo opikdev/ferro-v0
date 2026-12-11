@@ -1,6 +1,14 @@
 import type { AgentRequest, SendMode, Thread } from '@ferro/protocol'
 import { ArrowDown02Icon } from '@hugeicons/core-free-icons'
-import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 
 import { Icon } from '@/components/icon'
 import {
@@ -22,13 +30,14 @@ import { GoalTasks } from '@/features/tasks/goal-tasks'
 
 import { Composer } from './composer'
 import { recalled, threadDraft } from './drafts'
+import { fileSuggest } from './file-suggest'
 import { MessageNav, useThreadCommand } from './message-nav'
 import { QueueBand } from './queue-band'
 import { RequestDock } from './request-dock'
 import { resend, rewindTo } from './rewind'
 import { SearchFocus } from './search-focus'
 import { interruptTurn, projectOf, sendTurn, useThreads } from './store'
-import { ThreadFilesProvider } from './thread-files'
+import { ThreadFilesProvider, useThreadFiles } from './thread-files'
 import { ThreadHeader } from './thread-header'
 import { SearchBar, useThreadSearch } from './thread-search'
 import { landmarks, type LineNote, type Transcript } from './transcript'
@@ -189,7 +198,7 @@ export function ThreadView({ thread }: { thread: Thread }) {
               {/* Stays mounted under the dock, so a half-written draft survives a question. */}
               {!merged && (
                 <div hidden={waiting !== undefined}>
-                  <Composer
+                  <ThreadComposer
                     key={thread.id}
                     draft={threadDraft(thread.id)}
                     history={history}
@@ -292,4 +301,11 @@ function waitingRequests(transcript: Transcript): AgentRequest[] {
   return turn.items.flatMap((item) =>
     item.kind.type === 'request' && item.kind.answer === null ? [item.kind] : [],
   )
+}
+
+/** The thread's composer, offering the worktree's files for `@`. */
+function ThreadComposer(props: ComponentProps<typeof Composer>) {
+  const files = useThreadFiles()?.files
+  const suggest = useMemo(() => (files ? fileSuggest(files) : undefined), [files])
+  return <Composer {...props} suggest={suggest} />
 }

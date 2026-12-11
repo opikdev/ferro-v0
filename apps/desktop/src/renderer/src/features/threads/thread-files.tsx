@@ -1,4 +1,4 @@
-import type { Thread, ThreadId } from '@ferro/protocol'
+import type { Thread, ThreadId, WorktreeFile } from '@ferro/protocol'
 import { File01Icon } from '@hugeicons/core-free-icons'
 import { createContext, type ReactNode, use, useMemo } from 'react'
 
@@ -11,7 +11,11 @@ interface ThreadFiles {
   thread: ThreadId
   root: string
   paths: ReadonlySet<string>
+  /** With what changed in the worktree, for `@` to list first. */
+  files: readonly WorktreeFile[]
 }
+
+const NO_FILES: readonly WorktreeFile[] = []
 
 const FilesContext = createContext<ThreadFiles | null>(null)
 
@@ -41,6 +45,7 @@ export function ThreadFilesProvider({
       thread: thread.id,
       root: thread.worktree.path,
       paths: new Set(listed?.map((file) => file.path)),
+      files: listed ?? NO_FILES,
     }),
     [thread.id, thread.worktree.path, listed],
   )

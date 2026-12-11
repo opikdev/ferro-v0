@@ -9,6 +9,8 @@ import { cn } from '@/lib/utils'
 
 import { contextLevel, tokens } from './context-level'
 import { type DraftKey, setDraft, useDraft } from './drafts'
+import { SuggestionList } from './suggestions'
+import { type Suggest, useSuggestions } from './use-suggestions'
 
 interface ComposerProps {
   placeholder: string
@@ -32,6 +34,8 @@ interface ComposerProps {
   draft: DraftKey
   /** Earlier prompts for ↑ and ↓, newest first. */
   history?: readonly string[]
+  /** What `@` and `/` offer as they're typed. */
+  suggest?: Suggest | undefined
 }
 
 /** Where history stands: which prompt is shown, and the draft to go back to past the newest. */
@@ -55,12 +59,14 @@ export function Composer({
   children,
   draft,
   history = NO_HISTORY,
+  suggest,
 }: ComposerProps) {
   const text = useDraft(draft)
   const setText = (next: string) => setDraft(draft, next)
   const [recall, setRecall] = useState<Recall | null>(null)
   const [sending, setSending] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
+  const menu = useSuggestions({ text, setText, input, suggest })
   useEffect(() => {
     if (focusOnShow) input.current?.focus()
   }, [focusOnShow])
@@ -118,6 +124,12 @@ export function Composer({
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (menu.onKeyDown(event)) {
+      event.preventDefault()
+      // Esc that closes the menu shouldn't also close the view around it.
+      event.stopPropagation()
+      return
+    }
     if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey) return
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
@@ -130,7 +142,17 @@ export function Composer({
   const hasText = text.trim() !== ''
 
   return (
-    <div>
+    <div className="relative">
+      {menu.open && menu.token && (
+        <SuggestionList
+          items={menu.items}
+          highlight={menu.highlight}
+          label={menu.token.trigger === '@' ? 'Files' : 'Commands'}
+          empty={menu.token.trigger === '@' ? 'No file matches.' : 'No command matches.'}
+          onHighlight={menu.setHighlight}
+          onPick={menu.pick}
+        />
+      )}
       <div className="rounded-3xl bg-raised pt-3 pr-3 pb-3 pl-3.5 ring-1 ring-border ring-inset">
         {attachments}
         <textarea
@@ -139,8 +161,10 @@ export function Composer({
           onChange={(event) => {
             setRecall(null)
             setText(event.target.value)
+            menu.track(event.target)
           }}
           onKeyDown={onKeyDown}
+          {...menu.inputProps}
           placeholder={placeholder}
           aria-label="Message"
           // Grows with the text up to a part of the window, then scrolls.

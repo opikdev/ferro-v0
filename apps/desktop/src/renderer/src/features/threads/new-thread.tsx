@@ -1,6 +1,6 @@
 import type { Issue } from '@ferro/protocol'
 import { ArrowDown01Icon, FolderAddIcon, GitBranchIcon } from '@hugeicons/core-free-icons'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
@@ -14,6 +14,7 @@ import {
 import { ModelPicker } from '@/features/agents/model-picker'
 import { choose, resolve, useAgents } from '@/features/agents/store'
 import { useEscape } from '@/features/commands/escape'
+import { useFetched } from '@/features/daemon/use-fetched'
 import { useLineChoice } from '@/features/line/store'
 import { WorkflowPicker } from '@/features/line/workflow-picker'
 import { SetupChecklist } from '@/features/setup/setup-checklist'
@@ -23,6 +24,7 @@ import { BAR_CHIP } from './bar-chip'
 import { BranchPicker } from './branch-picker'
 import { Composer } from './composer'
 import { type DraftKey, draftOf, rememberFirstPrompt, setDraft, useDrafts } from './drafts'
+import { fileSuggest } from './file-suggest'
 import { ProjectTile } from './project-tile'
 import { addProject, chooseComposeProject, closeNewThread, createThread, useThreads } from './store'
 import { FolderChip, useWorkIn, WorkInPicker } from './work-in-picker'
@@ -89,6 +91,13 @@ export function NewThread() {
 
   const from = project && picked?.project === project.id ? picked.branch : null
   const { workIn } = useWorkIn(project)
+  const files = useFetched(
+    project?.id ?? null,
+    () => window.ferro.request('project.files', { project: project?.id ?? '' }),
+    0,
+  )
+  const listed = files.state === 'ready' ? files.value : null
+  const suggest = useMemo(() => (listed ? fileSuggest(listed) : undefined), [listed])
   // Outside git a thread can only work in the folder, so there's nothing to choose.
   const plain = project?.defaultBranch === null
   const effective = plain ? null : approach
@@ -123,6 +132,7 @@ export function NewThread() {
       <div className="w-[min(680px,100%)]">
         <Composer
           draft={NEW_DRAFT}
+          suggest={suggest}
           history={firstPrompts}
           attachments={
             offered && (

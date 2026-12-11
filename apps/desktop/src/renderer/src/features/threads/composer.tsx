@@ -6,6 +6,7 @@ import { Icon } from '@/components/icon'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
+import { contextLevel, tokens } from './context-level'
 import { type DraftKey, setDraft, useDraft } from './drafts'
 
 interface ComposerProps {
@@ -198,11 +199,18 @@ function RoundButton({
 
 const RING_RADIUS = 7
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS
+const RING_STROKE = {
+  calm: 'var(--color-subtle-foreground)',
+  filling: 'var(--color-attention)',
+  full: 'var(--color-destructive)',
+} as const
 
 /** How full the agent's context is, as a ring that fills clockwise. */
 function ContextRing({ usage }: { usage: ContextUsage }) {
-  const ratio = usage.window > 0 ? Math.min(usage.used / usage.window, 1) : 0
-  const label = `Context ${Math.round(ratio * 100)}% used`
+  const level = contextLevel(usage)
+  if (level === null) return null
+  const ratio = Math.min(usage.used / usage.window, 1)
+  const label = `Context ${Math.round(ratio * 100)}% used · ${tokens(usage.used)} of ${tokens(usage.window)} tokens`
   return (
     <Tooltip>
       <TooltipTrigger render={<span className="mr-1.5 grid place-items-center" />}>
@@ -221,7 +229,7 @@ function ContextRing({ usage }: { usage: ContextUsage }) {
             cy="10"
             r={RING_RADIUS}
             fill="none"
-            stroke="var(--color-subtle-foreground)"
+            stroke={RING_STROKE[level]}
             strokeWidth="2.2"
             strokeDasharray={RING_LENGTH}
             strokeDashoffset={RING_LENGTH * (1 - ratio)}

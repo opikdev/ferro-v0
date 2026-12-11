@@ -2,6 +2,7 @@ mod board;
 mod goals;
 mod line;
 mod manage;
+mod named;
 mod projects;
 mod queue;
 mod review;
@@ -37,6 +38,7 @@ use crate::files::{self, FileError};
 use crate::git::{self, GitError};
 use crate::home::Home;
 use crate::lifecycle::{Activity, Counter, Hold};
+use crate::named_agents;
 use crate::stations::forge::ForgeError;
 use crate::stations::planner::PlanError;
 use crate::stations::review::ReviewError;
@@ -70,6 +72,12 @@ pub(crate) enum ThreadError {
     NoSuchTask(String),
     #[error("this run has filed enough follow-ups; mention the rest in your reply instead")]
     FiledEnough,
+    #[error("there's no agent named {0} for this project")]
+    NoSuchAgent(String),
+    #[error("there's already an agent named {0} there")]
+    AgentNameTaken(String),
+    #[error("{0}")]
+    BadAgent(&'static str),
     #[error("that message is no longer queued")]
     NotQueued,
     #[error("the thread has no workflow")]
@@ -201,6 +209,8 @@ pub(crate) struct Threads {
     /// Threads whose work the user stopped to send a queued message next.
     stop_then_send: std::sync::Mutex<HashSet<ThreadId>>,
     tools: AgentTools,
+    /// Where the user's own named agents are kept.
+    personal_agents: PathBuf,
 }
 
 /// A live agent session for a thread. It outlives its turns, so a follow-up starts at once.
@@ -289,6 +299,7 @@ impl Threads {
             queues: Mutex::default(),
             stop_then_send: std::sync::Mutex::default(),
             tools: AgentTools::new(home.root().to_path_buf()),
+            personal_agents: home.root().join(named_agents::PERSONAL_DIR),
         };
         threads.end_orphaned_turns()?;
         threads.hold_queues()?;
@@ -366,12 +377,16 @@ impl Threads {
             work_in,
             from,
             attachments,
+            agent,
         }: CreateThread,
     ) -> Result<Thread, ThreadError> {
         let project = self
             .store
             .project(project)?
             .ok_or(ThreadError::NoProject(project))?;
+        if let Some(name) = &agent {
+            self.named_agent(project.id, name).await?;
+        }
         let id = ThreadId::new();
         let (worktree, line) = match (project.default_branch.as_deref(), kind, work_in) {
             (None, ThreadKind::Task, WorkIn::Checkout) if workflow.is_none() && from.is_none() => {
@@ -427,6 +442,7 @@ impl Threads {
             pinned_at: None,
             asks: None,
             queue: Queue::default(),
+            agent,
         };
         self.store.insert_thread(&thread)?;
         tracing::info!(thread = %id, project = %project.id, "created a thread");
@@ -702,6 +718,7 @@ impl Threads {
                 .await?,
             readable: vec![self.attachments.root().to_path_buf()],
             tools,
+            instructions: self.instructions(thread).await?,
         };
         let session = Session::start(thread.runtime, params, events)
             .await

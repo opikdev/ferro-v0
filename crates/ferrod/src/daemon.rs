@@ -2,16 +2,16 @@ use std::future::ready;
 use std::sync::Arc;
 
 use ferro_protocol::{
-    AddAttachment, AddProject, Agent, AgentCommand, AnswerRequest, Attachment, BoardFile,
+    AddAttachment, AddProject, Agent, AgentCommand, AgentRef, AnswerRequest, Attachment, BoardFile,
     BoardSearch, BoardTask, Branch, BranchCommit, CreateThread, DeleteThread, DictationAudio,
     DictationText, EditQueued, EditTask, FileChange, FileContent, FileSides, GetChanges,
     GetFileSides, GoalRef, Handler, InterruptTurn, Issue, LineAction, ListCommands, ListFiles,
-    ListTerminals, MoveTask, NewTask, Notice, OpenTerminal, PROTOCOL_VERSION, PinThread, Project,
-    ProjectRef, ProjectSetup, QueuedRef, ReadFile, RenameThread, ResizeTerminal, RevertChange,
-    RevertUndo, RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetModel, SetTaskStatus,
-    SetTrust, Settings, SpeechModel, Spend, Task, TaskRef, Terminal, TerminalRef,
-    TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef, VersionInfo, WorktreeFile,
-    WriteTerminal,
+    ListTerminals, MoveTask, NamedAgent, NewTask, Notice, OpenTerminal, PROTOCOL_VERSION,
+    PinThread, Project, ProjectRef, ProjectSetup, QueuedRef, ReadFile, RenameThread,
+    ResizeTerminal, RevertChange, RevertUndo, RewindTurn, RpcError, SaveNamedAgent, SendTurn,
+    SetMergeWhenGreen, SetModel, SetTaskStatus, SetTrust, Settings, SpeechModel, Spend, Task,
+    TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents,
+    ThreadRef, VersionInfo, WorktreeFile, WriteTerminal,
 };
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
@@ -314,6 +314,18 @@ impl Handler for Daemon {
 
     fn board_file(&self, params: BoardFile) -> impl Future<Output = Result<String, RpcError>> {
         ready(self.threads.board_file(&params).map_err(RpcError::from))
+    }
+
+    async fn named_agent_list(&self, (): ()) -> Result<Vec<NamedAgent>, RpcError> {
+        Ok(self.threads.named_agents().await?)
+    }
+
+    async fn named_agent_save(&self, params: SaveNamedAgent) -> Result<NamedAgent, RpcError> {
+        Ok(self.threads.save_named_agent(params).await?)
+    }
+
+    async fn named_agent_delete(&self, params: AgentRef) -> Result<(), RpcError> {
+        Ok(self.threads.delete_named_agent(params).await?)
     }
 
     fn thread_list(&self, (): ()) -> impl Future<Output = Result<Vec<Thread>, RpcError>> {

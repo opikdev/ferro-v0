@@ -44,6 +44,8 @@ struct State {
     /// Prompts sent before the session was ready.
     queued: Vec<String>,
     pending: HashMap<String, PendingRequest>,
+    /// Instructions the first prompt of a new session carries, since ACP has no place for them.
+    instructions: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,6 +124,7 @@ impl AcpSession {
             prompting: false,
             queued: Vec::new(),
             pending: HashMap::new(),
+            instructions: params.instructions,
         }));
         tokio::spawn(
             Reader {
@@ -217,8 +220,13 @@ impl State {
             return Ok(());
         };
         self.prompting = true;
-        let params =
-            json!({ "sessionId": session, "prompt": [{ "type": "text", "text": prompt }] });
+        let text = match self.instructions.take() {
+            Some(instructions) => {
+                format!("<instructions>\n{instructions}\n</instructions>\n\n{prompt}")
+            }
+            None => prompt,
+        };
+        let params = json!({ "sessionId": session, "prompt": [{ "type": "text", "text": text }] });
         self.rpc.request(Purpose::Prompt, "session/prompt", &params)
     }
 
@@ -323,7 +331,11 @@ impl Reader {
             }
             // `session/resume` keeps the id it was given.
             (Purpose::ResumeSession, None) => match self.resume.take() {
-                Some(session) => state.opened(&session).map_err(|error| error.to_string()),
+                // The resumed conversation already began with them.
+                Some(session) => {
+                    state.instructions = None;
+                    state.opened(&session).map_err(|error| error.to_string())
+                }
                 None => Ok(()),
             },
             (Purpose::NewSession, None) => match result["sessionId"].as_str() {

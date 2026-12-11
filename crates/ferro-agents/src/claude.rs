@@ -83,6 +83,9 @@ impl ClaudeSession {
         if let Some(effort) = params.effort {
             command.args(["--effort", effort.as_str()]);
         }
+        if let Some(instructions) = &params.instructions {
+            command.args(["--append-system-prompt", instructions]);
+        }
         // Claude refuses a folder that isn't there.
         for folder in params.readable.iter().filter(|folder| folder.is_dir()) {
             command.arg("--add-dir").arg(folder);

@@ -36,6 +36,13 @@ done
 "#;
 
 async fn start(dir: &Path) -> (CodexSession, mpsc::UnboundedReceiver<AgentEvent>) {
+    start_with(dir, None).await
+}
+
+async fn start_with(
+    dir: &Path,
+    instructions: Option<&str>,
+) -> (CodexSession, mpsc::UnboundedReceiver<AgentEvent>) {
     let program = dir.join("codex");
     fs::write(&program, APP_SERVER).expect("writes the script");
     fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("marks it runnable");
@@ -50,6 +57,7 @@ async fn start(dir: &Path) -> (CodexSession, mpsc::UnboundedReceiver<AgentEvent>
         untrusted: None,
         readable: Vec::new(),
         tools: None,
+        instructions: instructions.map(str::to_owned),
     };
     let session = CodexSession::start(params, events).await.expect("starts");
     (session, received)
@@ -57,13 +65,18 @@ async fn start(dir: &Path) -> (CodexSession, mpsc::UnboundedReceiver<AgentEvent>
 
 /// The `turn/steer` requests Codex received, once there are `count` of them.
 async fn steers(dir: &Path, count: usize) -> Vec<Value> {
+    requests(dir, "turn/steer", count).await
+}
+
+/// The `method` requests Codex received, once there are `count` of them.
+async fn requests(dir: &Path, method: &str, count: usize) -> Vec<Value> {
     timeout(WAIT, async {
         loop {
             let input = fs::read_to_string(dir.join("input")).unwrap_or_default();
             let steers: Vec<Value> = input
                 .lines()
                 .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-                .filter(|message| message["method"] == "turn/steer")
+                .filter(|message| message["method"] == method)
                 .collect();
             if steers.len() >= count {
                 return steers;
@@ -131,5 +144,18 @@ async fn a_message_codex_refuses_is_reported_without_ending_the_turn() {
         ItemKind::Error {
             message: "Codex didn't take the message: no active turn".into()
         }
+    );
+}
+
+#[tokio::test]
+async fn a_named_agents_instructions_go_to_codex_as_developer_instructions() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut session, _events) = start_with(dir.path(), Some("Use sentence case.")).await;
+    session.send("first").expect("sends");
+
+    let started = requests(dir.path(), "thread/start", 1).await;
+    assert_eq!(
+        started[0]["params"]["developerInstructions"],
+        "Use sentence case."
     );
 }

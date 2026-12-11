@@ -159,6 +159,7 @@ impl Threads {
             untrusted: self.untrusted(record.project, worktree).await?,
             readable: vec![self.attachments.root().to_path_buf()],
             tools,
+            instructions: None,
         };
         let request = review::Request {
             task: &task,

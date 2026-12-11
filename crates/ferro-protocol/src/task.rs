@@ -38,6 +38,8 @@ pub struct Task {
     pub thread: Option<ThreadId>,
     /// The task whose agent filed it, for a follow-up an agent found along the way.
     pub source: Option<TaskId>,
+    /// The named agent that does it, when `delegate` is an agent.
+    pub agent: Option<String>,
     pub created_at: Millis,
     pub updated_at: Millis,
 }
@@ -125,6 +127,9 @@ pub struct TaskFields {
     pub runtime: Runtime,
     pub model: Option<String>,
     pub effort: Option<Effort>,
+    /// The named agent that does it, when `delegate` is an agent.
+    #[serde(default)]
+    pub agent: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

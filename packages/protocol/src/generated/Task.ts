@@ -55,4 +55,8 @@ thread: ThreadId | null,
 /**
  * The task whose agent filed it, for a follow-up an agent found along the way.
  */
-source: TaskId | null, createdAt: Millis, updatedAt: Millis, };
+source: TaskId | null, 
+/**
+ * The named agent that does it, when `delegate` is an agent.
+ */
+agent: string | null, createdAt: Millis, updatedAt: Millis, };

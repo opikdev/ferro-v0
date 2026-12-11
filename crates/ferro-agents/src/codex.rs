@@ -36,6 +36,7 @@ struct State {
     model: Option<String>,
     effort: Option<Effort>,
     cwd: String,
+    instructions: Option<String>,
     /// Codex's thread, once `thread/start` or `thread/resume` answers.
     thread: Option<String>,
     /// The running turn, which `turn/interrupt` needs.
@@ -108,6 +109,7 @@ impl CodexSession {
             model: params.model,
             effort: params.effort,
             cwd: params.cwd.to_string_lossy().into_owned(),
+            instructions: params.instructions,
             thread: None,
             turn: None,
             queued: Vec::new(),
@@ -242,6 +244,7 @@ impl State {
             "model": self.model,
             "approvalPolicy": approval,
             "sandbox": sandbox,
+            "developerInstructions": self.instructions,
         });
         self.rpc
             .request(Purpose::StartThread, "thread/start", &params)
@@ -332,7 +335,11 @@ impl Reader {
                 .write(json!({ "method": "initialized", "params": {} }))
                 .and_then(|()| match self.resume.take() {
                     Some(thread) => {
-                        let params = json!({ "threadId": thread, "cwd": state.cwd });
+                        let params = json!({
+                            "threadId": thread,
+                            "cwd": state.cwd,
+                            "developerInstructions": state.instructions,
+                        });
                         state
                             .rpc
                             .request(Purpose::ResumeThread, "thread/resume", &params)

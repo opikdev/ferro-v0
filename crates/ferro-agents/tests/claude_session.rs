@@ -78,6 +78,7 @@ fn params(dir: &TempDir, script: &str) -> SessionParams {
         untrusted: None,
         readable: Vec::new(),
         tools: None,
+        instructions: None,
     }
 }
 

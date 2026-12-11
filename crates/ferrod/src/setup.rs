@@ -4,8 +4,10 @@
 use std::path::Path;
 
 use ferro_agents::Untrusted;
-use ferro_protocol::{Hook, McpServer, ProjectSetup, Trust};
+use ferro_protocol::{AgentFile, Hook, McpServer, ProjectSetup, Trust};
 use serde_json::Value;
+
+use crate::named_agents;
 
 const CLAUDE_SETTINGS: &str = ".claude/settings.json";
 const MCP_SERVERS: &str = ".mcp.json";
@@ -19,6 +21,7 @@ pub(crate) async fn read(dir: &Path) -> ProjectSetup {
         hooks: hooks(&settings),
         mcp_servers: mcp_servers(&mcp),
         plugins: plugins(&settings),
+        agents: agent_files(dir).await,
     };
     // Sorted, so a setup compares equal to the one the user approved however its files order it.
     setup
@@ -49,6 +52,22 @@ pub(crate) fn untrusted(setup: ProjectSetup, approved: Option<&ProjectSetup>) ->
             .collect(),
         plugins: setup.plugins,
     })
+}
+
+/// The project's named agents' files, whose instructions its agents would follow.
+async fn agent_files(dir: &Path) -> Vec<AgentFile> {
+    named_agents::files(&dir.join(named_agents::PROJECT_DIR))
+        .await
+        .into_iter()
+        .map(|(path, text)| AgentFile {
+            path: path
+                .strip_prefix(dir)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .into_owned(),
+            text,
+        })
+        .collect()
 }
 
 async fn json_at(path: &Path) -> Value {
@@ -190,6 +209,7 @@ mod tests {
                     },
                 ],
                 plugins: vec!["lint@tools".into()],
+                agents: Vec::new(),
             }
         );
     }

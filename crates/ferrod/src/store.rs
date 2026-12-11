@@ -21,7 +21,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// Applied in order; append new ones, never edit one that has shipped.
-const MIGRATIONS: [&str; 13] = [
+const MIGRATIONS: [&str; 14] = [
     include_str!("store/001-threads.sql"),
     include_str!("store/002-runtimes.sql"),
     include_str!("store/003-snapshots.sql"),
@@ -35,10 +35,11 @@ const MIGRATIONS: [&str; 13] = [
     include_str!("store/011-queue.sql"),
     include_str!("store/012-board.sql"),
     include_str!("store/013-task-source.sql"),
+    include_str!("store/014-named-agents.sql"),
 ];
 const THREAD_COLUMNS: &str = "id, project, title, state, worktree_path, branch, base, created_at, \
                               updated_at, runtime, model, effort, line, kind, goal, archived_at, \
-                              pinned_at, asks, target, queue";
+                              pinned_at, asks, target, queue, agent";
 const PROJECT_COLUMNS: &str = "id, name, path, default_branch, added_at, trusted_setup";
 
 #[derive(Debug, thiserror::Error)]
@@ -145,9 +146,9 @@ impl Store {
         self.db().execute(
             "INSERT INTO threads
                (id, project, title, state, worktree_path, branch, base, created_at, updated_at,
-                runtime, model, effort, line, kind, goal, archived_at, pinned_at, target)
+                runtime, model, effort, line, kind, goal, archived_at, pinned_at, target, agent)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
-                     ?18)",
+                     ?18, ?19)",
             params![
                 thread.id.to_string(),
                 thread.project.to_string(),
@@ -167,6 +168,7 @@ impl Store {
                 thread.archived_at.map(|at| at.0),
                 thread.pinned_at.map(|at| at.0),
                 thread.worktree.target,
+                thread.agent,
             ],
         )?;
         Ok(())
@@ -521,6 +523,7 @@ fn thread(row: &Row<'_>) -> rusqlite::Result<Thread> {
         pinned_at: row.get::<_, Option<i64>>(16)?.map(Millis),
         asks: optional_json(row, 17)?,
         queue: json(row, 19)?,
+        agent: row.get(20)?,
     })
 }
 

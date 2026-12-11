@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use ferro_agents::SessionParams;
-use ferro_protocol::Runtime;
+use ferro_protocol::{NamedAgent, Runtime};
 use serde::Deserialize;
 
 use super::read_only::{self, AskError, Asked, Seen};
@@ -31,6 +31,8 @@ pub(crate) struct Request<'a> {
     pub(crate) follow_up: Option<&'a str>,
     /// Titles of tasks already approved or started, which stay.
     pub(crate) kept: &'a [String],
+    /// The user's named agents a task can go to.
+    pub(crate) agents: &'a [NamedAgent],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -49,6 +51,9 @@ pub(crate) struct PlannedTask {
     /// Earlier tasks in the list that must merge first, by index.
     #[serde(default)]
     pub(crate) after: Vec<usize>,
+    /// The named agent it suggests for the task, if one fits.
+    #[serde(default)]
+    pub(crate) agent: Option<String>,
 }
 
 /// Runs the Planner in `params.cwd`; each item it makes on the way goes to `seen`.
@@ -82,6 +87,23 @@ fn prompt(request: &Request<'_>) -> String {
              <message written-by=\"user\">\n{message}\n</message>"
         )
     });
+    let (agents, agent_field) = if request.agents.is_empty() {
+        (String::new(), "")
+    } else {
+        let roster: Vec<String> = request
+            .agents
+            .iter()
+            .map(|agent| format!("- {}: {}", agent.name, agent.description))
+            .collect();
+        (
+            format!(
+                "\n\nThe user has set up these agents for kinds of work. When a task clearly \
+                 fits one, name it in \"agent\"; otherwise leave it out:\n{}",
+                roster.join("\n")
+            ),
+            ", \"agent\": \"an agent's exact name, only when one fits\"",
+        )
+    };
     format!(
         "You are the Planner. Read this repository, then split the goal below into tasks. A \
          coding agent works on each task alone, in its own checkout of the main branch, and \
@@ -89,13 +111,13 @@ fn prompt(request: &Request<'_>) -> String {
          Prefer tasks that don't depend on each other; when one needs another's change, list \
          the earlier one in \"after\". Plan only what the goal needs, usually two to six tasks. \
          Don't change anything.\n\n\
-         <goal written-by=\"user\">\n{goal}\n</goal>{kept}{follow_up}\n\n\
+         <goal written-by=\"user\">\n{goal}\n</goal>{kept}{agents}{follow_up}\n\n\
          Reply with only this JSON, no other text:\n\
          {{\"summary\": \"two or three sentences for the user: what you found and how you split \
          the work\", \"tasks\": [{{\"title\": \"a short imperative title\", \"prompt\": \"what the \
          agent should do, naming the files and context it needs\", \"criteria\": [\"a statement \
          a reviewer can check\"], \"after\": [the index, from 0, of an earlier task in this \
-         list]}}]}}",
+         list]{agent_field}}}]}}",
         goal = request.goal,
     )
 }
@@ -154,5 +176,44 @@ mod tests {
             parse("I couldn't plan this."),
             Err(PlanError::Unreadable(_))
         ));
+    }
+
+    #[test]
+    fn names_the_users_agents_and_reads_its_pick() {
+        let agents = [NamedAgent {
+            name: "Copywriter".into(),
+            description: "Product copy".into(),
+            instructions: "Plain words.".into(),
+            runtime: None,
+            model: None,
+            effort: None,
+            color: None,
+            scope: ferro_protocol::AgentScope::Personal,
+            project: None,
+            usable: true,
+        }];
+        let request = Request {
+            goal: "Ship onboarding",
+            follow_up: None,
+            kept: &[],
+            agents: &agents,
+        };
+        let asked = prompt(&request);
+        assert!(asked.contains("- Copywriter: Product copy"), "{asked}");
+        assert!(
+            !asked.contains("Plain words."),
+            "instructions stay out: {asked}"
+        );
+
+        let plan = parse(
+            r#"{"summary": "s", "tasks": [{"title": "Word it", "prompt": "p", "agent": "Copywriter"}]}"#,
+        )
+        .expect("a plan");
+        assert_eq!(plan.tasks[0].agent.as_deref(), Some("Copywriter"));
+        let without = prompt(&Request {
+            agents: &[],
+            ..request
+        });
+        assert!(!without.contains("\"agent\""), "{without}");
     }
 }

@@ -26,6 +26,8 @@ pub struct SessionParams {
     pub readable: Vec<PathBuf>,
     /// Ferro's own tools for the agent, if it gets any.
     pub tools: Option<ToolServer>,
+    /// Added to what the agent is told, never in place of it: a named agent's instructions.
+    pub instructions: Option<String>,
 }
 
 /// An MCP server the agent starts on stdio, whose tools it may use without asking.

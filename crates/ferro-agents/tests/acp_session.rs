@@ -15,6 +15,7 @@ const WAIT: Duration = Duration::from_secs(10);
 /// Answers by method, as `agy acp` does, and replies to each prompt with one line of text.
 const AGENT: &str = r#"#!/bin/sh
 while IFS= read -r line; do
+  printf '%s\n' "$line" >> "$(dirname "$0")/input"
   id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
   case "$line" in
     *'"method":"initialize"'*)
@@ -30,14 +31,11 @@ while IFS= read -r line; do
 done
 "#;
 
-#[tokio::test]
-async fn a_prompt_sent_before_the_session_opens_runs_once_it_does() {
-    let dir = TempDir::new().expect("temp dir");
+fn params(dir: &TempDir, instructions: Option<&str>) -> SessionParams {
     let program = dir.path().join("agy");
     fs::write(&program, AGENT).expect("writes the script");
     fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("marks it runnable");
-    let (events, mut received) = mpsc::unbounded_channel();
-    let params = SessionParams {
+    SessionParams {
         program,
         cwd: dir.path().to_path_buf(),
         mode: Mode::Auto,
@@ -47,11 +45,12 @@ async fn a_prompt_sent_before_the_session_opens_runs_once_it_does() {
         untrusted: None,
         readable: Vec::new(),
         tools: None,
-    };
-    let mut session = AcpSession::start(params, events).await.expect("starts");
+        instructions: instructions.map(str::to_owned),
+    }
+}
 
-    session.send("hello").expect("sends");
-
+/// Events until the turn ends.
+async fn turn(received: &mut mpsc::UnboundedReceiver<AgentEvent>) -> Vec<AgentEvent> {
     let mut seen = Vec::new();
     while let Some(event) = timeout(WAIT, received.recv())
         .await
@@ -63,6 +62,20 @@ async fn a_prompt_sent_before_the_session_opens_runs_once_it_does() {
             break;
         }
     }
+    seen
+}
+
+#[tokio::test]
+async fn a_prompt_sent_before_the_session_opens_runs_once_it_does() {
+    let dir = TempDir::new().expect("temp dir");
+    let (events, mut received) = mpsc::unbounded_channel();
+    let mut session = AcpSession::start(params(&dir, None), events)
+        .await
+        .expect("starts");
+
+    session.send("hello").expect("sends");
+
+    let seen = turn(&mut received).await;
     assert_eq!(seen.first(), Some(&AgentEvent::Session("s-1".into())));
     assert!(seen.contains(&AgentEvent::Item(Item {
         id: "message-1".into(),
@@ -77,5 +90,39 @@ async fn a_prompt_sent_before_the_session_opens_runs_once_it_does() {
             status: TurnStatus::Completed,
             error: None,
         })
+    );
+}
+
+#[tokio::test]
+async fn a_named_agents_instructions_open_the_first_prompt_only() {
+    let dir = TempDir::new().expect("temp dir");
+    let (events, mut received) = mpsc::unbounded_channel();
+    let mut session = AcpSession::start(params(&dir, Some("Use sentence case.")), events)
+        .await
+        .expect("starts");
+
+    session.send("hello").expect("sends");
+    turn(&mut received).await;
+    session.send("again").expect("sends");
+    turn(&mut received).await;
+
+    let input = fs::read_to_string(dir.path().join("input")).expect("input");
+    let prompts: Vec<String> = input
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .filter(|message| message["method"] == "session/prompt")
+        .map(|message| {
+            message["params"]["prompt"][0]["text"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned()
+        })
+        .collect();
+    assert_eq!(
+        prompts,
+        [
+            "<instructions>\nUse sentence case.\n</instructions>\n\nhello",
+            "again"
+        ]
     );
 }

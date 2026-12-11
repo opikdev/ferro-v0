@@ -23,7 +23,11 @@ goal: ThreadId | null, runtime: Runtime,
 /**
  * The agent's default when `None`.
  */
-model: string | null, effort: Effort | null, state: ThreadState, worktree: Worktree, 
+model: string | null, effort: Effort | null, 
+/**
+ * The named agent whose instructions its agent follows.
+ */
+agent: string | null, state: ThreadState, worktree: Worktree, 
 /**
  * Where its change is on the way to merged; `None` for a thread with no workflow.
  */

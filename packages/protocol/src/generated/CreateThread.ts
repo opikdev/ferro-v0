@@ -24,4 +24,8 @@ from: string | null,
 /**
  * Files added with `attachment.add` that go with the first message.
  */
-attachments: Array<AttachmentId>, };
+attachments: Array<AttachmentId>, 
+/**
+ * The named agent whose instructions the thread's agent follows.
+ */
+agent: string | null, };

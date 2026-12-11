@@ -3,6 +3,7 @@ import type { AddAttachment } from "./AddAttachment";
 import type { AddProject } from "./AddProject";
 import type { Agent } from "./Agent";
 import type { AgentCommand } from "./AgentCommand";
+import type { AgentRef } from "./AgentRef";
 import type { AnswerRequest } from "./AnswerRequest";
 import type { Attachment } from "./Attachment";
 import type { BoardFile } from "./BoardFile";
@@ -29,6 +30,7 @@ import type { ListCommands } from "./ListCommands";
 import type { ListFiles } from "./ListFiles";
 import type { ListTerminals } from "./ListTerminals";
 import type { MoveTask } from "./MoveTask";
+import type { NamedAgent } from "./NamedAgent";
 import type { NewTask } from "./NewTask";
 import type { OpenTerminal } from "./OpenTerminal";
 import type { PinThread } from "./PinThread";
@@ -42,6 +44,7 @@ import type { ResizeTerminal } from "./ResizeTerminal";
 import type { RevertChange } from "./RevertChange";
 import type { RevertUndo } from "./RevertUndo";
 import type { RewindTurn } from "./RewindTurn";
+import type { SaveNamedAgent } from "./SaveNamedAgent";
 import type { SendTurn } from "./SendTurn";
 import type { SetMergeWhenGreen } from "./SetMergeWhenGreen";
 import type { SetModel } from "./SetModel";
@@ -63,7 +66,7 @@ import type { VersionInfo } from "./VersionInfo";
 import type { WorktreeFile } from "./WorktreeFile";
 import type { WriteTerminal } from "./WriteTerminal";
 
-export const PROTOCOL_VERSION = 21;
+export const PROTOCOL_VERSION = 22;
 
 export interface Methods {
   "daemon.version": { params: null; result: VersionInfo };
@@ -137,4 +140,7 @@ export interface Methods {
   "board.task": { params: BoardTask; result: string };
   "board.search": { params: BoardSearch; result: string };
   "board.file": { params: BoardFile; result: string };
+  "namedAgent.list": { params: null; result: Array<NamedAgent> };
+  "namedAgent.save": { params: SaveNamedAgent; result: NamedAgent };
+  "namedAgent.delete": { params: AgentRef; result: null };
 }

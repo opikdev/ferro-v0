@@ -3,15 +3,15 @@ use serde_json::Value;
 use crate::daemon::VersionInfo;
 use crate::typescript::Binding;
 use crate::{
-    AddAttachment, AddProject, Agent, AgentCommand, AnswerRequest, Attachment, BoardFile,
+    AddAttachment, AddProject, Agent, AgentCommand, AgentRef, AnswerRequest, Attachment, BoardFile,
     BoardSearch, BoardTask, Branch, BranchCommit, CreateThread, DeleteThread, DictationAudio,
     DictationText, EditQueued, EditTask, FileChange, FileContent, FileSides, GetChanges,
     GetFileSides, GoalRef, InterruptTurn, Issue, LineAction, ListCommands, ListFiles,
-    ListTerminals, MoveTask, NewTask, OpenTerminal, PinThread, Project, ProjectRef, ProjectSetup,
-    QueuedRef, ReadFile, RenameThread, ResizeTerminal, RevertChange, RevertUndo, RewindTurn,
-    RpcError, SendTurn, SetMergeWhenGreen, SetModel, SetTaskStatus, SetTrust, Settings,
-    SpeechModel, Spend, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread,
-    ThreadEvent, ThreadEvents, ThreadRef, WorktreeFile, WriteTerminal,
+    ListTerminals, MoveTask, NamedAgent, NewTask, OpenTerminal, PinThread, Project, ProjectRef,
+    ProjectSetup, QueuedRef, ReadFile, RenameThread, ResizeTerminal, RevertChange, RevertUndo,
+    RewindTurn, RpcError, SaveNamedAgent, SendTurn, SetMergeWhenGreen, SetModel, SetTaskStatus,
+    SetTrust, Settings, SpeechModel, Spend, Task, TaskRef, Terminal, TerminalRef,
+    TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef, WorktreeFile, WriteTerminal,
 };
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
@@ -176,6 +176,11 @@ methods! {
     board_search: "board.search" (BoardSearch) -> String;
     /// For an agent: files a follow-up into Triage, or names open tasks that look the same.
     board_file: "board.file" (BoardFile) -> String;
+    /// Every named agent: the user's own, then each project's.
+    named_agent_list: "namedAgent.list" (()) -> Vec<NamedAgent>;
+    /// Writes a named agent's file, renaming it when `previous` names another.
+    named_agent_save: "namedAgent.save" (SaveNamedAgent) -> NamedAgent;
+    named_agent_delete: "namedAgent.delete" (AgentRef) -> ();
 }
 
 #[cfg(test)]
@@ -502,6 +507,24 @@ mod tests {
         }
 
         fn board_file(&self, _: BoardFile) -> impl Future<Output = Result<String, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn named_agent_list(
+            &self,
+            (): (),
+        ) -> impl Future<Output = Result<Vec<NamedAgent>, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn named_agent_save(
+            &self,
+            _: SaveNamedAgent,
+        ) -> impl Future<Output = Result<NamedAgent, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn named_agent_delete(&self, _: AgentRef) -> impl Future<Output = Result<(), RpcError>> {
             ready(Err(unused()))
         }
 

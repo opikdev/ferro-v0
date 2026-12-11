@@ -14,6 +14,7 @@ mod lifecycle;
 mod lock;
 mod logging;
 mod mcp;
+mod named_agents;
 mod package_json;
 mod setup;
 mod speech;

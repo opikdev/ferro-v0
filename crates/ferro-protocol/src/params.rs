@@ -34,6 +34,9 @@ pub struct CreateThread {
     /// Files added with `attachment.add` that go with the first message.
     #[serde(default)]
     pub attachments: Vec<AttachmentId>,
+    /// The named agent whose instructions the thread's agent follows.
+    #[serde(default)]
+    pub agent: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

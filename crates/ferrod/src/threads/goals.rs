@@ -109,11 +109,14 @@ impl Threads {
             untrusted: self.untrusted(goal.project, &goal.worktree.path).await?,
             readable: Vec::new(),
             tools: None,
+            instructions: None,
         };
+        let roster = self.roster(goal.project).await?;
         let request = planner::Request {
             goal: &first,
             follow_up: replanning.then_some(message),
             kept: &kept,
+            agents: &roster,
         };
         let plan = planner::plan(goal.runtime, params, &request, |seen| {
             let item = match seen {
@@ -145,7 +148,7 @@ impl Threads {
                 },
             },
         )?;
-        self.replace_drafts(goal, plan.tasks)?;
+        self.replace_drafts(goal, plan.tasks, &roster)?;
         Ok(())
     }
 }

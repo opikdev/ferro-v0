@@ -6,9 +6,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ferro_protocol::{
-    Delegate, EditTask, Issue, Line, MadeBy, Millis, MoveTask, NewTask, Notice, Priority,
-    ProjectId, Queue, Stage, Task, TaskFields, TaskId, TaskRef, TaskStatus, Thread, ThreadId,
-    ThreadKind, ThreadState, Workflow,
+    Delegate, EditTask, Issue, Line, MadeBy, Millis, MoveTask, NamedAgent, NewTask, Notice,
+    Priority, ProjectId, Queue, Stage, Task, TaskFields, TaskId, TaskRef, TaskStatus, Thread,
+    ThreadId, ThreadKind, ThreadState, Workflow,
 };
 use tokio::sync::broadcast::error::RecvError;
 
@@ -98,6 +98,7 @@ impl Threads {
             runtime,
             model,
             effort,
+            agent,
         } = fields;
         let edited = Task {
             title: title(&name),
@@ -111,6 +112,7 @@ impl Threads {
             runtime,
             model,
             effort,
+            agent: agent.filter(|_| delegate == Delegate::Agent),
             updated_at: Millis::now(),
             ..old.clone()
         };
@@ -207,6 +209,7 @@ impl Threads {
             runtime: goal.runtime,
             model: goal.model.clone(),
             effort: goal.effort,
+            agent: None,
         };
         let task = self.new_task(
             goal.project,
@@ -225,6 +228,7 @@ impl Threads {
         &self,
         goal: &Thread,
         planned: Vec<PlannedTask>,
+        roster: &[NamedAgent],
     ) -> Result<(), ThreadError> {
         let parent = self.goal_task(goal)?;
         for draft in self.store.tasks()? {
@@ -236,6 +240,9 @@ impl Threads {
         let mut tasks = self.store.tasks()?;
         let ids: Vec<TaskId> = planned.iter().map(|_| TaskId::new()).collect();
         for (planned, &id) in planned.into_iter().zip(&ids) {
+            let agent = planned
+                .agent
+                .and_then(|name| roster.iter().find(|agent| agent.name == name));
             let fields = TaskFields {
                 title: planned.title,
                 description: planned.prompt,
@@ -245,9 +252,14 @@ impl Threads {
                 blocked_by: planned.after.iter().map(|&earlier| ids[earlier]).collect(),
                 delegate: Delegate::Agent,
                 workflow: Workflow::Ship,
-                runtime: goal.runtime,
-                model: goal.model.clone(),
-                effort: goal.effort,
+                runtime: agent
+                    .and_then(|agent| agent.runtime)
+                    .unwrap_or(goal.runtime),
+                model: agent
+                    .and_then(|agent| agent.model.clone())
+                    .or_else(|| goal.model.clone()),
+                effort: agent.and_then(|agent| agent.effort).or(goal.effort),
+                agent: agent.map(|agent| agent.name.clone()),
             };
             let task = Task {
                 id,
@@ -456,6 +468,7 @@ impl Threads {
             return Ok(());
         }
         let tasks = self.store.tasks()?;
+        let roster = self.roster(project).await?;
         let running = tasks
             .iter()
             .filter(|task| task.project == project && self.in_progress(task))
@@ -466,6 +479,10 @@ impl Threads {
                 task.project == project
                     && task.status == TaskStatus::Todo
                     && task.delegate == Delegate::Agent
+                    && task
+                        .agent
+                        .as_ref()
+                        .is_none_or(|name| roster.iter().any(|agent| &agent.name == name))
                     && !tasks.iter().any(|each| each.parent == Some(task.id))
                     && unblocked(task, &tasks)
             })
@@ -547,6 +564,9 @@ impl Threads {
             (None, Some(default)) => default.to_owned(),
             (None, None) => return Err(ThreadError::PlainFolder),
         };
+        if let Some(name) = &task.agent {
+            self.named_agent(project.id, name).await?;
+        }
         let id = ThreadId::new();
         let worktree = self
             .new_worktree(&project, id, &target, Start::Fresh)
@@ -570,6 +590,7 @@ impl Threads {
             pinned_at: None,
             asks: None,
             queue: Queue::default(),
+            agent: task.agent.clone(),
         };
         self.store.insert_thread(&thread)?;
         self.notify(Notice::ThreadUpdated(Box::new(thread)));
@@ -612,6 +633,7 @@ impl Threads {
             runtime,
             model,
             effort,
+            agent,
         }: TaskFields,
         status: TaskStatus,
         made_by: MadeBy,
@@ -643,6 +665,7 @@ impl Threads {
             rank: last_rank + RANK_STEP,
             thread,
             source: None,
+            agent: agent.filter(|_| delegate == Delegate::Agent),
             created_at: now,
             updated_at: now,
         })
@@ -795,6 +818,7 @@ mod tests {
             rank: 0,
             thread: None,
             source: None,
+            agent: None,
             created_at: Millis(0),
             updated_at: Millis(0),
         }

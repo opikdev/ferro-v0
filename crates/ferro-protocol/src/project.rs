@@ -42,12 +42,27 @@ pub struct ProjectSetup {
     pub mcp_servers: Vec<McpServer>,
     /// Plugins the project turns on, by name.
     pub plugins: Vec<String>,
+    /// Its named agents' files, whose instructions its agents would follow.
+    #[serde(default)]
+    pub agents: Vec<AgentFile>,
+}
+
+/// A named agent's file in `.ferro/agents`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentFile {
+    /// Its path from the project's folder.
+    pub path: String,
+    pub text: String,
 }
 
 impl ProjectSetup {
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.hooks.is_empty() && self.mcp_servers.is_empty() && self.plugins.is_empty()
+        self.hooks.is_empty()
+            && self.mcp_servers.is_empty()
+            && self.plugins.is_empty()
+            && self.agents.is_empty()
     }
 }
 

@@ -260,6 +260,7 @@ impl Threads {
             delegate: Delegate::Agent,
             workflow: own.map_or(Workflow::Ship, |own| own.workflow),
             runtime: asker.thread.runtime,
+            agent: None,
             model: asker.thread.model.clone(),
             effort: asker.thread.effort,
         };

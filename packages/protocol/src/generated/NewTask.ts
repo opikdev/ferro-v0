@@ -15,4 +15,8 @@ export type NewTask = { project: ProjectId,
 /**
  * `Todo` or `Backlog`.
  */
-status: TaskStatus, title: string, description: string, criteria: Array<string>, priority: Priority, parent: TaskId | null, blockedBy: Array<TaskId>, delegate: Delegate, workflow: Workflow, runtime: Runtime, model: string | null, effort: Effort | null, };
+status: TaskStatus, title: string, description: string, criteria: Array<string>, priority: Priority, parent: TaskId | null, blockedBy: Array<TaskId>, delegate: Delegate, workflow: Workflow, runtime: Runtime, model: string | null, effort: Effort | null, 
+/**
+ * The named agent that does it, when `delegate` is an agent.
+ */
+agent: string | null, };

@@ -10,6 +10,7 @@ mod files;
 mod ids;
 mod line;
 mod methods;
+mod named_agent;
 mod notifications;
 mod params;
 mod project;
@@ -42,12 +43,13 @@ pub use line::{
     SetMergeWhenGreen, Stage, Verdict, Workflow,
 };
 pub use methods::{Handler, dispatch};
+pub use named_agent::{AgentRef, AgentScope, NamedAgent, SaveNamedAgent};
 pub use notifications::Notice;
 pub use params::{
     AddProject, AnswerRequest, CreateThread, DeleteThread, GoalTasks, InterruptTurn, PinThread,
     RenameThread, RewindTurn, SendTurn, SetModel, ThreadEvents, ThreadRef,
 };
-pub use project::{Branch, Hook, McpServer, Project, ProjectSetup, SetTrust, Trust};
+pub use project::{AgentFile, Branch, Hook, McpServer, Project, ProjectSetup, SetTrust, Trust};
 pub use queue::{EditQueued, Queue, QueuedPrompt, QueuedRef, SendMode};
 pub use rpc::{JsonRpcVersion, Notification, Outcome, Request, RequestId, Response, RpcError};
 pub use settings::{Access, Settings, Spend};

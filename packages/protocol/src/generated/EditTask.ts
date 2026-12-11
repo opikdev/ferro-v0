@@ -6,4 +6,8 @@ import type { Runtime } from "./Runtime";
 import type { TaskId } from "./TaskId";
 import type { Workflow } from "./Workflow";
 
-export type EditTask = { task: TaskId, title: string, description: string, criteria: Array<string>, priority: Priority, parent: TaskId | null, blockedBy: Array<TaskId>, delegate: Delegate, workflow: Workflow, runtime: Runtime, model: string | null, effort: Effort | null, };
+export type EditTask = { task: TaskId, title: string, description: string, criteria: Array<string>, priority: Priority, parent: TaskId | null, blockedBy: Array<TaskId>, delegate: Delegate, workflow: Workflow, runtime: Runtime, model: string | null, effort: Effort | null, 
+/**
+ * The named agent that does it, when `delegate` is an agent.
+ */
+agent: string | null, };

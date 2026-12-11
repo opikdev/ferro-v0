@@ -20,6 +20,8 @@ pub struct Thread {
     /// The agent's default when `None`.
     pub model: Option<String>,
     pub effort: Option<Effort>,
+    /// The named agent whose instructions its agent follows.
+    pub agent: Option<String>,
     pub state: ThreadState,
     pub worktree: Worktree,
     /// Where its change is on the way to merged; `None` for a thread with no workflow.

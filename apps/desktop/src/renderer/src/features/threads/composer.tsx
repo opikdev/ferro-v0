@@ -1,5 +1,5 @@
-import type { ContextUsage, SendMode } from '@ferro/protocol'
-import { ArrowUp02Icon, Loading03Icon, StopIcon } from '@hugeicons/core-free-icons'
+import type { Attachment, ContextUsage, SendMode } from '@ferro/protocol'
+import { ArrowUp02Icon, Loading03Icon, PlusSignIcon, StopIcon } from '@hugeicons/core-free-icons'
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { Icon } from '@/components/icon'
@@ -7,8 +7,18 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
+import { attachFiles } from './attach'
+import { AttachmentChips } from './attachment-chips'
 import { contextLevel, tokens } from './context-level'
-import { type DraftKey, setDraft, useDraft } from './drafts'
+import {
+  clearDraft,
+  type DraftKey,
+  draftAttachmentsOf,
+  setDraft,
+  setDraftAttachments,
+  useDraft,
+  useDraftAttachments,
+} from './drafts'
 import { SuggestionList } from './suggestions'
 import { type Suggest, useSuggestions } from './use-suggestions'
 
@@ -19,8 +29,8 @@ interface ComposerProps {
   /** The running turn takes a message, so ⌘↵ adds it there instead of queueing it. */
   steers?: boolean
   context?: ContextUsage | null
-  /** Resolves `true` once sent, which clears the text. */
-  onSend: (prompt: string, mode: SendMode) => Promise<boolean>
+  /** Resolves `true` once sent, which clears the text and files. */
+  onSend: (prompt: string, mode: SendMode, attachments: readonly Attachment[]) => Promise<boolean>
   onStop?: () => void
   /** Shown above the text, such as review comments that go with the message. */
   attachments?: ReactNode
@@ -63,6 +73,9 @@ export function Composer({
 }: ComposerProps) {
   const text = useDraft(draft)
   const setText = (next: string) => setDraft(draft, next)
+  const files = useDraftAttachments(draft)
+  const [dragging, setDragging] = useState(false)
+  const picker = useRef<HTMLInputElement>(null)
   const [recall, setRecall] = useState<Recall | null>(null)
   const [sending, setSending] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
@@ -78,13 +91,27 @@ export function Composer({
       return
     }
     setSending(true)
-    const sent = await onSend(prompt, mode)
+    const sent = await onSend(prompt, mode, files)
     setSending(false)
     if (sent) {
-      setText('')
+      clearDraft(draft)
       setRecall(null)
     }
   }
+
+  const attach = async (picked: readonly File[]) => {
+    if (picked.length === 0) return
+    const kept = await attachFiles(picked)
+    // Read afresh: the draft may have changed while the files went over.
+    if (kept.length > 0) setDraftAttachments(draft, [...draftAttachmentsOf(draft), ...kept])
+    input.current?.focus()
+  }
+
+  const detach = (attachment: Attachment) =>
+    setDraftAttachments(
+      draft,
+      draftAttachmentsOf(draft).filter((each) => each.id !== attachment.id),
+    )
 
   const stop = () => {
     onStop?.()
@@ -142,7 +169,24 @@ export function Composer({
   const hasText = text.trim() !== ''
 
   return (
-    <div className="relative">
+    <div
+      className="relative"
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes('Files')) return
+        event.preventDefault()
+        setDragging(true)
+      }}
+      onDragLeave={(event) => {
+        const to = event.relatedTarget
+        if (!(to instanceof Node && event.currentTarget.contains(to))) setDragging(false)
+      }}
+      onDrop={(event) => {
+        if (event.dataTransfer.files.length === 0) return
+        event.preventDefault()
+        setDragging(false)
+        void attach([...event.dataTransfer.files])
+      }}
+    >
       {menu.offer && (
         <SuggestionList
           items={menu.offer.items}
@@ -153,8 +197,18 @@ export function Composer({
           onPick={menu.pick}
         />
       )}
-      <div className="rounded-3xl bg-raised pt-3 pr-3 pb-3 pl-3.5 ring-1 ring-border ring-inset">
+      <div
+        className={cn(
+          'rounded-3xl bg-raised pt-3 pr-3 pb-3 pl-3.5 ring-1 ring-border ring-inset',
+          dragging && 'ring-2 ring-primary',
+        )}
+      >
         {attachments}
+        {files.length > 0 && (
+          <div className="mb-2">
+            <AttachmentChips attachments={files} onRemove={detach} />
+          </div>
+        )}
         <textarea
           ref={input}
           value={text}
@@ -164,6 +218,13 @@ export function Composer({
             menu.track(event.target)
           }}
           onKeyDown={onKeyDown}
+          onPaste={(event) => {
+            // Copied text can come with a picture of itself; then the text is what's meant.
+            const pasted = [...event.clipboardData.files]
+            if (pasted.length === 0 || event.clipboardData.getData('text/plain') !== '') return
+            event.preventDefault()
+            void attach(pasted)
+          }}
           {...menu.inputProps}
           placeholder={placeholder}
           aria-label="Message"
@@ -171,6 +232,32 @@ export function Composer({
           className="field-sizing-content max-h-[40vh] min-h-11 w-full resize-none border-0 bg-transparent text-[14px] leading-normal text-foreground outline-none placeholder:text-faint"
         />
         <div className="flex h-7.5 items-center gap-1">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label="Attach files"
+                  onClick={() => picker.current?.click()}
+                />
+              }
+            >
+              <Icon icon={PlusSignIcon} size="md" />
+            </TooltipTrigger>
+            <TooltipContent>Attach files, or paste or drop them</TooltipContent>
+          </Tooltip>
+          <input
+            ref={picker}
+            type="file"
+            multiple
+            hidden
+            onChange={(event) => {
+              const picked = [...(event.currentTarget.files ?? [])]
+              event.currentTarget.value = ''
+              void attach(picked)
+            }}
+          />
           {controls}
           <span className="flex-1" />
           {context && <ContextRing usage={context} />}

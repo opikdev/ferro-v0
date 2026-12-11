@@ -78,6 +78,10 @@ impl ClaudeSession {
         if let Some(effort) = params.effort {
             command.args(["--effort", effort.as_str()]);
         }
+        // Claude refuses a folder that isn't there.
+        for folder in params.readable.iter().filter(|folder| folder.is_dir()) {
+            command.arg("--add-dir").arg(folder);
+        }
         if let Some(untrusted) = &params.untrusted {
             command.args(["--settings", &untrusted_settings(untrusted).to_string()]);
         }

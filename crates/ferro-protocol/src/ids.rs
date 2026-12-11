@@ -51,4 +51,6 @@ ids! {
     TaskId;
     /// A message waiting in a thread's queue.
     PromptId;
+    /// A file attached to a message.
+    AttachmentId;
 }

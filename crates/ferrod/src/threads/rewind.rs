@@ -158,6 +158,7 @@ mod tests {
                 turn,
                 prompt: prompt.to_owned(),
                 source: PromptSource::User,
+                attachments: Vec::new(),
             }),
             event(EventBody::Item {
                 turn,

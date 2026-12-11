@@ -1,4 +1,4 @@
-import type { AgentRequest, SendMode, Thread } from '@ferro/protocol'
+import type { AgentRequest, Attachment, SendMode, Thread } from '@ferro/protocol'
 import { ArrowDown02Icon } from '@hugeicons/core-free-icons'
 import {
   type ComponentProps,
@@ -75,8 +75,8 @@ export function ThreadView({ thread }: { thread: Thread }) {
       turnRunning &&
       (state.agents?.find((each) => each.runtime === thread.runtime)?.capabilities.steer ?? false),
   )
-  const send = async (prompt: string, mode: SendMode) => {
-    const sent = await sendTurn(thread.id, withComments(prompt, comments), mode)
+  const send = async (prompt: string, mode: SendMode, attachments: readonly Attachment[]) => {
+    const sent = await sendTurn(thread.id, withComments(prompt, comments), mode, attachments)
     if (sent) clearComments(thread.id)
     return sent
   }
@@ -133,7 +133,7 @@ export function ThreadView({ thread }: { thread: Thread }) {
                       transcript={transcript}
                       agent={agent}
                       root={thread.worktree.path}
-                      onContinue={canContinue ? () => void send(CONTINUE_PROMPT, 'now') : null}
+                      onContinue={canContinue ? () => void send(CONTINUE_PROMPT, 'now', []) : null}
                       rewind={
                         rewindable
                           ? {

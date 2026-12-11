@@ -21,6 +21,9 @@ pub struct SessionParams {
     /// What the project configures that the user hasn't trusted, so the agent must not load it.
     /// Only Claude Code takes it: Codex loads a project's config only for folders it trusts.
     pub untrusted: Option<Untrusted>,
+    /// Folders outside `cwd` the agent may read, such as where attachments are kept. Only
+    /// Claude Code needs telling: Codex and Antigravity read outside their folder anyway.
+    pub readable: Vec<PathBuf>,
 }
 
 /// A project's own hooks, MCP servers and plugins, held back from the agent.

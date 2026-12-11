@@ -10,6 +10,7 @@ function turn(id: string, prompt: string, items: Item[]): Turn {
   return {
     id,
     prompt,
+    attachments: [],
     source: 'user',
     items,
     times: {},

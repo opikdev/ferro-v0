@@ -30,6 +30,7 @@ impl Threads {
                     turn,
                     prompt: message.clone(),
                     source: PromptSource::User,
+                    attachments: Vec::new(),
                 },
             )
             .and_then(|()| self.set_state(goal, ThreadState::Running));
@@ -112,6 +113,7 @@ impl Threads {
             effort: goal.effort,
             resume: None,
             untrusted: self.untrusted(goal.project, &goal.worktree.path).await?,
+            readable: Vec::new(),
         };
         let request = planner::Request {
             goal: &first,

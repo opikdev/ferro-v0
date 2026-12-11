@@ -58,6 +58,12 @@ impl Home {
         self.root.join("worktrees")
     }
 
+    /// Files attached to messages, by thread.
+    #[must_use]
+    pub fn attachments(&self) -> PathBuf {
+        self.root.join("attachments")
+    }
+
     /// Creates the folder readable only by the user, since it holds the socket.
     pub fn prepare(&self) -> io::Result<()> {
         fs::create_dir_all(&self.root)?;

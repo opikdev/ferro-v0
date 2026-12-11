@@ -1,6 +1,7 @@
 import type {
   AgentRequest,
   Answer,
+  Attachment,
   CreateThread,
   Notice,
   Project,
@@ -134,9 +135,15 @@ export async function createThread(
     CreateThread,
     'runtime' | 'model' | 'effort' | 'workflow' | 'kind' | 'workIn' | 'from'
   >,
+  attachments: readonly Attachment[] = [],
 ): Promise<boolean> {
   const thread = await attempt(() =>
-    window.ferro.request('thread.create', { project, prompt, ...choice }),
+    window.ferro.request('thread.create', {
+      project,
+      prompt,
+      ...choice,
+      attachments: attachments.map((each) => each.id),
+    }),
   )
   if (!thread) return false
   upsertThread(thread)
@@ -148,8 +155,16 @@ export async function sendTurn(
   thread: ThreadId,
   prompt: string,
   mode: SendMode = 'now',
+  attachments: readonly Attachment[] = [],
 ): Promise<boolean> {
-  const sent = await attempt(() => window.ferro.request('turn.send', { thread, prompt, mode }))
+  const sent = await attempt(() =>
+    window.ferro.request('turn.send', {
+      thread,
+      prompt,
+      mode,
+      attachments: attachments.map((each) => each.id),
+    }),
+  )
   return sent !== undefined
 }
 

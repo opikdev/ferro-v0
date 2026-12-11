@@ -1,4 +1,4 @@
-import type { ThreadId } from '@ferro/protocol'
+import type { Attachment, ThreadId } from '@ferro/protocol'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
@@ -7,8 +7,12 @@ export type DraftKey = `thread:${string}` | 'new'
 
 interface Draft {
   text: string
+  /** Files kept by ferrod for this message; older drafts have none. */
+  attachments?: Attachment[]
   updatedAt: number
 }
+
+const NO_ATTACHMENTS: readonly Attachment[] = []
 
 interface DraftsState {
   drafts: Partial<Record<DraftKey, Draft>>
@@ -42,25 +46,52 @@ export function useDraft(key: DraftKey): string {
   return useDrafts((state) => state.drafts[key]?.text ?? '')
 }
 
-/** Whether the thread has text waiting to be sent. */
+export function draftAttachmentsOf(key: DraftKey): readonly Attachment[] {
+  return useDrafts.getState().drafts[key]?.attachments ?? NO_ATTACHMENTS
+}
+
+export function useDraftAttachments(key: DraftKey): readonly Attachment[] {
+  return useDrafts((state) => state.drafts[key]?.attachments ?? NO_ATTACHMENTS)
+}
+
+/** Whether the thread has text or files waiting to be sent. */
 export function useHasDraft(thread: ThreadId): boolean {
-  return useDrafts((state) => (state.drafts[threadDraft(thread)]?.text.trim() ?? '') !== '')
+  return useDrafts((state) => {
+    const draft = state.drafts[threadDraft(thread)]
+    return (draft?.text.trim() ?? '') !== '' || (draft?.attachments?.length ?? 0) > 0
+  })
 }
 
 export function draftOf(key: DraftKey): string {
   return useDrafts.getState().drafts[key]?.text ?? ''
 }
 
-/** Keeps `text` as the draft; an empty one is dropped. */
+/** Keeps `text` as the draft's words; a draft with no words and no files is dropped. */
 export function setDraft(key: DraftKey, text: string): void {
-  useDrafts.setState((state) => {
-    const { [key]: _, ...rest } = state.drafts
-    return { drafts: text === '' ? rest : { ...rest, [key]: { text, updatedAt: Date.now() } } }
-  })
+  updateDraft(key, { text })
+}
+
+export function setDraftAttachments(key: DraftKey, attachments: readonly Attachment[]): void {
+  updateDraft(key, { attachments: [...attachments] })
+}
+
+/** Lets the draft go, as once it's sent. */
+export function clearDraft(key: DraftKey): void {
+  updateDraft(key, { text: '', attachments: [] })
 }
 
 export function dropThreadDraft(thread: ThreadId): void {
-  setDraft(threadDraft(thread), '')
+  clearDraft(threadDraft(thread))
+}
+
+function updateDraft(key: DraftKey, change: Partial<Pick<Draft, 'text' | 'attachments'>>): void {
+  useDrafts.setState((state) => {
+    const { [key]: before, ...rest } = state.drafts
+    const text = change.text ?? before?.text ?? ''
+    const attachments = change.attachments ?? before?.attachments ?? []
+    if (text === '' && attachments.length === 0) return { drafts: rest }
+    return { drafts: { ...rest, [key]: { text, attachments, updatedAt: Date.now() } } }
+  })
 }
 
 export function rememberFirstPrompt(prompt: string): void {

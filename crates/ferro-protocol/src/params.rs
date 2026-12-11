@@ -4,7 +4,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::{
-    Answer, Effort, ProjectId, Runtime, SendMode, ThreadId, ThreadKind, TurnId, WorkIn, Workflow,
+    Answer, AttachmentId, Effort, ProjectId, Runtime, SendMode, ThreadId, ThreadKind, TurnId,
+    WorkIn, Workflow,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -30,6 +31,9 @@ pub struct CreateThread {
     /// The branch a task's worktree starts from, and its change goes back into, or the branch
     /// the checkout switches to. `None` for the default branch, or the checkout's own.
     pub from: Option<String>,
+    /// Files added with `attachment.add` that go with the first message.
+    #[serde(default)]
+    pub attachments: Vec<AttachmentId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -47,6 +51,9 @@ pub struct SendTurn {
     pub prompt: String,
     #[serde(default)]
     pub mode: SendMode,
+    /// Files added with `attachment.add` that go with the message.
+    #[serde(default)]
+    pub attachments: Vec<AttachmentId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]

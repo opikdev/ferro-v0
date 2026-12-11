@@ -3,6 +3,7 @@
 
 mod agents;
 mod ansi;
+mod attachments;
 mod changes;
 mod connection;
 mod daemon;
@@ -103,7 +104,7 @@ pub async fn run(home: &Home, options: Options) -> Result<(), RunError> {
     let terminals = Arc::new(Terminals::new(notices.clone()));
     let threads = Threads::open(
         store,
-        home.worktrees(),
+        home,
         Agents::new(options.agents),
         notices,
         Arc::clone(&activity),

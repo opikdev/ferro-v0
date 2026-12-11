@@ -17,10 +17,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use ferro_agents::{AgentEvent, Mode, Session, SessionError, SessionParams};
 use ferro_protocol::{
-    Access, Agent, AgentRequest, Answer, Ask, ChangeScope, CreateThread, Effort, EventBody,
-    FileChange, FileContent, GetChanges, Item, ItemDelta, ItemKind, ItemStatus, Line, Millis,
-    Notice, ProjectId, PromptSource, Queue, RpcError, Runtime, Stage, TaskId, Thread, ThreadEvent,
-    ThreadId, ThreadKind, ThreadState, TurnId, TurnStatus, WorkIn, Worktree, WorktreeFile,
+    Access, Agent, AgentRequest, Answer, Ask, Attachment, ChangeScope, CreateThread, Effort,
+    EventBody, FileChange, FileContent, GetChanges, Item, ItemDelta, ItemKind, ItemStatus, Line,
+    Millis, Notice, ProjectId, PromptSource, Queue, RpcError, Runtime, Stage, TaskId, Thread,
+    ThreadEvent, ThreadId, ThreadKind, ThreadState, TurnId, TurnStatus, WorkIn, Worktree,
+    WorktreeFile,
 };
 use tokio::sync::{Mutex, broadcast, mpsc, watch};
 use tokio_util::sync::CancellationToken;
@@ -29,9 +30,11 @@ pub(crate) use self::line::ForgeOptions;
 use self::queue::WorkEnded;
 use self::title::title;
 use crate::agents::{Agents, NotInstalled};
+use crate::attachments::{AttachmentError, Attachments, STAGED_KEPT, with_attachments};
 use crate::changes;
 use crate::files::{self, FileError};
 use crate::git::{self, GitError};
+use crate::home::Home;
 use crate::lifecycle::{Activity, Counter, Hold};
 use crate::stations::forge::ForgeError;
 use crate::stations::planner::PlanError;
@@ -112,6 +115,8 @@ pub(crate) enum ThreadError {
     FolderTaken(String),
     #[error("{0} isn't a folder")]
     NotAFolder(PathBuf),
+    #[error(transparent)]
+    Attachment(#[from] AttachmentError),
     #[error("{} couldn't list its commands: {problem}", .runtime.name())]
     NoCommands { runtime: Runtime, problem: String },
     #[error("the agent isn't waiting on that request")]
@@ -162,6 +167,7 @@ enum Start {
 pub(crate) struct Threads {
     store: Store,
     worktrees: PathBuf,
+    attachments: Attachments,
     agents: Agents,
     notices: broadcast::Sender<Notice>,
     activity: Arc<watch::Sender<Activity>>,
@@ -241,7 +247,7 @@ struct Waiting {
 impl Threads {
     pub(crate) fn open(
         store: Store,
-        worktrees: PathBuf,
+        home: &Home,
         agents: Agents,
         notices: broadcast::Sender<Notice>,
         activity: Arc<watch::Sender<Activity>>,
@@ -250,7 +256,8 @@ impl Threads {
     ) -> rusqlite::Result<Self> {
         let threads = Self {
             store,
-            worktrees,
+            worktrees: home.worktrees(),
+            attachments: Attachments::new(home.attachments()),
             agents,
             notices,
             activity,
@@ -266,6 +273,9 @@ impl Threads {
         };
         threads.end_orphaned_turns()?;
         threads.hold_queues()?;
+        if let Err(error) = threads.attachments.prune_staged(STAGED_KEPT) {
+            tracing::warn!(%error, "couldn't clear old attachments");
+        }
         Ok(threads)
     }
 
@@ -330,6 +340,7 @@ impl Threads {
             kind,
             work_in,
             from,
+            attachments,
         }: CreateThread,
     ) -> Result<Thread, ThreadError> {
         let project = self
@@ -395,7 +406,8 @@ impl Threads {
         self.store.insert_thread(&thread)?;
         tracing::info!(thread = %id, project = %project.id, "created a thread");
         self.notify(Notice::ThreadUpdated(Box::new(thread)));
-        self.send(id, prompt).await?;
+        let attachments = self.attachments.adopt(id, &attachments).await?;
+        self.send(id, prompt, attachments).await?;
         self.store.thread(id)?.ok_or(ThreadError::NoThread(id))
     }
 
@@ -404,6 +416,7 @@ impl Threads {
         self: &Arc<Self>,
         thread: ThreadId,
         prompt: String,
+        attachments: Vec<Attachment>,
     ) -> Result<(), ThreadError> {
         if self.line_working(thread) {
             return Err(ThreadError::Busy);
@@ -413,10 +426,11 @@ impl Threads {
             return Err(ThreadError::Archived);
         }
         if record.kind == ThreadKind::Goal {
-            return self.plan(thread, prompt);
+            return self.plan(thread, with_attachments(&prompt, &attachments));
         }
         self.user_wrote(thread)?;
-        self.send_as(thread, prompt, PromptSource::User).await
+        self.send_as(thread, prompt, PromptSource::User, attachments)
+            .await
     }
 
     /// Refuses when a thread not archived already works in the project's checkout.
@@ -504,6 +518,7 @@ impl Threads {
         thread: ThreadId,
         prompt: String,
         source: PromptSource,
+        attachments: Vec<Attachment>,
     ) -> Result<(), ThreadError> {
         let record = self
             .store
@@ -538,6 +553,7 @@ impl Threads {
                 turn,
                 prompt: prompt.clone(),
                 source,
+                attachments: attachments.clone(),
             },
         )?;
         if let Some(start) = start {
@@ -551,6 +567,7 @@ impl Threads {
                 Err(error) => return Ok(self.fail(thread, turn, &error)?),
             },
         };
+        let prompt = with_attachments(&prompt, &attachments);
         // Told once per session and kept out of the log: it's how Ferro works, not the user's ask.
         let prompt = if started && record.line.is_some() {
             format!("{prompt}\n\n{LINE_NOTE}")
@@ -654,6 +671,7 @@ impl Threads {
             untrusted: self
                 .untrusted(thread.project, &thread.worktree.path)
                 .await?,
+            readable: vec![self.attachments.root().to_path_buf()],
         };
         let session = Session::start(thread.runtime, params, events)
             .await

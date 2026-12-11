@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::{
-    CheckResult, CiCheck, ContextUsage, Item, Millis, PromptSource, PullRequest, ThreadId, TurnId,
-    TurnStatus, Verdict,
+    Attachment, CheckResult, CiCheck, ContextUsage, Item, Millis, PromptSource, PullRequest,
+    ThreadId, TurnId, TurnStatus, Verdict,
 };
 
 /// One entry in a thread's log. The log is the source of truth: a transcript is these, in order.
@@ -29,11 +29,17 @@ pub enum EventBody {
         prompt: String,
         #[serde(default)]
         source: PromptSource,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(optional, as = "Option<Vec<Attachment>>")]
+        attachments: Vec<Attachment>,
     },
     /// The user's message to a running turn, which the agent reads at its next step.
     Steered {
         turn: TurnId,
         prompt: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(optional, as = "Option<Vec<Attachment>>")]
+        attachments: Vec<Attachment>,
     },
     /// A new or changed item, sent whole.
     Item {

@@ -1,3 +1,4 @@
+import type { Attachment } from '@ferro/protocol'
 import {
   ArrowTurnBackwardIcon,
   Copy01Icon,
@@ -12,6 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 import { when } from './ago'
+import { AttachmentChips } from './attachment-chips'
 
 const TIME = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
 /** How long a copy button shows its tick. */
@@ -28,13 +30,17 @@ export interface MessageActions {
 }
 
 /** The user's message: its time, Copy, and, when the thread can go back, Edit and Rewind. */
+const NO_ATTACHMENTS: readonly Attachment[] = []
+
 export function UserMessage({
   text,
+  attachments = NO_ATTACHMENTS,
   at,
   holder,
   actions,
 }: {
   text: string
+  attachments?: readonly Attachment[]
   at: number | null
   /** Marks the bubble for search. */
   holder: string | null
@@ -56,6 +62,11 @@ export function UserMessage({
   }
   return (
     <div className="group/message mt-2.5 flex flex-col items-end">
+      {attachments.length > 0 && (
+        <div className="mb-1.5 flex max-w-[82%] justify-end">
+          <AttachmentChips attachments={attachments} />
+        </div>
+      )}
       <div
         data-search={holder ?? undefined}
         className="max-w-[82%] rounded-3xl bg-raised px-3.25 py-2.25 text-[13.5px] leading-[1.55] whitespace-pre-wrap"

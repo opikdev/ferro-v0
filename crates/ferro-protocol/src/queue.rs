@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{PromptId, ThreadId};
+use crate::{Attachment, PromptId, ThreadId};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -19,6 +19,8 @@ pub struct Queue {
 pub struct QueuedPrompt {
     pub id: PromptId,
     pub prompt: String,
+    #[serde(default)]
+    pub attachments: Vec<Attachment>,
 }
 
 /// What a message does when the thread is already working.

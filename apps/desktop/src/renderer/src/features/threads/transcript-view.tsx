@@ -153,6 +153,7 @@ function TurnView({
         {turn.source === 'user' ? (
           <UserMessage
             text={turn.prompt}
+            attachments={turn.attachments}
             at={turn.startedAt}
             holder={promptHolder(turn.id)}
             actions={actions}
@@ -208,7 +209,15 @@ function TurnView({
 }
 
 function SteerMessage({ steer }: { steer: Steer }) {
-  return <UserMessage text={steer.prompt} at={steer.at} holder={null} actions={null} />
+  return (
+    <UserMessage
+      text={steer.prompt}
+      attachments={steer.attachments}
+      at={steer.at}
+      holder={null}
+      actions={null}
+    />
+  )
 }
 
 function LoneThinking({ since }: { since: number }) {

@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use ferro_protocol::{
-    Effort, GoalTasks, Millis, Notice, Stage, TaskRef, Thread, ThreadId, ThreadKind, ThreadRef,
-    ThreadState,
+    Attachment, Effort, GoalTasks, Millis, Notice, Stage, TaskRef, Thread, ThreadId, ThreadKind,
+    ThreadRef, ThreadState,
 };
 
 use super::{SNAPSHOT_REFS, ThreadError, Threads};
@@ -46,6 +46,14 @@ impl Threads {
             .ok_or(ThreadError::NoThread(thread))?;
         self.notify(Notice::ThreadUpdated(Box::new(updated.clone())));
         Ok(updated)
+    }
+
+    pub(crate) async fn add_attachment(
+        &self,
+        name: &str,
+        data: &str,
+    ) -> Result<Attachment, ThreadError> {
+        Ok(self.attachments.add(name, data).await?)
     }
 
     pub(crate) fn pin(&self, thread: ThreadId, pinned: bool) -> Result<Thread, ThreadError> {
@@ -123,6 +131,7 @@ impl Threads {
         self.terminals.close_thread(thread);
         let deleted = self.store.delete_thread(thread)?;
         self.discard_checkout(&record, &deleted.turns).await?;
+        self.attachments.remove_thread(thread).await?;
 
         for task in deleted.tasks {
             self.notify(Notice::TaskRemoved(TaskRef { task }));

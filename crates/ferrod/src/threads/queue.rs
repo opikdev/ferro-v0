@@ -3,9 +3,13 @@
 
 use std::sync::Arc;
 
-use ferro_protocol::{EventBody, PromptId, Queue, QueuedPrompt, SendMode, ThreadId, ThreadState};
+use ferro_protocol::{
+    Attachment, AttachmentId, EventBody, PromptId, Queue, QueuedPrompt, SendMode, ThreadId,
+    ThreadState,
+};
 
 use super::{ThreadError, Threads};
+use crate::attachments::with_attachments;
 
 /// How the work ahead of the queue ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,15 +26,22 @@ impl Threads {
         thread: ThreadId,
         prompt: String,
         mode: SendMode,
+        attachments: &[AttachmentId],
     ) -> Result<(), ThreadError> {
+        let attachments = self.attachments.adopt(thread, attachments).await?;
         match mode {
-            SendMode::Now => self.send(thread, prompt).await,
-            SendMode::Queue => self.queue(thread, prompt).await,
-            SendMode::Steer => self.steer(thread, prompt).await,
+            SendMode::Now => self.send(thread, prompt, attachments).await,
+            SendMode::Queue => self.queue(thread, prompt, attachments).await,
+            SendMode::Steer => self.steer(thread, prompt, attachments).await,
         }
     }
 
-    async fn queue(self: &Arc<Self>, thread: ThreadId, prompt: String) -> Result<(), ThreadError> {
+    async fn queue(
+        self: &Arc<Self>,
+        thread: ThreadId,
+        prompt: String,
+        attachments: Vec<Attachment>,
+    ) -> Result<(), ThreadError> {
         let _queues = self.queues.lock().await;
         let record = self.record(thread)?;
         if record.archived_at.is_some() {
@@ -39,29 +50,43 @@ impl Threads {
         // The work it would wait for may have ended on the way.
         let free = record.queue.prompts.is_empty() && !self.is_busy(thread).await;
         if free {
-            return self.send(thread, prompt).await;
+            return self.send(thread, prompt, attachments).await;
         }
         self.write_queue(thread, |queue| {
             queue.prompts.push(QueuedPrompt {
                 id: PromptId::new(),
                 prompt,
+                attachments,
             });
             Ok(())
         })
     }
 
-    async fn steer(self: &Arc<Self>, thread: ThreadId, prompt: String) -> Result<(), ThreadError> {
+    async fn steer(
+        self: &Arc<Self>,
+        thread: ThreadId,
+        prompt: String,
+        attachments: Vec<Attachment>,
+    ) -> Result<(), ThreadError> {
         let mut runs = self.runs.lock().await;
         let Some(run) = runs.get_mut(&thread) else {
             drop(runs);
-            return self.queue(thread, prompt).await;
+            return self.queue(thread, prompt, attachments).await;
         };
         let Some(turn) = run.turn.as_ref().map(|turn| turn.id) else {
             drop(runs);
-            return self.queue(thread, prompt).await;
+            return self.queue(thread, prompt, attachments).await;
         };
-        run.session.steer(&prompt)?;
-        self.append(thread, EventBody::Steered { turn, prompt })?;
+        run.session
+            .steer(&with_attachments(&prompt, &attachments))?;
+        self.append(
+            thread,
+            EventBody::Steered {
+                turn,
+                prompt,
+                attachments,
+            },
+        )?;
         Ok(())
     }
 
@@ -110,7 +135,7 @@ impl Threads {
         if turn_running && ferro_agents::steers(record.runtime) {
             let queued = self.write_queue(thread, |queue| take(queue, id))?;
             drop(guard);
-            return self.steer(thread, queued.prompt).await;
+            return self.steer(thread, queued.prompt, queued.attachments).await;
         }
         self.write_queue(thread, |queue| {
             let queued = take(queue, id)?;
@@ -202,7 +227,10 @@ impl Threads {
             return Ok(());
         };
         self.write_queue(thread, |queue| take(queue, next.id).map(drop))?;
-        if let Err(error) = self.send(thread, next.prompt.clone()).await {
+        let sent = self
+            .send(thread, next.prompt.clone(), next.attachments.clone())
+            .await;
+        if let Err(error) = sent {
             self.write_queue(thread, |queue| {
                 queue.prompts.insert(0, next);
                 queue.paused = true;

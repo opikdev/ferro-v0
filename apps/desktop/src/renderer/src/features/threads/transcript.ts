@@ -1,4 +1,5 @@
 import type {
+  Attachment,
   ContextUsage,
   EventBody,
   Item,
@@ -19,6 +20,7 @@ export type LineNote = Exclude<
 /** A message the user added while the turn ran, which the agent read at its next step. */
 export interface Steer {
   prompt: string
+  attachments: readonly Attachment[]
   at: Millis
   /** How many of the turn's items came before it. */
   before: number
@@ -33,6 +35,7 @@ export interface ItemTime {
 export interface Turn {
   id: TurnId
   prompt: string
+  attachments: readonly Attachment[]
   /** Who wrote the prompt: the user, or Ferro sending back what failed. */
   source: PromptSource
   items: Item[]
@@ -82,6 +85,7 @@ export function applyEvent(transcript: Transcript, event: ThreadEvent): Applied 
             {
               id: body.turn,
               prompt: body.prompt,
+              attachments: body.attachments ?? [],
               source: body.source,
               items: [],
               steers: [],
@@ -115,7 +119,12 @@ export function applyEvent(transcript: Transcript, event: ThreadEvent): Applied 
             ...turn,
             steers: [
               ...turn.steers,
-              { prompt: body.prompt, at: event.at, before: turn.items.length },
+              {
+                prompt: body.prompt,
+                attachments: body.attachments ?? [],
+                at: event.at,
+                before: turn.items.length,
+              },
             ],
           })),
         },

@@ -48,6 +48,7 @@ describe('applyEvent', () => {
         {
           id: TURN,
           prompt: 'Say hi',
+          attachments: [],
           source: 'user',
           items: [reply('hi there', 'done')],
           steers: [],
@@ -96,8 +97,10 @@ describe('applyEvent', () => {
   })
 })
 
+const SHOT = { id: 'a-1', name: 'shot.png', path: '/k/shot.png', size: 3 }
+
 function steer(before: number) {
-  return { prompt: `at ${before}`, at: 0, before }
+  return { prompt: `at ${before}`, attachments: [], at: 0, before }
 }
 
 describe('steered', () => {
@@ -105,11 +108,16 @@ describe('steered', () => {
     const transcript = fold([
       started,
       event(2, { type: 'item', turn: TURN, item: reply('Looking') }),
-      event(3, { type: 'steered', turn: TURN, prompt: 'Also cover logging' }),
+      event(3, {
+        type: 'steered',
+        turn: TURN,
+        prompt: 'Also cover logging',
+        attachments: [SHOT],
+      }),
       event(4, { type: 'item', turn: TURN, item: { ...reply('Done'), id: 'm2:0' } }),
     ])
     expect(transcript.turns[0]?.steers).toEqual([
-      { prompt: 'Also cover logging', at: 1003, before: 1 },
+      { prompt: 'Also cover logging', attachments: [SHOT], at: 1003, before: 1 },
     ])
     expect(transcript.turns[0]?.items).toHaveLength(2)
   })

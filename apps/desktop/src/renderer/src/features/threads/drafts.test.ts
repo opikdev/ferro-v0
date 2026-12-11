@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { fresh, recalled } from './drafts'
+import { clearDraft, fresh, recalled, setDraft, setDraftAttachments, useDrafts } from './drafts'
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -29,4 +29,16 @@ test('a draft untouched for thirty days is let go', () => {
       now,
     ),
   ).toEqual({ new: { text: 'recent', updatedAt: now - DAY } })
+})
+
+test('a draft keeps its files without words, and goes once both are cleared', () => {
+  const file = { id: 'a-1', name: 'shot.png', path: '/k/shot.png', size: 3 }
+  setDraftAttachments('new', [file])
+  expect(useDrafts.getState().drafts.new).toMatchObject({ text: '', attachments: [file] })
+  setDraft('new', 'Fix this')
+  expect(useDrafts.getState().drafts.new).toMatchObject({ text: 'Fix this', attachments: [file] })
+  setDraft('new', '')
+  expect(useDrafts.getState().drafts.new?.attachments).toEqual([file])
+  clearDraft('new')
+  expect(useDrafts.getState().drafts.new).toBeUndefined()
 })

@@ -1,4 +1,4 @@
-import type { Issue } from '@ferro/protocol'
+import type { Attachment, Issue, SendMode } from '@ferro/protocol'
 import { ArrowDown01Icon, FolderAddIcon, GitBranchIcon } from '@hugeicons/core-free-icons'
 import { useMemo, useState } from 'react'
 
@@ -113,7 +113,7 @@ export function NewThread() {
 
   useEscape(closeNewThread)
 
-  const start = async (prompt: string) => {
+  const start = async (prompt: string, _mode: SendMode, attachments: readonly Attachment[]) => {
     const target = project ?? (await add())
     if (!target) return false
     // Before the agents are listed, the agent's own defaults stand in.
@@ -121,13 +121,18 @@ export function NewThread() {
     rememberFirstPrompt(prompt)
     const inFolder = target.defaultBranch === null
     const how = inFolder ? null : approach
-    return createThread(target.id, prompt, {
-      ...(agentChoice ?? DEFAULT_AGENT),
-      kind: how === 'goal' ? 'goal' : 'task',
-      workflow: how === 'goal' ? null : how,
-      workIn: inFolder ? 'checkout' : here ? workIn : 'worktree',
-      from: here && !inFolder ? from : null,
-    })
+    return createThread(
+      target.id,
+      prompt,
+      {
+        ...(agentChoice ?? DEFAULT_AGENT),
+        kind: how === 'goal' ? 'goal' : 'task',
+        workflow: how === 'goal' ? null : how,
+        workIn: inFolder ? 'checkout' : here ? workIn : 'worktree',
+        from: here && !inFolder ? from : null,
+      },
+      attachments,
+    )
   }
 
   return (

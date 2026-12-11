@@ -64,6 +64,7 @@ async fn start(
         effort: None,
         resume: None,
         untrusted: None,
+        readable: Vec::new(),
     };
     let session = ClaudeSession::start(params, events).await.expect("starts");
     (session, received)

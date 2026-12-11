@@ -10,6 +10,9 @@ use tokio::sync::broadcast::error::RecvError;
 
 use crate::daemon::Daemon;
 
+/// Room for the largest attachment, base64-encoded, which a client sends in one message.
+const MAX_MESSAGE: usize = 40 * 1024 * 1024;
+
 /// Browsers always send `Origin`; refusing it keeps web pages from reaching the socket.
 pub(crate) async fn upgrade(
     State(daemon): State<Arc<Daemon>>,
@@ -20,7 +23,10 @@ pub(crate) async fn upgrade(
         tracing::warn!("refused a connection that sent an Origin header");
         return StatusCode::FORBIDDEN.into_response();
     }
-    upgrade.on_upgrade(move |socket| serve(socket, daemon))
+    upgrade
+        .max_message_size(MAX_MESSAGE)
+        .max_frame_size(MAX_MESSAGE)
+        .on_upgrade(move |socket| serve(socket, daemon))
 }
 
 async fn serve(mut socket: WebSocket, daemon: Arc<Daemon>) {

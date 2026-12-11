@@ -263,7 +263,7 @@ impl Threads {
         self.notify(Notice::ThreadUpdated(Box::new(thread)));
         self.set_task(task.id, TaskState::Started, Some(id))?;
         tracing::info!(task = %task.id, thread = %id, "started a task");
-        self.send(id, task_prompt(task)).await
+        self.send(id, task_prompt(task), Vec::new()).await
     }
 
     /// Whether every task this one waits for has merged; a discarded blocker no longer counts.

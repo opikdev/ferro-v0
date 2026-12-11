@@ -155,6 +155,7 @@ impl Threads {
             effort: record.effort,
             resume: None,
             untrusted: self.untrusted(record.project, worktree).await?,
+            readable: vec![self.attachments.root().to_path_buf()],
         };
         let request = review::Request {
             task: &task,
@@ -198,7 +199,8 @@ impl Threads {
                 Stage::Build
             };
         })?;
-        self.send_as(thread, prompt.to_owned(), source).await
+        self.send_as(thread, prompt.to_owned(), source, Vec::new())
+            .await
     }
 
     /// Lands a fix made after the pull request opened: commit it and push it there.

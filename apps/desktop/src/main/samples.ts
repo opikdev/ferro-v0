@@ -1,5 +1,6 @@
 import type {
   AgentCommand,
+  Attachment,
   Effort,
   Line,
   Notice,
@@ -227,8 +228,8 @@ add(
     line: line('build'),
     queue: {
       prompts: [
-        { id: 'q-1', prompt: 'Also cover the high-contrast theme' },
-        { id: 'q-2', prompt: 'Then update the screenshots in the docs' },
+        { id: 'q-1', prompt: 'Also cover the high-contrast theme', attachments: [] },
+        { id: 'q-2', prompt: 'Then update the screenshots in the docs', attachments: [] },
       ],
       paused: false,
     },
@@ -361,6 +362,10 @@ const SAMPLE_COMMANDS: AgentCommand[] = [
   },
 ]
 
+/** Attachments added and not sent yet: samples keep only what the daemon would say of them. */
+const staged = new Map<string, Attachment>()
+const SAMPLE_ATTACHMENTS = '/Users/you/.ferro/attachments'
+
 const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max']
 
 const SAMPLE_METHODS = new Set([
@@ -368,6 +373,7 @@ const SAMPLE_METHODS = new Set([
   'project.branches',
   'project.files',
   'project.commands',
+  'attachment.add',
   'thread.list',
   'thread.archived',
   'task.list',
@@ -441,6 +447,18 @@ export function callSample(method: string, params: unknown): unknown {
     }
     case 'project.branches':
       return SAMPLE_BRANCHES
+    case 'attachment.add': {
+      const name = String(field(params, 'name'))
+      const id = crypto.randomUUID()
+      const attachment = {
+        id,
+        name,
+        path: `${SAMPLE_ATTACHMENTS}/staged/${id}/${name}`,
+        size: Buffer.from(String(field(params, 'data')), 'base64').length,
+      }
+      staged.set(id, attachment)
+      return attachment
+    }
     case 'project.commands':
       return SAMPLE_COMMANDS
     case 'project.files':
@@ -503,10 +521,19 @@ export function callSample(method: string, params: unknown): unknown {
       const target = find(params)
       const prompt = String(field(params, 'prompt'))
       const mode = field(params, 'mode')
-      if (target.state === 'running' && mode === 'steer') steerSample(target, prompt)
+      const ids = field(params, 'attachments')
+      const attachments = (Array.isArray(ids) ? ids : []).flatMap((id) => {
+        const kept = staged.get(String(id))
+        staged.delete(String(id))
+        return kept ? [kept] : []
+      })
+      if (target.state === 'running' && mode === 'steer') steerSample(target, prompt, attachments)
       else if (target.state === 'running' || mode === 'queue')
-        queueSample(target, [...target.queue.prompts, { id: crypto.randomUUID(), prompt }])
-      else startSample(target, prompt)
+        queueSample(target, [
+          ...target.queue.prompts,
+          { id: crypto.randomUUID(), prompt, attachments },
+        ])
+      else startSample(target, prompt, attachments)
       return null
     }
     case 'queue.edit': {
@@ -534,15 +561,16 @@ export function callSample(method: string, params: unknown): unknown {
         target,
         target.queue.prompts.filter((each) => each !== picked),
       )
-      if (target.state === 'running' && STEERS[target.runtime]) steerSample(target, picked.prompt)
-      else startSample(target, picked.prompt)
+      if (target.state === 'running' && STEERS[target.runtime])
+        steerSample(target, picked.prompt, picked.attachments)
+      else startSample(target, picked.prompt, picked.attachments)
       return null
     }
     case 'queue.resume': {
       const target = find(params)
       const [next, ...rest] = target.queue.prompts
       queueSample(target, rest, false)
-      if (next) startSample(target, next.prompt)
+      if (next) startSample(target, next.prompt, next.attachments)
       return null
     }
     default:
@@ -571,15 +599,21 @@ function queueSample(
   announce(sample)
 }
 
-function steerSample(sample: Thread, prompt: string): void {
+function steerSample(sample: Thread, prompt: string, attachments: Attachment[]): void {
   const turn = sampleEvents(sample, Date.now()).findLast((each) => each.body.type === 'turnStarted')
   if (turn?.body.type === 'turnStarted')
-    logSample(sample, { type: 'steered', turn: turn.body.turn, prompt })
+    logSample(sample, { type: 'steered', turn: turn.body.turn, prompt, attachments })
 }
 
 /** Starts a turn that runs until stopped: samples have no agent to finish it. */
-function startSample(sample: Thread, prompt: string): void {
-  logSample(sample, { type: 'turnStarted', turn: crypto.randomUUID(), prompt, source: 'user' })
+function startSample(sample: Thread, prompt: string, attachments: Attachment[]): void {
+  logSample(sample, {
+    type: 'turnStarted',
+    turn: crypto.randomUUID(),
+    prompt,
+    source: 'user',
+    attachments,
+  })
   sample.state = 'running'
   sample.updatedAt = Date.now()
   announce(sample)

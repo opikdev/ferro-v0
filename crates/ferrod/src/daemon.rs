@@ -2,13 +2,13 @@ use std::future::ready;
 use std::sync::Arc;
 
 use ferro_protocol::{
-    AddProject, Agent, AgentCommand, AnswerRequest, Branch, CreateThread, DeleteThread, EditQueued,
-    FileChange, FileContent, GetChanges, GoalRef, Handler, InterruptTurn, Issue, LineAction,
-    ListCommands, ListFiles, ListTerminals, Notice, OpenTerminal, PROTOCOL_VERSION, PinThread,
-    Project, ProjectRef, ProjectSetup, QueuedRef, ReadFile, RenameThread, ResizeTerminal,
-    RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetModel, SetTrust, Settings, Spend, Task,
-    TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents,
-    ThreadRef, VersionInfo, WorktreeFile, WriteTerminal,
+    AddAttachment, AddProject, Agent, AgentCommand, AnswerRequest, Attachment, Branch,
+    CreateThread, DeleteThread, EditQueued, FileChange, FileContent, GetChanges, GoalRef, Handler,
+    InterruptTurn, Issue, LineAction, ListCommands, ListFiles, ListTerminals, Notice, OpenTerminal,
+    PROTOCOL_VERSION, PinThread, Project, ProjectRef, ProjectSetup, QueuedRef, ReadFile,
+    RenameThread, ResizeTerminal, RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetModel,
+    SetTrust, Settings, Spend, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread,
+    ThreadEvent, ThreadEvents, ThreadRef, VersionInfo, WorktreeFile, WriteTerminal,
 };
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
@@ -262,6 +262,13 @@ impl Handler for Daemon {
         )
     }
 
+    async fn attachment_add(&self, params: AddAttachment) -> Result<Attachment, RpcError> {
+        Ok(self
+            .threads
+            .add_attachment(&params.name, &params.data)
+            .await?)
+    }
+
     fn thread_set_model(&self, params: SetModel) -> impl Future<Output = Result<Thread, RpcError>> {
         ready(
             self.threads
@@ -319,7 +326,12 @@ impl Handler for Daemon {
     async fn turn_send(&self, params: SendTurn) -> Result<(), RpcError> {
         Ok(self
             .threads
-            .send_with(params.thread, params.prompt, params.mode)
+            .send_with(
+                params.thread,
+                params.prompt,
+                params.mode,
+                &params.attachments,
+            )
             .await?)
     }
 

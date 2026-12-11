@@ -1,5 +1,11 @@
 import type { QueuedPrompt, Thread } from '@ferro/protocol'
-import { Cancel01Icon, Clock01Icon, PauseIcon, PencilEdit02Icon } from '@hugeicons/core-free-icons'
+import {
+  Attachment01Icon,
+  Cancel01Icon,
+  Clock01Icon,
+  PauseIcon,
+  PencilEdit02Icon,
+} from '@hugeicons/core-free-icons'
 import { type KeyboardEvent, useState } from 'react'
 
 import { Icon, IconAction } from '@/components/icon'
@@ -67,6 +73,15 @@ export function QueueBand({
               <span className="min-w-0 flex-1 truncate text-subtle-foreground">
                 {queued.prompt}
               </span>
+              {queued.attachments.length > 0 && (
+                <span
+                  title={queued.attachments.map((each) => each.name).join(', ')}
+                  className="inline-flex shrink-0 items-center gap-1 text-faint tabular-nums"
+                >
+                  <Icon icon={Attachment01Icon} size="xs" />
+                  {queued.attachments.length}
+                </span>
+              )}
               <Tooltip>
                 <TooltipTrigger
                   render={

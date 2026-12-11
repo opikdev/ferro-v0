@@ -4,13 +4,13 @@ use crate::daemon::VersionInfo;
 use crate::typescript::Binding;
 use crate::{
     AddAttachment, AddProject, Agent, AgentCommand, AnswerRequest, Attachment, Branch,
-    BranchCommit, CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued,
+    BranchCommit, CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued, EditTask,
     FileChange, FileContent, FileSides, GetChanges, GetFileSides, GoalRef, InterruptTurn, Issue,
-    LineAction, ListCommands, ListFiles, ListTerminals, OpenTerminal, PinThread, Project,
-    ProjectRef, ProjectSetup, QueuedRef, ReadFile, RenameThread, ResizeTerminal, RevertChange,
-    RevertUndo, RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetModel, SetTrust, Settings,
-    SpeechModel, Spend, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread,
-    ThreadEvent, ThreadEvents, ThreadRef, WorktreeFile, WriteTerminal,
+    LineAction, ListCommands, ListFiles, ListTerminals, MoveTask, NewTask, OpenTerminal, PinThread,
+    Project, ProjectRef, ProjectSetup, QueuedRef, ReadFile, RenameThread, ResizeTerminal,
+    RevertChange, RevertUndo, RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetModel,
+    SetTaskStatus, SetTrust, Settings, SpeechModel, Spend, Task, TaskRef, Terminal, TerminalRef,
+    TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef, WorktreeFile, WriteTerminal,
 };
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
@@ -151,14 +151,19 @@ methods! {
     /// Merges the thread's change into its base branch and removes its worktree.
     line_merge: "line.merge" (LineAction) -> ();
     line_set_merge_when_green: "line.setMergeWhenGreen" (SetMergeWhenGreen) -> ();
-    /// Every goal's tasks.
+    /// Every task, in every project.
     task_list: "task.list" (()) -> Vec<Task>;
-    /// Lets a draft start once its blockers merge and a slot frees up.
+    task_create: "task.create" (NewTask) -> Task;
+    /// Changes a task that hasn't started.
+    task_edit: "task.edit" (EditTask) -> Task;
+    task_set_status: "task.setStatus" (SetTaskStatus) -> Task;
+    task_move: "task.move" (MoveTask) -> ();
+    /// Accepts a task in triage: it goes to Todo and starts once ready.
     task_approve: "task.approve" (TaskRef) -> ();
     /// Starts an unblocked task now, past the limit on how many run at once.
     task_start: "task.start" (TaskRef) -> ();
     task_discard: "task.discard" (TaskRef) -> ();
-    /// Approves every draft of a goal.
+    /// Accepts every task of a goal that is in triage.
     goal_approve_all: "goal.approveAll" (GoalRef) -> ();
     /// Stops every running task of a goal.
     goal_interrupt: "goal.interrupt" (GoalRef) -> ();
@@ -439,6 +444,25 @@ mod tests {
         }
 
         fn task_list(&self, (): ()) -> impl Future<Output = Result<Vec<Task>, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn task_create(&self, _: NewTask) -> impl Future<Output = Result<Task, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn task_edit(&self, _: EditTask) -> impl Future<Output = Result<Task, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn task_set_status(
+            &self,
+            _: SetTaskStatus,
+        ) -> impl Future<Output = Result<Task, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn task_move(&self, _: MoveTask) -> impl Future<Output = Result<(), RpcError>> {
             ready(Err(unused()))
         }
 

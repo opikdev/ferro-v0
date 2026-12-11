@@ -1,130 +1,104 @@
-import type { Task, Thread } from '@ferro/protocol'
-import { CheckListIcon, KanbanIcon } from '@hugeicons/core-free-icons'
+import type { TaskId, Thread } from '@ferro/protocol'
+import { Add01Icon, KanbanIcon, LeftToRightListBulletIcon } from '@hugeicons/core-free-icons'
+import { useState } from 'react'
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
 
 import { Icon } from '@/components/icon'
+import { Button } from '@/components/ui/button'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { resolve, useAgents } from '@/features/agents/store'
 import { ProjectTile } from '@/features/threads/project-tile'
-import { openThread, projectOf, useThreads } from '@/features/threads/store'
-import { cn } from '@/lib/utils'
+import { projectOf, useThreads } from '@/features/threads/store'
 
-import { type Column, COLUMNS, pieceStatus, piecesOf, type Status, threadStatus } from './progress'
-import { StatusIcon } from './status-icon'
-import { approveGoal, useTasks } from './store'
+import { entriesOf } from './board'
+import { useTasks } from './store'
+import { TaskColumns } from './task-columns'
+import { TaskDetail } from './task-detail'
+import { TaskList } from './task-list'
 
-interface Card {
-  key: string
-  title: string
-  status: Status
-  project: Thread['project']
-  open: () => void
-}
+type View = 'list' | 'board'
 
-/** A Board card's body: the work of the thread's goal, or else of its project, by column. */
+/** List or Board, kept for next time; the List is Linear's default and reads best. */
+const useBoardView = create<{ view: View }>()(
+  persist((): { view: View } => ({ view: 'list' }), { name: 'ferro.board' }),
+)
+
+/** What the card shows: the tasks, one task, or a new one being written. */
+type Page = { type: 'tasks' } | { type: 'task'; task: TaskId } | { type: 'new' }
+
+/** A Board card's body: the tasks of the project its thread is in. */
 export function BoardView({ thread }: { thread: Thread }) {
   const threads = useThreads((state) => state.threads)
-  const projects = useThreads((state) => state.projects)
+  const project = useThreads((state) => projectOf(state.projects, thread.project))
   const tasks = useTasks((state) => state.tasks)
-  const goal = thread.kind === 'goal' ? thread : threads.find((each) => each.id === thread.goal)
-  const cards = goal ? goalCards(goal, tasks, threads) : projectCards(thread, tasks, threads)
-  const drafts = goal
-    ? tasks.filter((task) => task.goal === goal.id && task.state === 'draft').length
-    : 0
-  const scope = goal ? goal.title : (projectOf(projects, thread.project)?.name ?? '')
+  const view = useBoardView((state) => state.view)
+  const agents = useAgents((state) => state.agents)
+  const choice = useAgents((state) => state.choice)
+  const [page, setPage] = useState<Page>({ type: 'tasks' })
+  const entries = entriesOf(thread.project, tasks, threads)
+  const open = (task: TaskId) => setPage({ type: 'task', task })
+  const back = () => setPage({ type: 'tasks' })
+  const shown = page.type === 'task' ? tasks.find((task) => task.id === page.task) : undefined
+
+  if (page.type === 'new' || shown) {
+    const agent = agents ? resolve(agents, choice) : null
+    return (
+      <TaskDetail
+        // Fresh fields for each task opened.
+        key={shown?.id ?? 'new'}
+        task={shown ?? null}
+        project={thread.project}
+        defaults={agent ?? { runtime: thread.runtime, model: thread.model, effort: thread.effort }}
+        tasks={tasks}
+        onClose={back}
+        onOpen={open}
+      />
+    )
+  }
 
   return (
     <div role="tabpanel" className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-none items-center gap-2 px-1.5 pb-1.5">
-        <span className="inline-flex h-6 max-w-[70%] items-center gap-1.5 rounded-full bg-raised px-2.25 text-[12px] text-subtle-foreground">
-          <Icon icon={goal ? CheckListIcon : KanbanIcon} />
-          <span className="truncate">{scope}</span>
+        <span className="inline-flex h-6 min-w-0 items-center gap-1.5 rounded-full bg-raised px-2.25 text-[12px] text-subtle-foreground">
+          {project && <ProjectTile project={project} small />}
+          <span className="truncate">{project?.name}</span>
         </span>
+        <ToggleGroup
+          aria-label="View"
+          value={[view]}
+          onValueChange={(pressed) => {
+            const next = pressed.find((each): each is View => each === 'list' || each === 'board')
+            if (next) useBoardView.setState({ view: next })
+          }}
+        >
+          <ToggleGroupItem value="list" aria-label="List">
+            <Icon icon={LeftToRightListBulletIcon} />
+          </ToggleGroupItem>
+          <ToggleGroupItem value="board" aria-label="Board">
+            <Icon icon={KanbanIcon} />
+          </ToggleGroupItem>
+        </ToggleGroup>
+        <span className="flex-1" />
+        <Button variant="secondary" onClick={() => setPage({ type: 'new' })}>
+          <Icon icon={Add01Icon} />
+          New task
+        </Button>
       </div>
-      <div className="grid min-h-0 flex-1 auto-cols-[minmax(180px,1fr)] grid-flow-col gap-1.5 overflow-auto px-1.5 pb-1.5">
-        {COLUMNS.map(({ id, label }) => {
-          const inColumn = cards.filter((card) => card.status.column === id)
-          return (
-            <section
-              key={id}
-              aria-label={label}
-              className="flex min-h-50 flex-col gap-1.5 rounded-xl bg-background/60 p-2"
-            >
-              <h2 className="flex items-center gap-1.5 px-1 pt-1 pb-0.5 text-[12.5px] text-subtle-foreground">
-                {label}
-                <span className="text-muted-foreground tabular-nums">{inColumn.length}</span>
-                {id === 'drafts' && goal && drafts > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => approveGoal(goal.id)}
-                    className="ml-auto rounded px-1 text-muted-foreground hover:text-foreground"
-                  >
-                    Approve {drafts}
-                  </button>
-                )}
-              </h2>
-              {inColumn.map((card) => (
-                <BoardCard key={card.key} card={card} column={id} />
-              ))}
-            </section>
-          )
-        })}
-      </div>
+      {entries.length === 0 ? (
+        <div className="grid flex-1 place-items-center p-5 text-center">
+          <div className="flex max-w-64 flex-col items-center gap-1">
+            <p className="text-subtle-foreground">No tasks yet</p>
+            <p className="text-muted-foreground">
+              Add what this project needs, or start a goal and the Planner splits it into tasks.
+            </p>
+          </div>
+        </div>
+      ) : view === 'list' ? (
+        <TaskList entries={entries} tasks={tasks} onOpen={open} />
+      ) : (
+        <TaskColumns entries={entries} tasks={tasks} onOpen={open} />
+      )}
     </div>
   )
-}
-
-function BoardCard({ card, column }: { card: Card; column: Column }) {
-  const project = useThreads((state) => projectOf(state.projects, card.project))
-
-  return (
-    <button
-      type="button"
-      onClick={card.open}
-      className="flex w-full flex-col gap-2 rounded-lg bg-raised p-2.5 text-left hover:bg-hover"
-    >
-      <span className="line-clamp-2 leading-4.5">{card.title}</span>
-      <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
-        {project && <ProjectTile project={project} small />}
-        <span className={cn('min-w-0 flex-1 truncate', column === 'needsYou' && 'text-attention')}>
-          {card.status.text}
-        </span>
-        <StatusIcon column={column} />
-      </span>
-    </button>
-  )
-}
-
-function goalCards(goal: Thread, tasks: readonly Task[], threads: readonly Thread[]): Card[] {
-  return piecesOf(goal, tasks, threads).map((piece) => {
-    const { thread } = piece
-    return {
-      key: piece.task.id,
-      title: piece.task.title,
-      status: pieceStatus(piece, tasks),
-      project: piece.task.project,
-      open: () => openThread(thread?.id ?? goal.id),
-    }
-  })
-}
-
-/** The project's threads, and its goals' tasks that haven't started. */
-function projectCards(at: Thread, tasks: readonly Task[], threads: readonly Thread[]): Card[] {
-  const waiting = tasks
-    .filter((task) => task.project === at.project && task.state !== 'started')
-    .map((task) => ({
-      key: task.id,
-      title: task.title,
-      status: pieceStatus({ task, thread: undefined }, tasks),
-      project: task.project,
-      open: () => openThread(task.goal),
-    }))
-  const working = threads
-    .filter((thread) => thread.project === at.project && thread.kind === 'task')
-    .toSorted((a, b) => b.updatedAt - a.updatedAt)
-    .map((thread) => ({
-      key: thread.id,
-      title: thread.title,
-      status: threadStatus(thread),
-      project: thread.project,
-      open: () => openThread(thread.id),
-    }))
-  return [...waiting, ...working]
 }

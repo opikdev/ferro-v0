@@ -1,0 +1,658 @@
+import type { Task, TaskId, TaskStatus, Thread } from '@ferro/protocol'
+import { ArrowLeft01Icon, BotIcon, MoreHorizontalIcon, UserIcon } from '@hugeicons/core-free-icons'
+import type { IconSvgElement } from '@hugeicons/react'
+import { type KeyboardEvent, type ReactNode, useState } from 'react'
+
+import { Icon } from '@/components/icon'
+import { Button, buttonVariants } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { ModelPicker } from '@/features/agents/model-picker'
+import { useAgents } from '@/features/agents/store'
+import { useEscape } from '@/features/commands/escape'
+import { useIsHere, usePlace } from '@/features/layout/place'
+import { WORKFLOW_ORDER, WORKFLOWS } from '@/features/line/workflows'
+import { openThread, useThreads } from '@/features/threads/store'
+import { cn } from '@/lib/utils'
+
+import {
+  blockerOptions,
+  blocksOf,
+  childrenOf,
+  groupOf,
+  GROUPS,
+  handleOf,
+  isEditable,
+  parentOptions,
+  PRIORITIES,
+  progressOf,
+  SETTABLE,
+  type TaskFields,
+} from './board'
+import { blockerOf, threadStatus } from './progress'
+import { approveTask, createTask, discardTask, editTask, setTaskStatus, startTask } from './store'
+import { GroupIcon, Handle, PriorityIcon } from './task-marks'
+
+interface DetailProps {
+  /** The task to show, or `null` to make one. */
+  task: Task | null
+  project: string
+  /** What a new task starts with: the agent of the thread the Board is open beside. */
+  defaults: Pick<TaskFields, 'runtime' | 'model' | 'effort'>
+  tasks: readonly Task[]
+  onClose: () => void
+  onOpen: (task: TaskId) => void
+}
+
+const DELEGATES: readonly { value: Task['delegate']; label: string; icon: IconSvgElement }[] = [
+  { value: 'agent', label: 'An agent', icon: BotIcon },
+  { value: 'you', label: 'You', icon: UserIcon },
+]
+
+const NEW_STATUSES: readonly { value: TaskStatus; label: string }[] = [
+  { value: 'todo', label: 'Todo' },
+  { value: 'backlog', label: 'Backlog' },
+]
+
+function fieldsOf(task: Task): TaskFields {
+  const { title, description, criteria, priority, parent, blockedBy, delegate } = task
+  const { workflow, runtime, model, effort } = task
+  return {
+    title,
+    description,
+    criteria,
+    priority,
+    parent,
+    blockedBy,
+    delegate,
+    workflow,
+    runtime,
+    model,
+    effort,
+  }
+}
+
+/** A task's page on the Board: what it asks, who does it, what it waits for and where it is. */
+export function TaskDetail(props: DetailProps) {
+  const { task, onClose } = props
+  const here = useIsHere(usePlace())
+  useEscape(onClose, here)
+  return task ? <ShownTask {...props} task={task} /> : <NewTask {...props} />
+}
+
+function Header({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  return (
+    <header className="flex h-9 flex-none items-center gap-2 px-1.5">
+      <Button variant="ghost" size="icon" aria-label="Back to the tasks" onClick={onClose}>
+        <Icon icon={ArrowLeft01Icon} />
+      </Button>
+      {children}
+    </header>
+  )
+}
+
+function ShownTask({ task, project, tasks, onClose, onOpen }: DetailProps & { task: Task }) {
+  const thread = useThreads((state) => state.threads.find((each) => each.id === task.thread))
+  const projectInfo = useThreads((state) => state.projects.find((each) => each.id === project))
+  const editable = isEditable(task)
+  const group = groupOf(task, thread)
+  const save = (more: Partial<TaskFields>) =>
+    void editTask({ task: task.id, ...fieldsOf(task), ...more })
+  const name = (each: Task) => handleOf(each, projectInfo)
+  const hasChildren = childrenOf(task, tasks).length > 0
+  const startable =
+    editable && task.delegate === 'agent' && !hasChildren && blockerOf(task, tasks) === undefined
+  const statuses = SETTABLE.filter(
+    ({ id }) => task.status !== 'started' || id === 'done' || id === 'canceled',
+  )
+
+  return (
+    <div role="tabpanel" className="flex min-h-0 flex-1 flex-col">
+      <Header onClose={onClose}>
+        <Handle task={task} className="flex-1" />
+        {task.status === 'triage' && (
+          <Button variant="secondary" onClick={() => approveTask(task.id)}>
+            Approve
+          </Button>
+        )}
+        {startable && <Button onClick={() => startTask(task.id)}>Start now</Button>}
+        {thread && (
+          <Button variant="secondary" onClick={() => openThread(thread.id)}>
+            Open thread
+          </Button>
+        )}
+        {editable && (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              aria-label="More"
+              className={buttonVariants({ variant: 'ghost', size: 'icon' })}
+            >
+              <Icon icon={MoreHorizontalIcon} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                className="text-destructive"
+                onClick={() => {
+                  discardTask(task.id)
+                  onClose()
+                }}
+              >
+                Delete task
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </Header>
+      <div className="@container min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-6">
+        <div className="grid gap-6 @2xl:grid-cols-[minmax(0,1fr)_240px]">
+          <div className={WORDS_COLUMN}>
+            <Words
+              key={`${task.id}:${task.updatedAt}`}
+              fields={fieldsOf(task)}
+              editable={editable}
+              onSave={save}
+            />
+            {thread && <ThreadLine thread={thread} />}
+            <Related
+              label={`Pieces · ${progressOf(task, tasks).done}/${progressOf(task, tasks).total}`}
+              list={childrenOf(task, tasks)}
+              name={name}
+              onOpen={onOpen}
+            />
+            <Related
+              label="Waits for"
+              list={tasks.filter((each) => task.blockedBy.includes(each.id))}
+              name={name}
+              onOpen={onOpen}
+            />
+            <Related label="Blocks" list={blocksOf(task, tasks)} name={name} onOpen={onOpen} />
+          </div>
+          <dl className="flex flex-col gap-0.5 self-start text-[12.5px]">
+            <Property label="Status">
+              <Choice
+                label="Status"
+                current={GROUPS.find(({ id }) => id === group)?.label ?? ''}
+                icon={<GroupIcon group={group} />}
+                options={statuses.map(({ id, label }) => ({ value: id, label }))}
+                value={task.status}
+                onPick={(status) => setTaskStatus(task.id, status)}
+              />
+            </Property>
+            <Fields
+              task={task}
+              fields={fieldsOf(task)}
+              tasks={tasks}
+              editable={editable}
+              onChange={save}
+            />
+            <Property label="Made by">
+              <span className="px-2 text-subtle-foreground">
+                {task.madeBy === 'planner' ? 'The Planner' : 'You'}
+              </span>
+            </Property>
+          </dl>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function NewTask({ project, defaults, tasks, onClose }: DetailProps) {
+  const [fields, setFields] = useState<TaskFields>({
+    title: '',
+    description: '',
+    criteria: [],
+    priority: 'none',
+    parent: null,
+    blockedBy: [],
+    delegate: 'agent',
+    workflow: 'ship',
+    ...defaults,
+  })
+  const [status, setStatus] = useState<TaskStatus>('todo')
+  const change = (more: Partial<TaskFields>) => setFields((before) => ({ ...before, ...more }))
+  const ready = fields.title.trim() !== ''
+  const create = async () => {
+    if (!ready) return
+    const made = await createTask({ project, status, ...fields })
+    if (made) onClose()
+  }
+  return (
+    <div role="tabpanel" className="flex min-h-0 flex-1 flex-col">
+      <Header onClose={onClose}>
+        <span className="flex-1 text-[12.5px] text-subtle-foreground">New task</span>
+        {ready && <Button onClick={() => void create()}>Create task</Button>}
+      </Header>
+      <div className="@container min-h-0 flex-1 overflow-y-auto px-4 pt-2 pb-6">
+        <div className="grid gap-6 @2xl:grid-cols-[minmax(0,1fr)_240px]">
+          <div className={WORDS_COLUMN}>
+            <Words
+              fields={fields}
+              editable
+              focusTitle
+              onSave={change}
+              onSubmit={() => void create()}
+              live
+            />
+          </div>
+          <dl className="flex flex-col gap-0.5 self-start text-[12.5px]">
+            <Property label="Status">
+              <Choice
+                label="Status"
+                current={NEW_STATUSES.find(({ value }) => value === status)?.label ?? ''}
+                icon={<GroupIcon group={status === 'todo' ? 'todo' : 'backlog'} />}
+                options={NEW_STATUSES}
+                value={status}
+                onPick={setStatus}
+              />
+            </Property>
+            <Fields
+              task={null}
+              fields={fields}
+              tasks={tasks}
+              project={project}
+              editable
+              onChange={change}
+            />
+          </dl>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Capped so long lines stay readable on a wide card. */
+const WORDS_COLUMN = 'flex min-w-0 max-w-3xl flex-col gap-4'
+
+function toLines(text: string): string[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
+
+/**
+ * Title, description and criteria. A shown task saves each when it loses focus; a new one,
+ * `live`, as it's typed.
+ */
+function Words({
+  fields,
+  editable,
+  focusTitle = false,
+  live = false,
+  onSave,
+  onSubmit,
+}: {
+  fields: TaskFields
+  editable: boolean
+  focusTitle?: boolean
+  live?: boolean
+  onSave: (more: Partial<TaskFields>) => void
+  /** ⌘Enter in any field, for a form that has a button to press. */
+  onSubmit?: () => void
+}) {
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (onSubmit && event.key === 'Enter' && event.metaKey) onSubmit()
+  }
+  const [title, setTitle] = useState(fields.title)
+  const [description, setDescription] = useState(fields.description)
+  const [criteria, setCriteria] = useState(fields.criteria.join('\n'))
+  const saveTitle = () => {
+    if (title.trim() === '') setTitle(fields.title)
+    else if (title !== fields.title) onSave({ title })
+  }
+  const saveCriteria = () => {
+    const next = toLines(criteria)
+    if (next.join('\n') !== fields.criteria.join('\n')) onSave({ criteria: next })
+  }
+
+  if (!editable) {
+    return (
+      <div className="flex flex-col gap-3">
+        <h1 className="text-[17px] leading-6 font-medium">{fields.title}</h1>
+        {fields.description && (
+          <p className="whitespace-pre-wrap text-subtle-foreground">{fields.description}</p>
+        )}
+        {fields.criteria.length > 0 && (
+          <section>
+            <h2 className="text-[12px] text-muted-foreground">Done when</h2>
+            <ul className="mt-1 list-disc pl-4.5 text-subtle-foreground">
+              {fields.criteria.map((criterion) => (
+                <li key={criterion} className="py-0.5">
+                  {criterion}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    )
+  }
+
+  const field =
+    'w-full resize-none rounded-md bg-transparent px-2 py-1.5 outline-none placeholder:text-faint hover:bg-hover focus:bg-hover'
+  return (
+    <div className="flex flex-col gap-2">
+      <input
+        aria-label="Title"
+        placeholder="Task title"
+        ref={(input) => {
+          if (focusTitle) input?.focus()
+        }}
+        onKeyDown={onKeyDown}
+        value={title}
+        onChange={(event) => {
+          setTitle(event.target.value)
+          if (live) onSave({ title: event.target.value })
+        }}
+        onBlur={live ? undefined : saveTitle}
+        className={cn(field, '-mx-2 text-[17px] leading-6 font-medium')}
+      />
+      <textarea
+        aria-label="Description"
+        onKeyDown={onKeyDown}
+        placeholder="What the agent should do. It reads this with no other context."
+        value={description}
+        rows={3}
+        onChange={(event) => {
+          setDescription(event.target.value)
+          if (live) onSave({ description: event.target.value })
+        }}
+        onBlur={
+          live || description === fields.description ? undefined : () => onSave({ description })
+        }
+        className={cn(field, '-mx-2 field-sizing-content min-h-18 text-subtle-foreground')}
+      />
+      <label className="flex flex-col gap-1">
+        <span className="text-[12px] text-muted-foreground">Done when · one per line</span>
+        <textarea
+          placeholder="The tests for search pass"
+          onKeyDown={onKeyDown}
+          value={criteria}
+          rows={2}
+          onChange={(event) => {
+            setCriteria(event.target.value)
+            if (live) onSave({ criteria: toLines(event.target.value) })
+          }}
+          onBlur={live ? undefined : saveCriteria}
+          className={cn(field, '-mx-2 field-sizing-content min-h-12 text-subtle-foreground')}
+        />
+      </label>
+    </div>
+  )
+}
+
+function ThreadLine({ thread }: { thread: Thread }) {
+  const status = threadStatus(thread)
+  return (
+    <button
+      type="button"
+      onClick={() => openThread(thread.id)}
+      className="-mx-2 flex items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-hover"
+    >
+      <span className="text-[12px] text-muted-foreground">Thread</span>
+      <span className="min-w-0 flex-1 truncate">{thread.title}</span>
+      {status.text && (
+        <span
+          className={cn(
+            'text-[12px] text-muted-foreground',
+            status.column === 'needsYou' && 'text-attention',
+          )}
+        >
+          {status.text}
+        </span>
+      )}
+    </button>
+  )
+}
+
+function Related({
+  label,
+  list,
+  name,
+  onOpen,
+}: {
+  label: string
+  list: readonly Task[]
+  name: (task: Task) => string
+  onOpen: (task: TaskId) => void
+}) {
+  if (list.length === 0) return null
+  return (
+    <section>
+      <h2 className="pb-1 text-[12px] text-muted-foreground">{label}</h2>
+      <ul>
+        {list.map((each) => (
+          <li key={each.id}>
+            <button
+              type="button"
+              onClick={() => onOpen(each.id)}
+              className="-mx-2 grid w-full grid-cols-[16px_52px_minmax(0,1fr)] items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-hover"
+            >
+              <PriorityIcon priority={each.priority} />
+              <span className="text-[12px] text-muted-foreground tabular-nums">{name(each)}</span>
+              <span className={cn('truncate', each.status === 'done' && 'text-muted-foreground')}>
+                {each.title}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** Priority, owner, how it runs, and what it hangs off and waits for. */
+function Fields({
+  task,
+  fields,
+  tasks,
+  project = task?.project ?? '',
+  editable,
+  onChange,
+}: {
+  task: Task | null
+  fields: TaskFields
+  tasks: readonly Task[]
+  project?: string
+  editable: boolean
+  onChange: (more: Partial<TaskFields>) => void
+}) {
+  const agents = useAgents((state) => state.agents)
+  const projectInfo = useThreads((state) => state.projects.find((each) => each.id === project))
+  const priority = PRIORITIES.find(({ id }) => id === fields.priority)
+  const delegate = DELEGATES.find(({ value }) => value === fields.delegate)
+  const parent = tasks.find((each) => each.id === fields.parent)
+  const parents = parentOptions(task, project, tasks)
+  const blockers = blockerOptions(task, project, tasks)
+  const waits = tasks.filter((each) => fields.blockedBy.includes(each.id))
+  const name = (each: Task) => handleOf(each, projectInfo)
+  // A parent is done when its pieces are, so nobody works on it directly.
+  const isParent = task !== null && childrenOf(task, tasks).length > 0
+
+  return (
+    <>
+      <Property label="Priority">
+        {editable ? (
+          <Choice
+            label="Priority"
+            current={priority?.label ?? ''}
+            icon={<PriorityIcon priority={fields.priority} />}
+            options={PRIORITIES.map(({ id, label }) => ({ value: id, label }))}
+            value={fields.priority}
+            onPick={(value) => onChange({ priority: value })}
+          />
+        ) : (
+          <ReadOnly text={priority?.label ?? ''} />
+        )}
+      </Property>
+      {!isParent && (
+        <Property label="Done by">
+          {editable ? (
+            <Choice
+              label="Who does it"
+              current={delegate?.label ?? ''}
+              icon={delegate && <Icon icon={delegate.icon} className="text-muted-foreground" />}
+              options={DELEGATES}
+              value={fields.delegate}
+              onPick={(value) => onChange({ delegate: value })}
+            />
+          ) : (
+            <ReadOnly text={delegate?.label ?? ''} />
+          )}
+        </Property>
+      )}
+      {!isParent && fields.delegate === 'agent' && (
+        <>
+          <Property label="Workflow">
+            {editable ? (
+              <Choice
+                label="Workflow"
+                current={WORKFLOWS[fields.workflow].name}
+                icon={
+                  <Icon icon={WORKFLOWS[fields.workflow].icon} className="text-muted-foreground" />
+                }
+                options={WORKFLOW_ORDER.map((id) => ({ value: id, label: WORKFLOWS[id].name }))}
+                value={fields.workflow}
+                onPick={(value) => onChange({ workflow: value })}
+              />
+            ) : (
+              <ReadOnly text={WORKFLOWS[fields.workflow].name} />
+            )}
+          </Property>
+          {editable && agents && fields.model !== null && (
+            <Property label="Agent">
+              <ModelPicker
+                agents={agents}
+                choice={{ runtime: fields.runtime, model: fields.model, effort: fields.effort }}
+                onChoose={(choice) => onChange(choice)}
+              />
+            </Property>
+          )}
+        </>
+      )}
+      {(editable ? parents.length > 0 || parent : parent) && (
+        <Property label="Part of">
+          {editable ? (
+            <Choice
+              label="Part of"
+              current={parent ? parent.title : 'Nothing'}
+              options={[
+                { value: '', label: 'Nothing' },
+                ...parents.map((each) => ({
+                  value: each.id,
+                  label: `${name(each)} ${each.title}`,
+                })),
+              ]}
+              value={fields.parent ?? ''}
+              onPick={(value) => onChange({ parent: value === '' ? null : value })}
+            />
+          ) : (
+            <ReadOnly text={parent?.title ?? ''} />
+          )}
+        </Property>
+      )}
+      {(editable ? blockers.length > 0 : waits.length > 0) && (
+        <Property label="Waits for">
+          {editable ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label="Waits for"
+                className={cn(buttonVariants({ variant: 'ghost', size: 'pick' }), 'max-w-full')}
+              >
+                <span className="truncate">
+                  {waits.length > 0 ? waits.map(name).join(', ') : 'Nothing'}
+                </span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="max-h-80 min-w-64">
+                {blockers.map((each) => (
+                  <DropdownMenuCheckboxItem
+                    key={each.id}
+                    closeOnClick={false}
+                    checked={fields.blockedBy.includes(each.id)}
+                    onCheckedChange={(checked) =>
+                      onChange({
+                        blockedBy: checked
+                          ? [...fields.blockedBy, each.id]
+                          : fields.blockedBy.filter((id) => id !== each.id),
+                      })
+                    }
+                  >
+                    <span className="w-12 text-[12px] text-muted-foreground tabular-nums">
+                      {name(each)}
+                    </span>
+                    <span className="flex-1 truncate">{each.title}</span>
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <ReadOnly text={waits.map(name).join(', ')} />
+          )}
+        </Property>
+      )}
+    </>
+  )
+}
+
+function ReadOnly({ text }: { text: string }) {
+  return <span className="px-2 text-subtle-foreground">{text}</span>
+}
+
+function Property({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid min-h-8 grid-cols-[80px_minmax(0,1fr)] items-center gap-1">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="min-w-0">{children}</dd>
+    </div>
+  )
+}
+
+/** A property's value as a chip that opens its choices. */
+function Choice<V extends string>({
+  label,
+  current,
+  icon,
+  options,
+  value,
+  onPick,
+}: {
+  label: string
+  current: string
+  icon?: ReactNode
+  options: readonly { value: V; label: string }[]
+  value: V
+  onPick: (value: V) => void
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={label}
+        className={cn(buttonVariants({ variant: 'ghost', size: 'pick' }), 'max-w-full')}
+      >
+        {icon}
+        <span className="truncate">{current}</span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="max-h-80 min-w-48">
+        <DropdownMenuRadioGroup value={value}>
+          {options.map((option) => (
+            <DropdownMenuRadioItem
+              key={option.value}
+              value={option.value}
+              onClick={() => onPick(option.value)}
+            >
+              <span className="flex-1 truncate">{option.label}</span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}

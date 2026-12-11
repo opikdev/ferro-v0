@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { openThread, useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
 
-import { type Piece, pieceStatus, piecesOf } from './progress'
+import { blockerOf, type Piece, pieceStatus, piecesOf } from './progress'
 import { StatusIcon } from './status-icon'
 import { approveGoal, approveTask, discardTask, startTask, useTasks } from './store'
 
@@ -18,7 +18,7 @@ export function GoalTasks({ goal }: { goal: Thread }) {
   const [open, setOpen] = useState<Task['id'] | null>(null)
   const pieces = piecesOf(goal, tasks, threads)
   if (pieces.length === 0) return null
-  const drafts = pieces.filter((piece) => piece.task.state === 'draft').length
+  const drafts = pieces.filter((piece) => piece.task.status === 'triage').length
 
   return (
     <section aria-label="Tasks" className="mt-1 mb-3 rounded-xl bg-raised px-2 pt-2.5 pb-2">
@@ -92,11 +92,11 @@ function PieceRow({
 
 /** What a task that hasn't started will be asked, and what lets it start. */
 function DraftDetail({ task, tasks }: { task: Task; tasks: readonly Task[] }) {
-  const waiting = tasks.some((each) => task.blockedBy.includes(each.id) && each.state !== 'started')
+  const waiting = blockerOf(task, tasks) !== undefined
 
   return (
     <div className="mb-2 ml-7 border-l border-border pr-1.5 pl-3.5 text-[13px]">
-      <p className="whitespace-pre-wrap text-subtle-foreground">{task.prompt}</p>
+      <p className="whitespace-pre-wrap text-subtle-foreground">{task.description}</p>
       {task.criteria.length > 0 && (
         <>
           <h3 className="mt-2.5 text-[12px] text-muted-foreground">Done when</h3>
@@ -118,7 +118,7 @@ function DraftDetail({ task, tasks }: { task: Task; tasks: readonly Task[] }) {
             Start now
           </Button>
         )}
-        {task.state === 'draft' && (
+        {task.status === 'triage' && (
           <Button variant="secondary" onClick={() => approveTask(task.id)}>
             Approve
           </Button>

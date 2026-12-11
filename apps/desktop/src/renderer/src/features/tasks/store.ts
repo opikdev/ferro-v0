@@ -1,4 +1,4 @@
-import type { Notice, Task, TaskId, ThreadId } from '@ferro/protocol'
+import type { EditTask, NewTask, Notice, Task, TaskId, TaskStatus, ThreadId } from '@ferro/protocol'
 import { create } from 'zustand'
 
 import { useDaemonStatus } from '@/features/daemon/status'
@@ -10,7 +10,7 @@ interface TasksState {
 
 export const useTasks = create<TasksState>()(() => ({ tasks: [] }))
 
-/** Keeps the goals' tasks in step with ferrod; returns a function that stops. */
+/** Keeps the Board's tasks in step with ferrod; returns a function that stops. */
 export function syncTasks(): () => void {
   const stopNotices = window.ferro.onNotice(receive)
   const stopStatus = useDaemonStatus.subscribe((status, previous) => {
@@ -21,6 +21,24 @@ export function syncTasks(): () => void {
     stopNotices()
     stopStatus()
   }
+}
+
+/** Adds a task; resolves to it, or to nothing when ferrod refused and said why. */
+export function createTask(task: NewTask): Promise<Task | undefined> {
+  return attempt(() => window.ferro.request('task.create', task))
+}
+
+export function editTask(task: EditTask): Promise<Task | undefined> {
+  return attempt(() => window.ferro.request('task.edit', task))
+}
+
+export function setTaskStatus(task: TaskId, status: TaskStatus): void {
+  void attempt(() => window.ferro.request('task.setStatus', { task, status }))
+}
+
+/** Places `task` just above `before`, or last. */
+export function moveTask(task: TaskId, before: TaskId | null): void {
+  void attempt(() => window.ferro.request('task.move', { task, before }))
 }
 
 export function approveTask(task: TaskId): void {
@@ -50,7 +68,6 @@ function receive(notice: Notice): void {
       const task = notice.params
       useTasks.setState((state) => {
         const index = state.tasks.findIndex((each) => each.id === task.id)
-        // In place, so tasks keep the order the Planner gave them.
         return index < 0
           ? { tasks: [...state.tasks, task] }
           : { tasks: state.tasks.with(index, task) }

@@ -1,4 +1,4 @@
-import type { Line, Project, Thread } from '@ferro/protocol'
+import type { Project, Thread } from '@ferro/protocol'
 import {
   Archive02Icon,
   CheckListIcon,
@@ -31,7 +31,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { startDrag } from '@/features/layout/drag'
 import { useOpenThreads, useSelectedThread } from '@/features/layout/store'
-import { WORKFLOWS } from '@/features/line/workflows'
+import { StageBar } from '@/features/line/stage-bar'
 import { NeedBadge } from '@/features/tasks/need-badge'
 import {
   goalNeed,
@@ -300,27 +300,6 @@ function Dot({ label, className }: { label: string; className: string }) {
   )
 }
 
-/** One short segment per stage: done, the current one, and those to come. */
-function StageBar({ line }: { line: Line }) {
-  const stages = WORKFLOWS[line.workflow].stages
-  const at = stages.indexOf(line.stage)
-  return (
-    <span aria-hidden className="flex w-10.5 flex-none gap-0.5">
-      {stages.map((stage, index) => (
-        <span
-          key={stage}
-          className={cn(
-            'h-0.75 flex-1 rounded-full',
-            index < at && 'bg-muted-foreground',
-            index === at && 'bg-primary',
-            index > at && 'bg-selected',
-          )}
-        />
-      ))}
-    </span>
-  )
-}
-
 interface RowActionSpec {
   icon: IconSvgElement
   label: string
@@ -414,12 +393,12 @@ function onRowKey(event: KeyboardEvent, thread: Thread, group: Group): void {
   event.preventDefault()
 }
 
-/** A goal's tasks under its row, each with its status; one that waits says why. */
+/** A goal's started tasks under its row, each with its status; the rest are on the Board. */
 function GoalTasks({ goal }: { goal: Thread }) {
   const tasks = useTasks((state) => state.tasks)
   const threads = useThreads((state) => state.threads)
   const current = useSelectedThread()
-  const pieces = piecesOf(goal, tasks, threads)
+  const pieces = piecesOf(goal, tasks, threads).filter((piece) => piece.thread !== undefined)
   if (pieces.length === 0) return null
 
   return (

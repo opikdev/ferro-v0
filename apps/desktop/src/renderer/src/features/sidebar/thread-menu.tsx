@@ -6,6 +6,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuShortcut,
 } from '@/components/ui/dropdown-menu'
+import { piecesOf } from '@/features/tasks/progress'
 import { approveGoal, useTasks } from '@/features/tasks/store'
 import { isUnread, stopGoal } from '@/features/threads/manage'
 import { useInPlainFolder, useThreads } from '@/features/threads/store'
@@ -56,7 +57,7 @@ export function ThreadMenuItems({
   const ownCheckout = !goal && thread.line?.stage !== 'done'
   const plain = useInPlainFolder(thread)
   const pr = thread.line?.pr
-  const drafts = goal && tasks.some((task) => task.goal === thread.id && task.state === 'draft')
+  const drafts = goal && piecesOf(thread, tasks, []).some((piece) => piece.task.status === 'triage')
 
   return (
     <>

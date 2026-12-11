@@ -3,14 +3,14 @@ use std::sync::Arc;
 
 use ferro_protocol::{
     AddAttachment, AddProject, Agent, AgentCommand, AnswerRequest, Attachment, Branch,
-    BranchCommit, CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued,
+    BranchCommit, CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued, EditTask,
     FileChange, FileContent, FileSides, GetChanges, GetFileSides, GoalRef, Handler, InterruptTurn,
-    Issue, LineAction, ListCommands, ListFiles, ListTerminals, Notice, OpenTerminal,
-    PROTOCOL_VERSION, PinThread, Project, ProjectRef, ProjectSetup, QueuedRef, ReadFile,
-    RenameThread, ResizeTerminal, RevertChange, RevertUndo, RewindTurn, RpcError, SendTurn,
-    SetMergeWhenGreen, SetModel, SetTrust, Settings, SpeechModel, Spend, Task, TaskRef, Terminal,
-    TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef, VersionInfo,
-    WorktreeFile, WriteTerminal,
+    Issue, LineAction, ListCommands, ListFiles, ListTerminals, MoveTask, NewTask, Notice,
+    OpenTerminal, PROTOCOL_VERSION, PinThread, Project, ProjectRef, ProjectSetup, QueuedRef,
+    ReadFile, RenameThread, ResizeTerminal, RevertChange, RevertUndo, RewindTurn, RpcError,
+    SendTurn, SetMergeWhenGreen, SetModel, SetTaskStatus, SetTrust, Settings, SpeechModel, Spend,
+    Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents,
+    ThreadRef, VersionInfo, WorktreeFile, WriteTerminal,
 };
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
@@ -246,6 +246,25 @@ impl Handler for Daemon {
 
     fn task_list(&self, (): ()) -> impl Future<Output = Result<Vec<Task>, RpcError>> {
         ready(self.threads.tasks().map_err(RpcError::from))
+    }
+
+    fn task_create(&self, params: NewTask) -> impl Future<Output = Result<Task, RpcError>> {
+        ready(self.threads.create_task(params).map_err(RpcError::from))
+    }
+
+    fn task_edit(&self, params: EditTask) -> impl Future<Output = Result<Task, RpcError>> {
+        ready(self.threads.edit_task(params).map_err(RpcError::from))
+    }
+
+    async fn task_set_status(&self, params: SetTaskStatus) -> Result<Task, RpcError> {
+        Ok(self
+            .threads
+            .set_task_status(params.task, params.status)
+            .await?)
+    }
+
+    fn task_move(&self, params: MoveTask) -> impl Future<Output = Result<(), RpcError>> {
+        ready(self.threads.move_task(params).map_err(RpcError::from))
     }
 
     fn task_approve(&self, params: TaskRef) -> impl Future<Output = Result<(), RpcError>> {

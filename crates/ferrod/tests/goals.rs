@@ -5,7 +5,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use ferro_protocol::{
-    Gate, Outcome, Project, Runtime, Stage, Task, TaskState, Thread, ThreadState,
+    Gate, Outcome, Project, Runtime, Stage, Task, TaskStatus, Thread, ThreadId, ThreadState,
 };
 use ferrod::Options;
 use serde_json::{Value, json};
@@ -98,10 +98,19 @@ fn three_files() -> Value {
     })
 }
 
+/// The pieces of goals: every task but the goals' own.
+async fn pieces(client: &mut Client) -> Vec<Task> {
+    let tasks: Vec<Task> = client.result("task.list", Value::Null).await;
+    tasks
+        .into_iter()
+        .filter(|task| task.parent.is_some())
+        .collect()
+}
+
 async fn tasks_where(client: &mut Client, wanted: impl Fn(&[Task]) -> bool) -> Vec<Task> {
     tokio::time::timeout(WAIT, async {
         loop {
-            let tasks: Vec<Task> = client.result("task.list", Value::Null).await;
+            let tasks = pieces(client).await;
             if wanted(&tasks) {
                 return tasks;
             }
@@ -142,7 +151,7 @@ fn titled<'a>(tasks: &'a [Task], title: &str) -> &'a Task {
 fn started(tasks: &[Task], title: &str) -> bool {
     tasks
         .iter()
-        .any(|task| task.title == title && task.state == TaskState::Started)
+        .any(|task| task.title == title && task.status == TaskStatus::Started)
 }
 
 async fn thread_of(client: &mut Client, task: &Task) -> Thread {
@@ -213,18 +222,18 @@ async fn a_goal_splits_into_three_tasks_that_all_merge() {
             "ended completed"
         ]
     );
-    let drafts: Vec<Task> = client.result("task.list", Value::Null).await;
+    let drafts = pieces(&mut client).await;
     let alpha = titled(&drafts, "Add alpha").clone();
-    let shape: Vec<(&str, TaskState, usize)> = drafts
+    let shape: Vec<(&str, TaskStatus, usize)> = drafts
         .iter()
-        .map(|task| (task.title.as_str(), task.state, task.blocked_by.len()))
+        .map(|task| (task.title.as_str(), task.status, task.blocked_by.len()))
         .collect();
     assert_eq!(
         shape,
         [
-            ("Add alpha", TaskState::Draft, 0),
-            ("Add beta", TaskState::Draft, 0),
-            ("Add gamma", TaskState::Draft, 1),
+            ("Add alpha", TaskStatus::Triage, 0),
+            ("Add beta", TaskStatus::Triage, 0),
+            ("Add gamma", TaskStatus::Triage, 1),
         ]
     );
     assert_eq!(titled(&drafts, "Add gamma").blocked_by, [alpha.id]);
@@ -236,7 +245,7 @@ async fn a_goal_splits_into_three_tasks_that_all_merge() {
         started(tasks, "Add alpha") && started(tasks, "Add beta")
     })
     .await;
-    assert_eq!(titled(&tasks, "Add gamma").state, TaskState::Approved);
+    assert_eq!(titled(&tasks, "Add gamma").status, TaskStatus::Todo);
     thread_where(&mut client, &goal, |goal| goal.state == ThreadState::Idle).await;
     let alpha = thread_of(&mut client, titled(&tasks, "Add alpha")).await;
     let beta = thread_of(&mut client, titled(&tasks, "Add beta")).await;
@@ -250,6 +259,25 @@ async fn a_goal_splits_into_three_tasks_that_all_merge() {
     let beta = land(&mut client, &beta).await;
     assert_eq!(beta.worktree.base, alpha_merge);
     land(&mut client, &gamma).await;
+
+    let done = tasks_where(&mut client, |tasks| {
+        tasks.iter().all(|task| task.status == TaskStatus::Done)
+    })
+    .await;
+    assert_eq!(done.len(), 3);
+    let all: Vec<Task> = client.result("task.list", Value::Null).await;
+    let parent = titled(&all, "Add the three files");
+    assert_eq!(parent.thread, Some(goal.id));
+    assert_eq!(
+        parent.status,
+        TaskStatus::Done,
+        "a goal is done once its pieces are"
+    );
+    assert!(done.iter().all(|task| task.parent == Some(parent.id)));
+    assert_eq!(
+        all.iter().map(|task| task.number).collect::<Vec<_>>(),
+        [1, 2, 3, 4]
+    );
 
     assert_eq!(
         git(&project.path, &["log", "--format=%s", "-4"]),
@@ -290,7 +318,7 @@ async fn a_task_waiting_on_the_user_frees_its_slot() {
     thread_where(&mut client, &alpha, gated(Gate::Ship)).await;
 
     tasks_where(&mut client, |tasks| {
-        tasks.iter().all(|task| task.state == TaskState::Started)
+        tasks.iter().all(|task| task.status == TaskStatus::Started)
     })
     .await;
 }
@@ -301,7 +329,7 @@ async fn work_waiting_on_the_user_still_waits_after_a_restart() {
     let mut client = Client::connect(&running.home).await;
     let project = add_project(&mut client, running.dir.path()).await;
     let goal = planned(&mut client, &project, "Add the three files", 3).await;
-    let drafts: Vec<Task> = client.result("task.list", Value::Null).await;
+    let drafts = pieces(&mut client).await;
     client
         .result::<()>(
             "task.approve",
@@ -335,7 +363,7 @@ async fn planning_again_replaces_drafts_and_keeps_started_tasks() {
     let mut client = Client::connect(&running.home).await;
     let project = add_project(&mut client, running.dir.path()).await;
     let goal = planned(&mut client, &project, "Add the three files", 3).await;
-    let drafts: Vec<Task> = client.result("task.list", Value::Null).await;
+    let drafts = pieces(&mut client).await;
     let alpha = titled(&drafts, "Add alpha").clone();
     let gamma = titled(&drafts, "Add gamma").clone();
 
@@ -365,7 +393,7 @@ async fn planning_again_replaces_drafts_and_keeps_started_tasks() {
     assert_eq!(
         tasks
             .iter()
-            .filter(|task| task.state == TaskState::Draft)
+            .filter(|task| task.status == TaskStatus::Triage)
             .count(),
         3
     );
@@ -459,5 +487,14 @@ async fn deleting_a_goal_keeps_the_projects_checkout_and_its_tasks_threads() {
     assert!(alpha.worktree.path.exists(), "a kept task's worktree stays");
     let threads: Vec<Thread> = client.result("thread.list", Value::Null).await;
     assert!(threads.iter().all(|thread| thread.id != goal.id));
-    tasks_where(&mut client, <[Task]>::is_empty).await;
+    let left: Vec<Task> = client.result("task.list", Value::Null).await;
+    let left: Vec<(&str, Option<ThreadId>)> = left
+        .iter()
+        .map(|task| (task.title.as_str(), task.parent.map(|_| goal.id)))
+        .collect();
+    assert_eq!(
+        left,
+        [("Add alpha", None)],
+        "a kept thread keeps its task, on its own"
+    );
 }

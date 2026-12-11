@@ -21,7 +21,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// Applied in order; append new ones, never edit one that has shipped.
-const MIGRATIONS: [&str; 11] = [
+const MIGRATIONS: [&str; 12] = [
     include_str!("store/001-threads.sql"),
     include_str!("store/002-runtimes.sql"),
     include_str!("store/003-snapshots.sql"),
@@ -33,6 +33,7 @@ const MIGRATIONS: [&str; 11] = [
     include_str!("store/009-target.sql"),
     include_str!("store/010-plain-folders.sql"),
     include_str!("store/011-queue.sql"),
+    include_str!("store/012-board.sql"),
 ];
 const THREAD_COLUMNS: &str = "id, project, title, state, worktree_path, branch, base, created_at, \
                               updated_at, runtime, model, effort, line, kind, goal, archived_at, \
@@ -284,8 +285,10 @@ impl Store {
                 .collect::<rusqlite::Result<Vec<TurnId>>>()?
         };
         let tasks = {
-            let mut statement = transaction
-                .prepare("DELETE FROM tasks WHERE goal = ?1 OR thread = ?1 RETURNING id")?;
+            let mut statement = transaction.prepare(
+                "WITH own AS (SELECT id FROM tasks WHERE thread = ?1)
+                     DELETE FROM tasks WHERE id IN own OR parent IN own RETURNING id",
+            )?;
             statement
                 .query_map([&id], |row| parsed(row, 0))?
                 .collect::<rusqlite::Result<Vec<TaskId>>>()?
@@ -589,10 +592,14 @@ mod tests {
     use rusqlite::Connection;
     use rusqlite_migration::{M, Migrations};
 
+    use ferro_protocol::TaskStatus;
+
     use super::{MIGRATIONS, Store};
 
     /// The migration that makes the projects table again, before it, so it meets real data.
     const BEFORE_PLAIN_FOLDERS: usize = 9;
+    /// The migration that turns a goal's tasks into the Board's.
+    const BEFORE_BOARD: usize = 11;
 
     #[test]
     fn projects_and_their_threads_come_through_the_plain_folder_migration() {
@@ -641,5 +648,84 @@ mod tests {
             [],
         );
         assert!(orphan.is_err(), "foreign keys are checked again");
+    }
+
+    #[test]
+    fn a_goals_tasks_become_its_children_on_the_board() {
+        let dir = tempfile::tempdir().expect("a temp folder");
+        let path = dir.path().join("ferro.db");
+        let mut db = Connection::open(&path).expect("the database opens");
+        let before: Migrations<'_> = MIGRATIONS[..BEFORE_BOARD]
+            .iter()
+            .map(|sql| M::up(sql))
+            .collect();
+        before
+            .to_latest(&mut db)
+            .expect("the earlier migrations run");
+        db.execute_batch(
+            "INSERT INTO projects (id, name, path, default_branch, added_at)
+               VALUES ('00000000-0000-4000-8000-000000000001', 'repo', CAST('/repo' AS BLOB), 'main', 1);
+             INSERT INTO threads (id, project, title, state, worktree_path, branch, base,
+                                  created_at, updated_at, kind, model)
+               VALUES ('00000000-0000-4000-8000-0000000000a0', '00000000-0000-4000-8000-000000000001', 'Add files', 'idle', CAST('/repo' AS BLOB), '', '', 1, 1,
+                       'goal', 'big'),
+                      ('00000000-0000-4000-8000-0000000000b0', '00000000-0000-4000-8000-000000000001', 'Add alpha', 'idle', CAST('/w' AS BLOB), 'ferro/a', 'abc', 3,
+                       3, 'task', NULL);
+             INSERT INTO tasks (id, goal, project, title, prompt, criteria, blocked_by, state,
+                                thread, created_at)
+               VALUES ('00000000-0000-4000-8000-00000000000a', '00000000-0000-4000-8000-0000000000a0', '00000000-0000-4000-8000-000000000001', 'Add alpha', 'Write alpha', '[\"it exists\"]', '[]',
+                       'started', '00000000-0000-4000-8000-0000000000b0', 2),
+                      ('00000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-0000000000a0', '00000000-0000-4000-8000-000000000001', 'Add beta', 'Write beta', '[]', '[\"00000000-0000-4000-8000-00000000000a\"]', 'approved',
+                       NULL, 2),
+                      ('00000000-0000-4000-8000-00000000000c', '00000000-0000-4000-8000-0000000000a0', '00000000-0000-4000-8000-000000000001', 'Add gamma', 'Write gamma', '[]', '[]', 'draft', NULL,
+                       2);",
+        )
+        .expect("the rows go in");
+        drop(db);
+
+        let store = Store::open(&path).expect("the store migrates");
+        let shape: Vec<_> = store
+            .tasks()
+            .expect("the tasks load")
+            .into_iter()
+            .map(|task| {
+                (
+                    task.number,
+                    task.title,
+                    task.parent.map(|parent| parent.to_string()),
+                    task.status,
+                    task.model,
+                )
+            })
+            .collect();
+        let goal = Some("00000000-0000-4000-8000-0000000000a0".to_owned());
+        let big = Some("big".to_owned());
+        assert_eq!(
+            shape,
+            [
+                (
+                    1,
+                    "Add files".to_owned(),
+                    None,
+                    TaskStatus::Started,
+                    big.clone()
+                ),
+                (
+                    2,
+                    "Add alpha".to_owned(),
+                    goal.clone(),
+                    TaskStatus::Started,
+                    big.clone()
+                ),
+                (
+                    3,
+                    "Add beta".to_owned(),
+                    goal.clone(),
+                    TaskStatus::Todo,
+                    big.clone()
+                ),
+                (4, "Add gamma".to_owned(), goal, TaskStatus::Triage, big),
+            ]
+        );
     }
 }

@@ -50,7 +50,10 @@ pub use queue::{EditQueued, Queue, QueuedPrompt, QueuedRef, SendMode};
 pub use rpc::{JsonRpcVersion, Notification, Outcome, Request, RequestId, Response, RpcError};
 pub use settings::{Access, Settings, Spend};
 pub use speech::{DictationAudio, DictationText, SpeechModel};
-pub use task::{GoalRef, Issue, ProjectRef, Task, TaskRef, TaskState, ThreadKind, WorkIn};
+pub use task::{
+    Delegate, EditTask, GoalRef, Issue, MadeBy, MoveTask, NewTask, Priority, ProjectRef,
+    SetTaskStatus, Task, TaskFields, TaskRef, TaskStatus, ThreadKind, WorkIn,
+};
 pub use terminal::{
     ListTerminals, OpenTerminal, ResizeTerminal, Terminal, TerminalOutput, TerminalPurpose,
     TerminalRef, TerminalScrollback, TerminalSize, TerminalState, WriteTerminal,

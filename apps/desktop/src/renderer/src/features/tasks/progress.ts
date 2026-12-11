@@ -23,35 +23,57 @@ export interface Status {
   text: string
 }
 
+/** The task that stands for a goal thread: its children are the goal's plan. */
+export function goalTaskOf(goal: Thread, tasks: readonly Task[]): Task | undefined {
+  return tasks.find((task) => task.thread === goal.id)
+}
+
 export function piecesOf(
   goal: Thread,
   tasks: readonly Task[],
   threads: readonly Thread[],
 ): Piece[] {
+  const parent = goalTaskOf(goal, tasks)
+  if (!parent) return []
   return tasks
-    .filter((task) => task.goal === goal.id)
+    .filter((task) => task.parent === parent.id)
+    .toSorted((a, b) => a.rank - b.rank)
     .map((task) => ({
       task,
       thread: threads.find((thread) => thread.id === task.thread),
     }))
 }
 
+/** The first open task `task` waits for, if any. */
+export function blockerOf(task: Task, tasks: readonly Task[]): Task | undefined {
+  return tasks.find((each) => task.blockedBy.includes(each.id) && !isClosed(each))
+}
+
+export function isClosed(task: Task): boolean {
+  return task.status === 'done' || task.status === 'canceled'
+}
+
 export function pieceStatus(piece: Piece, tasks: readonly Task[]): Status {
   const { task, thread } = piece
-  switch (task.state) {
-    case 'draft':
+  switch (task.status) {
+    case 'triage':
       return { column: 'drafts', text: 'Proposed by the Planner' }
-    case 'approved': {
-      const blocker = tasks.find(
-        (each) => task.blockedBy.includes(each.id) && each.state !== 'started',
-      )
+    case 'backlog':
+      return { column: 'drafts', text: 'In the backlog' }
+    case 'todo': {
+      const blocker = blockerOf(task, tasks)
+      if (blocker) return { column: 'drafts', text: `Waits for ${blocker.title}` }
       return {
         column: 'drafts',
-        text: blocker ? `Waits for ${blocker.title}` : 'Starts when a slot frees up',
+        text: task.delegate === 'you' ? 'Yours to do' : 'Starts when a slot frees up',
       }
     }
     case 'started':
       return thread ? threadStatus(thread) : { column: 'working', text: 'Starting' }
+    case 'done':
+      return thread ? threadStatus(thread) : { column: 'done', text: 'Done' }
+    case 'canceled':
+      return { column: 'done', text: 'Canceled' }
   }
 }
 
@@ -129,7 +151,7 @@ function gateNeed(gate: Gate | null): Need {
 
 /** What a goal in Needs you waits for: tasks to approve, or tasks that wait themselves. */
 export function goalNeed(pieces: readonly Piece[], tasks: readonly Task[]): Need {
-  const drafts = pieces.filter((piece) => piece.task.state === 'draft').length
+  const drafts = pieces.filter((piece) => piece.task.status === 'triage').length
   const waiting = pieces.filter((piece) => pieceStatus(piece, tasks).column === 'needsYou').length
   if (waiting > 0) {
     return { label: `${waiting} ${waiting === 1 ? 'task' : 'tasks'} waiting`, tone: 'neutral' }
@@ -145,7 +167,7 @@ export function goalSummary(pieces: readonly Piece[], tasks: readonly Task[]): S
   const count = (column: Column) => columns.filter((each) => each === column).length
   const total = `${pieces.length} ${pieces.length === 1 ? 'task' : 'tasks'}`
   const waiting = count('needsYou')
-  const drafts = pieces.filter((piece) => piece.task.state === 'draft').length
+  const drafts = pieces.filter((piece) => piece.task.status === 'triage').length
   if (waiting > 0)
     return {
       column: 'needsYou',

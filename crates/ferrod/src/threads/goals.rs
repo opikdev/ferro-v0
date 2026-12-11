@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use ferro_agents::{Mode, SessionParams};
 use ferro_protocol::{
-    EventBody, Item, ItemKind, ItemStatus, Millis, PromptSource, TaskState, Thread, ThreadId,
-    ThreadState, TurnId, TurnStatus,
+    EventBody, Item, ItemKind, ItemStatus, Millis, PromptSource, Thread, ThreadId, ThreadState,
+    TurnId, TurnStatus,
 };
 
 use super::{ThreadError, Threads, TurnTotals};
@@ -98,13 +98,7 @@ impl Threads {
             .filter(|event| matches!(event.body, EventBody::TurnStarted { .. }))
             .count()
             > 1;
-        let kept: Vec<String> = self
-            .store
-            .tasks()?
-            .into_iter()
-            .filter(|task| task.goal == goal.id && task.state != TaskState::Draft)
-            .map(|task| task.title)
-            .collect();
+        let kept = self.kept_titles(goal)?;
         let params = SessionParams {
             program: self.agents.program(goal.runtime).await??,
             cwd: goal.worktree.path.clone(),

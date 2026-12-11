@@ -1,37 +1,150 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Millis, ProjectId, TaskId, ThreadId};
+use crate::{Effort, Millis, ProjectId, Runtime, TaskId, ThreadId, Workflow};
 
-/// One piece of a goal, as the Planner proposed it. It becomes a thread of its own when it starts.
+/// A piece of the project's work, tracked on the Board. The user or the Planner makes it; it
+/// becomes a thread of its own when an agent starts on it. A goal is a task with children.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Task {
     pub id: TaskId,
-    /// The goal thread it came from.
-    pub goal: ThreadId,
     pub project: ProjectId,
+    /// Counts up per project and is never reused, so a task can be named as `FER-12`.
+    pub number: u32,
     pub title: String,
-    /// What its thread is asked to do.
-    pub prompt: String,
+    /// What its agent is asked to do; it reads this with no other context.
+    pub description: String,
     /// What must be true for it to be done; the Reviewer checks the change against these.
     pub criteria: Vec<String>,
-    /// Tasks that must merge before this one starts.
+    pub priority: Priority,
+    /// The goal it is a piece of. Only one level: a task with a parent has no children.
+    pub parent: Option<TaskId>,
+    /// Tasks that must be done before this one starts.
     pub blocked_by: Vec<TaskId>,
-    pub state: TaskState,
-    /// Its thread, once started.
+    pub status: TaskStatus,
+    pub delegate: Delegate,
+    /// How its thread takes the change to done.
+    pub workflow: Workflow,
+    /// The agent that works on it, unless it is the user's.
+    pub runtime: Runtime,
+    pub model: Option<String>,
+    pub effort: Option<Effort>,
+    pub made_by: MadeBy,
+    /// Its place among tasks of the same priority, lowest first.
+    #[ts(type = "number")]
+    pub rank: i64,
+    /// Its thread once started; for a goal, the thread where the user talks with the Planner.
     pub thread: Option<ThreadId>,
     pub created_at: Millis,
+    pub updated_at: Millis,
+}
+
+/// Where a task stands. While it is `Started`, its thread says what it is doing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum TaskStatus {
+    /// Made by an agent; waits for the user to accept it.
+    Triage,
+    /// Kept for later; nothing starts it.
+    Backlog,
+    /// Starts once nothing blocks it and the project has a free slot, if an agent does it.
+    Todo,
+    Started,
+    Done,
+    Canceled,
+}
+
+impl TaskStatus {
+    /// Whether the task no longer holds back the tasks waiting for it.
+    #[must_use]
+    pub const fn is_closed(self) -> bool {
+        matches!(self, Self::Done | Self::Canceled)
+    }
+}
+
+/// Linear's scale, so it reads the same to people who use it.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS,
+)]
+#[serde(rename_all = "camelCase")]
+pub enum Priority {
+    Urgent,
+    High,
+    Medium,
+    Low,
+    #[default]
+    None,
+}
+
+/// Who does the work.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum Delegate {
+    /// An agent, in a thread Ferro starts when the task is ready.
+    #[default]
+    Agent,
+    /// The user, by hand; Ferro never starts it.
+    You,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub enum TaskState {
-    /// Proposed; waits for the user's approval.
-    Draft,
-    /// Starts when its blockers have merged and the project has a free slot.
-    Approved,
-    Started,
+pub enum MadeBy {
+    You,
+    Planner,
+}
+
+/// A task the user adds on the Board.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct NewTask {
+    pub project: ProjectId,
+    #[serde(flatten)]
+    pub fields: TaskFields,
+    /// `Todo` or `Backlog`.
+    pub status: TaskStatus,
+}
+
+/// What the user can change on a task that hasn't started.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskFields {
+    pub title: String,
+    pub description: String,
+    pub criteria: Vec<String>,
+    pub priority: Priority,
+    pub parent: Option<TaskId>,
+    pub blocked_by: Vec<TaskId>,
+    pub delegate: Delegate,
+    pub workflow: Workflow,
+    pub runtime: Runtime,
+    pub model: Option<String>,
+    pub effort: Option<Effort>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct EditTask {
+    pub task: TaskId,
+    #[serde(flatten)]
+    pub fields: TaskFields,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SetTaskStatus {
+    pub task: TaskId,
+    /// `Backlog`, `Todo`, `Done` or `Canceled`; a task starts with `task.start`.
+    pub status: TaskStatus,
+}
+
+/// Moves a task within its priority: just above `before`, or to the end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct MoveTask {
+    pub task: TaskId,
+    pub before: Option<TaskId>,
 }
 
 /// What a thread is for.

@@ -76,8 +76,10 @@ pub(crate) enum ThreadError {
     NoTask(TaskId),
     #[error("the task has already started")]
     TaskStarted,
-    #[error("the task waits for others to merge first")]
+    #[error("the task waits for others to finish first")]
     Blocked,
+    #[error("{0}")]
+    BadTask(&'static str),
     #[error(transparent)]
     Plan(#[from] PlanError),
     #[error("the thread isn't ready to {0}")]
@@ -410,6 +412,9 @@ impl Threads {
         };
         self.store.insert_thread(&thread)?;
         tracing::info!(thread = %id, project = %project.id, "created a thread");
+        if kind == ThreadKind::Goal {
+            self.add_goal_task(&thread, &prompt)?;
+        }
         self.notify(Notice::ThreadUpdated(Box::new(thread)));
         let attachments = self.attachments.adopt(id, &attachments).await?;
         self.send(id, prompt, attachments).await?;

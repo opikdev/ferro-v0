@@ -123,6 +123,7 @@ impl Threads {
                 if tasks == Some(GoalTasks::Delete) {
                     Box::pin(self.delete(child.id, None)).await?;
                 } else if let Some(detached) = self.store.detach_from_goal(child.id)? {
+                    self.detach_task(child.id)?;
                     self.notify(Notice::ThreadUpdated(Box::new(detached)));
                 }
             }

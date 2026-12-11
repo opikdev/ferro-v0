@@ -13,6 +13,7 @@ import type {
 import { callSampleChanges, isSampleChangesCall } from './sample-changes'
 import { appendSample, sampleEvents } from './sample-events'
 import { readSampleFile, sampleFiles } from './sample-files'
+import { callSampleTask, isSampleTaskCall, type SampleBoard } from './sample-tasks'
 
 /*
  * Dev only: with FERRO_SAMPLES=1, the window sees these threads instead of ferrod's, one for
@@ -27,6 +28,8 @@ const DAY = 24 * HOUR
 const UNREAD_AFTER_MS = 1500
 /** Enough older merges that Done offers "Show N more". */
 const OLD_MERGES = 14
+/** The gap between neighbouring ranks, as ferrod leaves it. */
+const RANK_STEP = 1024
 
 const now = Date.now()
 /** Fresh ids each launch, so what the window remembers as seen never matches a new sample. */
@@ -97,27 +100,69 @@ const thread = (title: string, ago: number, more: Partial<Thread> = {}): Thread 
   }
 }
 
-const task = (goal: Thread, title: string, more: Partial<Task> = {}): Task => {
+/** Each project's last task number, so handles count up as ferrod's do. */
+const numbers = new Map<string, number>()
+
+const task = (inProject: string, title: string, more: Partial<Task> = {}): Task => {
   serial += 1
+  const number = (numbers.get(inProject) ?? 0) + 1
+  numbers.set(inProject, number)
   return {
     id: `t-${LAUNCH}-${serial}`,
-    goal: goal.id,
-    project: goal.project,
+    project: inProject,
+    number,
     title,
-    prompt: title,
+    description: `${title}.`,
     criteria: [],
+    priority: 'none',
+    parent: null,
     blockedBy: [],
-    state: 'started',
+    status: 'todo',
+    delegate: 'agent',
+    workflow: 'ship',
+    runtime: 'claude',
+    model: null,
+    effort: null,
+    madeBy: 'you',
+    rank: serial * RANK_STEP,
     thread: null,
-    createdAt: goal.createdAt,
+    createdAt: now - DAY,
+    updatedAt: now - DAY,
     ...more,
   }
 }
 
+/** The task that stands for a goal; the Planner's tasks are its children. */
+const goalTask = (goal: Thread): Task => {
+  const parent = task(goal.project, goal.title, { status: 'started', thread: goal.id })
+  tasks.push(parent)
+  return parent
+}
+
+const child = (parent: Task, title: string, more: Partial<Task> = {}): Task =>
+  task(parent.project, title, { parent: parent.id, madeBy: 'planner', ...more })
+
 /** A goal's task thread, listed under its goal rather than on its own. */
-const piece = (goal: Thread, title: string, more: Partial<Thread>): [Thread, Task] => {
-  const child = thread(title, 5 * MINUTE, { goal: goal.id, project: goal.project, ...more })
-  return [child, task(goal, title, { thread: child.id })]
+const piece = (parent: Task, title: string, more: Partial<Thread>): [Thread, Task] => {
+  const started = thread(title, 5 * MINUTE, {
+    goal: parent.thread,
+    project: parent.project,
+    ...more,
+  })
+  const status = more.line?.stage === 'done' ? 'done' : 'started'
+  return [started, child(parent, title, { status, thread: started.id })]
+}
+
+const planned = (goal: Thread): Thread => {
+  goalTask(goal)
+  return goal
+}
+
+/** A task the user made whose thread has started. */
+const tracked = (started: Thread, more: Partial<Task> = {}): Thread => {
+  const status = started.line?.stage === 'done' ? 'done' : 'started'
+  tasks.push(task(started.project, started.title, { status, thread: started.id, ...more }))
+  return started
 }
 
 const threads: Thread[] = []
@@ -171,11 +216,14 @@ add(
     state: 'needsYou',
     line: line('ship', { gate: { type: 'ship' } }),
   }),
-  thread('Fix token refresh race', 25 * MINUTE, {
-    state: 'needsYou',
-    project: 'p-otto',
-    line: line('merge', { gate: { type: 'merge' }, pr: pr(142) }),
-  }),
+  tracked(
+    thread('Fix token refresh race', 25 * MINUTE, {
+      state: 'needsYou',
+      project: 'p-otto',
+      line: line('merge', { gate: { type: 'merge' }, pr: pr(142) }),
+    }),
+    { priority: 'high' },
+  ),
   thread('Migrate billing to Stripe v2', 40 * MINUTE, {
     state: 'needsYou',
     runtime: 'codex',
@@ -193,24 +241,32 @@ add(
 )
 const proposals = thread('Team billing', 30 * MINUTE, { kind: 'goal', project: 'p-otto' })
 add(proposals)
-tasks.push(
-  task(proposals, 'Seats on the plan', { state: 'draft', thread: null }),
-  task(proposals, 'Invite flow', { state: 'draft', thread: null }),
-  task(proposals, 'Usage per member', { state: 'draft', thread: null }),
-)
+{
+  const parent = goalTask(proposals)
+  const seats = child(parent, 'Seats on the plan', {
+    status: 'triage',
+    criteria: ['A plan has a seat count', 'Adding a member past it asks to upgrade'],
+  })
+  tasks.push(
+    seats,
+    child(parent, 'Invite flow', { status: 'triage', blockedBy: [seats.id] }),
+    child(parent, 'Usage per member', { status: 'triage' }),
+  )
+}
 const onboarding = thread('Onboarding revamp', 20 * MINUTE, { kind: 'goal', project: 'p-web' })
 add(onboarding)
 {
-  const [waits, waitsTask] = piece(onboarding, 'Welcome screen copy', {
+  const parent = goalTask(onboarding)
+  const [waits, waitsTask] = piece(parent, 'Welcome screen copy', {
     state: 'needsYou',
     line: line('build'),
     asks: { type: 'question', prompts: ['Friendly or formal?'] },
   })
-  const [runs, runsTask] = piece(onboarding, 'Invite teammates step', {
+  const [runs, runsTask] = piece(parent, 'Invite teammates step', {
     state: 'running',
     line: line('build'),
   })
-  const [merged, mergedTask] = piece(onboarding, 'Track onboarding events', {
+  const [merged, mergedTask] = piece(parent, 'Track onboarding events', {
     line: line('done', { pr: pr(131) }),
   })
   add(waits, runs, merged)
@@ -218,67 +274,90 @@ add(onboarding)
     waitsTask,
     runsTask,
     mergedTask,
-    task(onboarding, 'Empty states for new teams', { state: 'draft', thread: null }),
+    child(parent, 'Empty states for new teams', { status: 'triage' }),
   )
 }
 
 // Working
 add(
-  thread('Dark mode for settings', 3 * MINUTE, {
-    state: 'running',
-    line: line('build'),
-    queue: {
-      prompts: [
-        { id: 'q-1', prompt: 'Also cover the high-contrast theme', attachments: [] },
-        { id: 'q-2', prompt: 'Then update the screenshots in the docs', attachments: [] },
-      ],
-      paused: false,
-    },
-  }),
-  thread('Speed up cold start', 9 * MINUTE, {
-    state: 'running',
-    runtime: 'codex',
-    project: 'p-otto',
-    line: line('review'),
-  }),
+  tracked(
+    thread('Dark mode for settings', 3 * MINUTE, {
+      state: 'running',
+      line: line('build'),
+      queue: {
+        prompts: [
+          { id: 'q-1', prompt: 'Also cover the high-contrast theme', attachments: [] },
+          { id: 'q-2', prompt: 'Then update the screenshots in the docs', attachments: [] },
+        ],
+        paused: false,
+      },
+    }),
+    { priority: 'medium' },
+  ),
+  tracked(
+    thread('Speed up cold start', 9 * MINUTE, {
+      state: 'running',
+      runtime: 'codex',
+      project: 'p-otto',
+      line: line('review'),
+    }),
+  ),
   thread('Why is CI slow on main?', 6 * MINUTE, {
     state: 'running',
     worktree: { path: '/samples/ferro', branch: 'main', base: 'abc1234', target: 'main' },
   }),
-  thread('Multi-repo projects', 2 * MINUTE, { kind: 'goal', state: 'running' }),
-  thread('Rate limit the public API', 30 * MINUTE, {
-    project: 'p-web',
-    line: line('merge', { pr: pr(151, 'pending') }),
-  }),
+  planned(thread('Multi-repo projects', 2 * MINUTE, { kind: 'goal', state: 'running' })),
+  tracked(
+    thread('Rate limit the public API', 30 * MINUTE, {
+      project: 'p-web',
+      line: line('merge', { pr: pr(151, 'pending') }),
+    }),
+    { priority: 'urgent' },
+  ),
   thread('Copy fix on pricing page', 7 * MINUTE, {
     state: 'running',
     project: 'p-web',
     line: { ...line('checks'), workflow: 'quickFix' },
   }),
 )
+// The Board: tasks no agent has started yet
+{
+  const darkMode = tasks.find((each) => each.title === 'Dark mode for settings')
+  tasks.push(
+    task('p-ferro', 'Retry a failed check once before stopping', {
+      priority: 'high',
+      description:
+        'When a check fails, run it once more before the line stops, so a flaky test does not need the user.',
+      criteria: ['A check that fails then passes lets the line go on', 'A second failure stops it'],
+      blockedBy: darkMode ? [darkMode.id] : [],
+    }),
+    task('p-ferro', 'Keyboard shortcut cheat sheet', { priority: 'medium', delegate: 'you' }),
+    task('p-ferro', 'Audit the theme tokens', { workflow: 'quickFix' }),
+    task('p-ferro', 'Offline mode for the daemon', { status: 'backlog', priority: 'low' }),
+    task('p-ferro', 'Export a thread as Markdown', { status: 'backlog' }),
+    task('p-ferro', 'Drop the old GPUI notes', { status: 'canceled' }),
+  )
+}
 const search = thread('Search everywhere', 25 * MINUTE, { kind: 'goal', project: 'p-otto' })
 add(search)
 {
-  const [indexer, indexerTask] = piece(search, 'Index threads and files', {
+  const parent = goalTask(search)
+  const [indexer, indexerTask] = piece(parent, 'Index threads and files', {
     state: 'running',
     runtime: 'codex',
     line: line('checks'),
   })
-  const [ui, uiTask] = piece(search, 'Search results list', { line: line('done', { pr: pr(129) }) })
+  const [ui, uiTask] = piece(parent, 'Search results list', { line: line('done', { pr: pr(129) }) })
   add(indexer, ui)
   tasks.push(
     indexerTask,
     uiTask,
-    task(search, 'Keyboard navigation', {
-      state: 'approved',
-      thread: null,
-      blockedBy: [indexerTask.id],
-    }),
+    child(parent, 'Keyboard navigation', { blockedBy: [indexerTask.id], priority: 'medium' }),
   )
 }
 
 // Done
-const unread = thread('Add CSV export', 2 * HOUR, { line: line('done', { pr: pr(138) }) })
+const unread = tracked(thread('Add CSV export', 2 * HOUR, { line: line('done', { pr: pr(138) }) }))
 add(
   unread,
   thread('Release checklist', 5 * HOUR, {
@@ -297,8 +376,10 @@ add(
 const billing = thread('Billing v2', 6 * HOUR, { kind: 'goal' })
 add(billing)
 {
-  const [a, aTask] = piece(billing, 'Invoice model', { line: line('done', { pr: pr(101) }) })
-  const [b, bTask] = piece(billing, 'Payment webhooks', { line: line('done', { pr: pr(102) }) })
+  const parent = goalTask(billing)
+  parent.status = 'done'
+  const [a, aTask] = piece(parent, 'Invoice model', { line: line('done', { pr: pr(101) }) })
+  const [b, bTask] = piece(parent, 'Payment webhooks', { line: line('done', { pr: pr(102) }) })
   add(a, b)
   tasks.push(aTask, bTask)
 }
@@ -378,10 +459,6 @@ const SAMPLE_METHODS = new Set([
   'turn.interrupt',
   'turn.rewind',
   'goal.interrupt',
-  'task.approve',
-  'task.start',
-  'task.discard',
-  'goal.approveAll',
   'turn.send',
   'queue.edit',
   'queue.remove',
@@ -425,12 +502,13 @@ export function sampleThreadTitle(id: string): string | undefined {
 
 /** Whether a method is answered here rather than by ferrod. */
 export function isSampleMethod(method: string): boolean {
-  return SAMPLE_METHODS.has(method) || isSampleChangesCall(method)
+  return SAMPLE_METHODS.has(method) || isSampleChangesCall(method) || isSampleTaskCall(method)
 }
 
 /** Answers a sample method, in the shape ferrod would. */
 export function callSample(method: string, params: unknown): unknown {
   if (isSampleChangesCall(method)) return callSampleChanges(find(params).title, method, params)
+  if (isSampleTaskCall(method)) return callSampleTask(board, method, params)
   switch (method) {
     case 'project.list':
       return projects
@@ -584,6 +662,23 @@ export function callSample(method: string, params: unknown): unknown {
 }
 
 let send: ((notice: Notice) => void) | null = null
+
+const board: SampleBoard = {
+  tasks,
+  notify: (notice) => send?.(notice),
+  start: (picked) => {
+    const goal = tasks.find((each) => each.id === picked.parent)?.thread ?? null
+    const started = thread(picked.title, 0, {
+      project: picked.project,
+      goal,
+      state: 'running',
+      line: { ...line('build'), workflow: picked.workflow },
+    })
+    add(started)
+    announce(started)
+    return started.id
+  },
+}
 
 /** Tells the app a sample thread changed, after the reply as ferrod's notice comes. */
 function announce(sample: Thread): void {

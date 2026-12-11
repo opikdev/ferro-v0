@@ -12,19 +12,31 @@ import {
 } from './progress'
 
 const GOAL = 'goal'
+/** The task that stands for the goal thread; the tests' tasks are its children. */
+const PARENT = 'parent'
 
-function task(id: string, state: Task['state'], extra: Partial<Task> = {}): Task {
+function task(id: string, status: Task['status'], extra: Partial<Task> = {}): Task {
   return {
     id: id,
-    goal: GOAL,
     project: 'p',
+    number: 1,
     title: `Task ${id}`,
-    prompt: '',
+    description: '',
     criteria: [],
+    priority: 'none',
+    parent: PARENT,
     blockedBy: [],
-    state,
+    status,
+    delegate: 'agent',
+    workflow: 'ship',
+    runtime: 'claude',
+    model: null,
+    effort: null,
+    madeBy: 'planner',
+    rank: 0,
     thread: null,
     createdAt: 0,
+    updatedAt: 0,
     ...extra,
   }
 }
@@ -60,9 +72,9 @@ function thread(id: string, state: Thread['state'], line: Partial<Line> | null):
 }
 
 describe('pieceStatus', () => {
-  it('says what an approved task waits for', () => {
-    const first = task('a', 'approved')
-    const second = task('b', 'approved', { blockedBy: [first.id] })
+  it('says what a task to do waits for', () => {
+    const first = task('a', 'todo')
+    const second = task('b', 'todo', { blockedBy: [first.id] })
     const tasks = [first, second]
 
     expect(pieceStatus({ task: second, thread: undefined }, tasks)).toEqual({
@@ -93,7 +105,7 @@ describe('goalSummary', () => {
     const waiting = task('a', 'started', { thread: 't' })
     const pieces: Piece[] = [
       { task: waiting, thread: thread('t', 'needsYou', {}) },
-      { task: task('b', 'draft'), thread: undefined },
+      { task: task('b', 'triage'), thread: undefined },
     ]
     expect(goalSummary(pieces, [waiting]).text).toBe('2 tasks · 1 needs you')
     expect(goalSummary(pieces.slice(1), []).text).toBe('1 task · 1 to approve')
@@ -103,7 +115,7 @@ describe('goalSummary', () => {
     const waiting = task('a', 'started', { thread: 't' })
     const pieces: Piece[] = [
       { task: waiting, thread: thread('t', 'needsYou', {}) },
-      { task: task('b', 'draft'), thread: undefined },
+      { task: task('b', 'triage'), thread: undefined },
     ]
     expect(goalNeed(pieces, [waiting]).label).toBe('1 task waiting')
     expect(goalNeed(pieces.slice(1), []).label).toBe('Tasks to approve')
@@ -118,10 +130,11 @@ describe('goalSummary', () => {
 
 describe('piecesOf', () => {
   it("pairs a goal's tasks with their threads", () => {
-    const goal = thread('goal', 'idle', null)
+    const goal = thread(GOAL, 'idle', null)
+    const parent = task(PARENT, 'started', { parent: null, thread: GOAL })
     const started = task('a', 'started', { thread: 't' })
-    const other = task('b', 'draft', { goal: 'other' })
-    const pieces = piecesOf(goal, [started, other], [thread('t', 'running', {})])
+    const other = task('b', 'triage', { parent: 'other' })
+    const pieces = piecesOf(goal, [parent, started, other], [thread('t', 'running', {})])
 
     expect(pieces.map((piece) => [piece.task.id, piece.thread?.id])).toEqual([['a', 't']])
   })

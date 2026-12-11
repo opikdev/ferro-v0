@@ -12,6 +12,7 @@ import type { DeleteThread } from "./DeleteThread";
 import type { DictationAudio } from "./DictationAudio";
 import type { DictationText } from "./DictationText";
 import type { EditQueued } from "./EditQueued";
+import type { EditTask } from "./EditTask";
 import type { FileChange } from "./FileChange";
 import type { FileContent } from "./FileContent";
 import type { FileSides } from "./FileSides";
@@ -24,6 +25,8 @@ import type { LineAction } from "./LineAction";
 import type { ListCommands } from "./ListCommands";
 import type { ListFiles } from "./ListFiles";
 import type { ListTerminals } from "./ListTerminals";
+import type { MoveTask } from "./MoveTask";
+import type { NewTask } from "./NewTask";
 import type { OpenTerminal } from "./OpenTerminal";
 import type { PinThread } from "./PinThread";
 import type { Project } from "./Project";
@@ -39,6 +42,7 @@ import type { RewindTurn } from "./RewindTurn";
 import type { SendTurn } from "./SendTurn";
 import type { SetMergeWhenGreen } from "./SetMergeWhenGreen";
 import type { SetModel } from "./SetModel";
+import type { SetTaskStatus } from "./SetTaskStatus";
 import type { SetTrust } from "./SetTrust";
 import type { Settings } from "./Settings";
 import type { SpeechModel } from "./SpeechModel";
@@ -56,7 +60,7 @@ import type { VersionInfo } from "./VersionInfo";
 import type { WorktreeFile } from "./WorktreeFile";
 import type { WriteTerminal } from "./WriteTerminal";
 
-export const PROTOCOL_VERSION = 19;
+export const PROTOCOL_VERSION = 20;
 
 export interface Methods {
   "daemon.version": { params: null; result: VersionInfo };
@@ -117,6 +121,10 @@ export interface Methods {
   "line.merge": { params: LineAction; result: null };
   "line.setMergeWhenGreen": { params: SetMergeWhenGreen; result: null };
   "task.list": { params: null; result: Array<Task> };
+  "task.create": { params: NewTask; result: Task };
+  "task.edit": { params: EditTask; result: Task };
+  "task.setStatus": { params: SetTaskStatus; result: Task };
+  "task.move": { params: MoveTask; result: null };
   "task.approve": { params: TaskRef; result: null };
   "task.start": { params: TaskRef; result: null };
   "task.discard": { params: TaskRef; result: null };

@@ -78,6 +78,29 @@ pub(crate) fn config(root: &Path) -> ProjectConfig {
     })
 }
 
+/// Whether Ferro may run the commands a project's file names. They run code the user didn't
+/// write, so only once the user trusts the project's setup, as for its hooks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum OwnCommands {
+    Run,
+    Skip,
+}
+
+/// What the project's file says, without the commands Ferro may not run yet: then setup
+/// doesn't run, and the dev server and checks are what the build files suggest.
+pub(crate) fn runnable(root: &Path, own: OwnCommands) -> ProjectConfig {
+    let config = config(root);
+    match own {
+        OwnCommands::Run => config,
+        OwnCommands::Skip => ProjectConfig {
+            setup: None,
+            dev: None,
+            checks: None,
+            ..config
+        },
+    }
+}
+
 /// Trims what the user typed, and says what's wrong with it before anything is written.
 pub(crate) fn tidy(config: ProjectConfig) -> Result<ProjectConfig, ConfigError> {
     let invalid = |text: &str| Err(ConfigError::Invalid(text.to_owned()));
@@ -212,9 +235,13 @@ pub(crate) fn copy_into(root: &Path, worktree: &Path, paths: &[String]) {
     for path in paths.iter().filter(|path| inside(path)) {
         let from = root.join(path);
         let to = worktree.join(path);
-        let copied = if from.is_dir() {
+        // A link could point outside the project, so links aren't followed.
+        let Ok(kind) = std::fs::symlink_metadata(&from).map(|meta| meta.file_type()) else {
+            continue;
+        };
+        let copied = if kind.is_dir() {
             copy_folder(&from, &to)
-        } else if from.is_file() {
+        } else if kind.is_file() {
             to.parent()
                 .map_or(Ok(()), std::fs::create_dir_all)
                 .and_then(|()| std::fs::copy(&from, &to).map(|_| ()))
@@ -232,9 +259,10 @@ fn copy_folder(from: &Path, to: &Path) -> std::io::Result<()> {
     for entry in std::fs::read_dir(from)? {
         let entry = entry?;
         let target = to.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
             copy_folder(&entry.path(), &target)?;
-        } else {
+        } else if kind.is_file() {
             std::fs::copy(entry.path(), target)?;
         }
     }
@@ -295,6 +323,43 @@ mod tests {
         assert!(!text.contains("setup"));
         assert!(!text.contains("copy"));
         assert_eq!(read(dir.path()).expect("reads").checks, config.checks);
+    }
+
+    #[test]
+    fn untrusted_commands_are_left_out_and_the_rest_kept() {
+        let dir = project("setup = \"make deps\"\ndev = \"make run\"\nfix_rounds = 3\n");
+        let kept = runnable(dir.path(), OwnCommands::Skip);
+        assert_eq!((kept.setup, kept.dev, kept.checks), (None, None, None));
+        assert_eq!(kept.fix_rounds, 3);
+        assert_eq!(
+            runnable(dir.path(), OwnCommands::Run).setup.as_deref(),
+            Some("make deps")
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_out_of_the_project_isnt_copied() {
+        let outside = tempfile::tempdir().expect("a temporary folder");
+        std::fs::write(outside.path().join("id_rsa"), "secret").expect("written");
+        let root = project("");
+        std::os::unix::fs::symlink(outside.path().join("id_rsa"), root.path().join(".env"))
+            .expect("linked");
+        std::fs::create_dir(root.path().join("config")).expect("made");
+        std::fs::write(root.path().join("config/local.json"), "{}").expect("written");
+        std::os::unix::fs::symlink(outside.path(), root.path().join("config/home"))
+            .expect("linked");
+        let worktree = tempfile::tempdir().expect("a temporary folder");
+
+        copy_into(
+            root.path(),
+            worktree.path(),
+            &[".env".to_owned(), "config".to_owned()],
+        );
+
+        assert!(!worktree.path().join(".env").exists());
+        assert!(worktree.path().join("config/local.json").exists());
+        assert!(!worktree.path().join("config/home").exists());
     }
 
     #[test]

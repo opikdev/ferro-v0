@@ -60,6 +60,16 @@ pub async fn add_project(client: &mut Client, dir: &Path) -> Project {
         .await
 }
 
+/// Trusts the project's setup as it is now, so Ferro runs the commands its files name.
+pub async fn trust(client: &mut Client, project: &Project) {
+    client
+        .result::<Project>(
+            "project.setTrust",
+            json!({ "project": project.id, "trusted": true }),
+        )
+        .await;
+}
+
 pub async fn create(client: &mut Client, project: &Project, prompt: &str) -> Thread {
     create_on(client, project, prompt, None).await
 }
@@ -137,6 +147,7 @@ fn describe(body: &EventBody) -> String {
         EventBody::SetupRan { result } => {
             format!("setup {}", if result.passed { "passed" } else { "failed" })
         }
+        EventBody::SetupUntrusted { .. } => "setup waits for trust".to_owned(),
         EventBody::ChecksRan { results, .. } => {
             let results: Vec<String> = results
                 .iter()

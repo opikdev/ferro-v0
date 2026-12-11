@@ -28,6 +28,7 @@ import { clearComments, useComments, withComments } from '@/features/changes/com
 import { useWorktreeVersion } from '@/features/files/use-worktree-version'
 import { usePlaceCommand } from '@/features/layout/use-place-command'
 import { LineWidget } from '@/features/line/line-widget'
+import { showProject } from '@/features/settings/store'
 import { GoalTasks } from '@/features/tasks/goal-tasks'
 
 import { commandSuggest, useCommands } from './command-suggest'
@@ -136,6 +137,7 @@ export function ThreadView({ thread }: { thread: Thread }) {
                       transcript={transcript}
                       agent={agent}
                       root={thread.worktree.path}
+                      reviewSetup={() => showProject(thread.project)}
                       onContinue={canContinue ? () => void send(CONTINUE_PROMPT, 'now', []) : null}
                       rewind={
                         rewindable

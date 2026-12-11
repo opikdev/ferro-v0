@@ -5,7 +5,7 @@ use ferro_protocol::{
 };
 use serde_json::json;
 
-use self::common::{Client, LONG_IDLE, add_project, create, daemon, settled};
+use self::common::{Client, LONG_IDLE, add_project, create, daemon, settled, trust};
 
 /// Ends each message's turn at once.
 const QUIET: &str = r#"#!/bin/sh
@@ -157,6 +157,7 @@ async fn a_dev_server_needs_a_command_restarts_in_place_and_keeps_its_port() {
     let project_file = project.path.join(".ferro/project.toml");
     std::fs::create_dir_all(project_file.parent().expect("a folder")).expect("makes .ferro");
     std::fs::write(&project_file, "dev = \"exit 3\"").expect("writes project.toml");
+    trust(&mut client, &project).await;
     let failing: Terminal = client.result("terminal.open", open).await;
     assert_eq!(failing.command, "exit 3");
     assert_ne!(failing.id, server.id);

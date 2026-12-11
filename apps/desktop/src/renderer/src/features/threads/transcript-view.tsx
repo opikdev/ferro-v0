@@ -42,6 +42,8 @@ interface TranscriptProps {
   onContinue: (() => void) | null
   /** Taking turns back and resending them; missing while the thread can't go back. */
   rewind: TurnRewind | null
+  /** Opens the project's setup, for a setup command that waits for the user's trust. */
+  reviewSetup: () => void
 }
 
 export interface TurnRewind {
@@ -50,7 +52,14 @@ export interface TurnRewind {
 }
 
 /** The thread's turns, each prompt an anchor the scroller can bring to the top. */
-export function TranscriptView({ transcript, agent, root, onContinue, rewind }: TranscriptProps) {
+export function TranscriptView({
+  transcript,
+  agent,
+  root,
+  onContinue,
+  rewind,
+  reviewSetup,
+}: TranscriptProps) {
   const { turns } = transcript
   return turns.map((turn, index) => {
     const later = turns.slice(index + 1).filter((each) => each.source === 'user').length
@@ -66,6 +75,7 @@ export function TranscriptView({ transcript, agent, root, onContinue, rewind }: 
         agent={agent}
         root={root}
         onContinue={last ? onContinue : null}
+        reviewSetup={reviewSetup}
         actions={
           rewind && {
             later,
@@ -85,6 +95,7 @@ function TurnView({
   agent,
   root,
   onContinue,
+  reviewSetup,
   actions,
 }: {
   turn: Turn
@@ -93,6 +104,7 @@ function TurnView({
   agent: string
   root: string
   onContinue: (() => void) | null
+  reviewSetup: () => void
   actions: MessageActions | null
 }) {
   const running = turn.status === 'running'
@@ -163,7 +175,7 @@ function TurnView({
         )}
       </MessageScrollerItem>
       <MessageScrollerItem messageId={`${turn.id}:body`} className="group/turn">
-        {turn.setup && <SetupNoteView result={turn.setup.result} />}
+        {turn.setup && <SetupNoteView note={turn.setup} onReview={reviewSetup} />}
         {!running && (work.length > 0 || turn.totals.durationMs !== null) && (
           <WorkFold
             took={turn.totals.durationMs}

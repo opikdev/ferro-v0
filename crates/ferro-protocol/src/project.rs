@@ -146,7 +146,8 @@ pub enum Trust {
     Review,
 }
 
-/// What a project configures for agents that runs code: hooks, MCP servers and plugins.
+/// What a project configures that runs code: hooks, MCP servers, plugins, named agents and the
+/// commands in its `.ferro/project.toml`.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectSetup {
@@ -157,6 +158,30 @@ pub struct ProjectSetup {
     /// Its named agents' files, whose instructions its agents would follow.
     #[serde(default)]
     pub agents: Vec<AgentFile>,
+    /// The commands its `.ferro/project.toml` has Ferro run.
+    #[serde(default)]
+    pub commands: Vec<ProjectCommand>,
+}
+
+/// A command a project's `.ferro/project.toml` has Ferro run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectCommand {
+    pub kind: CommandKind,
+    /// The check's name; the kind's own name for the others.
+    pub name: String,
+    pub run: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum CommandKind {
+    /// Runs in each new worktree before the agent starts.
+    Setup,
+    /// Starts the dev server.
+    Dev,
+    /// One of the checks the line runs.
+    Check,
 }
 
 /// A named agent's file in `.ferro/agents`.
@@ -175,6 +200,7 @@ impl ProjectSetup {
             && self.mcp_servers.is_empty()
             && self.plugins.is_empty()
             && self.agents.is_empty()
+            && self.commands.is_empty()
     }
 }
 

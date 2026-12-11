@@ -1,6 +1,5 @@
 import type {
   Attachment,
-  CheckResult,
   ContextUsage,
   EventBody,
   Item,
@@ -16,13 +15,23 @@ import type {
 export type LineNote = Exclude<
   EventBody,
   {
-    type: 'turnStarted' | 'steered' | 'item' | 'context' | 'turnEnded' | 'turnsRewound' | 'setupRan'
+    type:
+      | 'turnStarted'
+      | 'steered'
+      | 'item'
+      | 'context'
+      | 'turnEnded'
+      | 'turnsRewound'
+      | 'setupRan'
+      | 'setupUntrusted'
   }
 > & { at: Millis }
 
-/** The project's setup command, as it ran in the new worktree before the agent started. */
-export interface SetupNote {
-  result: CheckResult
+/**
+ * The project's setup command before the agent started in the new worktree: how it ran, or
+ * that it waits for the user's trust.
+ */
+export type SetupNote = Extract<EventBody, { type: 'setupRan' | 'setupUntrusted' }> & {
   at: Millis
 }
 
@@ -90,7 +99,8 @@ export function applyEvent(transcript: Transcript, event: ThreadEvent): Applied 
   const next = { ...transcript, seq: event.seq }
   switch (body.type) {
     case 'setupRan':
-      return { transcript: { ...next, setup: { result: body.result, at: event.at } } }
+    case 'setupUntrusted':
+      return { transcript: { ...next, setup: { ...body, at: event.at } } }
     case 'turnStarted':
       return {
         transcript: {

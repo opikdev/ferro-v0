@@ -70,6 +70,11 @@ pub enum EventBody {
     SetupRan {
         result: CheckResult,
     },
+    /// The project's setup command didn't run: it waits until the user trusts the project's
+    /// setup.
+    SetupUntrusted {
+        command: String,
+    },
     /// Ferro ran the project's checks; `round` counts the fix rounds before this run.
     ChecksRan {
         round: u32,

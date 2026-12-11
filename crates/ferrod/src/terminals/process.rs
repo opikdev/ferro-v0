@@ -8,6 +8,7 @@ use nix::unistd::Pid;
 use portable_pty::{Child, CommandBuilder, ExitStatus, MasterPty, PtySize, native_pty_system};
 
 use super::{TerminalError, dev_script};
+use crate::project_config::OwnCommands;
 
 const FALLBACK_SHELL: &str = "/bin/zsh";
 /// What a shell reports for a command a signal killed: this plus the signal's number.
@@ -28,7 +29,11 @@ pub(super) enum Program {
     Shell,
     /// The project's dev script, told which port to use. `project` is the project's own folder,
     /// whose config names the command.
-    DevServer { port: Option<u16>, project: PathBuf },
+    DevServer {
+        port: Option<u16>,
+        project: PathBuf,
+        own: OwnCommands,
+    },
     /// A setup step's command.
     Setup(&'static str),
 }
@@ -55,8 +60,9 @@ pub(super) fn spawn(
                 .file_name()
                 .map_or_else(|| shell.clone(), |name| name.to_string_lossy().into_owned())
         }
-        Program::DevServer { port, project } => {
-            let dev = dev_script::dev_command(project, cwd).ok_or(TerminalError::NoDevScript)?;
+        Program::DevServer { port, project, own } => {
+            let dev =
+                dev_script::dev_command(project, cwd, *own).ok_or(TerminalError::NoDevScript)?;
             // Through a login shell, so the PATH has the user's node and package manager.
             command.args(["-lc", &dev]);
             if let Some(port) = port {

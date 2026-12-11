@@ -82,7 +82,7 @@ export function SidebarFoot({
   )
 }
 
-/** A project whose hooks, MCP servers, plugins or named agents wait for the user's trust. */
+/** A project whose setup waits for the user's trust. */
 function TrustReview() {
   const project = useThreads((state) => state.projects.find((each) => each.trust === 'review'))
   if (!project) return null

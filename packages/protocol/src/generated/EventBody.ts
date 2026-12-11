@@ -22,4 +22,4 @@ costMicros?: number,
 /**
  * The model that answered, as the agent names it.
  */
-model?: string, } | { "type": "setupRan", result: CheckResult, } | { "type": "checksRan", round: number, results: Array<CheckResult>, } | { "type": "reviewed", verdict: Verdict, } | { "type": "shipped", commit: string, pr: PullRequest | null, } | { "type": "ciFinished", head: string, checks: Array<CiCheck>, } | { "type": "merged", into: string, } | { "type": "lineStopped", reason: string, } | { "type": "turnsRewound", from: TurnId, };
+model?: string, } | { "type": "setupRan", result: CheckResult, } | { "type": "setupUntrusted", command: string, } | { "type": "checksRan", round: number, results: Array<CheckResult>, } | { "type": "reviewed", verdict: Verdict, } | { "type": "shipped", commit: string, pr: PullRequest | null, } | { "type": "ciFinished", head: string, checks: Array<CiCheck>, } | { "type": "merged", into: string, } | { "type": "lineStopped", reason: string, } | { "type": "turnsRewound", from: TurnId, };

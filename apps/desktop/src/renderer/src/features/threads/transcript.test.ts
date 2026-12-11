@@ -73,7 +73,7 @@ describe('applyEvent', () => {
       event(2, { type: 'turnStarted', turn: TURN, prompt: 'Go', source: 'user' }),
     ])
     expect(transcript.setup).toBeNull()
-    expect(transcript.turns[0]?.setup).toEqual({ result, at: 1001 })
+    expect(transcript.turns[0]?.setup).toEqual({ type: 'setupRan', result, at: 1001 })
   })
 
   it('keeps what the line did after a turn with that turn', () => {

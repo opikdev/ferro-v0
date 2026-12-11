@@ -40,7 +40,7 @@ use crate::git::{self, GitError};
 use crate::home::Home;
 use crate::lifecycle::{Activity, Counter, Hold};
 use crate::named_agents;
-use crate::project_config::{self, ConfigError};
+use crate::project_config::{self, ConfigError, OwnCommands};
 use crate::stations::checks;
 use crate::stations::forge::ForgeError;
 use crate::stations::planner::PlanError;
@@ -518,6 +518,10 @@ impl Threads {
         let Some(command) = setup.filter(|_| record.worktree.path != project.path) else {
             return self.send(thread, prompt, attachments).await;
         };
+        if self.own_commands(project.id).await? == OwnCommands::Skip {
+            self.append(thread, EventBody::SetupUntrusted { command })?;
+            return self.send(thread, prompt, attachments).await;
+        }
         let threads = Arc::clone(self);
         tokio::spawn(async move {
             let check = checks::Check {
@@ -904,17 +908,19 @@ impl Threads {
         Ok(self.record(thread)?.worktree.path)
     }
 
-    /// Where the thread works, and its project's own folder.
-    pub(crate) fn worktree_and_folder(
-        &self,
-        thread: ThreadId,
-    ) -> Result<(PathBuf, PathBuf), ThreadError> {
+    /// Where the thread works, its project's own folder, and whether the commands that folder's
+    /// config names may run.
+    pub(crate) async fn workplace(&self, thread: ThreadId) -> Result<Workplace, ThreadError> {
         let record = self.record(thread)?;
         let project = self
             .store
             .project(record.project)?
             .ok_or(ThreadError::NoProject(record.project))?;
-        Ok((record.worktree.path, project.path))
+        Ok(Workplace {
+            worktree: record.worktree.path,
+            own: self.own_commands(project.id).await?,
+            folder: project.path,
+        })
     }
 
     /// Records one thing the agent did; returns the turn it ended and how, if it ended one.
@@ -1084,6 +1090,13 @@ impl Threads {
         // Fails only when no client is connected, and they catch up from the log.
         self.notices.send(notice).ok();
     }
+}
+
+/// Where a thread's terminals run, and what its project lets them start.
+pub(crate) struct Workplace {
+    pub(crate) worktree: PathBuf,
+    pub(crate) folder: PathBuf,
+    pub(crate) own: OwnCommands,
 }
 
 const HEAD: &str = "HEAD";

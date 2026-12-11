@@ -11,7 +11,7 @@ use serde_json::json;
 
 use self::common::{
     Client, LONG_IDLE, Running, add_project, create_from, create_on, fake_claude, git, log, spawn,
-    temp_home,
+    temp_home, trust,
 };
 
 /// Builds on each message, fixes what each kind of fix prompt asks, reviews when run read-only,
@@ -139,6 +139,7 @@ async fn a_change_is_fixed_until_checks_pass_then_reviewed_shipped_and_merged() 
     let mut client = Client::connect(&running.home).await;
     let project = add_project(&mut client, running.dir.path()).await;
     add_check(&project, "fixed", "test -f fixed");
+    trust(&mut client, &project).await;
 
     let thread = create_on(&mut client, &project, "Add the calculator", Some("ship")).await;
     let waiting = reaches(&mut client, &thread, |line| line.gate == Some(Gate::Ship)).await;
@@ -446,6 +447,7 @@ async fn a_new_worktree_gets_its_files_and_setup_before_the_agent_starts() {
         &project,
         "setup = \"cat .env > set-up\"\ncopy = [\".env\", \"missing\"]\n",
     );
+    trust(&mut client, &project).await;
 
     let thread = create_on(&mut client, &project, "Fix the typo", Some("quickFix")).await;
     reaches(&mut client, &thread, |line| line.gate == Some(Gate::Ship)).await;
@@ -467,6 +469,7 @@ async fn a_failed_setup_is_shown_and_handed_to_the_agent() {
     let mut client = Client::connect(&running.home).await;
     let project = add_project(&mut client, running.dir.path()).await;
     write_config(&project, "setup = \"echo no network; exit 4\"\n");
+    trust(&mut client, &project).await;
 
     let thread = create_on(&mut client, &project, "Fix the typo", Some("quickFix")).await;
     reaches(&mut client, &thread, |line| line.gate == Some(Gate::Ship)).await;
@@ -479,6 +482,23 @@ async fn a_failed_setup_is_shown_and_handed_to_the_agent() {
         entries[1]
     );
     assert!(entries[1].contains("no network"), "{}", entries[1]);
+}
+
+#[tokio::test]
+async fn an_untrusted_setup_waits_and_the_agent_starts_anyway() {
+    let running = factory(false).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    write_config(&project, "setup = \"touch set-up\"\n");
+
+    let thread = create_on(&mut client, &project, "Fix the typo", Some("quickFix")).await;
+    reaches(&mut client, &thread, |line| line.gate == Some(Gate::Ship)).await;
+
+    assert_eq!(
+        log(&mut client, &thread).await[..2],
+        ["setup waits for trust", "started: Fix the typo"]
+    );
+    assert!(!thread.worktree.path.join("set-up").exists());
 }
 
 #[tokio::test]

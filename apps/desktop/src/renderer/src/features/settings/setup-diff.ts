@@ -1,5 +1,7 @@
 import type { ProjectSetup } from '@ferro/protocol'
 
+import { PROJECT_FILE } from '@/features/line/project-file'
+
 export type ItemStatus = 'new' | 'changed' | 'same' | 'removed'
 
 /** One thing a project runs, beside what it was when the user last trusted it. */
@@ -73,6 +75,15 @@ function entries(setup: ProjectSetup): { title: string; entries: Entry[] }[] {
         name: agent.path.split('/').at(-1) ?? agent.path,
         text: agent.text,
         source: agent.path,
+      })),
+    },
+    {
+      title: 'Commands',
+      entries: setup.commands.map((command) => ({
+        key: `${command.kind}:${command.name}`,
+        name: command.kind === 'check' ? `check ${command.name}` : command.name,
+        text: command.run,
+        source: PROJECT_FILE,
       })),
     },
   ]

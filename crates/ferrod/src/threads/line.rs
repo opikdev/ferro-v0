@@ -102,7 +102,8 @@ impl Threads {
         let worktree = &record.worktree.path;
         let folder = self.folder(record.project)?;
         let mut results = Vec::new();
-        for check in checks::for_project(&folder, worktree) {
+        let own = self.own_commands(record.project).await?;
+        for check in checks::for_project(&folder, worktree, own) {
             results.push(checks::run(worktree, &check).await);
         }
         self.append(

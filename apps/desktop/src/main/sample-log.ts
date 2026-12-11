@@ -31,6 +31,12 @@ export class Log {
     this.events.push({ thread: this.thread, seq: this.events.length + 1, at: this.at, body })
   }
 
+  /** A setup command that waits for the user's trust, before the first turn. */
+  setupWaits(command: string): this {
+    this.push({ type: 'setupUntrusted', command }, SECOND)
+    return this
+  }
+
   turn(prompt: string, source: PromptSource = 'user', after = MINUTE): this {
     this.turns += 1
     this.turnId = `${this.thread}-turn-${this.turns}`

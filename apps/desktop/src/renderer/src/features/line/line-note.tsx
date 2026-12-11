@@ -5,6 +5,7 @@ import {
   GitCommitIcon,
   GitMergeIcon,
   GitPullRequestIcon,
+  ShieldKeyIcon,
   TestTube01Icon,
   Tick02Icon,
   ViewIcon,
@@ -13,7 +14,7 @@ import type { IconSvgElement } from '@hugeicons/react'
 import type { ReactNode } from 'react'
 
 import { Icon } from '@/components/icon'
-import type { LineNote } from '@/features/threads/transcript'
+import type { LineNote, SetupNote } from '@/features/threads/transcript'
 import { cn } from '@/lib/utils'
 
 import { PROJECT_FILE } from './project-file'
@@ -54,8 +55,28 @@ export function LineNoteView({ note, caughtUp }: { note: LineNote; caughtUp: boo
   }
 }
 
-/** The worktree's setup command, as it ran before the agent started. */
-export function SetupNoteView({ result }: { result: CheckResult }) {
+/** The worktree's setup command before the agent started: how it ran, or that it waits. */
+export function SetupNoteView({ note, onReview }: { note: SetupNote; onReview: () => void }) {
+  if (note.type === 'setupUntrusted') {
+    return (
+      <Note icon={ShieldKeyIcon} title="Setup didn't run" tone="attention">
+        <Detail>
+          <code className="font-mono text-[11.5px]">{note.command}</code> · it runs once you trust
+          this project's setup
+        </Detail>
+        <Chips>
+          <button
+            type="button"
+            onClick={onReview}
+            className={cn(CHIP, chipTone(undefined), 'hover:brightness-125')}
+          >
+            Review setup
+          </button>
+        </Chips>
+      </Note>
+    )
+  }
+  const { result } = note
   return (
     <Note
       icon={TestTube01Icon}

@@ -21,6 +21,7 @@ use tokio::sync::{broadcast, mpsc};
 
 use self::output::{Decoder, Scrollback};
 use self::process::{Launch, Process, Program};
+use crate::threads::Workplace;
 
 /// Bytes read from a terminal at once.
 const READ_BYTES: usize = 16 * 1024;
@@ -97,8 +98,7 @@ impl Terminals {
     pub(crate) fn open(
         &self,
         thread: ThreadId,
-        worktree: &Path,
-        project: &Path,
+        place: &Workplace,
         purpose: TerminalPurpose,
         size: TerminalSize,
     ) -> Result<Terminal, TerminalError> {
@@ -124,7 +124,8 @@ impl Terminals {
                 let port = self.port_for(thread);
                 let program = Program::DevServer {
                     port,
-                    project: project.to_path_buf(),
+                    project: place.folder.clone(),
+                    own: place.own,
                 };
                 (program, port)
             }
@@ -132,7 +133,7 @@ impl Terminals {
         };
         let new = NewTerminal {
             thread: Some(thread),
-            cwd: worktree,
+            cwd: &place.worktree,
             program,
             purpose,
             port,

@@ -152,7 +152,7 @@ function RemoveSection({ project }: { project: Project }) {
   )
 }
 
-/** Whether the project's hooks, MCP servers, plugins and named agents run, and a full look at them. */
+/** Whether the project's own setup runs, and a full look at it. */
 function TrustSection({ project }: { project: Project }) {
   const [reviewing, setReviewing] = useState(false)
   const review = (
@@ -166,14 +166,14 @@ function TrustSection({ project }: { project: Project }) {
         <Row
           id="trust"
           title="Nothing to trust"
-          detail="This project has no hooks, MCP servers, plugins or named agents of its own."
+          detail="This project has no hooks, MCP servers, plugins, named agents or commands of its own."
         />
       )}
       {project.trust === 'trusted' && (
         <Row
           id="trust"
           title={<Badge tone="progress">Trusted</Badge>}
-          detail="Agents run its hooks, MCP servers, plugins and named agents. If any changes, they stop until you trust them again."
+          detail="Its hooks, MCP servers, plugins, named agents and commands run. If any changes, they stop until you trust them again."
         >
           {review}
         </Row>
@@ -182,7 +182,7 @@ function TrustSection({ project }: { project: Project }) {
         <Row
           id="trust"
           title={<Badge tone="attention">Off until you trust them</Badge>}
-          detail="Agents here run without its hooks, MCP servers, plugins and named agents. Look at what they do first."
+          detail="Its hooks, MCP servers, plugins, named agents and commands don't run yet. Look at what they do first."
         >
           {review}
           <Button

@@ -305,6 +305,7 @@ function helperRunning(thread: Thread, now: number): ThreadEvent[] {
 
 function stopped(thread: Thread, now: number): ThreadEvent[] {
   return new Log(thread.id, now - 3 * 60 * MINUTE)
+    .setupWaits('bun install && bun run db:migrate')
     .turn('Summarize this week’s release notes into one paragraph for the changelog')
     .item(
       run(

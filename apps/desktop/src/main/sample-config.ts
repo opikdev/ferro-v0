@@ -39,9 +39,32 @@ const configs = new Map<string, ProjectConfigView>([
       error: null,
     },
   ],
+  [
+    'p-otto',
+    {
+      config: {
+        setup: 'bun install && bun run db:migrate',
+        copy: [],
+        dev: null,
+        checks: null,
+        fixRounds: 2,
+      },
+      detectedDev: 'bun dev',
+      detectedChecks: [],
+      uncommitted: false,
+      error: null,
+    },
+  ],
 ])
 
-const EMPTY_SETUP: ProjectSetup = { hooks: [], mcpServers: [], plugins: [], agents: [] }
+const EMPTY_SETUP: ProjectSetup = {
+  hooks: [],
+  mcpServers: [],
+  plugins: [],
+  agents: [],
+  commands: [],
+}
+const FERRO_SETUP = { kind: 'setup', name: 'setup', run: 'pnpm install' } as const
 
 /** What each sample project runs now, and what the user last trusted. */
 const setups = new Map<string, SetupReview>([
@@ -52,11 +75,13 @@ const setups = new Map<string, SetupReview>([
         ...EMPTY_SETUP,
         hooks: [{ event: 'PostToolUse', command: 'pnpm exec oxfmt --write "$FILE"' }],
         mcpServers: [{ name: 'linear', command: 'https://mcp.linear.app/sse' }],
+        commands: [FERRO_SETUP],
       },
       trusted: {
         ...EMPTY_SETUP,
         hooks: [{ event: 'PostToolUse', command: 'pnpm exec oxfmt --write "$FILE"' }],
         mcpServers: [{ name: 'linear', command: 'https://mcp.linear.app/sse' }],
+        commands: [FERRO_SETUP],
       },
     },
   ],
@@ -71,6 +96,7 @@ const setups = new Map<string, SetupReview>([
         ],
         mcpServers: [{ name: 'postgres', command: 'npx -y @modelcontextprotocol/server-postgres' }],
         plugins: ['frontend-design'],
+        commands: [{ kind: 'setup', name: 'setup', run: 'bun install && bun run db:migrate' }],
       },
       trusted: {
         ...EMPTY_SETUP,

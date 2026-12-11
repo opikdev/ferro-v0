@@ -228,26 +228,11 @@ impl Handler for Daemon {
         Ok(self.threads.read_file(params.thread, &params.path).await?)
     }
 
-    fn terminal_open(
-        &self,
-        params: OpenTerminal,
-    ) -> impl Future<Output = Result<Terminal, RpcError>> {
-        let opened = self
-            .threads
-            .worktree_and_folder(params.thread)
-            .map_err(RpcError::from)
-            .and_then(|(worktree, folder)| {
-                self.terminals
-                    .open(
-                        params.thread,
-                        &worktree,
-                        &folder,
-                        params.purpose,
-                        params.size,
-                    )
-                    .map_err(RpcError::from)
-            });
-        ready(opened)
+    async fn terminal_open(&self, params: OpenTerminal) -> Result<Terminal, RpcError> {
+        let place = self.threads.workplace(params.thread).await?;
+        Ok(self
+            .terminals
+            .open(params.thread, &place, params.purpose, params.size)?)
     }
 
     fn terminal_list(

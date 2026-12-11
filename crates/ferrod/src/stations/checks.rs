@@ -10,7 +10,7 @@ use tokio::process::Command;
 
 use crate::ansi::strip_escapes;
 use crate::package_json::PackageJson;
-use crate::project_config;
+use crate::project_config::{self, OwnCommands};
 /// A check that runs longer is stopped and counts as failed.
 const CHECK_TIMEOUT: Duration = Duration::from_mins(15);
 /// Lines of a failed check's output kept, from its end, where the errors usually are.
@@ -42,10 +42,10 @@ impl From<Check> for CheckCommand {
     }
 }
 
-/// The project's own list when its folder's config keeps one, otherwise what the worktree's
-/// build files suggest.
-pub(crate) fn for_project(root: &Path, worktree: &Path) -> Vec<Check> {
-    match project_config::config(root).checks {
+/// The project's own list when its folder's config keeps one Ferro may run, otherwise what the
+/// worktree's build files suggest.
+pub(crate) fn for_project(root: &Path, worktree: &Path, own: OwnCommands) -> Vec<Check> {
+    match project_config::runnable(root, own).checks {
         Some(checks) => checks.into_iter().map(Check::from).collect(),
         None => suggested(worktree),
     }
@@ -188,8 +188,12 @@ mod tests {
             ("package.json", r#"{"scripts":{"test":"vitest"}}"#),
         ]);
         assert_eq!(
-            names(&for_project(dir.path(), dir.path())),
+            names(&for_project(dir.path(), dir.path(), OwnCommands::Run)),
             ["unit: just test"]
+        );
+        assert_eq!(
+            names(&for_project(dir.path(), dir.path(), OwnCommands::Skip)),
+            ["test: npm run test"]
         );
     }
 

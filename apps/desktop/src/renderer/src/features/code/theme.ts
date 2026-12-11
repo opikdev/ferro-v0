@@ -2,17 +2,20 @@ import type { ThemeRegistration } from 'shiki/core'
 
 export const THEME_NAME = 'ferro'
 
-/** Syntax colours from the prototype, which Shiki and CodeMirror both paint with. */
+/**
+ * Syntax colours, which Shiki and CodeMirror both paint with: mostly the app's warm greys, with
+ * its own accents muted so code sits in the app rather than on top of it.
+ */
 export const SYNTAX = {
   text: '#cfd0ca',
   comment: '#6c6d68',
-  keyword: '#c69df0',
-  punctuation: '#a2a39d',
-  string: '#a5d6a7',
-  function: '#8cc4ee',
-  type: '#e6c07b',
-  constant: '#ecb45f',
-  tag: '#ef8d84',
+  keyword: '#a9c47a',
+  punctuation: '#8a8b85',
+  string: '#d2b88c',
+  function: '#ededea',
+  type: '#a3bfd1',
+  constant: '#d9a77a',
+  tag: '#d79b94',
   heading: '#c3ee70',
   invalid: '#ef8d84',
 } as const

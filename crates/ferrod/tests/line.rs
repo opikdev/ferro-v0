@@ -5,9 +5,9 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use ferro_protocol::{CiState, Gate, Project, Runtime, Stage, Thread, ThreadState};
+use ferro_protocol::{CiState, Gate, Project, Runtime, SetupOutput, Stage, Thread, ThreadState};
 use ferrod::Options;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use self::common::{
     Client, LONG_IDLE, Running, add_project, create_from, create_on, fake_claude, git, log, spawn,
@@ -352,7 +352,7 @@ async fn a_pull_request_gets_ci_fixes_and_merges_once_green() {
     assert_eq!(git(&remote, &["rev-parse", branch]), fixed_head);
     // GitHub still reports the old head for a while; Ferro waits rather than going back to it.
     tokio::time::sleep(POLL * 5).await;
-    let still: Vec<Thread> = client.result("thread.list", serde_json::Value::Null).await;
+    let still: Vec<Thread> = client.result("thread.list", Value::Null).await;
     let still = still
         .into_iter()
         .find(|listed| listed.id == thread.id)
@@ -425,7 +425,7 @@ async fn a_change_waiting_to_ship_still_waits_after_a_restart() {
     let running = spawn(dir, home, options).await;
     let mut client = Client::connect(&running.home).await;
 
-    let threads: Vec<Thread> = client.result("thread.list", serde_json::Value::Null).await;
+    let threads: Vec<Thread> = client.result("thread.list", Value::Null).await;
     assert_eq!(threads[0].state, ThreadState::NeedsYou);
     assert_eq!(
         threads[0].line.as_ref().and_then(|line| line.gate.clone()),
@@ -453,8 +453,8 @@ async fn a_new_worktree_gets_its_files_and_setup_before_the_agent_starts() {
     reaches(&mut client, &thread, |line| line.gate == Some(Gate::Ship)).await;
 
     assert_eq!(
-        log(&mut client, &thread).await[..2],
-        ["setup passed", "started: Fix the typo"]
+        log(&mut client, &thread).await[..3],
+        ["setup started", "setup passed", "started: Fix the typo"]
     );
     assert_eq!(
         fs::read_to_string(thread.worktree.path.join("set-up")).expect("set up"),
@@ -475,13 +475,42 @@ async fn a_failed_setup_is_shown_and_handed_to_the_agent() {
     reaches(&mut client, &thread, |line| line.gate == Some(Gate::Ship)).await;
 
     let entries = log(&mut client, &thread).await;
-    assert_eq!(entries[0], "setup failed");
+    assert_eq!(entries[..2], ["setup started", "setup failed"]);
     assert!(
-        entries[1].starts_with("started: Fix the typo\n\nThe project's setup command"),
+        entries[2].starts_with("started: Fix the typo\n\nThe project's setup command"),
         "{}",
-        entries[1]
+        entries[2]
     );
-    assert!(entries[1].contains("no network"), "{}", entries[1]);
+    assert!(entries[2].contains("no network"), "{}", entries[2]);
+}
+
+#[tokio::test]
+async fn a_running_setup_shows_its_output_and_can_be_skipped() {
+    let running = factory(false).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    write_config(&project, "setup = \"echo installing; sleep 60\"\n");
+    trust(&mut client, &project).await;
+
+    let thread = create_on(&mut client, &project, "Fix the typo", Some("quickFix")).await;
+    let output: SetupOutput = client
+        .notification("setup.output", |output: &SetupOutput| {
+            output.thread == thread.id
+        })
+        .await;
+    assert_eq!(output.line, "installing");
+    client
+        .result::<Value>("thread.skipSetup", json!({ "thread": thread.id }))
+        .await;
+    reaches(&mut client, &thread, |line| line.gate == Some(Gate::Ship)).await;
+
+    let entries = log(&mut client, &thread).await;
+    assert_eq!(entries[..2], ["setup started", "setup skipped"]);
+    assert!(
+        entries[2].starts_with("started: Fix the typo\n\nThe project's setup command didn't run"),
+        "{}",
+        entries[2]
+    );
 }
 
 #[tokio::test]

@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::ProjectId;
+use crate::{ProjectId, ThreadId};
 
 /// Of a cap, the share spent at which Ferro warns.
 pub const DEFAULT_WARN_AT: u8 = 80;
@@ -68,6 +68,16 @@ pub enum Access {
 pub struct Spend {
     /// In millionths of a US dollar, at list price. Only agents that report a cost count.
     pub today: u64,
+}
+
+/// Spend crossed the share of a cap the user wants to be warned at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct BudgetWarned {
+    /// The thread whose own cap it is; `None` for today's cap across all projects.
+    pub thread: Option<ThreadId>,
+    /// Percent of the cap spent so far.
+    pub percent: u8,
 }
 
 /// What agents spent on one day, by the user's clock, per project.

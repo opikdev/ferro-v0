@@ -135,6 +135,8 @@ methods! {
     /// Puts a thread away, keeping its worktree; refused while it runs or waits on the user.
     thread_archive: "thread.archive" (ThreadRef) -> Thread;
     thread_unarchive: "thread.unarchive" (ThreadRef) -> Thread;
+    /// Stops a running setup; the agent starts without it.
+    thread_skip_setup: "thread.skipSetup" (ThreadRef) -> ();
     /// Archived threads, most recently archived first.
     thread_archived: "thread.archived" (()) -> Vec<Thread>;
     /// Stops the thread and removes it with its worktree and branch. A goal's checkout is the
@@ -392,6 +394,10 @@ mod tests {
         }
 
         fn thread_unarchive(&self, _: ThreadRef) -> impl Future<Output = Result<Thread, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn thread_skip_setup(&self, _: ThreadRef) -> impl Future<Output = Result<(), RpcError>> {
             ready(Err(unused()))
         }
 

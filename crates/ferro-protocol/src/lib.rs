@@ -37,7 +37,7 @@ pub use changes::{
     RevertChange, RevertUndo,
 };
 pub use daemon::{PROTOCOL_VERSION, VersionInfo};
-pub use events::{EventBody, ItemDelta, ThreadEvent};
+pub use events::{EventBody, ItemDelta, SetupOutput, ThreadEvent};
 pub use files::{FileContent, ListFiles, ReadFile, WorktreeFile};
 pub use ids::{AttachmentId, ProjectId, PromptId, TaskId, TerminalId, ThreadId, TurnId};
 pub use line::{
@@ -67,7 +67,8 @@ pub use readiness::{
 };
 pub use rpc::{JsonRpcVersion, Notification, Outcome, Request, RequestId, Response, RpcError};
 pub use settings::{
-    Access, DEFAULT_TASKS_AT_ONCE, DEFAULT_WARN_AT, ProjectSpend, Settings, Spend, SpendDay,
+    Access, BudgetWarned, DEFAULT_TASKS_AT_ONCE, DEFAULT_WARN_AT, ProjectSpend, Settings, Spend,
+    SpendDay,
 };
 pub use speech::{DictationAudio, DictationText, SpeechModel};
 pub use task::{

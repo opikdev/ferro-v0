@@ -18,13 +18,14 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 use ferro_agents::{AgentEvent, Mode, Session, SessionError, SessionParams};
 use ferro_protocol::{
     Access, Agent, AgentRequest, Answer, Ask, Attachment, CheckResult, CreateThread, Effort,
     EventBody, FileContent, Item, ItemDelta, ItemKind, ItemStatus, Line, Millis, Notice, ProjectId,
-    PromptSource, Queue, RpcError, Runtime, Stage, TaskId, Thread, ThreadEvent, ThreadId,
-    ThreadKind, ThreadState, TurnId, TurnStatus, WorkIn, Worktree, WorktreeFile,
+    PromptSource, Queue, RpcError, Runtime, SetupOutput, Stage, TaskId, Thread, ThreadEvent,
+    ThreadId, ThreadKind, ThreadState, TurnId, TurnStatus, WorkIn, Worktree, WorktreeFile,
 };
 use tokio::sync::{Mutex, broadcast, mpsc, watch};
 use tokio_util::sync::CancellationToken;
@@ -53,6 +54,10 @@ pub(crate) const BRANCH_PREFIX: &str = "ferro/";
 const SHORT_ID_CHARS: usize = 8;
 /// What the setup command is called where its result shows.
 const SETUP_CHECK: &str = "setup";
+/// A running setup's latest line is sent at most this often; the rest scroll by unseen.
+const SETUP_OUTPUT_EVERY: Duration = Duration::from_millis(250);
+/// Told to the agent when the user skipped the worktree's setup.
+const SETUP_SKIPPED_NOTE: &str = "The project's setup command didn't run in this worktree: the user skipped it. Dependencies may be missing.";
 const STOPPED: &str = "Ferro stopped while this was running.";
 /// Where each turn's snapshot commits are kept, as `<turn>/start` and `<turn>/end`.
 pub(super) const SNAPSHOT_REFS: &str = "refs/ferro/turns/";
@@ -241,6 +246,8 @@ pub(crate) struct Threads {
     user_home: PathBuf,
     /// Clones in progress, by the client's name for each, so they can be cancelled.
     clones: std::sync::Mutex<HashMap<String, CancellationToken>>,
+    /// Setups running before a thread's agent starts, which the user can skip.
+    setups: std::sync::Mutex<HashMap<ThreadId, CancellationToken>>,
 }
 
 /// A live agent session for a thread. It outlives its turns, so a follow-up starts at once.
@@ -332,6 +339,7 @@ impl Threads {
             personal_agents: home.root().join(named_agents::PERSONAL_DIR),
             user_home: std::env::home_dir().unwrap_or_else(|| home.root().to_path_buf()),
             clones: std::sync::Mutex::default(),
+            setups: std::sync::Mutex::default(),
         };
         threads.end_orphaned_turns()?;
         threads.hold_queues()?;
@@ -522,19 +530,54 @@ impl Threads {
             self.append(thread, EventBody::SetupUntrusted { command })?;
             return self.send(thread, prompt, attachments).await;
         }
+        self.append(
+            thread,
+            EventBody::SetupStarted {
+                command: command.clone(),
+            },
+        )?;
+        let skipped = CancellationToken::new();
+        self.setups
+            .lock()
+            .expect("setups lock")
+            .insert(thread, skipped.clone());
         let threads = Arc::clone(self);
         tokio::spawn(async move {
             let check = checks::Check {
                 name: SETUP_CHECK.to_owned(),
                 command,
             };
-            let result = checks::run(&record.worktree.path, &check).await;
-            let prompt = if result.passed {
-                prompt
-            } else {
-                format!("{prompt}\n\n{}", setup_failed_note(&result))
+            let mut shown: Option<Instant> = None;
+            let watched = checks::run_watched(&record.worktree.path, &check, |line| {
+                if shown.is_some_and(|at| at.elapsed() < SETUP_OUTPUT_EVERY) {
+                    return;
+                }
+                shown = Some(Instant::now());
+                threads.notify(Notice::SetupOutput(SetupOutput {
+                    thread,
+                    line: line.to_owned(),
+                }));
+            });
+            // Dropping the run when it's skipped kills the setup and whatever it started.
+            let ran = tokio::select! {
+                result = watched => Some(result),
+                () = skipped.cancelled() => None,
             };
-            let started = match threads.append(thread, EventBody::SetupRan { result }) {
+            threads.setups.lock().expect("setups lock").remove(&thread);
+            let (body, prompt) = match ran {
+                Some(result) if result.passed => (EventBody::SetupRan { result }, prompt),
+                Some(result) => {
+                    let prompt = format!("{prompt}\n\n{}", setup_failed_note(&result));
+                    (EventBody::SetupRan { result }, prompt)
+                }
+                None => (
+                    EventBody::SetupSkipped {
+                        command: check.command,
+                    },
+                    format!("{prompt}\n\n{SETUP_SKIPPED_NOTE}"),
+                ),
+            };
+            let started = match threads.append(thread, body) {
                 Ok(()) => threads.send(thread, prompt, attachments).await,
                 Err(error) => Err(error.into()),
             };
@@ -542,6 +585,15 @@ impl Threads {
                 tracing::error!(%thread, %error, "couldn't start the thread after its setup");
             }
         });
+        Ok(())
+    }
+
+    /// Stops the thread's setup, if it's still running; its agent then starts without it.
+    pub(crate) fn skip_setup(&self, thread: ThreadId) -> Result<(), ThreadError> {
+        self.record(thread)?;
+        if let Some(setup) = self.setups.lock().expect("setups lock").get(&thread) {
+            setup.cancel();
+        }
         Ok(())
     }
 
@@ -1076,7 +1128,7 @@ impl Threads {
 
     /// The thread waits on the user to answer `request`.
     fn set_asking(&self, thread: ThreadId, request: &AgentRequest) -> rusqlite::Result<()> {
-        let asks = Ask::from(&request.kind);
+        let asks = Ask::from(request);
         let updated =
             self.store
                 .set_state(thread, ThreadState::NeedsYou, Some(&asks), Millis::now())?;

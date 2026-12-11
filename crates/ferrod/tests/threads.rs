@@ -712,7 +712,9 @@ async fn a_waiting_thread_says_what_it_asks_until_answered() {
     assert_eq!(
         waiting.asks,
         Some(Ask::Approval {
-            summary: "Run the migrations".into()
+            request: "r-1".into(),
+            summary: "Run the migrations".into(),
+            detail: Some("pnpm db:migrate".into()),
         })
     );
     let listed: Vec<Thread> = client.result("thread.list", Value::Null).await;

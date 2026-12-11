@@ -148,6 +148,8 @@ fn describe(body: &EventBody) -> String {
             format!("setup {}", if result.passed { "passed" } else { "failed" })
         }
         EventBody::SetupUntrusted { .. } => "setup waits for trust".to_owned(),
+        EventBody::SetupStarted { .. } => "setup started".to_owned(),
+        EventBody::SetupSkipped { .. } => "setup skipped".to_owned(),
         EventBody::ChecksRan { results, .. } => {
             let results: Vec<String> = results
                 .iter()

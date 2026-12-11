@@ -80,7 +80,7 @@ import type { VersionInfo } from "./VersionInfo";
 import type { WorktreeFile } from "./WorktreeFile";
 import type { WriteTerminal } from "./WriteTerminal";
 
-export const PROTOCOL_VERSION = 25;
+export const PROTOCOL_VERSION = 26;
 
 export interface Methods {
   "daemon.version": { params: null; result: VersionInfo };
@@ -128,6 +128,7 @@ export interface Methods {
   "thread.pin": { params: PinThread; result: Thread };
   "thread.archive": { params: ThreadRef; result: Thread };
   "thread.unarchive": { params: ThreadRef; result: Thread };
+  "thread.skipSetup": { params: ThreadRef; result: null };
   "thread.archived": { params: null; result: Array<Thread> };
   "thread.delete": { params: DeleteThread; result: null };
   "turn.send": { params: SendTurn; result: null };

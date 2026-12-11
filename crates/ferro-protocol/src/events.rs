@@ -66,6 +66,14 @@ pub enum EventBody {
         #[ts(optional)]
         model: Option<String>,
     },
+    /// Ferro started the project's setup command in the new worktree; the agent starts after it.
+    SetupStarted {
+        command: String,
+    },
+    /// The user skipped a setup that was still running, so the agent started without it.
+    SetupSkipped {
+        command: String,
+    },
     /// Ferro ran the project's setup command in the new worktree, before the agent started.
     SetupRan {
         result: CheckResult,
@@ -105,6 +113,14 @@ pub enum EventBody {
     TurnsRewound {
         from: TurnId,
     },
+}
+
+/// The latest line a running setup printed. Never logged: only the result is.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SetupOutput {
+    pub thread: ThreadId,
+    pub line: String,
 }
 
 /// Text streamed onto the end of an item. Never logged: the whole item follows as an event.

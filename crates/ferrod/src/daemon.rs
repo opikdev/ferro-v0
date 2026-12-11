@@ -478,6 +478,14 @@ impl Handler for Daemon {
         )
     }
 
+    fn thread_skip_setup(&self, params: ThreadRef) -> impl Future<Output = Result<(), RpcError>> {
+        ready(
+            self.threads
+                .skip_setup(params.thread)
+                .map_err(RpcError::from),
+        )
+    }
+
     async fn thread_archive(&self, params: ThreadRef) -> Result<Thread, RpcError> {
         Ok(self.threads.archive(params.thread).await?)
     }

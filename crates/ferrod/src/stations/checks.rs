@@ -23,6 +23,7 @@ const NODE_ALL_CHECKS: &str = "check";
 /// What `npm init` puts in `test`, which fails without testing anything.
 const NPM_PLACEHOLDER_TEST: &str = "no test specified";
 const FALLBACK_SHELL: &str = "/bin/zsh";
+const READ_CHUNK: usize = 8 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Check {
@@ -90,8 +91,17 @@ pub(crate) fn suggested(worktree: &Path) -> Vec<Check> {
 
 /// Runs one check in the worktree, through the user's login shell so it finds their tools.
 pub(crate) async fn run(worktree: &Path, check: &Check) -> CheckResult {
+    run_watched(worktree, check, |_| {}).await
+}
+
+/// `run`, telling `on_line` each line the command finishes printing, without colour codes.
+pub(crate) async fn run_watched(
+    worktree: &Path,
+    check: &Check,
+    mut on_line: impl FnMut(&str),
+) -> CheckResult {
     let started = Instant::now();
-    let (passed, output) = match execute(worktree, &check.command).await {
+    let (passed, output) = match execute(worktree, &check.command, &mut on_line).await {
         Ok(outcome) => outcome,
         Err(error) => (false, format!("Couldn't run it: {error}")),
     };
@@ -104,7 +114,11 @@ pub(crate) async fn run(worktree: &Path, check: &Check) -> CheckResult {
     }
 }
 
-async fn execute(worktree: &Path, command: &str) -> std::io::Result<(bool, String)> {
+async fn execute(
+    worktree: &Path,
+    command: &str,
+    on_line: &mut impl FnMut(&str),
+) -> std::io::Result<(bool, String)> {
     let shell = std::env::var("SHELL").unwrap_or_else(|_| FALLBACK_SHELL.to_owned());
     let mut child = Command::new(shell)
         // One stream, so errors stay next to what led to them.
@@ -122,7 +136,18 @@ async fn execute(worktree: &Path, command: &str) -> std::io::Result<(bool, Strin
     let mut stdout = child.stdout.take().expect("stdout is piped");
     let mut output = Vec::new();
     let finished = tokio::time::timeout(CHECK_TIMEOUT, async {
-        stdout.read_to_end(&mut output).await?;
+        let mut chunk = [0; READ_CHUNK];
+        loop {
+            let read = stdout.read(&mut chunk).await?;
+            if read == 0 {
+                break;
+            }
+            let from = output.len();
+            output.extend_from_slice(&chunk[..read]);
+            if let Some(line) = last_line(&output[..], from) {
+                on_line(&line);
+            }
+        }
         child.wait().await
     })
     .await;
@@ -139,6 +164,22 @@ async fn execute(worktree: &Path, command: &str) -> std::io::Result<(bool, Strin
     }
     let minutes = CHECK_TIMEOUT.as_secs() / 60;
     Ok((false, format!("{text}\nStopped after {minutes} minutes.")))
+}
+
+/// The last line that ended within `output[from..]`: the newest a watcher hasn't seen. A
+/// progress bar redraws its line after `\r`, so only what follows the last one counts.
+fn last_line(output: &[u8], from: usize) -> Option<String> {
+    let end = output[from..]
+        .iter()
+        .rposition(|byte| matches!(byte, b'\n' | b'\r'))
+        .map(|at| from + at)?;
+    let start = output[..end]
+        .iter()
+        .rposition(|byte| matches!(byte, b'\n' | b'\r'))
+        .map_or(0, |at| at + 1);
+    let line = strip_escapes(&String::from_utf8_lossy(&output[start..end]));
+    let line = line.trim();
+    (!line.is_empty()).then(|| line.to_owned())
 }
 
 /// The end of a check's output, where its errors are, without colour codes.
@@ -169,6 +210,28 @@ mod tests {
             std::fs::write(path, text).expect("writes a project file");
         }
         dir
+    }
+
+    #[test]
+    fn the_last_finished_line_is_the_newest_and_a_redraw_replaces_it() {
+        let output = b"one\ntwo\nthr";
+        assert_eq!(last_line(output, 0).as_deref(), Some("two"));
+        assert_eq!(last_line(output, 8), None, "nothing ended since");
+        assert_eq!(last_line(b"10%\r55%\r", 0).as_deref(), Some("55%"));
+        assert_eq!(last_line(b"done\n\n", 0), None, "a blank line says nothing");
+    }
+
+    #[tokio::test]
+    async fn a_watcher_sees_each_line_as_it_is_printed() {
+        let dir = project(&[]);
+        let check = Check {
+            name: "setup".into(),
+            command: "echo installing; echo linking".into(),
+        };
+        let mut seen = Vec::new();
+        let result = run_watched(dir.path(), &check, |line| seen.push(line.to_owned())).await;
+        assert!(result.passed);
+        assert_eq!(seen.last().map(String::as_str), Some("linking"));
     }
 
     fn names(checks: &[Check]) -> Vec<String> {

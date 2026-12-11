@@ -3,7 +3,10 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Effort, Line, Millis, ProjectId, Queue, RequestKind, Runtime, ThreadId, ThreadKind};
+use crate::{
+    AgentRequest, Effort, Line, Millis, ProjectId, Queue, RequestKind, Runtime, ThreadId,
+    ThreadKind,
+};
 
 /// Work with an agent in a checkout of its own: a task that ends in a change, or a goal the
 /// Planner splits into tasks.
@@ -38,32 +41,63 @@ pub struct Thread {
     pub queue: Queue,
 }
 
-/// An agent's open request in brief: enough for a list to say why the thread waits.
+/// An agent's open request in brief: enough for a list to say why the thread waits, and for a
+/// notification to answer the simple ones.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Ask {
     /// Wants permission to do something.
     Approval {
+        /// The request's id, to answer it with. Empty for a request asked before Ferro kept it.
+        #[serde(default)]
+        request: String,
         /// What will happen, as an imperative sentence: "Run the migrations".
         summary: String,
+        /// The exact command or path, when there is one.
+        #[serde(default)]
+        detail: Option<String>,
     },
     /// Asks one or more questions.
-    Question { prompts: Vec<String> },
+    Question {
+        #[serde(default)]
+        request: String,
+        prompts: Vec<String>,
+        /// The options, when it's one question with one answer and few enough of them to offer
+        /// as buttons; empty otherwise.
+        #[serde(default)]
+        choices: Vec<String>,
+    },
     /// Wrote a plan and waits for it to be approved.
     PlanReview,
 }
 
-impl From<&RequestKind> for Ask {
-    fn from(kind: &RequestKind) -> Self {
-        match kind {
-            RequestKind::Approval { summary, .. } => Self::Approval {
+/// A question with more options than this is answered in its thread.
+const MAX_CHOICES: usize = 2;
+
+impl From<&AgentRequest> for Ask {
+    fn from(request: &AgentRequest) -> Self {
+        match &request.kind {
+            RequestKind::Approval {
+                summary, detail, ..
+            } => Self::Approval {
+                request: request.id.clone(),
                 summary: summary.clone(),
+                detail: detail.clone(),
             },
             RequestKind::Question { questions } => Self::Question {
+                request: request.id.clone(),
                 prompts: questions
                     .iter()
                     .map(|question| question.prompt.clone())
                     .collect(),
+                choices: match questions.as_slice() {
+                    [only] if !only.multiple && only.options.len() <= MAX_CHOICES => only
+                        .options
+                        .iter()
+                        .map(|option| option.label.clone())
+                        .collect(),
+                    _ => Vec::new(),
+                },
             },
             RequestKind::PlanReview { .. } => Self::PlanReview,
         }
@@ -93,4 +127,65 @@ pub struct Worktree {
     pub base: String,
     /// The branch it started from, which its change goes back into.
     pub target: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Question, QuestionOption};
+
+    fn question(options: &[&str], multiple: bool) -> Question {
+        Question {
+            prompt: "Which one?".into(),
+            header: None,
+            options: options
+                .iter()
+                .map(|label| QuestionOption {
+                    label: (*label).into(),
+                    description: None,
+                    preview: None,
+                })
+                .collect(),
+            multiple,
+        }
+    }
+
+    fn asked(questions: Vec<Question>) -> Ask {
+        Ask::from(&AgentRequest {
+            id: "q-1".into(),
+            kind: RequestKind::Question { questions },
+            answer: None,
+        })
+    }
+
+    #[test]
+    fn only_one_short_single_choice_question_offers_its_choices() {
+        let choices = |ask: Ask| match ask {
+            Ask::Question { choices, .. } => choices,
+            other => panic!("expected a question, got {other:?}"),
+        };
+        assert_eq!(
+            choices(asked(vec![question(&["Postgres", "SQLite"], false)])),
+            ["Postgres", "SQLite"]
+        );
+        let none: [&str; 0] = [];
+        assert_eq!(
+            choices(asked(vec![question(&["A", "B", "C"], false)])),
+            none,
+            "too many to offer"
+        );
+        assert_eq!(
+            choices(asked(vec![question(&["A", "B"], true)])),
+            none,
+            "several may be picked"
+        );
+        assert_eq!(
+            choices(asked(vec![
+                question(&["A", "B"], false),
+                question(&["C", "D"], false)
+            ])),
+            none,
+            "more than one question"
+        );
+    }
 }

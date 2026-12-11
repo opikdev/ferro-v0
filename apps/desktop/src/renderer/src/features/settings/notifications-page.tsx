@@ -8,7 +8,7 @@ export function NotificationsPage() {
   return (
     <Page
       title="Notifications"
-      lead="Ferro interrupts only when you need to act, and only when you aren't already looking: a banner from macOS when Ferro is in the background, a note in the corner when you're on another thread."
+      lead="Only when you need to act and aren't already looking: a macOS banner when Ferro is in the background, a note in the corner when you're on another thread."
     >
       <Section title="Tell me when">
         {NOTE_KINDS.map(({ kind, title, detail }) => (

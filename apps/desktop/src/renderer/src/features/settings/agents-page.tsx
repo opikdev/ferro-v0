@@ -1,69 +1,150 @@
 import type { Access } from '@ferro/protocol'
+import { GithubIcon } from '@hugeicons/core-free-icons'
+import { useEffect } from 'react'
 
-import { Badge } from '@/components/ui/badge'
+import { Icon } from '@/components/icon'
+import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
-import { AGENT_NAMES } from '@/features/agents/names'
-import { useAgents } from '@/features/agents/store'
+import { AgentRow, Connected, offered, Working } from '@/features/setup/agent-row'
+import { checkSetup, isReady, useSetup } from '@/features/setup/readiness'
+import { cancelStep, runStep, useSetupRuns } from '@/features/setup/run'
 
-import { NamedAgentsSection } from './named-agents'
-import { Page, Row, Section } from './parts'
-import { saveSettings, useSettings } from './store'
+import { Page, Row, Section, Waiting } from './parts'
+import { saveSettingsNow, useSettings } from './store'
 
-const ACCESS: readonly { value: Access; label: string; detail: string }[] = [
+interface AccessOption {
+  value: Access
+  label: string
+  detail: string
+}
+
+const AUTO: AccessOption = {
+  value: 'auto',
+  label: 'Auto',
+  detail: 'Agents edit and run what their own safety checks allow, and ask about the rest.',
+}
+
+const ACCESS: readonly AccessOption[] = [
   { value: 'ask', label: 'Ask', detail: 'Agents ask before every edit and command.' },
-  {
-    value: 'auto',
-    label: 'Auto',
-    detail: 'Agents edit and run what their own safety checks allow, and ask about the rest.',
-  },
+  AUTO,
   { value: 'fullAccess', label: 'Full access', detail: 'Agents never ask. Use it in a sandbox.' },
 ]
 
+const TASKS_AT_ONCE = [1, 2, 3, 4, 5] as const
+
 export function AgentsPage() {
-  const agents = useAgents((state) => state.agents)
-  const access = useSettings((state) => state.settings?.access)
-  const chosen = ACCESS.find((each) => each.value === access)
+  const readiness = useSetup((state) => state.readiness)
+  const settings = useSettings((state) => state.settings)
+  // What's installed and signed in may have changed outside Ferro since the last look.
+  useEffect(() => void checkSetup(null), [])
+
+  if (readiness === null || settings === null) {
+    return (
+      <Page title="Agents">
+        <Waiting />
+      </Page>
+    )
+  }
+  const shown = offered(readiness.agents)
+  const ready = readiness.agents.some(isReady)
+  const firstToDo = shown.find((agent) => agent.signedIn !== 'yes')
+  const access = ACCESS.find((each) => each.value === settings.access) ?? AUTO
 
   return (
     <Page
-      title="Agents and access"
-      lead="Ferro drives the coding CLIs you already use and pay for. Nothing is billed through Ferro."
+      title="Agents"
+      lead="Ferro drives the coding tools you already use and pay for. Nothing is billed through Ferro."
     >
-      <Section title="Agents">
-        {agents === null && <Row title="Looking for agents…" />}
-        {agents?.map((agent) => (
-          <Row
-            key={agent.runtime}
-            title={AGENT_NAMES[agent.runtime]}
-            detail={
-              agent.problem ??
-              `${agent.models.length} ${agent.models.length === 1 ? 'model' : 'models'}`
-            }
-          >
-            {agent.problem === null ? (
-              <Badge tone="progress">Ready</Badge>
-            ) : (
-              <Badge tone="attention">Not ready</Badge>
-            )}
-          </Row>
-        ))}
-      </Section>
-      <NamedAgentsSection />
-      {chosen && (
-        <Section title="Access">
-          <Row
-            title="How much agents do without asking"
-            detail={`${chosen.detail} Applies to agents started from now on.`}
-          >
-            <Segmented
-              label="Access"
-              value={chosen.value}
-              options={ACCESS}
-              onChange={(value) => saveSettings({ access: value })}
+      <Section title="Connected tools">
+        <ul className="flex flex-col gap-px">
+          {shown.map((agent) => (
+            <AgentRow
+              key={agent.runtime}
+              agent={agent}
+              project={null}
+              primary={!ready && agent === firstToDo}
+              withVersion
+              className="rounded-none px-3.5 py-3"
             />
-          </Row>
-        </Section>
-      )}
+          ))}
+        </ul>
+        <GitHubRow />
+      </Section>
+      <Section title="Access">
+        <Row
+          id="access"
+          title="How much agents do without asking"
+          detail={`${access.detail} Applies to agents started from now on.`}
+        >
+          <Segmented
+            label="Access"
+            value={access.value}
+            options={ACCESS}
+            onChange={(value) => saveSettingsNow({ access: value })}
+          />
+        </Row>
+        <Row
+          id="tasks-at-once"
+          title="Tasks at once, per project"
+          detail="How many board tasks agents work on together. Each gets its own worktree."
+        >
+          <Segmented
+            label="Tasks at once"
+            value={String(settings.tasksAtOnce)}
+            options={TASKS_AT_ONCE.map((count) => ({ value: String(count), label: String(count) }))}
+            onChange={(value) => saveSettingsNow({ tasksAtOnce: Number(value) })}
+          />
+        </Row>
+      </Section>
     </Page>
+  )
+}
+
+/** GitHub lets agents open pull requests; without it, work merges on this Mac. */
+function GitHubRow() {
+  const github = useSetup((state) => state.readiness?.github ?? null)
+  const installed = github?.installed ?? false
+  const step = installed ? 'signInGitHub' : 'installGitHub'
+  const run = useSetupRuns((state) => state[step])
+  if (github === null) return null
+  const connected = github.signedIn === 'yes'
+  const detail = connected
+    ? `Signed in as ${github.account ?? 'you'}. Agents open pull requests.`
+    : run !== undefined && !run.failed
+      ? installed
+        ? 'Finish in your browser'
+        : 'Installing the GitHub CLI…'
+      : 'Lets agents open pull requests. Without it, work merges on this Mac.'
+  return (
+    <Row
+      id="github"
+      title={
+        <span className="flex items-center gap-3">
+          <span className="grid size-9 flex-none place-items-center rounded-md bg-muted">
+            <Icon icon={GithubIcon} size="lg" />
+          </span>
+          <span className="min-w-0">
+            GitHub
+            <span className="block text-[12px] text-muted-foreground">{detail}</span>
+          </span>
+        </span>
+      }
+    >
+      {connected ? (
+        <Connected />
+      ) : run !== undefined && !run.failed ? (
+        installed ? (
+          <Button variant="secondary" onClick={() => cancelStep(step)}>
+            Cancel
+          </Button>
+        ) : (
+          <Working>Installing</Working>
+        )
+      ) : (
+        <Button variant="secondary" onClick={() => void runStep(step, null)}>
+          {run?.failed ? 'Try again' : installed ? 'Sign in' : 'Install'}
+        </Button>
+      )}
+    </Row>
   )
 }

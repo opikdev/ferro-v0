@@ -1,20 +1,29 @@
-import type { Project, ProjectSetup } from '@ferro/protocol'
+import type { Project } from '@ferro/protocol'
+import { Add01Icon, ArrowDown01Icon } from '@hugeicons/core-free-icons'
 import { useState } from 'react'
 
+import { Icon } from '@/components/icon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Segmented } from '@/components/ui/segmented'
-import { useFetched } from '@/features/daemon/use-fetched'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { locateProject, openAddProject, startGit } from '@/features/projects/store'
+import { ProjectTile } from '@/features/threads/project-tile'
 import { attempt, useThreads } from '@/features/threads/store'
 
 import { CommitterRow } from './committer-row'
 import { Page, Row, Section } from './parts'
+import { ProjectConfigSections } from './project-config'
 import { ProjectIdentity, RemoveProjectDialog } from './project-identity'
 import { showProject, useSettings } from './store'
-
-const LEAD =
-  "Each project's details, and what it runs for agents beyond their own tools. A project's hooks, MCP servers, plugins and named agents stay off until you trust them as they are."
+import { TrustReviewDialog } from './trust-review'
 
 export function ProjectsPage() {
   const projects = useThreads((state) => state.projects)
@@ -23,7 +32,7 @@ export function ProjectsPage() {
 
   if (!project) {
     return (
-      <Page title="Projects" lead={LEAD}>
+      <Page title="Projects">
         <Section title="No projects yet">
           <Row title="Add a folder or repository to start" detail="Ferro works in worktrees of it.">
             <Button variant="secondary" onClick={() => openAddProject()}>
@@ -35,17 +44,13 @@ export function ProjectsPage() {
     )
   }
   return (
-    <Page title="Projects" lead={LEAD}>
-      {projects.length > 1 && (
-        <Segmented
-          label="Project"
-          value={project.id}
-          options={projects.map((each) => ({ value: each.id, label: each.name }))}
-          onChange={showProject}
-          className="mb-5"
-        />
+    <Page title="Projects">
+      <ProjectIdentity project={project}>
+        <ProjectSwitcher projects={projects} current={project} />
+      </ProjectIdentity>
+      {project.defaultBranch !== null && !project.missing && (
+        <ProjectConfigSections key={project.id} project={project} />
       )}
-      <ProjectIdentity key={project.id} project={project} />
       <Section title="Repository">
         {project.missing ? (
           <Row
@@ -92,11 +97,49 @@ export function ProjectsPage() {
   )
 }
 
+/** Every project, to show another; adding one is last. */
+function ProjectSwitcher({
+  projects,
+  current,
+}: {
+  projects: readonly Project[]
+  current: Project
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button variant="secondary">
+            {projects.length > 1 ? 'Other projects' : 'Projects'}
+            <Icon icon={ArrowDown01Icon} />
+          </Button>
+        }
+      />
+      <DropdownMenuContent align="end" className="min-w-56">
+        <DropdownMenuRadioGroup value={current.id} onValueChange={(id: string) => showProject(id)}>
+          {projects.map((each) => (
+            <DropdownMenuRadioItem key={each.id} value={each.id} closeOnClick>
+              <ProjectTile project={each} small />
+              <span className="truncate">{each.name}</span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => openAddProject()}>
+          <Icon icon={Add01Icon} />
+          Add project…
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 function RemoveSection({ project }: { project: Project }) {
   const [removing, setRemoving] = useState(false)
   return (
     <Section title="Remove">
       <Row
+        id="remove-project"
         title="Remove from Ferro"
         detail="Archives its threads and keeps the folder. Adding the folder again brings them back."
       >
@@ -109,90 +152,51 @@ function RemoveSection({ project }: { project: Project }) {
   )
 }
 
+/** Whether the project's hooks, MCP servers, plugins and named agents run, and a full look at them. */
 function TrustSection({ project }: { project: Project }) {
-  const setup = useFetched(
-    project.id,
-    () => window.ferro.request('project.setup', { project: project.id }),
-    // A trust change is the moment its setup is read again.
-    project.trust === 'trusted' ? 1 : 0,
+  const [reviewing, setReviewing] = useState(false)
+  const review = (
+    <Button variant="secondary" onClick={() => setReviewing(true)}>
+      Review…
+    </Button>
   )
-  if (setup.state !== 'ready') return null
   return (
     <Section title="What it runs">
-      <TrustRow project={project} />
-      <SetupRows setup={setup.value} />
-    </Section>
-  )
-}
-
-export function TrustRow({ project }: { project: Project }) {
-  const setTrust = (trusted: boolean) =>
-    void attempt(() => window.ferro.request('project.setTrust', { project: project.id, trusted }))
-  switch (project.trust) {
-    case 'notNeeded':
-      return (
+      {project.trust === 'notNeeded' && (
         <Row
+          id="trust"
           title="Nothing to trust"
           detail="This project has no hooks, MCP servers, plugins or named agents of its own."
         />
-      )
-    case 'trusted':
-      return (
+      )}
+      {project.trust === 'trusted' && (
         <Row
+          id="trust"
           title={<Badge tone="progress">Trusted</Badge>}
-          detail="Agents run these. If any of them changes, they stop until you trust them again."
+          detail="Agents run its hooks, MCP servers, plugins and named agents. If any changes, they stop until you trust them again."
         >
-          <Button variant="secondary" onClick={() => setTrust(false)}>
-            Stop trusting
+          {review}
+        </Row>
+      )}
+      {project.trust === 'review' && (
+        <Row
+          id="trust"
+          title={<Badge tone="attention">Off until you trust them</Badge>}
+          detail="Agents here run without its hooks, MCP servers, plugins and named agents. Look at what they do first."
+        >
+          {review}
+          <Button
+            onClick={() =>
+              void attempt(() =>
+                window.ferro.request('project.setTrust', { project: project.id, trusted: true }),
+              )
+            }
+          >
+            Trust these
           </Button>
         </Row>
-      )
-    case 'review':
-      return (
-        <Row
-          title={<Badge tone="attention">Off until you trust them</Badge>}
-          detail="Agents in this project run without these, and with hooks off. Trust them only if you know what they do."
-        >
-          <Button onClick={() => setTrust(true)}>Trust these</Button>
-        </Row>
-      )
-  }
-}
-
-export function SetupRows({ setup }: { setup: ProjectSetup }) {
-  return (
-    <>
-      {setup.hooks.map((hook) => (
-        <Row key={`${hook.event}:${hook.command}`} title={`Hook · ${hook.event}`}>
-          <Code>{hook.command}</Code>
-        </Row>
-      ))}
-      {setup.mcpServers.map((server) => (
-        <Row key={server.name} title={`MCP server · ${server.name}`}>
-          <Code>{server.command}</Code>
-        </Row>
-      ))}
-      {setup.plugins.map((plugin) => (
-        <Row key={plugin} title="Plugin">
-          <Code>{plugin}</Code>
-        </Row>
-      ))}
-      {setup.agents.map((agent) => (
-        <Row key={agent.path} title={`Named agent · ${agent.path}`}>
-          <Code>{agent.text}</Code>
-        </Row>
-      ))}
-    </>
-  )
-}
-
-function Code({ children }: { children: string }) {
-  return (
-    <code
-      className="max-w-[60%] truncate font-mono text-[12px] text-subtle-foreground"
-      title={children}
-    >
-      {children}
-    </code>
+      )}
+      <TrustReviewDialog project={project} open={reviewing} onOpenChange={setReviewing} />
+    </Section>
   )
 }

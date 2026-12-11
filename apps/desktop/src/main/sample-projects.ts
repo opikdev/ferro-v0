@@ -46,7 +46,7 @@ export const projects: Project[] = FIRST_RUN
   ? []
   : [
       project('p-ferro', 'ferro', 'rose', 'F'),
-      project('p-otto', 'otto', 'amber', 'O'),
+      project('p-otto', 'otto', 'amber', 'O', { trust: 'review' }),
       project('p-web', 'web', 'sky', 'W'),
       // A plain folder outside git: its threads work in the folder itself.
       project('p-notes', 'notes', 'violet', 'N', { defaultBranch: null }),
@@ -175,6 +175,11 @@ function stopSetup(params: unknown): null {
   running.delete(run.terminal.id)
   send?.({ method: 'terminal.updated', params: { ...run.terminal, state: 'stopped' } })
   return null
+}
+
+/** Tells the app a sample project changed, after the reply, as ferrod's notice comes. */
+export function announceSampleProject(changed: Project): void {
+  setTimeout(() => send?.({ method: 'project.updated', params: changed }), 0)
 }
 
 /** Keeps a project ferrod added, so the sample list shows it too. */

@@ -29,7 +29,7 @@ import { ProjectTile } from '@/features/threads/project-tile'
 import { useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
 
-import { Row, Section } from './parts'
+import { Page, Row, Section, Waiting } from './parts'
 
 /** What the editor holds: a new agent's fields, or an existing one's with the name it had. */
 type Draft = SaveNamedAgent
@@ -92,70 +92,81 @@ function draftOf(agent: NamedAgent): Draft {
 }
 
 /** The user's named agents: saved setups that tasks and threads can be handed to. */
-export function NamedAgentsSection() {
+export function NamedAgentsPage() {
   const agents = useNamedAgents((state) => state.agents)
   const projects = useThreads((state) => state.projects)
   const [draft, setDraft] = useState<Draft | null>(null)
-  if (agents === null) return null
 
   return (
-    <Section title="Named agents">
-      {agents.length === 0 ? (
-        <Row
-          title="Set up an agent once, then hand it work"
-          detail="A name, when to use it, its instructions and what runs it. Tasks and new threads can go to it, and the Planner suggests it."
-        >
-          <div className="flex flex-wrap justify-end gap-1">
-            {STARTERS.map((starter) => (
-              <Button key={starter.name} variant="secondary" onClick={() => setDraft(starter)}>
-                {starter.name}
-              </Button>
-            ))}
-            <Button variant="ghost" onClick={() => setDraft(BLANK)}>
-              Blank
-            </Button>
-          </div>
-        </Row>
+    <Page
+      title="Named agents"
+      lead="Agents you set up once: a name, when to use them, their instructions and what runs them. Tasks and new threads can go to one, and the Planner suggests them."
+    >
+      {agents === null ? (
+        <Waiting />
       ) : (
-        <>
-          {agents.map((agent) => (
-            <button
-              key={`${agent.scope}/${agent.project ?? ''}/${agent.name}`}
-              type="button"
-              aria-label={`Edit ${agent.name}`}
-              onClick={() => setDraft(draftOf(agent))}
-              className="text-left outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring/50"
-            >
+        <Section title={agents.length === 0 ? 'None yet' : 'Yours and your projects’'}>
+          {agents.length === 0 ? (
+            <Row id="named-agents" title="Start from one of these" detail="Or from a blank one.">
+              <div className="flex flex-wrap justify-end gap-1">
+                {STARTERS.map((starter) => (
+                  <Button key={starter.name} variant="secondary" onClick={() => setDraft(starter)}>
+                    {starter.name}
+                  </Button>
+                ))}
+                <Button variant="ghost" onClick={() => setDraft(BLANK)}>
+                  Blank
+                </Button>
+              </div>
+            </Row>
+          ) : (
+            <>
+              {agents.map((agent) => (
+                <button
+                  key={`${agent.scope}/${agent.project ?? ''}/${agent.name}`}
+                  type="button"
+                  aria-label={`Edit ${agent.name}`}
+                  onClick={() => setDraft(draftOf(agent))}
+                  className="text-left outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring/50"
+                >
+                  <Row
+                    title={
+                      <span className="flex items-center gap-2">
+                        <AgentTile agent={agent} />
+                        {agent.name}
+                      </span>
+                    }
+                    detail={agent.description || 'No note on when to use it'}
+                  >
+                    {!agent.usable && (
+                      <Badge
+                        tone="attention"
+                        title="Trust the project's setup in Projects to use it"
+                      >
+                        Not trusted
+                      </Badge>
+                    )}
+                    <Badge>{whereOf(agent, projects)}</Badge>
+                  </Row>
+                </button>
+              ))}
               <Row
+                id="named-agents"
                 title={
-                  <span className="flex items-center gap-2">
-                    <AgentTile agent={agent} />
-                    {agent.name}
-                  </span>
+                  <Button variant="ghost" onClick={() => setDraft(BLANK)} className="-ml-2">
+                    <Icon icon={Add01Icon} />
+                    New agent
+                  </Button>
                 }
-                detail={agent.description || 'No note on when to use it'}
-              >
-                {!agent.usable && (
-                  <Badge tone="attention" title="Trust the project's setup in Projects to use it">
-                    Not trusted
-                  </Badge>
-                )}
-                <Badge>{whereOf(agent, projects)}</Badge>
-              </Row>
-            </button>
-          ))}
-          <Row title="">
-            <Button variant="ghost" onClick={() => setDraft(BLANK)} className="-ml-2">
-              <Icon icon={Add01Icon} />
-              New agent
-            </Button>
-          </Row>
-        </>
+              />
+            </>
+          )}
+        </Section>
       )}
       <Dialog open={draft !== null} onOpenChange={(open) => !open && setDraft(null)}>
         {draft && <Editor initial={draft} projects={projects} onDone={() => setDraft(null)} />}
       </Dialog>
-    </Section>
+    </Page>
   )
 }
 

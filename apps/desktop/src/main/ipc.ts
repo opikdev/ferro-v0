@@ -22,6 +22,7 @@ import {
 import type { Daemon } from './daemon'
 import { isSystemNote, notify, setBadge } from './notifications'
 import { capturePage, clearSiteData, toggleDevtools } from './preview'
+import { callSampleConfig, isSampleConfigCall } from './sample-config'
 import {
   adoptSampleProject,
   callSampleProject,
@@ -82,6 +83,8 @@ export function registerIpc(daemon: Daemon, updates: Updates): void {
       try {
         if (SAMPLES && isSampleTerminalCall(method, params))
           return { ok: true, result: await callSampleTerminal(method, params) }
+        if (SAMPLES && isSampleConfigCall(method))
+          return { ok: true, result: callSampleConfig(method, params) }
         if (SAMPLES && isSampleProjectCall(method, params))
           return { ok: true, result: callSampleProject(method, params) }
         if (SAMPLES && isSampleMethod(method))

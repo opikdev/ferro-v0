@@ -1,5 +1,5 @@
 import type { Project, ProjectColor } from '@ferro/protocol'
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 
 import {
   AlertDialog,
@@ -29,12 +29,17 @@ const COLORS: readonly ProjectColor[] = [
 ]
 const MAX_LETTERS = 2
 
-/** The project's tile and name: the tile opens its colour and letters, the name renames in place. */
-export function ProjectIdentity({ project }: { project: Project }) {
+/**
+ * The project's tile and name: the tile opens its colour and letters, the name renames in place.
+ * `children` sits at the end of the line, such as a way to another project.
+ */
+export function ProjectIdentity({ project, children }: { project: Project; children?: ReactNode }) {
   return (
     <div className="mb-5 flex items-center gap-3">
       <TilePicker project={project} />
-      <ProjectName project={project} />
+      <ProjectName key={project.id} project={project} />
+      <span className="flex-1" />
+      {children}
     </div>
   )
 }

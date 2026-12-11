@@ -8,7 +8,8 @@ import { attempt, useThreads } from '@/features/threads/store'
 
 export type SettingsPage =
   | 'projects'
-  | 'runtimes'
+  | 'agents'
+  | 'namedAgents'
   | 'budgets'
   | 'notifications'
   | 'dictation'
@@ -23,6 +24,8 @@ interface SettingsState {
   page: SettingsPage | null
   /** The project the Projects page shows; the first when unset. */
   project: ProjectId | null
+  /** The row the palette went to, flashed once; `at` tells one visit from the next. */
+  flash: { row: string; at: number } | null
 }
 
 export const useSettings = create<SettingsState>()(() => ({
@@ -30,6 +33,7 @@ export const useSettings = create<SettingsState>()(() => ({
   spentToday: 0,
   page: null,
   project: null,
+  flash: null,
 }))
 
 export function openSettings(page: SettingsPage = 'projects'): void {
@@ -40,14 +44,26 @@ export function showProject(project: ProjectId): void {
   useSettings.setState({ page: 'projects', project })
 }
 
-export function closeSettings(): void {
-  useSettings.setState({ page: null })
+/** Opens the page a setting is on and flashes its row. */
+export function goToSetting(page: SettingsPage, row: string): void {
+  useSettings.setState({ page, flash: { row, at: Date.now() } })
 }
 
-export function saveSettings(change: Partial<Settings>): void {
+export function closeSettings(): void {
+  useSettings.setState({ page: null, flash: null })
+}
+
+/** Saves a change; a refusal rejects, for the field that made it to show. */
+export async function saveSettings(change: Partial<Settings>): Promise<void> {
   const { settings } = useSettings.getState()
   if (!settings) return
-  void attempt(() => window.ferro.request('settings.set', { ...settings, ...change }))
+  const saved = await window.ferro.request('settings.set', { ...settings, ...change })
+  useSettings.setState({ settings: saved })
+}
+
+/** Saves a change from a control that has no place to show a refusal. */
+export function saveSettingsNow(change: Partial<Settings>): void {
+  void attempt(() => saveSettings(change))
 }
 
 /** Keeps the settings and today's spend in step with ferrod; returns a function that stops. */

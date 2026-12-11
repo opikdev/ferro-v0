@@ -147,6 +147,10 @@ export const WINDOW_METHODS = [
   'settings.get',
   'settings.set',
   'spend.today',
+  'spend.history',
+  'project.config',
+  'project.setConfig',
+  'project.review',
 ] as const satisfies readonly Method[]
 
 export type WindowMethod = (typeof WINDOW_METHODS)[number]

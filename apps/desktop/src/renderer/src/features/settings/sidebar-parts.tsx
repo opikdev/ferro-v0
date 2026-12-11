@@ -8,6 +8,7 @@ import {
   Mic01Icon,
   Notification01Icon,
   Settings01Icon,
+  UserGroupIcon,
   Wallet01Icon,
 } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
@@ -24,7 +25,8 @@ import { closeSettings, openSettings, type SettingsPage, showProject, useSetting
 
 export const PAGES: readonly { page: SettingsPage; label: string; icon: IconSvgElement }[] = [
   { page: 'projects', label: 'Projects', icon: Folder01Icon },
-  { page: 'runtimes', label: 'Agents and access', icon: AiBrain01Icon },
+  { page: 'agents', label: 'Agents', icon: AiBrain01Icon },
+  { page: 'namedAgents', label: 'Named agents', icon: UserGroupIcon },
   { page: 'budgets', label: 'Budgets', icon: Wallet01Icon },
   { page: 'notifications', label: 'Notifications', icon: Notification01Icon },
   { page: 'dictation', label: 'Dictation', icon: Mic01Icon },
@@ -91,16 +93,15 @@ function TrustReview() {
   )
 }
 
-/** From here the meter turns amber, early enough to act before the budget runs out. */
-const WARN_SHARE = 0.8
-
 /** Hidden until there's spend or a budget to show; opens Budgets. */
 function SpendMeter() {
   const spent = useSettings((state) => state.spentToday)
   const budget = useSettings((state) => state.settings?.dailyBudget ?? null)
+  // The meter turns amber here, early enough to act before the budget runs out.
+  const warnAt = useSettings((state) => state.settings?.warnAt ?? 100) / 100
   if (budget === null && spent === 0) return null
   const share = budget ? Math.min(1, spent / budget) : 0
-  const warn = budget !== null && spent / budget >= WARN_SHARE
+  const warn = budget !== null && spent / budget >= warnAt
   const over = budget !== null && spent > budget
   return (
     <Tooltip>

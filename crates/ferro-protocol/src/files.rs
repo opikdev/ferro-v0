@@ -34,11 +34,19 @@ pub enum FileContent {
         text: String,
         /// The file was too big to send whole; `text` is its start.
         truncated: bool,
+        /// The whole file's size in bytes.
+        #[ts(type = "number")]
+        size: u64,
     },
-    Binary,
+    Binary {
+        #[ts(type = "number")]
+        size: u64,
+    },
     /// An image small enough to show, as its media type and its bytes in base64.
     Image {
         mime: String,
         data: String,
+        #[ts(type = "number")]
+        size: u64,
     },
 }

@@ -51,7 +51,7 @@ import type { VersionInfo } from "./VersionInfo";
 import type { WorktreeFile } from "./WorktreeFile";
 import type { WriteTerminal } from "./WriteTerminal";
 
-export const PROTOCOL_VERSION = 16;
+export const PROTOCOL_VERSION = 17;
 
 export interface Methods {
   "daemon.version": { params: null; result: VersionInfo };

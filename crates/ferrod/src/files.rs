@@ -139,20 +139,20 @@ pub(crate) async fn read(worktree: &Path, path: &str) -> Result<FileContent, Fil
             MAX_READ_BYTES
         };
         let mut bytes = Vec::new();
-        std::fs::File::open(&file)
-            .and_then(|opened| {
-                opened
-                    .take(u64::try_from(limit + 1).unwrap_or(u64::MAX))
-                    .read_to_end(&mut bytes)
-            })
+        let opened = std::fs::File::open(&file).map_err(read_error)?;
+        let size = opened.metadata().map_err(read_error)?.len();
+        opened
+            .take(u64::try_from(limit + 1).unwrap_or(u64::MAX))
+            .read_to_end(&mut bytes)
             .map_err(read_error)?;
         Ok(match image {
-            Some(_) if bytes.len() > MAX_IMAGE_BYTES => FileContent::Binary,
+            Some(_) if bytes.len() > MAX_IMAGE_BYTES => FileContent::Binary { size },
             Some(mime) => FileContent::Image {
                 mime: mime.to_owned(),
                 data: BASE64.encode(&bytes),
+                size,
             },
-            None => content(&bytes),
+            None => content(&bytes, size),
         })
     })
     .await
@@ -170,15 +170,17 @@ fn image_type(file: &Path) -> Option<&'static str> {
         .map(|(_, mime)| *mime)
 }
 
-fn content(bytes: &[u8]) -> FileContent {
+/// `bytes` is the file's start, `size` its whole length.
+fn content(bytes: &[u8], size: u64) -> FileContent {
     if bytes[..bytes.len().min(SNIFF_BYTES)].contains(&0) {
-        return FileContent::Binary;
+        return FileContent::Binary { size };
     }
     let truncated = bytes.len() > MAX_READ_BYTES;
     let shown = &bytes[..bytes.len().min(MAX_READ_BYTES)];
     FileContent::Text {
         text: String::from_utf8_lossy(shown).into_owned(),
         truncated,
+        size,
     }
 }
 
@@ -230,17 +232,18 @@ mod tests {
     #[test]
     fn tells_text_from_binary_and_cuts_long_files() {
         assert_eq!(
-            content(b"hi\n"),
+            content(b"hi\n", 3),
             FileContent::Text {
                 text: "hi\n".into(),
-                truncated: false
+                truncated: false,
+                size: 3
             }
         );
-        assert_eq!(content(b"PNG\0\x01"), FileContent::Binary);
+        assert_eq!(content(b"PNG\0\x01", 5), FileContent::Binary { size: 5 });
         let long = vec![b'a'; MAX_READ_BYTES + 1];
         assert!(matches!(
-            content(&long),
-            FileContent::Text { truncated: true, ref text } if text.len() == 1024 * 1024
+            content(&long, 5_000_000),
+            FileContent::Text { truncated: true, ref text, size: 5_000_000 } if text.len() == 1024 * 1024
         ));
     }
 
@@ -264,7 +267,8 @@ mod tests {
             read(&worktree, "inside.txt").await.expect("reads"),
             FileContent::Text {
                 text: "yes".into(),
-                truncated: false
+                truncated: false,
+                size: 3
             }
         );
     }
@@ -280,12 +284,15 @@ mod tests {
             read(dir.path(), "shot.PNG").await.expect("reads"),
             FileContent::Image {
                 mime: "image/png".into(),
-                data: "iVBORwA=".into()
+                data: "iVBORwA=".into(),
+                size: 5
             }
         );
         assert_eq!(
             read(dir.path(), "huge.png").await.expect("reads"),
-            FileContent::Binary
+            FileContent::Binary {
+                size: u64::try_from(MAX_IMAGE_BYTES + 1).expect("fits")
+            }
         );
     }
 }

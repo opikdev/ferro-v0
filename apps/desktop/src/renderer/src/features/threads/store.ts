@@ -283,3 +283,11 @@ export async function attempt<T>(request: () => Promise<T>): Promise<T | undefin
     return undefined
   }
 }
+
+/** Whether the thread's project is a plain folder outside git: no branches, changes or rewind. */
+export function useInPlainFolder(thread: Pick<Thread, 'project'> | undefined): boolean {
+  return useThreads(
+    (state) =>
+      state.projects.find((project) => project.id === thread?.project)?.defaultBranch === null,
+  )
+}

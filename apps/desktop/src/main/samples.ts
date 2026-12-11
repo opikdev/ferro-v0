@@ -34,6 +34,8 @@ const projects: Project[] = [
   project('p-ferro', 'ferro'),
   project('p-otto', 'otto'),
   project('p-web', 'web'),
+  // A plain folder outside git: its threads work in the folder itself.
+  { ...project('p-notes', 'notes'), defaultBranch: null },
 ]
 
 const line = (stage: Line['stage'], more: Partial<Line> = {}): Line => ({
@@ -262,6 +264,10 @@ add(
     pinnedAt: now - 2 * DAY,
   }),
   thread('Summarize this week’s release notes', 3 * HOUR, { project: 'p-otto' }),
+  thread('Tidy the meeting notes', 4 * HOUR, {
+    project: 'p-notes',
+    worktree: { path: '/samples/notes', branch: '', base: '', target: '' },
+  }),
   // Pinned, so they're easy to find while checking how the thread draws things.
   thread('Everything a reply can show', 50 * MINUTE, { pinnedAt: now - 3 * DAY }),
   thread('Every kind of step', 70 * MINUTE, { pinnedAt: now - 3 * DAY }),

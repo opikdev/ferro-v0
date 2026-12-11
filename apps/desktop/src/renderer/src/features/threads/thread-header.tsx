@@ -64,7 +64,11 @@ export function ThreadHeader({
           </h1>
         )}
       </div>
-      {thread.kind === 'goal' ? <GoalChip goal={thread} /> : <BranchChip thread={thread} />}
+      {thread.kind === 'goal' ? (
+        <GoalChip goal={thread} />
+      ) : (
+        project?.defaultBranch !== null && <BranchChip thread={thread} />
+      )}
       <MoreMenu
         thread={thread}
         transcript={transcript}

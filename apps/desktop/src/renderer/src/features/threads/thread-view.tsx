@@ -67,7 +67,9 @@ export function ThreadView({ thread }: { thread: Thread }) {
   const canContinue = lastTurn?.status === 'interrupted' && !running && !merged
   // Going back needs the thread still, with a worktree whose change hasn't left it.
   const shipped = line?.stage === 'merge' || line?.stage === 'done'
-  const rewindable = !running && !goal && !shipped && thread.archivedAt === null
+  // Outside git there are no snapshots to go back to.
+  const plain = project?.defaultBranch === null
+  const rewindable = !running && !goal && !shipped && !plain && thread.archivedAt === null
 
   const panel = useRef<HTMLDivElement>(null)
   const search = useThreadSearch(transcript, thread.worktree.path)
@@ -144,7 +146,7 @@ export function ThreadView({ thread }: { thread: Thread }) {
                 <LineWidget
                   thread={thread}
                   line={line}
-                  base={project.defaultBranch}
+                  base={thread.worktree.target}
                   agent={agent}
                   transcript={transcript}
                   waiting={waiting !== undefined}

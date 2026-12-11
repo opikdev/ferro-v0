@@ -54,6 +54,25 @@ export function useWorkIn(project: Project | undefined): {
   return { workIn: holder ? 'worktree' : chosen, holder }
 }
 
+/** A plain folder's one place to work, or the thread already working there. */
+export function FolderChip({ project }: { project: Project }) {
+  const { holder } = useWorkIn(project)
+  if (!holder) {
+    return (
+      <span className="inline-flex h-6.5 items-center gap-1.5 px-1.5 whitespace-nowrap">
+        <Icon icon={LaptopIcon} />
+        In the folder
+      </span>
+    )
+  }
+  return (
+    <button type="button" onClick={() => openThread(holder.id)} className={BAR_CHIP}>
+      <Icon icon={LaptopIcon} />
+      <span className="truncate">“{holder.title}” works in the folder. Open it</span>
+    </button>
+  )
+}
+
 /** Where a new task's agent works: a worktree of its own, or the project's checkout. */
 export function WorkInPicker({ project }: { project: Project }) {
   const { workIn, holder } = useWorkIn(project)

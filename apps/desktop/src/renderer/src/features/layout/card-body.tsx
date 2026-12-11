@@ -6,7 +6,7 @@ import { BoardView } from '@/features/tasks/board-view'
 import { DevServerView } from '@/features/terminals/dev-server-view'
 import { PreviewView } from '@/features/terminals/preview-view'
 import { ShellView } from '@/features/terminals/shell-view'
-import { useCurrentThread } from '@/features/threads/store'
+import { useCurrentThread, useInPlainFolder } from '@/features/threads/store'
 import { ThreadView } from '@/features/threads/thread-view'
 
 import { CARD_KINDS, KIND_INFO, WORKTREE_KINDS } from './kinds'
@@ -28,7 +28,13 @@ export function CardBody({ card, tab }: { card: CardId; tab: Tab }) {
 /** The kinds that show the open thread, or their empty state when none is open. */
 function CurrentThreadBody({ kind }: { kind: CardKind }) {
   const thread = useCurrentThread()
+  const plain = useInPlainFolder(thread)
   if (!thread) return <EmptyCard kind={kind} />
+  if (plain && kind === 'changes') {
+    return (
+      <EmptyCard kind={kind} hint="The folder isn't in git, so there are no changes to show." />
+    )
+  }
   if (thread.kind === 'goal' && WORKTREE_KINDS.has(kind)) {
     return <EmptyCard kind={kind} hint="A goal has no worktree; each of its tasks has one." />
   }
@@ -66,8 +72,12 @@ function EmptyCard({ kind, hint }: { kind: CardKind; hint?: string }) {
 
 function KindPicker({ card, tab }: { card: CardId; tab: Tab }) {
   const chooseKind = useLayout((layout) => layout.chooseKind)
-  const goal = useCurrentThread()?.kind === 'goal'
-  const kinds = goal ? CARD_KINDS.filter((kind) => !WORKTREE_KINDS.has(kind)) : CARD_KINDS
+  const thread = useCurrentThread()
+  const plain = useInPlainFolder(thread)
+  const kinds = CARD_KINDS.filter(
+    (kind) =>
+      !(thread?.kind === 'goal' && WORKTREE_KINDS.has(kind)) && !(plain && kind === 'changes'),
+  )
 
   return (
     <div role="tabpanel" className="grid flex-1 place-items-center p-5">

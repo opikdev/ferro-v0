@@ -23,7 +23,7 @@ import { BranchPicker } from './branch-picker'
 import { Composer } from './composer'
 import { ProjectTile } from './project-tile'
 import { addProject, chooseComposeProject, closeNewThread, createThread, useThreads } from './store'
-import { useWorkIn, WorkInPicker } from './work-in-picker'
+import { FolderChip, useWorkIn, WorkInPicker } from './work-in-picker'
 
 const DEFAULT_AGENT = { runtime: 'claude', model: null, effort: null } as const
 
@@ -55,6 +55,9 @@ export function NewThread() {
 
   const from = project && picked?.project === project.id ? picked.branch : null
   const { workIn } = useWorkIn(project)
+  // Outside git a thread can only work in the folder, so there's nothing to choose.
+  const plain = project?.defaultBranch === null
+  const effective = plain ? null : approach
 
   useEscape(closeNewThread)
 
@@ -62,12 +65,15 @@ export function NewThread() {
     const target = project ?? (await add())
     if (!target) return false
     // Before the agents are listed, the agent's own defaults stand in.
+    const here = target.id === project?.id
+    const inFolder = target.defaultBranch === null
+    const how = inFolder ? null : approach
     return createThread(target.id, prompt, {
       ...(agentChoice ?? DEFAULT_AGENT),
-      kind: approach === 'goal' ? 'goal' : 'task',
-      workflow: approach === 'goal' ? null : approach,
-      workIn: target.id === project?.id ? workIn : 'worktree',
-      from: target.id === project?.id ? from : null,
+      kind: how === 'goal' ? 'goal' : 'task',
+      workflow: how === 'goal' ? null : how,
+      workIn: inFolder ? 'checkout' : here ? workIn : 'worktree',
+      from: here && !inFolder ? from : null,
     })
   }
 
@@ -84,12 +90,12 @@ export function NewThread() {
           // A picked issue starts the text over.
           key={issue?.number ?? 'blank'}
           initialText={issue ? issuePrompt(issue) : ''}
-          placeholder={approach === 'goal' ? 'Describe the goal…' : 'Describe the work…'}
+          placeholder={effective === 'goal' ? 'Describe the goal…' : 'Describe the work…'}
           onSend={start}
           focusOnShow
           controls={
             <>
-              <WorkflowPicker />
+              {!plain && <WorkflowPicker />}
               {agents && agentChoice && (
                 <ModelPicker agents={agents} choice={agentChoice} onChoose={choose} />
               )}
@@ -124,7 +130,9 @@ export function NewThread() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            {project && plain && <FolderChip project={project} />}
             {project &&
+              !plain &&
               (approach === 'goal' ? (
                 // The Planner reads the project's own checkout, so there's nothing to pick.
                 <span className="inline-flex h-6.5 items-center gap-1.5 px-1.5 whitespace-nowrap">

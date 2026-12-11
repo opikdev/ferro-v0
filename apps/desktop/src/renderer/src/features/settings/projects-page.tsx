@@ -47,11 +47,17 @@ export function ProjectsPage() {
             {project.path}
           </span>
         </Row>
-        <Row title="Default branch" detail="New worktrees start from it">
-          <span className="font-mono text-[12px] text-subtle-foreground">
-            {project.defaultBranch}
-          </span>
-        </Row>
+        {project.defaultBranch === null ? (
+          <Row title="Git" detail="Threads work in the folder itself, one at a time">
+            <span className="text-subtle-foreground">Not a repository</span>
+          </Row>
+        ) : (
+          <Row title="Default branch" detail="New worktrees start from it">
+            <span className="font-mono text-[12px] text-subtle-foreground">
+              {project.defaultBranch}
+            </span>
+          </Row>
+        )}
       </Section>
       <TrustSection project={project} />
     </Page>

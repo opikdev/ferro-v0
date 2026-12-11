@@ -8,7 +8,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { approveGoal, useTasks } from '@/features/tasks/store'
 import { isUnread, stopGoal } from '@/features/threads/manage'
-import { useThreads } from '@/features/threads/store'
+import { useInPlainFolder, useThreads } from '@/features/threads/store'
 
 import { EDITORS } from '../../../../shared/api'
 import { askDelete, archive, setUnread, startRename, stop, toggleGoal, togglePin } from './act'
@@ -54,6 +54,7 @@ export function ThreadMenuItems({
   )
   // A goal reads the project's own checkout, and a merged thread's worktree is gone.
   const ownCheckout = !goal && thread.line?.stage !== 'done'
+  const plain = useInPlainFolder(thread)
   const pr = thread.line?.pr
   const drafts = goal && tasks.some((task) => task.goal === thread.id && task.state === 'draft')
 
@@ -82,14 +83,16 @@ export function ThreadMenuItems({
       {(ownCheckout || pr) && <DropdownMenuSeparator />}
       {ownCheckout && (
         <>
-          <DropdownMenuItem
-            closeOnClick={false}
-            onClick={() => copy('branch', thread.worktree.branch)}
-          >
-            {copied === 'branch' ? 'Copied' : 'Copy branch name'}
-          </DropdownMenuItem>
+          {!plain && (
+            <DropdownMenuItem
+              closeOnClick={false}
+              onClick={() => copy('branch', thread.worktree.branch)}
+            >
+              {copied === 'branch' ? 'Copied' : 'Copy branch name'}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem closeOnClick={false} onClick={() => copy('path', thread.worktree.path)}>
-            {copied === 'path' ? 'Copied' : 'Copy worktree path'}
+            {copied === 'path' ? 'Copied' : plain ? 'Copy folder path' : 'Copy worktree path'}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => void window.ferro.revealPath(thread.worktree.path)}>
             Reveal in Finder

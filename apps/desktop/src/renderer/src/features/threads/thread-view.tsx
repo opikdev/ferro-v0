@@ -40,6 +40,7 @@ import { QueueBand } from './queue-band'
 import { RequestDock } from './request-dock'
 import { resend, rewindTo } from './rewind'
 import { SearchFocus } from './search-focus'
+import { SetupRow } from './setup-row'
 import { interruptTurn, projectOf, sendTurn, useThreads } from './store'
 import { ThreadFilesProvider, useThreadFiles } from './thread-files'
 import { ThreadHeader } from './thread-header'
@@ -152,6 +153,13 @@ export function ThreadView({ thread }: { thread: Thread }) {
                   </SearchFocus>
                 ) : (
                   <Loading />
+                )}
+                {transcript?.setup?.type === 'setupStarted' && running && (
+                  <SetupRow
+                    thread={thread.id}
+                    command={transcript.setup.command}
+                    startedAt={transcript.setup.at}
+                  />
                 )}
                 {transcript?.turns.length === 0 && !running && !goal && (
                   <p className="mt-10 text-center text-muted-foreground">

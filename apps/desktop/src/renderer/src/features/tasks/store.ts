@@ -91,6 +91,8 @@ function receive(notice: Notice): void {
     case 'project.cloneProgress':
     case 'settings.updated':
     case 'spend.updated':
+    case 'budget.warned':
+    case 'setup.output':
       return
   }
 }

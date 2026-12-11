@@ -297,6 +297,8 @@ function receive(notice: Notice): void {
     case 'task.removed':
     case 'settings.updated':
     case 'spend.updated':
+    case 'budget.warned':
+    case 'setup.output':
       return
   }
 }

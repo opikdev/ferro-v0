@@ -165,20 +165,26 @@ describe('threadStatus', () => {
   })
 
   it('names the kind of answer a waiting thread needs', () => {
-    expect(asking({ type: 'approval', summary: 'Run the migrations' })).toEqual({
+    expect(
+      asking({ type: 'approval', request: 'r', summary: 'Run the migrations', detail: null }),
+    ).toEqual({
       label: 'Approval',
       tone: 'attention',
     })
-    expect(asking({ type: 'question', prompts: ['Which database?'] }).label).toBe('Question')
-    expect(asking({ type: 'question', prompts: ['One?', 'Two?'] }).label).toBe('2 questions')
+    expect(
+      asking({ type: 'question', request: 'r', prompts: ['Which database?'], choices: [] }).label,
+    ).toBe('Question')
+    expect(
+      asking({ type: 'question', request: 'r', prompts: ['One?', 'Two?'], choices: [] }).label,
+    ).toBe('2 questions')
     expect(asking({ type: 'planReview' }).label).toBe('Plan review')
     expect(asking(null).label).toBe('Reply')
   })
 
   it('gives each kind its own colour', () => {
     const tones = [
-      asking({ type: 'approval', summary: 'Run it' }),
-      asking({ type: 'question', prompts: ['Which?'] }),
+      asking({ type: 'approval', request: 'r', summary: 'Run it', detail: null }),
+      asking({ type: 'question', request: 'r', prompts: ['Which?'], choices: [] }),
       asking({ type: 'planReview' }),
       asking(null),
       needOf(thread('t', 'needsYou', { gate: { type: 'ship' } })),

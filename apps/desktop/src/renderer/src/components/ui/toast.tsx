@@ -9,7 +9,19 @@ import { cn } from '@/lib/utils'
 /** What a toast is about; it picks the dot's colour. */
 export type ToastTone = 'attention' | 'progress' | 'error' | 'info'
 
-const toast = ToastPrimitive.createToastManager()
+/** A button under a toast's text; running one closes the toast. */
+export interface ToastAction {
+  label: string
+  primary?: boolean
+  run: () => void
+}
+
+/** What a toast can carry besides its text: buttons to act right there. */
+export interface ToastData {
+  actions?: ToastAction[]
+}
+
+const toast = ToastPrimitive.createToastManager<ToastData>()
 
 const DOT: Record<ToastTone, string> = {
   attention: 'bg-attention',
@@ -42,7 +54,7 @@ function Toast({ className, ...props }: ToastPrimitive.Root.Props) {
 }
 
 function ToastList() {
-  const { toasts } = ToastPrimitive.useToastManager()
+  const { toasts } = ToastPrimitive.useToastManager<ToastData>()
   return toasts.map((item) => (
     <Toast key={item.id} toast={item}>
       <ToastPrimitive.Content className="grid h-full grid-cols-[auto_1fr_auto] items-start gap-2.5 overflow-hidden px-3.5 py-3 transition-opacity duration-250 data-behind:opacity-0 data-expanded:opacity-100">
@@ -56,6 +68,22 @@ function ToastList() {
         <div className="min-w-0">
           <ToastPrimitive.Title className="truncate font-medium" />
           <ToastPrimitive.Description className="line-clamp-3 text-[12.5px] break-words text-subtle-foreground select-text" />
+          {item.data?.actions && (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {item.data.actions.map((action) => (
+                <Button
+                  key={action.label}
+                  variant={action.primary ? 'default' : 'secondary'}
+                  onClick={() => {
+                    toast.close(item.id)
+                    action.run()
+                  }}
+                >
+                  {action.label}
+                </Button>
+              ))}
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-1">
           {item.actionProps && <ToastPrimitive.Action render={<Button variant="secondary" />} />}

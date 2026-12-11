@@ -60,13 +60,18 @@ export function LineWidget({
   const [bar, setBar] = useState<HTMLElement | null>(null)
   const turn = transcript?.turns.at(-1)
   const doing = turn?.status === 'running' ? activity(turn.items) : null
+  const settingUp = transcript?.setup?.type === 'setupStarted'
   const status = lineStatus({
     line,
     state: thread.state,
     branch: thread.worktree.branch,
     base,
     agent,
-    activity: doing ? `${doing.verb} ${relative(doing.target, thread.worktree.path)}` : null,
+    activity: settingUp
+      ? 'setting up the worktree first'
+      : doing
+        ? `${doing.verb} ${relative(doing.target, thread.worktree.path)}`
+        : null,
     waiting,
   })
   const busy = thread.state === 'running' && !waiting

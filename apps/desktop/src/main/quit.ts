@@ -11,7 +11,6 @@ const CANCEL = 2
  * without the app and it catches up when opened again.
  */
 export function askBeforeQuitting(daemon: Daemon): void {
-  let decided = false
   const quitIfDecided = async () => {
     if (!(await decide(daemon))) return
     decided = true
@@ -26,6 +25,18 @@ export function askBeforeQuitting(daemon: Daemon): void {
       app.exit(1)
     })
   })
+}
+
+/** Set once quitting needs no more questions. */
+let decided = false
+
+/**
+ * Restarting into a new version needs no question: agents run in ferrod and keep going, and the
+ * new version catches up with them.
+ */
+export async function quitWithoutAsking(daemon: Daemon): Promise<void> {
+  decided = true
+  await daemon.stop()
 }
 
 /** Resolves `true` to go on quitting, having stopped the agents if that was the choice. */

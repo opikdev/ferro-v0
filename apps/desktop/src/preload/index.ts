@@ -10,6 +10,7 @@ import {
   type UpdateStatus,
 } from '../shared/api'
 import { type CommandId, isCommandId } from '../shared/commands'
+import type { NotePrefs } from '../shared/notes'
 
 const api: FerroApi = {
   daemon: {
@@ -34,13 +35,22 @@ const api: FerroApi = {
   },
   chooseFolder: () => ipcRenderer.invoke(IpcChannel.chooseFolder),
   pathOf: (file) => webUtils.getPathForFile(file),
-  notify: (note) => ipcRenderer.invoke(IpcChannel.notify, note),
   onNotificationOpened(listener) {
     const forward = (_event: IpcRendererEvent, thread: string) => listener(thread)
     ipcRenderer.on(IpcChannel.notificationOpened, forward)
     return () => ipcRenderer.off(IpcChannel.notificationOpened, forward)
   },
-  setBadge: (count) => ipcRenderer.invoke(IpcChannel.setBadge, count),
+  takeOpenedThread: () => ipcRenderer.invoke(IpcChannel.takeOpenedThread),
+  notePrefs: {
+    get: () => ipcRenderer.invoke(IpcChannel.notePrefs),
+    set: (prefs) => ipcRenderer.invoke(IpcChannel.setNotePrefs, prefs),
+    onChange(listener) {
+      const forward = (_event: IpcRendererEvent, prefs: NotePrefs) => listener(prefs)
+      ipcRenderer.on(IpcChannel.notePrefsChanged, forward)
+      return () => ipcRenderer.off(IpcChannel.notePrefsChanged, forward)
+    },
+    play: (tone) => ipcRenderer.invoke(IpcChannel.playTone, tone),
+  },
   updates: {
     status: () => ipcRenderer.invoke(IpcChannel.updateStatus),
     onStatus(listener) {

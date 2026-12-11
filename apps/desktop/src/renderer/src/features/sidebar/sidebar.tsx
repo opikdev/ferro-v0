@@ -12,6 +12,8 @@ import { runCommand } from '@/features/commands/registry'
 import { SettingsNav, SidebarFoot } from '@/features/settings/sidebar-parts'
 import { useSettings } from '@/features/settings/store'
 import { newThread } from '@/features/threads/store'
+import { useUpdates } from '@/features/updates/store'
+import { UpdateAction, UpdatePill } from '@/features/updates/update-pill'
 import { cn } from '@/lib/utils'
 
 import { ArchivedList } from './archived-list'
@@ -100,8 +102,14 @@ function SidebarPanel() {
         {view === 'archived' ? <ArchivedList /> : <ThreadList />}
       </div>
       {settingsOpen && (
-        <div className={cn(SIDEBAR_CARD, 'min-h-0 flex-1 overflow-auto p-2')}>
+        <div
+          className={cn(
+            SIDEBAR_CARD,
+            'flex min-h-0 flex-1 flex-col justify-between overflow-auto p-2',
+          )}
+        >
           <SettingsNav />
+          <UpdatePill />
         </div>
       )}
       {/* The thread list holds its own nav card, so it can grow into space the groups leave. */}
@@ -147,6 +155,7 @@ export function SidebarToggle() {
   const narrow = useSidebarUi((ui) => ui.narrow)
   const overlayOpen = useSidebarUi((ui) => ui.overlayOpen)
   const away = narrow ? !overlayOpen : !shown
+  const update = useUpdates((state) => state.status)
 
   return (
     <div
@@ -167,6 +176,7 @@ export function SidebarToggle() {
         <>
           <SearchAction />
           <NewThreadAction />
+          <UpdateAction status={update} />
         </>
       )}
     </div>

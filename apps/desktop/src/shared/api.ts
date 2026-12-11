@@ -2,6 +2,7 @@ import type { Method, Notice, ParamsOf, ResultOf } from '@ferro/protocol'
 
 import type { CommandId } from './commands'
 import type { KeyOverrides } from './keymap'
+import type { NotePrefs, Tone } from './notes'
 
 export type DaemonStatus =
   | { state: 'starting' }
@@ -15,9 +16,12 @@ export const IpcChannel = {
   request: 'ferro:request',
   notice: 'ferro:notice',
   chooseFolder: 'dialog:choose-folder',
-  notify: 'notification:show',
   notificationOpened: 'notification:opened',
-  setBadge: 'dock:set-badge',
+  takeOpenedThread: 'notification:take-opened',
+  notePrefs: 'notification:prefs',
+  setNotePrefs: 'notification:set-prefs',
+  notePrefsChanged: 'notification:prefs-changed',
+  playTone: 'notification:play-tone',
   updateStatus: 'update:status',
   updateStatusChanged: 'update:status-changed',
   updateCheck: 'update:check',
@@ -61,13 +65,6 @@ export type UpdateStatus =
   | { state: 'ready'; version: string }
   | { state: 'failed'; message: string }
 
-/** A system notification about a thread. */
-export interface SystemNote {
-  thread: string
-  title: string
-  body: string
-}
-
 /** The ferrod methods the window may call; the rest, such as `daemon.shutdown`, stay with main. */
 export const WINDOW_METHODS = [
   'project.add',
@@ -96,6 +93,7 @@ export const WINDOW_METHODS = [
   'thread.pin',
   'thread.archive',
   'thread.unarchive',
+  'thread.skipSetup',
   'thread.archived',
   'thread.delete',
   'turn.send',
@@ -175,10 +173,16 @@ export interface FerroApi {
   chooseFolder(): Promise<string | null>
   /** Where a file or folder dropped on the window is on disk; empty for one that isn't a file. */
   pathOf(file: File): string
-  notify(note: SystemNote): Promise<void>
   /** Called with a thread's id when the user clicks its system notification. */
   onNotificationOpened(listener: (thread: string) => void): () => void
-  setBadge(count: number): Promise<void>
+  /** The thread a notification click opened while no window was, once. */
+  takeOpenedThread(): Promise<string | null>
+  notePrefs: {
+    get(): Promise<NotePrefs>
+    set(prefs: NotePrefs): Promise<void>
+    onChange(listener: (prefs: NotePrefs) => void): () => void
+    play(tone: Tone): Promise<void>
+  }
   updates: {
     status(): Promise<UpdateStatus>
     onStatus(listener: (status: UpdateStatus) => void): () => void

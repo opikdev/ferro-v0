@@ -1,5 +1,6 @@
 import type {
   AgentCommand,
+  Ask,
   Attachment,
   Effort,
   Line,
@@ -22,7 +23,21 @@ import { callSampleTask, isSampleTaskCall, type SampleBoard } from './sample-tas
  * else still goes to ferrod.
  */
 
-const MINUTE = 60_000
+const SECOND = 1000
+const MINUTE = 60 * SECOND
+/** A thread whose worktree is still being set up, printing as it goes. */
+const SETTING_UP = 'Export the audit log'
+const SETUP_LINES = [
+  'Lockfile is up to date, resolution step is skipped',
+  'Progress: resolved 1204, reused 1180, downloaded 12, added 0',
+  'Progress: resolved 1204, reused 1180, downloaded 24, added 640',
+  'Progress: resolved 1204, reused 1180, downloaded 24, added 1204, done',
+  '.../node_modules/esbuild postinstall$ node install.js',
+  '.../node_modules/electron postinstall$ node install.js',
+]
+const SETUP_LINE_MS = 900
+/** Dev only: FERRO_SAMPLE_NUDGE=<seconds> makes something happen that often, to see notes. */
+const NUDGE_SECONDS = Number(process.env.FERRO_SAMPLE_NUDGE ?? 0)
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 /** A finished thread that changes this long after the list loads shows as new. */
@@ -152,6 +167,19 @@ const tracked = (started: Thread, more: Partial<Task> = {}): Thread => {
   return started
 }
 
+const approval = (request: string, summary: string, detail: string | null): Ask => ({
+  type: 'approval',
+  request,
+  summary,
+  detail,
+})
+const question = (request: string, prompts: string[], choices: string[] = []): Ask => ({
+  type: 'question',
+  request,
+  prompts,
+  choices,
+})
+
 const threads: Thread[] = []
 const tasks: Task[] = []
 const add = (...list: Thread[]) => threads.push(...list)
@@ -161,38 +189,36 @@ add(
   thread('Backfill invoice totals', 2 * MINUTE, {
     state: 'needsYou',
     line: line('build'),
-    asks: { type: 'approval', summary: 'Run the migrations' },
+    asks: approval('req-1', 'Run the migrations', 'pnpm db:migrate'),
     pinnedAt: now - DAY,
   }),
   thread('Set up the docs site', 5 * MINUTE, {
     state: 'needsYou',
     runtime: 'codex',
     project: 'p-web',
-    asks: { type: 'approval', summary: 'Install dependencies with pnpm' },
+    asks: approval('req-docs', 'Install dependencies with pnpm', 'pnpm install'),
   }),
   thread('Add retry to webhook sender', 8 * MINUTE, {
     state: 'needsYou',
     line: line('build'),
-    asks: {
-      type: 'question',
-      prompts: ['Should retries back off exponentially or at a fixed interval?'],
-    },
+    asks: question(
+      'req-retry',
+      ['Should retries back off exponentially or at a fixed interval?'],
+      ['Exponentially', 'Fixed interval'],
+    ),
   }),
   thread('Pick a search backend', 11 * MINUTE, {
     state: 'needsYou',
     project: 'p-otto',
-    asks: {
-      type: 'question',
-      prompts: ['Which index?', 'Hosted or local?', 'Index archived threads?'],
-    },
+    asks: question('req-search', ['Which index?', 'Hosted or local?', 'Index archived threads?']),
   }),
   thread('Write the deploy script', 12 * MINUTE, {
     state: 'needsYou',
-    asks: { type: 'approval', summary: 'Create scripts/deploy.sh' },
+    asks: approval('req-deploy', 'Create scripts/deploy.sh', 'scripts/deploy.sh'),
   }),
   thread('Post the release notes', 13 * MINUTE, {
     state: 'needsYou',
-    asks: { type: 'approval', summary: 'Post a message to #releases in Slack' },
+    asks: approval('req-slack', 'Post a message to #releases in Slack', null),
   }),
   thread('Split the settings store', 14 * MINUTE, {
     state: 'needsYou',
@@ -223,7 +249,7 @@ add(
   thread(
     'Refactor the session store so reconnecting after sleep never drops unsent drafts or duplicates messages',
     2 * HOUR,
-    { state: 'needsYou', asks: { type: 'question', prompts: ['Keep drafts per device?'] } },
+    { state: 'needsYou', asks: question('req-drafts', ['Keep drafts per device?']) },
   ),
 )
 const proposals = thread('Team billing', 30 * MINUTE, { kind: 'goal', project: 'p-otto' })
@@ -247,7 +273,7 @@ add(onboarding)
   const [waits, waitsTask] = piece(parent, 'Welcome screen copy', {
     state: 'needsYou',
     line: line('build'),
-    asks: { type: 'question', prompts: ['Friendly or formal?'] },
+    asks: question('req-tone', ['Friendly or formal?'], ['Friendly', 'Formal']),
   })
   const [runs, runsTask] = piece(parent, 'Invite teammates step', {
     state: 'running',
@@ -308,6 +334,7 @@ add(
     project: 'p-web',
     line: { ...line('checks'), workflow: 'quickFix' },
   }),
+  thread(SETTING_UP, 40 * SECOND, { state: 'running', line: line('build') }),
 )
 // The Board: tasks no agent has started yet
 {
@@ -461,6 +488,8 @@ const SAMPLE_METHODS = new Set([
   'thread.archive',
   'thread.unarchive',
   'thread.delete',
+  'request.answer',
+  'thread.skipSetup',
   'turn.interrupt',
   'turn.rewind',
   'goal.interrupt',
@@ -570,6 +599,22 @@ export function callSample(method: string, params: unknown): unknown {
       return change(params, { archivedAt: Date.now(), pinnedAt: null })
     case 'thread.unarchive':
       return change(params, { archivedAt: null })
+    case 'request.answer': {
+      const answered = change(params, { state: 'running', asks: null })
+      announce(answered)
+      return null
+    }
+    case 'thread.skipSetup': {
+      const skipped = find(params)
+      const started = sampleEvents(skipped, Date.now()).findLast(
+        (each) => each.body.type === 'setupStarted',
+      )
+      if (started?.body.type === 'setupStarted') {
+        logSample(skipped, { type: 'setupSkipped', command: started.body.command })
+        startSample(skipped, skipped.title, [])
+      }
+      return null
+    }
     case 'thread.delete': {
       const gone = find(params)
       threads.splice(threads.indexOf(gone), 1)
@@ -732,6 +777,52 @@ function startSample(sample: Thread, prompt: string, attachments: Attachment[]):
 /** Where sample notices go, such as the one that marks a thread new. */
 export function startSamples(broadcast: (notice: Notice) => void): void {
   send = broadcast
+  printSetup()
+  if (NUDGE_SECONDS > 0) setInterval(nudge, NUDGE_SECONDS * SECOND)
+}
+
+/** The setting-up thread prints a line now and then until its setup is skipped. */
+function printSetup(): void {
+  const setting = threads.find((each) => each.title === SETTING_UP)
+  let index = 0
+  const timer = setInterval(() => {
+    const done = setting && sampleEvents(setting, Date.now()).at(-1)?.body.type !== 'setupStarted'
+    if (!setting || done) {
+      clearInterval(timer)
+      return
+    }
+    const printed = SETUP_LINES[index % SETUP_LINES.length] ?? ''
+    index += 1
+    send?.({ method: 'setup.output', params: { thread: setting.id, line: printed } })
+  }, SETUP_LINE_MS)
+}
+
+let nudges = 0
+
+/** Something worth a note: a thread asks, the budget nears its cap, or a thread finishes. */
+function nudge(): void {
+  nudges += 1
+  const running = threads.filter((each) => each.state === 'running' && each.title !== SETTING_UP)
+  const picked = running[nudges % Math.max(1, running.length)]
+  switch (nudges % 3) {
+    case 1:
+      if (picked)
+        announce(
+          change(
+            { thread: picked.id },
+            {
+              state: 'needsYou',
+              asks: approval(`req-nudge-${nudges}`, 'Run the benchmarks', 'pnpm bench --runs 5'),
+            },
+          ),
+        )
+      return
+    case 2:
+      send?.({ method: 'budget.warned', params: { thread: null, percent: 82 } })
+      return
+    default:
+      if (picked) announce(change({ thread: picked.id }, { state: 'idle' }))
+  }
 }
 
 /** One finished thread changes after the list loads, so Done shows something new. */

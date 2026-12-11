@@ -262,6 +262,17 @@ function waitingApproval(thread: Thread, now: number): ThreadEvent[] {
     }).events
 }
 
+function settingUp(thread: Thread, now: number): ThreadEvent[] {
+  return [
+    {
+      thread: thread.id,
+      seq: 1,
+      at: now - 40 * SECOND,
+      body: { type: 'setupStarted', command: 'pnpm install --frozen-lockfile' },
+    },
+  ]
+}
+
 function helperRunning(thread: Thread, now: number): ThreadEvent[] {
   const helper = id()
   return new Log(thread.id, now - 4 * MINUTE)
@@ -363,6 +374,7 @@ const LOGS: Record<string, (thread: Thread, now: number) => ThreadEvent[]> = {
   'Why is CI slow on main?': helperRunning,
   'Summarize this week’s release notes': stopped,
   'Release checklist': long,
+  'Export the audit log': settingUp,
 }
 
 const ALL_LOGS = { ...LOGS, ...NEEDS_LOGS, ...SHOWCASE_LOGS }

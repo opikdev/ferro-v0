@@ -22,16 +22,21 @@ export type LineNote = Exclude<
       | 'context'
       | 'turnEnded'
       | 'turnsRewound'
+      | 'setupStarted'
+      | 'setupSkipped'
       | 'setupRan'
       | 'setupUntrusted'
   }
 > & { at: Millis }
 
 /**
- * The project's setup command before the agent started in the new worktree: how it ran, or
- * that it waits for the user's trust.
+ * The project's setup command before the agent started in the new worktree: that it runs, how it
+ * ran, that the user skipped it, or that it waits for the user's trust.
  */
-export type SetupNote = Extract<EventBody, { type: 'setupRan' | 'setupUntrusted' }> & {
+export type SetupNote = Extract<
+  EventBody,
+  { type: 'setupStarted' | 'setupSkipped' | 'setupRan' | 'setupUntrusted' }
+> & {
   at: Millis
 }
 
@@ -98,6 +103,8 @@ export function applyEvent(transcript: Transcript, event: ThreadEvent): Applied 
   const { body } = event
   const next = { ...transcript, seq: event.seq }
   switch (body.type) {
+    case 'setupStarted':
+    case 'setupSkipped':
     case 'setupRan':
     case 'setupUntrusted':
       return { transcript: { ...next, setup: { ...body, at: event.at } } }

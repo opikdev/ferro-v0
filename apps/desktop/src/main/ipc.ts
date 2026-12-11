@@ -1,5 +1,6 @@
 import { isAbsolute } from 'node:path'
 
+import type { Method, Notice, ParamsOf, ResultOf, ThreadId } from '@ferro/protocol'
 import {
   app,
   BrowserWindow,
@@ -19,8 +20,9 @@ import {
   WINDOW_METHODS,
   type WindowMethod,
 } from '../shared/api'
+import { TONES } from '../shared/notes'
 import type { Daemon } from './daemon'
-import { isSystemNote, notify, setBadge } from './notifications'
+import { Notifier, playTone } from './notifications'
 import { capturePage, clearSiteData, toggleDevtools } from './preview'
 import { callSampleConfig, isSampleConfigCall } from './sample-config'
 import {
@@ -33,6 +35,7 @@ import { callSampleTerminal, isSampleTerminalCall, startSampleTerminals } from '
 import { callSample, isSampleMethod, startSamples } from './samples'
 import { isTrustedSender } from './security'
 import type { Updates } from './updates'
+import { createMainWindow } from './window'
 
 /** Dev only: the sidebar's sample threads stand in for ferrod's (see samples.ts). */
 const SAMPLES = !app.isPackaged && process.env.FERRO_SAMPLES === '1'
@@ -66,7 +69,58 @@ function broadcast(channel: string, payload: unknown): void {
   }
 }
 
+/** Answers a method as the window would be answered: samples in sample mode, else ferrod. */
+async function call(daemon: Daemon, method: Method, params: unknown): Promise<unknown> {
+  if (SAMPLES && isSampleTerminalCall(method, params)) return callSampleTerminal(method, params)
+  if (SAMPLES && isSampleConfigCall(method)) return callSampleConfig(method, params)
+  if (SAMPLES && isSampleProjectCall(method, params)) return callSampleProject(method, params)
+  if (SAMPLES && isSampleMethod(method)) return callSample(method, params)
+  const result = await daemon.call(method, params)
+  if (SAMPLES && ADDS_PROJECT.has(method)) adoptSampleProject(result)
+  return result
+}
+
+function request<M extends Method>(
+  daemon: Daemon,
+  method: M,
+  params: ParamsOf<M>,
+): Promise<ResultOf<M>> {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the generated Methods table is the contract for what ferrod and the samples return
+  return call(daemon, method, params) as Promise<ResultOf<M>>
+}
+
+/** A thread a banner click opened before any window could; the next window takes it. */
+let opened: ThreadId | null = null
+
+/** Brings a window forward, making one if none is open, on `thread` when given. */
+function openOn(thread: ThreadId | null): void {
+  const [window] = BrowserWindow.getAllWindows()
+  if (!window) {
+    opened = thread
+    createMainWindow()
+    return
+  }
+  if (window.isMinimized()) window.restore()
+  window.show()
+  window.focus()
+  if (thread !== null) window.webContents.send(IpcChannel.notificationOpened, thread)
+}
+
 export function registerIpc(daemon: Daemon, updates: Updates): void {
+  const notifier = new Notifier({
+    threads: () => request(daemon, 'thread.list', null),
+    projects: () => request(daemon, 'project.list', null),
+    open: openOn,
+  })
+  notifier.load()
+  const catchUp = () =>
+    notifier
+      .catchUp()
+      .catch((error: unknown) => console.error('notifications could not catch up:', error))
+  const onNotice = (notice: Notice) => {
+    broadcast(IpcChannel.notice, notice)
+    notifier.notice(notice)
+  }
   ipcMain.handle(IpcChannel.daemonStatus, (event) => {
     trusted(event)
     return daemon.status
@@ -81,17 +135,7 @@ export function registerIpc(daemon: Daemon, updates: Updates): void {
       trusted(event)
       if (!isWindowMethod(method)) throw new Error(`the window may not call ${String(method)}`)
       try {
-        if (SAMPLES && isSampleTerminalCall(method, params))
-          return { ok: true, result: await callSampleTerminal(method, params) }
-        if (SAMPLES && isSampleConfigCall(method))
-          return { ok: true, result: callSampleConfig(method, params) }
-        if (SAMPLES && isSampleProjectCall(method, params))
-          return { ok: true, result: callSampleProject(method, params) }
-        if (SAMPLES && isSampleMethod(method))
-          return { ok: true, result: callSample(method, params) }
-        const result = await daemon.call(method, params)
-        if (SAMPLES && ADDS_PROJECT.has(method)) adoptSampleProject(result)
-        return { ok: true, result }
+        return { ok: true, result: await call(daemon, method, params) }
       } catch (error) {
         return { ok: false, message: error instanceof Error ? error.message : String(error) }
       }
@@ -106,17 +150,25 @@ export function registerIpc(daemon: Daemon, updates: Updates): void {
       : await dialog.showOpenDialog(options)
     return chosen.canceled ? null : (chosen.filePaths[0] ?? null)
   })
-  ipcMain.handle(IpcChannel.notify, (event, note: unknown) => {
+  ipcMain.handle(IpcChannel.notePrefs, (event) => {
     trusted(event)
-    if (!isSystemNote(note)) throw new Error('a notification needs a thread, a title and a body')
-    notify(note, (thread) => broadcast(IpcChannel.notificationOpened, thread))
+    return notifier.prefs
   })
-  ipcMain.handle(IpcChannel.setBadge, (event, count: unknown) => {
+  ipcMain.handle(IpcChannel.setNotePrefs, async (event, prefs: unknown) => {
     trusted(event)
-    if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) {
-      throw new Error(`not a count: ${String(count)}`)
-    }
-    setBadge(count)
+    broadcast(IpcChannel.notePrefsChanged, await notifier.setPrefs(prefs))
+  })
+  ipcMain.handle(IpcChannel.playTone, (event, tone: unknown) => {
+    trusted(event)
+    const known = TONES.find((each) => each === tone)
+    if (!known) throw new Error(`no such tone: ${String(tone)}`)
+    playTone(known)
+  })
+  ipcMain.handle(IpcChannel.takeOpenedThread, (event) => {
+    trusted(event)
+    const thread = opened
+    opened = null
+    return thread
   })
   ipcMain.handle(IpcChannel.updateStatus, (event) => {
     trusted(event)
@@ -124,11 +176,11 @@ export function registerIpc(daemon: Daemon, updates: Updates): void {
   })
   ipcMain.handle(IpcChannel.updateCheck, (event) => {
     trusted(event)
-    updates.check()
+    updates.check(true)
   })
-  ipcMain.handle(IpcChannel.updateInstall, (event) => {
+  ipcMain.handle(IpcChannel.updateInstall, async (event) => {
     trusted(event)
-    updates.install()
+    await updates.install()
   })
   ipcMain.handle(IpcChannel.fullScreen, (event) => {
     trusted(event)
@@ -181,15 +233,18 @@ export function registerIpc(daemon: Daemon, updates: Updates): void {
     return clearSiteData(partition)
   })
   updates.onStatus((status) => broadcast(IpcChannel.updateStatusChanged, status))
-  daemon.onStatus((status) => broadcast(IpcChannel.daemonStatusChanged, status))
+  daemon.onStatus((status) => {
+    broadcast(IpcChannel.daemonStatusChanged, status)
+    if (status.state === 'connected') void catchUp()
+  })
   if (SAMPLES) {
-    startSamples((notice) => broadcast(IpcChannel.notice, notice))
-    startSampleTerminals((notice) => broadcast(IpcChannel.notice, notice))
-    startSampleProjects((notice) => broadcast(IpcChannel.notice, notice))
+    startSamples(onNotice)
+    startSampleTerminals(onNotice)
+    startSampleProjects(onNotice)
   }
   daemon.onNotice((notice) => {
     // Real threads mustn't slip in among the samples.
     if (SAMPLES && /^(thread|task|goal)\./.test(notice.method)) return
-    broadcast(IpcChannel.notice, notice)
+    onNotice(notice)
   })
 }

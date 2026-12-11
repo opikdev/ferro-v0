@@ -15,14 +15,15 @@ Ferro is a macOS agent development environment and software factory: you drive c
 
 ## Commands
 
-| Task                                                           | Command                            |
-| -------------------------------------------------------------- | ---------------------------------- |
-| Run the app                                                    | `pnpm dev`                         |
-| Run it with sample threads for every sidebar case              | `FERRO_SAMPLES=1 pnpm dev`         |
-| Every check (fmt, clippy, Rust tests, lint, types, unit tests) | `pnpm check`                       |
-| End-to-end tests                                               | `pnpm --filter @ferro/desktop e2e` |
-| Format                                                         | `cargo fmt --all && pnpm format`   |
-| Unsigned DMG                                                   | `pnpm package`                     |
+| Task                                                           | Command                                      |
+| -------------------------------------------------------------- | -------------------------------------------- |
+| Run the app                                                    | `pnpm dev`                                   |
+| Run it with sample threads for every sidebar case              | `FERRO_SAMPLES=1 pnpm dev`                   |
+| Add a fake update and a note every N seconds (with samples)    | `FERRO_SAMPLE_UPDATE=1 FERRO_SAMPLE_NUDGE=N` |
+| Every check (fmt, clippy, Rust tests, lint, types, unit tests) | `pnpm check`                                 |
+| End-to-end tests                                               | `pnpm --filter @ferro/desktop e2e`           |
+| Format                                                         | `cargo fmt --all && pnpm format`             |
+| Unsigned DMG                                                   | `pnpm package`                               |
 
 ## Rules
 

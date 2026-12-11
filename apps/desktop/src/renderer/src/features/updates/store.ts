@@ -4,6 +4,11 @@ import type { UpdateStatus } from '../../../../shared/api'
 
 export const useUpdates = create<{ status: UpdateStatus }>()(() => ({ status: { state: 'off' } }))
 
+/** Whether the update needs the user: a restart to finish it, or a retry after it failed. */
+export function needsAction(status: UpdateStatus): boolean {
+  return status.state === 'ready' || status.state === 'failed'
+}
+
 /** Follows the updater in main; returns a function that stops. */
 export function syncUpdates(): () => void {
   window.ferro.updates

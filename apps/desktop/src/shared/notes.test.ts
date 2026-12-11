@@ -1,7 +1,7 @@
 import type { Line, Thread } from '@ferro/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { noteFor } from './notes'
+import { budgetNote, DEFAULT_PREFS, noteFor, readPrefs } from './notes'
 
 function thread(state: Thread['state'], line: Partial<Line> | null = null): Thread {
   return {
@@ -52,5 +52,38 @@ describe('noteFor', () => {
     expect(noteFor('running', thread('idle', { stage: 'merge' }))).toBeNull()
     expect(noteFor('needsYou', thread('idle'))).toBeNull()
     expect(noteFor(undefined, thread('needsYou'))).toBeNull()
+  })
+})
+
+describe('readPrefs', () => {
+  it('keeps what the user chose and fills the rest with defaults', () => {
+    expect(readPrefs({ delivery: { asks: 'off', ready: 'loud' }, tone: 'Pop' })).toEqual({
+      delivery: {
+        asks: 'off',
+        ready: 'banner',
+        stopped: 'banner',
+        budget: 'banner',
+        finished: 'inApp',
+      },
+      tone: 'Pop',
+    })
+  })
+
+  it('falls back to the defaults for a damaged file', () => {
+    expect(readPrefs('nonsense')).toEqual(DEFAULT_PREFS)
+    expect(readPrefs({ delivery: null, tone: 'Bell' })).toEqual(DEFAULT_PREFS)
+  })
+})
+
+describe('budgetNote', () => {
+  it("names today's cap or the thread whose cap it is", () => {
+    expect(budgetNote({ thread: null, percent: 82 })).toEqual({
+      title: "Today's budget",
+      text: '82% of it is spent',
+    })
+    expect(budgetNote({ thread: 't-1', percent: 90 }, 'Fix the typo')).toEqual({
+      title: 'Fix the typo',
+      text: '90% of its budget is spent',
+    })
   })
 })

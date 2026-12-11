@@ -20,6 +20,7 @@ import {
 import { useKeymap } from '@/features/commands/use-keymap'
 import { useSidebarShown } from '@/features/sidebar/store'
 import { useThreads } from '@/features/threads/store'
+import { needsAction, useUpdates } from '@/features/updates/store'
 import { cn } from '@/lib/utils'
 
 import { type CommandId, formatChord } from '../../../../shared/commands'
@@ -48,6 +49,7 @@ export function CardView({ card }: { card: CardId }) {
   const sole = useLayout((layout) => soleCard(layout, layout.area))
   const focus = useLayout((layout) => layout.focus)
   const sidebarShown = useSidebarShown()
+  const update = useUpdates((state) => needsAction(state.status))
   if (!strip) return null
 
   // With the sidebar hidden, the top-left card's header makes room for the lights and the
@@ -66,6 +68,8 @@ export function CardView({ card }: { card: CardId }) {
         className={cn(
           'flex h-10 flex-none items-center gap-0.5 px-1.5 drag-region',
           firstInRow && 'pl-[calc(var(--lights-width)+104px)]',
+          // The update's button joins the toggle, Search and New thread there.
+          firstInRow && update && 'pl-[calc(var(--lights-width)+134px)]',
         )}
       >
         <TabStripView card={card} strip={strip} focused={focused || !many} />

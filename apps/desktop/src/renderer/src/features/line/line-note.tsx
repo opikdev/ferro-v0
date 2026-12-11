@@ -14,6 +14,8 @@ import type { IconSvgElement } from '@hugeicons/react'
 import type { ReactNode } from 'react'
 
 import { Icon } from '@/components/icon'
+import { clock } from '@/features/threads/durations'
+import { useClock } from '@/features/threads/now'
 import type { LineNote, SetupNote } from '@/features/threads/transcript'
 import { cn } from '@/lib/utils'
 
@@ -57,6 +59,18 @@ export function LineNoteView({ note, caughtUp }: { note: LineNote; caughtUp: boo
 
 /** The worktree's setup command before the agent started: how it ran, or that it waits. */
 export function SetupNoteView({ note, onReview }: { note: SetupNote; onReview: () => void }) {
+  // A setup still running shows as its own row until it's done.
+  if (note.type === 'setupStarted') return null
+  if (note.type === 'setupSkipped') {
+    return (
+      <Note icon={TestTube01Icon} title="Skipped setup" tone="attention">
+        <Detail>
+          <code className="font-mono text-[11.5px]">{note.command}</code> · the agent was told it
+          didn't run
+        </Detail>
+      </Note>
+    )
+  }
   if (note.type === 'setupUntrusted') {
     return (
       <Note icon={ShieldKeyIcon} title="Setup didn't run" tone="attention">
@@ -195,15 +209,62 @@ const TONES = {
   attention: 'bg-attention-tint [&_.note-title]:text-attention',
 } as const
 
+/** A setup that's running: what it runs, for how long, and the last line it printed. */
+export function SetupProgress({
+  command,
+  startedAt,
+  line,
+  onSkip,
+}: {
+  command: string
+  startedAt: number
+  line: string | null
+  onSkip: (() => void) | null
+}) {
+  return (
+    <Note
+      icon={TestTube01Icon}
+      title={`Setting up this worktree · ${clock(useClock() - startedAt)}`}
+      live
+    >
+      <Detail>
+        <code className="font-mono text-[11.5px]">{command}</code> · the agent starts once it's done
+      </Detail>
+      {line && (
+        <div
+          aria-live="polite"
+          className="mt-1 truncate font-mono text-[11.5px] text-subtle-foreground"
+        >
+          {line}
+        </div>
+      )}
+      {onSkip && (
+        <Chips>
+          <button
+            type="button"
+            onClick={onSkip}
+            className={cn(CHIP, chipTone(undefined), 'hover:brightness-125')}
+          >
+            Skip setup
+          </button>
+        </Chips>
+      )}
+    </Note>
+  )
+}
+
 function Note({
   icon,
   title,
   tone = 'plain',
+  live = false,
   children,
 }: {
   icon: IconSvgElement
   title: string
   tone?: keyof typeof TONES
+  /** Shimmers while the work it names goes on. */
+  live?: boolean
   children?: ReactNode
 }) {
   return (
@@ -215,7 +276,14 @@ function Note({
     >
       <Icon icon={icon} size="lg" className="text-subtle-foreground" />
       <div className="min-w-0">
-        <div className="note-title text-[13px] font-medium">{title}</div>
+        <div
+          className={cn(
+            'note-title text-[13px] font-medium',
+            live && 'w-fit shimmer motion-reduce:shimmer-none',
+          )}
+        >
+          {title}
+        </div>
         {children}
       </div>
     </div>

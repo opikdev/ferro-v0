@@ -17,9 +17,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use ferro_agents::{AgentEvent, Mode, Session, SessionError, SessionParams};
 use ferro_protocol::{
-    Access, Agent, AgentRequest, Answer, Ask, ChangeScope, CreateThread, EventBody, FileChange,
-    FileContent, GetChanges, Item, ItemDelta, ItemKind, ItemStatus, Line, Millis, Notice,
-    ProjectId, PromptSource, Queue, RpcError, Runtime, Stage, TaskId, Thread, ThreadEvent,
+    Access, Agent, AgentRequest, Answer, Ask, ChangeScope, CreateThread, Effort, EventBody,
+    FileChange, FileContent, GetChanges, Item, ItemDelta, ItemKind, ItemStatus, Line, Millis,
+    Notice, ProjectId, PromptSource, Queue, RpcError, Runtime, Stage, TaskId, Thread, ThreadEvent,
     ThreadId, ThreadKind, ThreadState, TurnId, TurnStatus, WorkIn, Worktree, WorktreeFile,
 };
 use tokio::sync::{Mutex, broadcast, mpsc, watch};
@@ -184,6 +184,8 @@ struct Run {
     /// Tells this run's events from a later run's on the same thread.
     id: u64,
     session: Session,
+    /// What the session was started with; a thread switched since needs a new session.
+    model: (Option<String>, Option<Effort>),
     turn: Option<ActiveTurn>,
     /// Requests the agent is waiting on, by their id.
     waiting: HashMap<String, Waiting>,
@@ -515,6 +517,13 @@ impl Threads {
         if runs.get(&thread).is_some_and(|run| run.turn.is_some()) {
             return Err(ThreadError::Busy);
         }
+        // The model changed since the session started: a new one resumes it with the new model.
+        if runs
+            .get(&thread)
+            .is_some_and(|run| run.model != (record.model.clone(), record.effort))
+        {
+            runs.remove(&thread);
+        }
         // A new session that can't resume the old one, as after a rewind, hears what came first.
         let recap = if runs.contains_key(&thread) || self.store.agent_session(thread)?.is_some() {
             None
@@ -655,6 +664,7 @@ impl Threads {
         Ok(Run {
             id,
             session,
+            model: (thread.model.clone(), thread.effort),
             turn: None,
             waiting: HashMap::new(),
         })

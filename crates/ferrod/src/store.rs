@@ -10,8 +10,8 @@ use std::str::FromStr;
 use std::sync::{Mutex, MutexGuard};
 
 use ferro_protocol::{
-    Ask, EventBody, Line, Millis, ProjectId, ProjectSetup, TaskId, Thread, ThreadEvent, ThreadId,
-    ThreadState, TurnId, Worktree,
+    Ask, Effort, EventBody, Line, Millis, ProjectId, ProjectSetup, TaskId, Thread, ThreadEvent,
+    ThreadId, ThreadState, TurnId, Worktree,
 };
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
@@ -212,6 +212,24 @@ impl Store {
     /// Leaves `updated_at` alone, so a rename doesn't reorder the sidebar.
     pub(crate) fn set_title(&self, id: ThreadId, title: &str) -> rusqlite::Result<Option<Thread>> {
         self.update_returning(id, "title = ?2", title)
+    }
+
+    pub(crate) fn set_model(
+        &self,
+        id: ThreadId,
+        model: &str,
+        effort: Option<Effort>,
+    ) -> rusqlite::Result<Option<Thread>> {
+        self.db()
+            .query_row(
+                &format!(
+                    "UPDATE threads SET model = ?2, effort = ?3 WHERE id = ?1 \
+                     RETURNING {THREAD_COLUMNS}"
+                ),
+                params![id.to_string(), model, effort.map(text)],
+                thread,
+            )
+            .optional()
     }
 
     pub(crate) fn set_archived(

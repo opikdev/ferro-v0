@@ -78,6 +78,15 @@ pub struct ThreadRef {
     pub thread: ThreadId,
 }
 
+/// Another model of the thread's own agent, for the turns after this.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct SetModel {
+    pub thread: ThreadId,
+    pub model: String,
+    pub effort: Option<Effort>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct RenameThread {

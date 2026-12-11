@@ -35,7 +35,7 @@ pub use methods::{Handler, dispatch};
 pub use notifications::Notice;
 pub use params::{
     AddProject, AnswerRequest, CreateThread, DeleteThread, GoalTasks, InterruptTurn, PinThread,
-    RenameThread, RewindTurn, SendTurn, ThreadEvents, ThreadRef,
+    RenameThread, RewindTurn, SendTurn, SetModel, ThreadEvents, ThreadRef,
 };
 pub use project::{Branch, Hook, McpServer, Project, ProjectSetup, SetTrust, Trust};
 pub use queue::{EditQueued, Queue, QueuedPrompt, QueuedRef, SendMode};

@@ -3,7 +3,8 @@
 use std::sync::Arc;
 
 use ferro_protocol::{
-    GoalTasks, Millis, Notice, Stage, TaskRef, Thread, ThreadId, ThreadKind, ThreadRef, ThreadState,
+    Effort, GoalTasks, Millis, Notice, Stage, TaskRef, Thread, ThreadId, ThreadKind, ThreadRef,
+    ThreadState,
 };
 
 use super::{SNAPSHOT_REFS, ThreadError, Threads};
@@ -30,6 +31,21 @@ impl Threads {
             .ok_or(ThreadError::NoThread(thread))?;
         self.notify(Notice::ThreadUpdated(Box::new(renamed.clone())));
         Ok(renamed)
+    }
+
+    /// Takes effect from the next turn; one already running keeps its model.
+    pub(crate) fn set_model(
+        &self,
+        thread: ThreadId,
+        model: &str,
+        effort: Option<Effort>,
+    ) -> Result<Thread, ThreadError> {
+        let updated = self
+            .store
+            .set_model(thread, model, effort)?
+            .ok_or(ThreadError::NoThread(thread))?;
+        self.notify(Notice::ThreadUpdated(Box::new(updated.clone())));
+        Ok(updated)
     }
 
     pub(crate) fn pin(&self, thread: ThreadId, pinned: bool) -> Result<Thread, ThreadError> {

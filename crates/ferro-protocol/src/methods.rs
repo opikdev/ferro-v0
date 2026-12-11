@@ -6,9 +6,9 @@ use crate::{
     AddProject, Agent, AnswerRequest, Branch, CreateThread, DeleteThread, EditQueued, FileChange,
     FileContent, GetChanges, GoalRef, InterruptTurn, Issue, LineAction, ListFiles, ListTerminals,
     OpenTerminal, PinThread, Project, ProjectRef, ProjectSetup, QueuedRef, ReadFile, RenameThread,
-    ResizeTerminal, RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetTrust, Settings, Spend,
-    Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents,
-    ThreadRef, WorktreeFile, WriteTerminal,
+    ResizeTerminal, RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetModel, SetTrust,
+    Settings, Spend, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent,
+    ThreadEvents, ThreadRef, WorktreeFile, WriteTerminal,
 };
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
@@ -76,6 +76,7 @@ methods! {
     thread_create: "thread.create" (CreateThread) -> Thread;
     thread_events: "thread.events" (ThreadEvents) -> Vec<ThreadEvent>;
     thread_rename: "thread.rename" (RenameThread) -> Thread;
+    thread_set_model: "thread.setModel" (SetModel) -> Thread;
     thread_pin: "thread.pin" (PinThread) -> Thread;
     /// Puts a thread away, keeping its worktree; refused while it runs or waits on the user.
     thread_archive: "thread.archive" (ThreadRef) -> Thread;
@@ -182,6 +183,10 @@ mod tests {
             &self,
             _: ThreadEvents,
         ) -> impl Future<Output = Result<Vec<ThreadEvent>, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn thread_set_model(&self, _: SetModel) -> impl Future<Output = Result<Thread, RpcError>> {
             ready(Err(unused()))
         }
 

@@ -27,6 +27,7 @@ import type { ResizeTerminal } from "./ResizeTerminal";
 import type { RewindTurn } from "./RewindTurn";
 import type { SendTurn } from "./SendTurn";
 import type { SetMergeWhenGreen } from "./SetMergeWhenGreen";
+import type { SetModel } from "./SetModel";
 import type { SetTrust } from "./SetTrust";
 import type { Settings } from "./Settings";
 import type { Spend } from "./Spend";
@@ -62,6 +63,7 @@ export interface Methods {
   "thread.create": { params: CreateThread; result: Thread };
   "thread.events": { params: ThreadEvents; result: Array<ThreadEvent> };
   "thread.rename": { params: RenameThread; result: Thread };
+  "thread.setModel": { params: SetModel; result: Thread };
   "thread.pin": { params: PinThread; result: Thread };
   "thread.archive": { params: ThreadRef; result: Thread };
   "thread.unarchive": { params: ThreadRef; result: Thread };

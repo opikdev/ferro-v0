@@ -1,6 +1,6 @@
 mod common;
 
-use ferro_protocol::{Outcome, Thread, ThreadRef, ThreadState};
+use ferro_protocol::{Effort, Outcome, Thread, ThreadRef, ThreadState};
 use serde_json::{Value, json};
 
 use self::common::{Client, LONG_IDLE, add_project, create, daemon, git, settled};
@@ -17,11 +17,34 @@ while IFS= read -r line; do
 done
 "#;
 
+/// Answers each message at once, noting the arguments of each start in `args`.
+const NOTES_ARGS: &str = r#"#!/bin/sh
+echo "$*" >> "$(dirname "$0")/args"
+while IFS= read -r line; do
+  case "$line" in
+    *'"type":"user"'*)
+      echo '{"type":"system","subtype":"init","session_id":"s-1"}'
+      echo '{"type":"result","subtype":"success","is_error":false,"result":"ok","session_id":"s-1"}'
+      ;;
+  esac
+done
+"#;
+
 /// Leaves a file behind, then works until stopped.
 const WORKS: &str = r"#!/bin/sh
 echo draft > unsaved.txt
 while IFS= read -r line; do :; done
 ";
+
+async fn send(client: &mut Client, thread: &Thread, prompt: &str) {
+    let _: Value = client
+        .result(
+            "turn.send",
+            json!({ "thread": thread.id, "prompt": prompt, "mode": "now" }),
+        )
+        .await;
+    settled(client, thread, ThreadState::Idle).await;
+}
 
 async fn listed(client: &mut Client) -> Vec<Thread> {
     client.result("thread.list", Value::Null).await
@@ -158,5 +181,37 @@ async fn a_running_thread_cant_be_archived_but_can_be_deleted_with_its_worktree(
     assert!(
         project.path.join(".git").exists(),
         "the project itself stays"
+    );
+}
+
+#[tokio::test]
+async fn a_new_model_starts_the_next_turn_in_a_resumed_session() {
+    let running = daemon(Some(NOTES_ARGS), LONG_IDLE).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    let thread = create(&mut client, &project, "Say hi").await;
+    let thread = settled(&mut client, &thread, ThreadState::Idle).await;
+
+    let switched: Thread = client
+        .result(
+            "thread.setModel",
+            json!({ "thread": thread.id, "model": "opus", "effort": "high" }),
+        )
+        .await;
+    assert_eq!(
+        (switched.model.as_deref(), switched.effort),
+        (Some("opus"), Some(Effort::High))
+    );
+    send(&mut client, &thread, "Again").await;
+    send(&mut client, &thread, "Once more").await;
+
+    let starts = std::fs::read_to_string(running.dir.path().join("args")).expect("args");
+    let starts: Vec<&str> = starts.lines().collect();
+    assert_eq!(starts.len(), 2, "one restart, then the session is kept");
+    assert!(!starts[0].contains("--model"), "{}", starts[0]);
+    assert!(
+        starts[1].contains("--model opus --effort high") && starts[1].contains("--resume s-1"),
+        "{}",
+        starts[1]
     );
 }

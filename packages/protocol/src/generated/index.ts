@@ -66,6 +66,7 @@ export * from "./Runtime";
 export * from "./SendMode";
 export * from "./SendTurn";
 export * from "./SetMergeWhenGreen";
+export * from "./SetModel";
 export * from "./SetTrust";
 export * from "./Settings";
 export * from "./Spend";

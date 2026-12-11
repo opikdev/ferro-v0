@@ -10,6 +10,7 @@ import {
   useState,
 } from 'react'
 
+import { ClearButton } from '@/components/clear-button'
 import { Icon, IconAction } from '@/components/icon'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { Switch } from '@/components/ui/switch'
@@ -245,6 +246,7 @@ export function FileTreeView({ thread, files, place, note, onOpen, search }: Fil
             aria-controls={`${id}-tree`}
             className="min-w-0 flex-1 bg-transparent text-[12.5px] text-foreground outline-none placeholder:text-faint"
           />
+          {query !== '' && <ClearButton onClear={() => setQuery('')} className="-mr-1" />}
         </label>
         {!query && !place.changedOnly && open.size > 0 && (
           <IconAction

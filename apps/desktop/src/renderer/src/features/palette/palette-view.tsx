@@ -3,6 +3,7 @@ import { Dialog } from '@base-ui/react/dialog'
 import { Search01Icon } from '@hugeicons/core-free-icons'
 import { type RefObject, useRef, useState } from 'react'
 
+import { ClearButton } from '@/components/clear-button'
 import { Icon } from '@/components/icon'
 import { Kbd } from '@/components/ui/kbd'
 import { canRun } from '@/features/commands/registry'
@@ -76,6 +77,7 @@ function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
           }}
           className="min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-faint"
         />
+        <Autocomplete.Clear render={<ClearButton />} />
         <Kbd>esc</Kbd>
       </div>
       <Autocomplete.Empty className="px-2.5 py-6 text-center text-subtle-foreground empty:hidden">

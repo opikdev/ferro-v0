@@ -1,11 +1,12 @@
 import { ArrowDown01Icon, ArrowUp01Icon, Cancel01Icon } from '@hugeicons/core-free-icons'
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 
+import { ClearButton } from '@/components/clear-button'
 import { IconAction } from '@/components/icon'
 import { useMessageScroller } from '@/components/ui/message-scroller'
 
 import { stopFollowing } from './message-nav'
-import { findMatches, type SearchMatch } from './search'
+import { findMatches, indexesOf, type SearchMatch } from './search'
 import type { Transcript } from './transcript'
 
 /** Typing settles this long before the thread is searched again. */
@@ -159,6 +160,7 @@ export function SearchBar({
         onKeyDown={onKeyDown}
         className="min-w-0 flex-1 bg-transparent text-[12.5px] outline-none placeholder:text-muted-foreground"
       />
+      {search.query !== '' && <ClearButton onClear={() => search.type('')} />}
       <span
         aria-live="polite"
         className="shrink-0 px-1 text-[11.5px] text-muted-foreground tabular-nums"
@@ -207,8 +209,7 @@ function rangesOf(content: HTMLElement, needle: string): Range[] {
   const ranges: Range[] = []
   const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const text = node.textContent?.toLowerCase() ?? ''
-    for (let at = text.indexOf(needle); at !== -1; at = text.indexOf(needle, at + needle.length)) {
+    for (const at of indexesOf(node.textContent?.toLowerCase() ?? '', needle)) {
       const range = new Range()
       range.setStart(node, at)
       range.setEnd(node, at + needle.length)

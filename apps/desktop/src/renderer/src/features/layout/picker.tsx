@@ -3,6 +3,7 @@ import type { Thread } from '@ferro/protocol'
 import { ArrowLeft01Icon, PlusSignIcon, Search01Icon } from '@hugeicons/core-free-icons'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 
+import { ClearButton } from '@/components/clear-button'
 import { Icon } from '@/components/icon'
 import { Kbd } from '@/components/ui/kbd'
 import { threadStatus } from '@/features/tasks/progress'
@@ -214,6 +215,7 @@ function ThreadStep({ card, tab, query, onQuery, onBack }: ThreadStepProps) {
               }}
               className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-faint"
             />
+            <Autocomplete.Clear render={<ClearButton />} />
           </div>
           <Autocomplete.List className="min-h-0 overflow-auto pt-1.5">
             {(group: (typeof groups)[number]) => (

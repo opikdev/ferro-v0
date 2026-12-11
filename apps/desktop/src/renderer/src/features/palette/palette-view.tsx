@@ -7,7 +7,8 @@ import { ClearButton } from '@/components/clear-button'
 import { Icon } from '@/components/icon'
 import { Kbd } from '@/components/ui/kbd'
 import { canRun } from '@/features/commands/registry'
-import { useThreads } from '@/features/threads/store'
+import { useLayout } from '@/features/layout/store'
+import { useThread, useThreads } from '@/features/threads/store'
 import { useUpdates } from '@/features/updates/store'
 
 import { CARD_COMMANDS, type Group, type Item, search } from './items'
@@ -48,7 +49,8 @@ function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
   const [query, setQuery] = useState('')
   // Read once per opening: the palette covers the cards, so they can't change under it.
   const [cardCommands] = useState(() => CARD_COMMANDS.filter(canRun))
-  const found = search(query, { threads, projects, updatable, cardCommands })
+  const anchor = useThread(useLayout((layout) => layout.anchor))
+  const found = search(query, { threads, projects, updatable, cardCommands, anchor })
   const groups = GROUPS.map((group) => ({
     value: group,
     items: found.filter((item) => item.group === group),

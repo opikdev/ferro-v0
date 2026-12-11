@@ -1,3 +1,4 @@
+import type { Project, Thread } from '@ferro/protocol'
 import {
   BrowserIcon,
   CommandLineIcon,
@@ -27,6 +28,17 @@ export const WORKTREE_KINDS: ReadonlySet<CardKind> = new Set([
   'devServer',
   'preview',
 ])
+
+/** Whether `kind` can show anything for `thread`: a goal has no worktree, a plain folder no changes. */
+export function kindApplies(
+  kind: CardKind,
+  thread: Pick<Thread, 'kind' | 'project'>,
+  projects: readonly Project[],
+): boolean {
+  if (thread.kind === 'goal' && WORKTREE_KINDS.has(kind)) return false
+  const plain = projects.find((project) => project.id === thread.project)?.defaultBranch === null
+  return !(plain && kind === 'changes')
+}
 
 export const CARD_KINDS: readonly CardKind[] = [
   'thread',

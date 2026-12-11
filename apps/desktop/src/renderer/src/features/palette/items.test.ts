@@ -1,4 +1,4 @@
-import type { Thread } from '@ferro/protocol'
+import type { Project, Thread } from '@ferro/protocol'
 import { describe, expect, it } from 'vitest'
 
 import { search } from './items'
@@ -57,5 +57,20 @@ describe('search', () => {
         }),
       ),
     ).toEqual(['Next thread that needs you'])
+  })
+
+  it('offers only the layouts whose cards can show the thread the user is in', () => {
+    const plain = { id: 'p', defaultBranch: null } as Project
+    const repo = { id: 'p', defaultBranch: 'main' } as Project
+    const anchor = thread('t', 'Notes', 0)
+    const layouts = (projects: Project[]) =>
+      labels(search('>lay out', { threads: [], projects, updatable: false, anchor }))
+
+    expect(layouts([repo])).toEqual([
+      'Lay out cards to review',
+      'Lay out cards to ship',
+      'Lay out cards to develop',
+    ])
+    expect(layouts([plain])).toEqual(['Lay out cards to develop'])
   })
 })

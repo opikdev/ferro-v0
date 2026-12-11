@@ -18,7 +18,7 @@ import {
 import type { IconSvgElement } from '@hugeicons/react'
 
 import { runCommand } from '@/features/commands/registry'
-import { KIND_INFO } from '@/features/layout/kinds'
+import { KIND_INFO, kindApplies } from '@/features/layout/kinds'
 import { PRESET_IDS, PRESETS } from '@/features/layout/presets'
 import { useLayout } from '@/features/layout/store'
 import { openSettings } from '@/features/settings/store'
@@ -54,6 +54,8 @@ export interface Context {
   updatable: boolean
   /** The card and tab commands that can run now. */
   cardCommands?: readonly CommandId[]
+  /** The thread companions follow; only layouts whose cards can show it are offered. */
+  anchor?: Thread | undefined
 }
 
 /** The card and tab commands the palette can offer. */
@@ -82,7 +84,11 @@ function keysOf(command: CommandId): string | undefined {
   return keys && formatChord(keys)
 }
 
-function cardActions(available: readonly CommandId[]): Item[] {
+function cardActions(
+  available: readonly CommandId[],
+  anchor: Thread | undefined,
+  projects: readonly Project[],
+): Item[] {
   const commands = CARD_ACTIONS.filter(({ command }) => available.includes(command)).map(
     ({ command, icon }): Item => ({
       id: command,
@@ -93,7 +99,11 @@ function cardActions(available: readonly CommandId[]): Item[] {
       run: () => runCommand(command),
     }),
   )
-  const presets = PRESET_IDS.map((preset): Item => ({
+  const fitting = PRESET_IDS.filter(
+    (preset) =>
+      !anchor || PRESETS[preset].kinds.every((kind) => kindApplies(kind, anchor, projects)),
+  )
+  const presets = fitting.map((preset): Item => ({
     id: `preset:${preset}`,
     group: 'Actions',
     label: PRESETS[preset].label,
@@ -106,7 +116,7 @@ function cardActions(available: readonly CommandId[]): Item[] {
   return [...commands, ...presets]
 }
 
-function actions({ threads, updatable, cardCommands = [] }: Context): Item[] {
+function actions({ threads, projects, updatable, cardCommands = [], anchor }: Context): Item[] {
   const waiting = threads.some((thread) => thread.state === 'needsYou')
   const all: (Item | false)[] = [
     {
@@ -170,7 +180,7 @@ function actions({ threads, updatable, cardCommands = [] }: Context): Item[] {
       run: () => runCommand('checkForUpdates'),
     },
   ]
-  return [...all.filter((item) => item !== false), ...cardActions(cardCommands)]
+  return [...all.filter((item) => item !== false), ...cardActions(cardCommands, anchor, projects)]
 }
 
 function threadItems(threads: readonly Thread[], projects: readonly Project[]): Item[] {

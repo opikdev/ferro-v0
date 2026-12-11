@@ -12,16 +12,10 @@ import { useTasks } from '@/features/tasks/store'
 import { ago } from '@/features/threads/ago'
 import { setDraft } from '@/features/threads/drafts'
 import { useNow } from '@/features/threads/now'
-import {
-  openThread,
-  projectOf,
-  useInPlainFolder,
-  useThread,
-  useThreads,
-} from '@/features/threads/store'
+import { openThread, projectOf, useThread, useThreads } from '@/features/threads/store'
 
 import { formatChord } from '../../../../shared/commands'
-import { CARD_KINDS, KIND_INFO, WORKTREE_KINDS } from './kinds'
+import { CARD_KINDS, KIND_INFO, kindApplies } from './kinds'
 import { findThread } from './layout'
 import { useIsHere } from './place'
 import { useLayout, useOpenThreads } from './store'
@@ -63,7 +57,7 @@ function KindStep({ card, tab, onThread }: KindStepProps) {
   const setTab = useLayout((layout) => layout.setTab)
   const anchor = useThread(useLayout((layout) => layout.anchor))
   const hasThreads = useThreads((state) => state.threads.length > 0)
-  const plain = useInPlainFolder(anchor)
+  const projects = useThreads((state) => state.projects)
   const here = useIsHere({ card, tab: tab.id })
   const list = useRef<HTMLDivElement>(null)
   // A companion follows the thread the user is in, so without one there is nothing to show.
@@ -71,8 +65,7 @@ function KindStep({ card, tab, onThread }: KindStepProps) {
     (kind) =>
       kind === 'thread' ||
       ((kind === 'board' ? hasThreads : anchor !== undefined) &&
-        !(anchor?.kind === 'goal' && WORKTREE_KINDS.has(kind)) &&
-        !(plain && kind === 'changes')),
+        (anchor === undefined || kindApplies(kind, anchor, projects))),
   )
 
   useEffect(() => {

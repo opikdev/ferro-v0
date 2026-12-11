@@ -48,7 +48,7 @@ import { useHasDraft } from '@/features/threads/drafts'
 import { isUnread } from '@/features/threads/manage'
 import { useNow } from '@/features/threads/now'
 import { ProjectTile } from '@/features/threads/project-tile'
-import { projectOf, useThreads } from '@/features/threads/store'
+import { openThread, projectOf, useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
 
 import {
@@ -71,6 +71,9 @@ import { ThreadMenuItems } from './thread-menu'
 import { oneLine, TruncatedTitle } from './truncated-title'
 
 /** One hover action's width, and the gaps around the cluster, for the title to make room. */
+/** `MouseEvent.button` for the wheel button. */
+const MIDDLE_BUTTON = 1
+
 const ACTION_PX = 24
 const ACTIONS_INSET_PX = 5
 const TITLE_GAP_PX = 6
@@ -198,6 +201,13 @@ function Row({ thread, group, tabStop }: RowProps) {
               draggable
               onDragStart={(event) => startDrag(event, { thread: thread.id })}
               onClick={(event) => clickRow(thread.id, event)}
+              // The middle button opens it in a new tab, as a link in a browser does.
+              onMouseDown={(event) => {
+                if (event.button === MIDDLE_BUTTON) event.preventDefault()
+              }}
+              onAuxClick={(event) => {
+                if (event.button === MIDDLE_BUTTON) openThread(thread.id, 'tab')
+              }}
               onKeyDown={(event) => onRowKey(event, thread, group)}
               className={rowClass}
             />

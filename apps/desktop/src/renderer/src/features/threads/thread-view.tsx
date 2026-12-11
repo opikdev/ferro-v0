@@ -81,15 +81,20 @@ export function ThreadView({ thread }: { thread: Thread }) {
         scrollPreviousItemPeek={PREVIOUS_PEEK_PX}
       >
         <div ref={panel} role="tabpanel" className="flex min-h-0 flex-1 flex-col">
+          {/* Stays put while the thread scrolls, so its actions are always in reach. */}
+          <div className="flex-none px-7">
+            <div className="mx-auto max-w-176">
+              <ThreadHeader
+                thread={thread}
+                project={project}
+                transcript={transcript}
+                agent={agent}
+              />
+            </div>
+          </div>
           <MessageScroller className="flex-1">
             <FadedViewport>
               <MessageScrollerContent className="mx-auto w-full max-w-190 px-7 pt-1 pb-6 select-text">
-                <ThreadHeader
-                  thread={thread}
-                  project={project}
-                  transcript={transcript}
-                  agent={agent}
-                />
                 {transcript ? (
                   <SearchFocus value={search.current?.holder ?? null}>
                     <TranscriptView

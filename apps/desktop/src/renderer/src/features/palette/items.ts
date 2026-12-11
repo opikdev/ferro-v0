@@ -21,9 +21,10 @@ import { runCommand } from '@/features/commands/registry'
 import { KIND_INFO, kindApplies } from '@/features/layout/kinds'
 import { PRESET_IDS, PRESETS } from '@/features/layout/presets'
 import { useLayout } from '@/features/layout/store'
+import { openAddProject } from '@/features/projects/store'
 import { openSettings } from '@/features/settings/store'
 import { toggleSidebar } from '@/features/sidebar/store'
-import { addProject, newThread, openThread, projectOf } from '@/features/threads/store'
+import { newThread, openThread, projectOf } from '@/features/threads/store'
 
 import { COMMANDS, type CommandId, formatChord } from '../../../../shared/commands'
 import { ranked } from './rank'
@@ -140,7 +141,7 @@ function actions({ threads, projects, updatable, cardCommands = [], anchor }: Co
       group: 'Actions',
       label: 'Add a project',
       icon: FolderAddIcon,
-      run: () => void addProject(),
+      run: () => openAddProject(),
     },
     {
       id: 'sidebar',

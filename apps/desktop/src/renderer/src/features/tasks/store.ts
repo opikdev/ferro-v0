@@ -87,6 +87,8 @@ function receive(notice: Notice): void {
     case 'terminal.output':
     case 'terminal.updated':
     case 'project.updated':
+    case 'project.removed':
+    case 'project.cloneProgress':
     case 'settings.updated':
     case 'spend.updated':
       return

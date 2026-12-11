@@ -2,10 +2,11 @@ import { registerLayoutCommands } from '@/features/layout/layout-commands'
 import { useLayout } from '@/features/layout/store'
 import { showError, showInfo } from '@/features/notices/show'
 import { openNextWaiting, togglePalette } from '@/features/palette/store'
+import { openAddProject } from '@/features/projects/store'
 import { closeSettings, openSettings, useSettings } from '@/features/settings/store'
 import { openAdjacent } from '@/features/sidebar/act'
 import { toggleSidebar } from '@/features/sidebar/store'
-import { addProject, newThread } from '@/features/threads/store'
+import { newThread } from '@/features/threads/store'
 import { checkForUpdates, restartToUpdate, useUpdates } from '@/features/updates/store'
 
 import { registerCommand } from './registry'
@@ -43,7 +44,7 @@ function checkForUpdatesAndSay(): void {
 export function registerAppCommands(): () => void {
   const stops = [
     registerCommand('newThread', { run: newThread }),
-    registerCommand('addProject', { run: () => void addProject() }),
+    registerCommand('addProject', { run: () => openAddProject() }),
     registerCommand('closeTab', {
       run: () => {
         if (useSettings.getState().page !== null) closeSettings()

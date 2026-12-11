@@ -2,6 +2,7 @@ import type { Agent, AgentRef, NamedAgent, ProjectId, SaveNamedAgent } from '@fe
 import { create } from 'zustand'
 
 import { useDaemonStatus } from '@/features/daemon/status'
+import { TILE_COLORS } from '@/features/threads/project-tile'
 import { attempt } from '@/features/threads/store'
 
 import { type AgentChoice, effortFor, usable } from './store'
@@ -17,14 +18,14 @@ export const AGENT_COLOR_NAMES = ['sky', 'amber', 'violet', 'lime', 'rose', 'tea
 
 export type AgentColor = (typeof AGENT_COLOR_NAMES)[number]
 
-/** Tile colours by the name an agent's file keeps; the project tiles' set, and teal. */
+/** Tile colours by the name an agent's file keeps, from the project tiles' set. */
 export const AGENT_COLORS: Record<AgentColor, string> = {
-  sky: '#8cc4ee',
-  amber: '#ecb45f',
-  violet: '#b49cf8',
-  lime: '#c3ee70',
-  rose: '#ef8d84',
-  teal: '#6fd8c8',
+  sky: TILE_COLORS.sky,
+  amber: TILE_COLORS.amber,
+  violet: TILE_COLORS.violet,
+  lime: TILE_COLORS.lime,
+  rose: TILE_COLORS.rose,
+  teal: TILE_COLORS.teal,
 }
 
 function isColor(name: string | null): name is AgentColor {

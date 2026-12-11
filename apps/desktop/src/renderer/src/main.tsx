@@ -12,6 +12,7 @@ import { watchDaemonStatus } from './features/daemon/status'
 import { syncSpeech } from './features/dictation/store'
 import { mountFileIcons } from './features/files/file-icon'
 import { startNotifications } from './features/notifications/store'
+import { syncProjects } from './features/projects/store'
 import { syncSettings } from './features/settings/store'
 import { syncNarrow } from './features/sidebar/store'
 import { syncTasks } from './features/tasks/store'
@@ -27,6 +28,7 @@ watchDaemonStatus()
 syncThreads()
 syncAgents()
 syncNamedAgents()
+syncProjects()
 syncTerminals()
 syncTasks()
 syncSettings()

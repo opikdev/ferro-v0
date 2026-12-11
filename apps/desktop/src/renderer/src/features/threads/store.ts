@@ -130,19 +130,6 @@ export function openThread(id: ThreadId, where?: Placement): void {
   useLayout.getState().openThread(id, where)
 }
 
-/** Asks for a folder and adds its repository; `undefined` when the user cancels. */
-export function addProject(): Promise<Project | undefined> {
-  return attempt(async () => {
-    const path = await window.ferro.chooseFolder()
-    if (path === null) return undefined
-    const project = await window.ferro.request('project.add', { path })
-    useThreads.setState((state) => ({
-      projects: [...state.projects.filter((each) => each.id !== project.id), project],
-    }))
-    return project
-  })
-}
-
 export async function createThread(
   project: ProjectId,
   prompt: string,
@@ -284,6 +271,15 @@ function receive(notice: Notice): void {
       })
       return
     }
+    case 'project.removed': {
+      const { project } = notice.params
+      useThreads.setState((state) => ({
+        projects: state.projects.filter((each) => each.id !== project),
+        composeProject: state.composeProject === project ? null : state.composeProject,
+      }))
+      return
+    }
+    case 'project.cloneProgress':
     case 'speech.updated':
     case 'terminal.output':
     case 'terminal.updated':

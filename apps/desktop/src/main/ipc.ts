@@ -22,6 +22,12 @@ import {
 import type { Daemon } from './daemon'
 import { isSystemNote, notify, setBadge } from './notifications'
 import { capturePage, clearSiteData, toggleDevtools } from './preview'
+import {
+  adoptSampleProject,
+  callSampleProject,
+  isSampleProjectCall,
+  startSampleProjects,
+} from './sample-projects'
 import { callSampleTerminal, isSampleTerminalCall, startSampleTerminals } from './sample-terminals'
 import { callSample, isSampleMethod, startSamples } from './samples'
 import { isTrustedSender } from './security'
@@ -29,6 +35,8 @@ import type { Updates } from './updates'
 
 /** Dev only: the sidebar's sample threads stand in for ferrod's (see samples.ts). */
 const SAMPLES = !app.isPackaged && process.env.FERRO_SAMPLES === '1'
+/** Calls whose new project the sample list keeps, as ferrod added it. */
+const ADDS_PROJECT = new Set(['project.add', 'project.create', 'project.clone'])
 
 function trusted(event: IpcMainInvokeEvent): void {
   if (!isTrustedSender(event.sender, event.senderFrame?.url)) {
@@ -74,9 +82,13 @@ export function registerIpc(daemon: Daemon, updates: Updates): void {
       try {
         if (SAMPLES && isSampleTerminalCall(method, params))
           return { ok: true, result: await callSampleTerminal(method, params) }
+        if (SAMPLES && isSampleProjectCall(method, params))
+          return { ok: true, result: callSampleProject(method, params) }
         if (SAMPLES && isSampleMethod(method))
           return { ok: true, result: callSample(method, params) }
-        return { ok: true, result: await daemon.call(method, params) }
+        const result = await daemon.call(method, params)
+        if (SAMPLES && ADDS_PROJECT.has(method)) adoptSampleProject(result)
+        return { ok: true, result }
       } catch (error) {
         return { ok: false, message: error instanceof Error ? error.message : String(error) }
       }
@@ -170,6 +182,7 @@ export function registerIpc(daemon: Daemon, updates: Updates): void {
   if (SAMPLES) {
     startSamples((notice) => broadcast(IpcChannel.notice, notice))
     startSampleTerminals((notice) => broadcast(IpcChannel.notice, notice))
+    startSampleProjects((notice) => broadcast(IpcChannel.notice, notice))
   }
   daemon.onNotice((notice) => {
     // Real threads mustn't slip in among the samples.

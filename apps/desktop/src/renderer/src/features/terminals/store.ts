@@ -81,7 +81,7 @@ export function syncTerminals(): () => void {
   }
 }
 
-function remember(terminal: Terminal): void {
+export function remember(terminal: Terminal): void {
   useTerminals.setState((state) => ({
     terminals: { ...state.terminals, [terminal.id]: terminal },
   }))

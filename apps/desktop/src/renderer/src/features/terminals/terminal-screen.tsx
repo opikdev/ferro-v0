@@ -55,7 +55,8 @@ export function TerminalScreen({
   terminal,
   handle,
 }: {
-  thread: Thread
+  /** The thread it runs for; a setup step has none, so its links open in the browser. */
+  thread?: Thread
   terminal: Terminal
   handle?: Ref<TerminalScreenHandle>
 }) {
@@ -65,8 +66,8 @@ export function TerminalScreen({
   const [finding, setFinding] = useState(false)
   const [picked, setPicked] = useState<Picked | null>(null)
   const id = terminal.id
-  const threadId = thread.id
-  const worktree = thread.worktree.path
+  const threadId = thread?.id ?? null
+  const worktree = thread?.worktree.path ?? null
 
   const ended = isEnded(terminal)
   const showEnded = useEffectEvent(() => showEndedOn(xterm.current, ended))
@@ -108,13 +109,15 @@ export function TerminalScreen({
       // ⌘-click opens, as in VS Code and Warp, so a plain click can still select.
       screen.loadAddon(
         new WebLinksAddon((event, uri) => {
-          if (event.metaKey) openUrl(threadId, uri)
+          // A sign-in prints its address to be clicked; nothing else here wants the click.
+          if (threadId === null) window.open(uri)
+          else if (event.metaKey) openUrl(threadId, uri)
         }),
       )
       const links = screen.registerLinkProvider({
         provideLinks: (row, callback) => {
           const line = screen.buffer.active.getLine(row - 1)?.translateToString(true) ?? ''
-          const found = fileLinks(line, worktree)
+          const found = threadId === null || worktree === null ? [] : fileLinks(line, worktree)
           callback(
             found.length === 0
               ? undefined
@@ -123,7 +126,8 @@ export function TerminalScreen({
                   text: line.slice(link.start, link.end),
                   decorations: { pointerCursor: true, underline: true },
                   activate: (event) => {
-                    if (event.metaKey) revealFile(threadId, link.path, link.line)
+                    if (event.metaKey && threadId !== null)
+                      revealFile(threadId, link.path, link.line)
                   },
                 })),
           )
@@ -207,7 +211,10 @@ export function TerminalScreen({
 
   useEffect(() => showEndedOn(xterm.current, ended), [ended])
 
+  // A setup step has no thread to ask in.
+  const canAsk = threadId !== null
   const ask = (text: string) => {
+    if (threadId === null) return
     xterm.current?.clearSelection()
     askAboutOutput(threadId, 'From the terminal:', text)
   }
@@ -225,7 +232,7 @@ export function TerminalScreen({
       >
         {finding && search && <TerminalSearch search={search} onClose={closeFind} />}
         <div ref={host} className="min-h-0 flex-1 overflow-hidden px-3 py-0.5" />
-        {picked && !finding && (
+        {picked && !finding && canAsk && (
           <div
             role="toolbar"
             aria-label="Selected output"
@@ -245,7 +252,9 @@ export function TerminalScreen({
               Copy
               <DropdownMenuShortcut>⌘C</DropdownMenuShortcut>
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => ask(picked.text)}>Ask about it</DropdownMenuItem>
+            {canAsk && (
+              <DropdownMenuItem onClick={() => ask(picked.text)}>Ask about it</DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
           </>
         )}

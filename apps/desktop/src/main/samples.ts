@@ -4,7 +4,6 @@ import type {
   Effort,
   Line,
   Notice,
-  Project,
   Task,
   Thread,
   ThreadEvent,
@@ -14,6 +13,7 @@ import { callSampleAgent, isSampleAgentCall } from './sample-agents'
 import { callSampleChanges, isSampleChangesCall } from './sample-changes'
 import { appendSample, noteFiledSample, sampleEvents } from './sample-events'
 import { readSampleFile, sampleFiles } from './sample-files'
+import { FIRST_RUN, projects } from './sample-projects'
 import { callSampleTask, isSampleTaskCall, type SampleBoard } from './sample-tasks'
 
 /*
@@ -35,23 +35,6 @@ const RANK_STEP = 1024
 const now = Date.now()
 /** Fresh ids each launch, so what the window remembers as seen never matches a new sample. */
 const LAUNCH = now.toString(36)
-
-const project = (id: string, name: string): Project => ({
-  id,
-  name,
-  path: `/samples/${name}`,
-  defaultBranch: 'main',
-  addedAt: now - 30 * DAY,
-  trust: 'trusted',
-})
-
-const projects: Project[] = [
-  project('p-ferro', 'ferro'),
-  project('p-otto', 'otto'),
-  project('p-web', 'web'),
-  // A plain folder outside git: its threads work in the folder itself.
-  { ...project('p-notes', 'notes'), defaultBranch: null },
-]
 
 const line = (stage: Line['stage'], more: Partial<Line> = {}): Line => ({
   workflow: 'ship',
@@ -462,7 +445,6 @@ const SAMPLE_ATTACHMENTS = '/Users/you/.ferro/attachments'
 const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max']
 
 const SAMPLE_METHODS = new Set([
-  'project.list',
   'project.branches',
   'project.files',
   'project.commands',
@@ -539,15 +521,14 @@ export function callSample(method: string, params: unknown): unknown {
   if (isSampleTaskCall(method)) return callSampleTask(board, method, params)
   if (isSampleAgentCall(method)) return callSampleAgent(method, params)
   switch (method) {
-    case 'project.list':
-      return projects
     case 'thread.list':
+      if (FIRST_RUN) return []
       markUnread()
       return threads.filter((each) => each.archivedAt === null)
     case 'thread.archived':
-      return threads.filter((each) => each.archivedAt !== null)
+      return FIRST_RUN ? [] : threads.filter((each) => each.archivedAt !== null)
     case 'task.list':
-      return tasks
+      return FIRST_RUN ? [] : tasks
     case 'thread.events': {
       const after = Number(field(params, 'after') ?? 0)
       return sampleEvents(find(params), now).filter((event) => event.seq > after)

@@ -61,6 +61,8 @@ interface ComposerProps {
   history?: readonly string[]
   /** What `@` and `/` offer as they're typed. */
   suggest?: Suggest | undefined
+  /** Why nothing can be sent yet, shown where Send would be; the box stays open to write in. */
+  blocked?: string | null
 }
 
 /** Where history stands: which prompt is shown, and the draft to go back to past the newest. */
@@ -85,6 +87,7 @@ export function Composer({
   draft,
   history = NO_HISTORY,
   suggest,
+  blocked = null,
 }: ComposerProps) {
   const text = useDraft(draft)
   const setText = (next: string) => setDraft(draft, next)
@@ -172,7 +175,7 @@ export function Composer({
   )
 
   const send = async (mode: SendMode) => {
-    if (dictation.phase === 'finishing') return
+    if (dictation.phase === 'finishing' || blocked !== null) return
     const prompt = (dictating ? await stopDictating() : text).trim()
     if (prompt === '' || sending) {
       input.current?.focus()
@@ -376,6 +379,10 @@ export function Composer({
             <RoundButton label="Stop" onClick={stop} className="bg-foreground text-background">
               <Icon icon={StopIcon} size="md" />
             </RoundButton>
+          ) : blocked !== null ? (
+            <span className="px-1.5 text-[12px] whitespace-nowrap text-muted-foreground">
+              {blocked}
+            </span>
           ) : (
             // Stays in place when the box is empty, greyed, so the row doesn't shift as you type.
             <RoundButton

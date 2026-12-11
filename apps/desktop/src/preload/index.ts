@@ -1,5 +1,5 @@
 import type { Notice, ResultOf } from '@ferro/protocol'
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import { contextBridge, ipcRenderer, type IpcRendererEvent, webUtils } from 'electron'
 
 import {
   type DaemonStatus,
@@ -33,6 +33,7 @@ const api: FerroApi = {
     return () => ipcRenderer.off(IpcChannel.notice, forward)
   },
   chooseFolder: () => ipcRenderer.invoke(IpcChannel.chooseFolder),
+  pathOf: (file) => webUtils.getPathForFile(file),
   notify: (note) => ipcRenderer.invoke(IpcChannel.notify, note),
   onNotificationOpened(listener) {
     const forward = (_event: IpcRendererEvent, thread: string) => listener(thread)

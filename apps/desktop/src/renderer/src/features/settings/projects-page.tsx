@@ -1,12 +1,16 @@
 import type { Project, ProjectSetup } from '@ferro/protocol'
+import { useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
 import { useFetched } from '@/features/daemon/use-fetched'
-import { addProject, attempt, useThreads } from '@/features/threads/store'
+import { locateProject, openAddProject, startGit } from '@/features/projects/store'
+import { attempt, useThreads } from '@/features/threads/store'
 
+import { CommitterRow } from './committer-row'
 import { Page, Row, Section } from './parts'
+import { ProjectIdentity, RemoveProjectDialog } from './project-identity'
 import { showProject, useSettings } from './store'
 
 const LEAD =
@@ -21,8 +25,8 @@ export function ProjectsPage() {
     return (
       <Page title="Projects" lead={LEAD}>
         <Section title="No projects yet">
-          <Row title="Add a git repository to start" detail="Ferro works in worktrees of it.">
-            <Button variant="secondary" onClick={() => void addProject()}>
+          <Row title="Add a folder or repository to start" detail="Ferro works in worktrees of it.">
+            <Button variant="secondary" onClick={() => openAddProject()}>
               Add project
             </Button>
           </Row>
@@ -41,26 +45,67 @@ export function ProjectsPage() {
           className="mb-5"
         />
       )}
+      <ProjectIdentity key={project.id} project={project} />
       <Section title="Repository">
-        <Row title="Folder">
-          <span className="truncate font-mono text-[12px] text-subtle-foreground">
-            {project.path}
-          </span>
-        </Row>
-        {project.defaultBranch === null ? (
-          <Row title="Git" detail="Threads work in the folder itself, one at a time">
-            <span className="text-subtle-foreground">Not a repository</span>
+        {project.missing ? (
+          <Row
+            title={<Badge tone="attention">Folder not found</Badge>}
+            detail={`Nothing is at ${project.path} any more. Point Ferro at where it went, or remove the project.`}
+          >
+            <Button onClick={() => void locateProject(project.id)}>Locate…</Button>
           </Row>
         ) : (
-          <Row title="Default branch" detail="New worktrees start from it">
-            <span className="font-mono text-[12px] text-subtle-foreground">
-              {project.defaultBranch}
+          <Row title="Folder">
+            <span className="truncate font-mono text-[12px] text-subtle-foreground">
+              {project.path}
             </span>
+            <Button variant="ghost" onClick={() => void window.ferro.revealPath(project.path)}>
+              Reveal in Finder
+            </Button>
           </Row>
         )}
+        {project.defaultBranch === null ? (
+          <Row
+            title="Not a git repository"
+            detail="Threads work in the folder itself, one at a time. With git, each gets its own worktree."
+          >
+            {!project.missing && (
+              <Button variant="secondary" onClick={() => void startGit(project.id)}>
+                Start git here
+              </Button>
+            )}
+          </Row>
+        ) : (
+          <>
+            <Row title="Default branch" detail="New worktrees start from it">
+              <span className="font-mono text-[12px] text-subtle-foreground">
+                {project.defaultBranch}
+              </span>
+            </Row>
+            {!project.missing && <CommitterRow project={project} />}
+          </>
+        )}
       </Section>
-      <TrustSection project={project} />
+      {!project.missing && <TrustSection project={project} />}
+      <RemoveSection project={project} />
     </Page>
+  )
+}
+
+function RemoveSection({ project }: { project: Project }) {
+  const [removing, setRemoving] = useState(false)
+  return (
+    <Section title="Remove">
+      <Row
+        title="Remove from Ferro"
+        detail="Archives its threads and keeps the folder. Adding the folder again brings them back."
+      >
+        <Button variant="secondary" onClick={() => setRemoving(true)}>
+          Remove project…
+        </Button>
+      </Row>
+      <RemoveProjectDialog project={project} open={removing} onOpenChange={setRemoving} />
+    </Section>
   )
 }
 

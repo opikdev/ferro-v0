@@ -68,7 +68,19 @@ export interface SystemNote {
 export const WINDOW_METHODS = [
   'project.add',
   'project.list',
+  'project.update',
+  'project.remove',
+  'project.locate',
+  'project.init',
+  'project.create',
+  'project.clone',
+  'project.cancelClone',
+  'project.committer',
+  'project.setCommitter',
+  'setup.check',
+  'setup.run',
   'agent.list',
+  'agent.refresh',
   'namedAgent.list',
   'namedAgent.save',
   'namedAgent.delete',
@@ -153,6 +165,8 @@ export interface FerroApi {
   onNotice(listener: (notice: Notice) => void): () => void
   /** Asks for a folder; `null` when the user cancels. */
   chooseFolder(): Promise<string | null>
+  /** Where a file or folder dropped on the window is on disk; empty for one that isn't a file. */
+  pathOf(file: File): string
   notify(note: SystemNote): Promise<void>
   /** Called with a thread's id when the user clicks its system notification. */
   onNotificationOpened(listener: (thread: string) => void): () => void

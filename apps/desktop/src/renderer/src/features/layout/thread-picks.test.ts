@@ -10,6 +10,9 @@ const project: Project = {
   defaultBranch: 'main',
   addedAt: 0,
   trust: 'trusted',
+  color: 'sky',
+  letters: 'F',
+  missing: false,
 }
 
 function thread(id: string, title: string, state: Thread['state'], updatedAt: number): Thread {

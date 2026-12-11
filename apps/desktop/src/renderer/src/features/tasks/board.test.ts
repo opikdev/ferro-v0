@@ -101,6 +101,9 @@ describe('handleOf', () => {
       defaultBranch: 'main',
       addedAt: 0,
       trust: 'trusted',
+      color: 'sky',
+      letters: 'F',
+      missing: false,
     }
     expect(handleOf(task('a', { number: 12 }), project)).toBe('MYA-12')
     expect(handleOf(task('a', { number: 3 }), { ...project, name: '42' })).toBe('T-3')

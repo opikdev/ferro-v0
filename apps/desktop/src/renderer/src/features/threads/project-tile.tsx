@@ -1,28 +1,51 @@
-import type { Project } from '@ferro/protocol'
+import type { Project, ProjectColor } from '@ferro/protocol'
 
 import { cn } from '@/lib/utils'
 
-/** Sky, amber, violet, lime, rose: told apart at a glance on graphite. */
-const TILE_COLORS = ['#8cc4ee', '#ecb45f', '#b49cf8', '#c3ee70', '#ef8d84'] as const
-
-function colorOf(project: Project): string {
-  let hash = 0
-  for (const char of project.id) hash = (hash * 31 + char.charCodeAt(0)) % TILE_COLORS.length
-  return TILE_COLORS[hash] ?? TILE_COLORS[0]
+/** Eight colours of one lightness, told apart at a glance on graphite. */
+export const TILE_COLORS: Record<ProjectColor, string> = {
+  sky: '#8cc4ee',
+  amber: '#ecb45f',
+  violet: '#b49cf8',
+  lime: '#c3ee70',
+  rose: '#ef8d84',
+  teal: '#6fd8c8',
+  sand: '#d8c6a0',
+  pink: '#f19ad0',
 }
 
-/** A project's initial on its colour, the way threads are told apart by project. */
-export function ProjectTile({ project, small = false }: { project: Project; small?: boolean }) {
+/** Names for the colour picker, in the palette's order. */
+export const TILE_COLOR_NAMES: Record<ProjectColor, string> = {
+  sky: 'Sky',
+  amber: 'Amber',
+  violet: 'Violet',
+  lime: 'Lime',
+  rose: 'Rose',
+  teal: 'Teal',
+  sand: 'Sand',
+  pink: 'Pink',
+}
+
+/** A project's letters on its colour, the way threads are told apart by project. */
+export function ProjectTile({
+  project,
+  small = false,
+}: {
+  project: Pick<Project, 'color' | 'letters'>
+  small?: boolean
+}) {
+  const pair = project.letters.length > 1
   return (
     <span
       aria-hidden
       className={cn(
-        'grid flex-none place-items-center font-semibold text-background',
-        small ? 'size-4 rounded-xs text-[9.5px]' : 'size-4.5 rounded-sm text-[10.5px]',
+        'grid flex-none place-items-center font-semibold tracking-[-0.04em] text-background',
+        small ? 'size-4 rounded-xs' : 'size-4.5 rounded-sm',
+        small ? (pair ? 'text-[8px]' : 'text-[9.5px]') : pair ? 'text-[9px]' : 'text-[10.5px]',
       )}
-      style={{ background: colorOf(project) }}
+      style={{ background: TILE_COLORS[project.color] }}
     >
-      {project.name.charAt(0).toUpperCase()}
+      {project.letters}
     </span>
   )
 }

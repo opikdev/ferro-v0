@@ -1,57 +1,70 @@
-import type { KeyboardEvent, PointerEvent } from 'react'
+import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react'
 
 import { cn } from '@/lib/utils'
 
+import { boxStyle } from './frame-style'
+import type { GutterFrame } from './rects'
+import { GAP_PX, minLength } from './room'
 import { useLayout } from './store'
-import type { Axis } from './tree'
 
-/** The smallest a card may be dragged to. */
-const MIN_CARD_PX = 220
 const KEYBOARD_STEP = 0.02
+const KEYBOARD_STEP_LARGE = 0.1
 
 interface GutterProps {
-  axis: Axis
-  path: readonly number[]
-  divider: number
-  sizes: readonly number[]
-  shown: boolean
-  container: () => HTMLElement | null
+  frame: GutterFrame
+  workspace: () => HTMLElement | null
 }
 
-/** The divider between two cards: drag or use the arrow keys to resize, double-click to even them. */
-export function Gutter({ axis, path, divider, sizes, shown, container }: GutterProps) {
+/**
+ * The divider between two cards: drag or use the arrow keys (⇧ for bigger steps) to resize,
+ * double-click to even them.
+ */
+export function Gutter({ frame, workspace }: GutterProps) {
   const resize = useLayout((layout) => layout.resize)
   const even = useLayout((layout) => layout.even)
   const resizing = useLayout((layout) => layout.resizing)
   const setResizing = useLayout((layout) => layout.setResizing)
+  const { axis, path, divider, sizes, split, at, shown } = frame
   const row = axis === 'row'
   const boundary = sizes.slice(0, divider + 1).reduce((sum, size) => sum + size, 0)
 
+  /** The split's length in pixels and where it starts on screen. */
+  const measure = () => {
+    const rect = workspace()?.getBoundingClientRect()
+    if (!rect) return undefined
+    return row
+      ? { start: rect.left + split.x * rect.width, length: split.w * rect.width }
+      : { start: rect.top + split.y * rect.height, length: split.h * rect.height }
+  }
+
   const moveTo = (share: number) => {
-    const element = container()
-    if (!element) return
-    const rect = element.getBoundingClientRect()
-    const length = row ? rect.width : rect.height
-    resize(path, divider, share, MIN_CARD_PX / length)
+    const span = measure()
+    if (span && span.length > 0) resize(path, divider, share, minLength(axis) / span.length)
   }
 
   const drag = (event: PointerEvent<HTMLDivElement>) => {
-    const element = container()
-    if (!element) return
-    const rect = element.getBoundingClientRect()
-    const share = row
-      ? (event.clientX - rect.left) / rect.width
-      : (event.clientY - rect.top) / rect.height
-    moveTo(share)
+    const span = measure()
+    if (!span || span.length <= 0) return
+    moveTo(((row ? event.clientX : event.clientY) - span.start) / span.length)
   }
 
   const nudge = (event: KeyboardEvent<HTMLDivElement>) => {
     const back = row ? 'ArrowLeft' : 'ArrowUp'
     const forward = row ? 'ArrowRight' : 'ArrowDown'
-    if (event.key !== back && event.key !== forward) return
+    const step = event.shiftKey ? KEYBOARD_STEP_LARGE : KEYBOARD_STEP
+    if (event.key === 'Home') moveTo(0)
+    else if (event.key === 'End') moveTo(1)
+    else if (event.key === back) moveTo(boundary - step)
+    else if (event.key === forward) moveTo(boundary + step)
+    else return
     event.preventDefault()
-    moveTo(boundary + (event.key === forward ? KEYBOARD_STEP : -KEYBOARD_STEP))
   }
+
+  const along = row ? { ...split, x: at, w: 0 } : { ...split, y: at, h: 0 }
+  const box = boxStyle(along)
+  const style: CSSProperties = row
+    ? { ...box, left: `calc(${at * 100}% - ${GAP_PX / 2}px)`, width: GAP_PX }
+    : { ...box, top: `calc(${at * 100}% - ${GAP_PX / 2}px)`, height: GAP_PX }
 
   return (
     <div
@@ -63,7 +76,7 @@ export function Gutter({ axis, path, divider, sizes, shown, container }: GutterP
       aria-valuemin={0}
       aria-valuemax={100}
       aria-label="Resize cards"
-      tabIndex={0}
+      tabIndex={shown ? 0 : -1}
       inert={!shown}
       onPointerDown={(event) => {
         event.currentTarget.setPointerCapture(event.pointerId)
@@ -75,12 +88,13 @@ export function Gutter({ axis, path, divider, sizes, shown, container }: GutterP
       onLostPointerCapture={() => setResizing(false)}
       onDoubleClick={() => even(path, divider)}
       onKeyDown={nudge}
+      style={style}
       className={cn(
-        'group relative flex-none',
+        'group absolute z-10',
         !resizing &&
-          'transition-[width,height] duration-200 ease-out-quint motion-reduce:transition-none',
+          'transition-[left,top,width,height,opacity] duration-200 ease-out-quint motion-reduce:transition-none',
         row ? 'cursor-col-resize' : 'cursor-row-resize',
-        row ? (shown ? 'w-1.5' : 'w-0') : shown ? 'h-1.5' : 'h-0',
+        !shown && 'opacity-0',
       )}
     >
       <div

@@ -1,9 +1,10 @@
 import type { ThreadId } from '@ferro/protocol'
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
 import { useShallow } from 'zustand/react/shallow'
 
 import {
+  allTabs,
   bindDraft,
   canCloseCard,
   canCloseTab,
@@ -40,7 +41,8 @@ import {
   type StoredLayout,
   storedLayout,
 } from './persisted'
-import { boundThread, type CardKind, isDraft, type TabContent, type TabId } from './tabs'
+import { type Area, canSplitCard } from './room'
+import { activeTab, boundThread, type CardKind, isDraft, type TabContent, type TabId } from './tabs'
 import { type Axis, type CardId, cardIds, type Side } from './tree'
 
 /** A card easing in or out; a closing card stays in the tree until its motion ends. */
@@ -55,6 +57,10 @@ interface LayoutView {
   resizing: boolean
   /** Closed tabs, newest last, with the card each was in. */
   closed: readonly { card: CardId; content: TabContent }[]
+  /** The workspace's size, which decides whether a card has room to split. */
+  area: Area | null
+  /** Tabs by when they were last on screen, latest last, so the heavy ones can be let go. */
+  recent: readonly TabId[]
 }
 
 interface LayoutActions {
@@ -73,6 +79,9 @@ interface LayoutActions {
   resize: (path: readonly number[], divider: number, boundary: number, min: number) => void
   even: (path: readonly number[], divider: number) => void
   setResizing: (resizing: boolean) => void
+  setArea: (area: Area) => void
+  /** Whether `card` has room to split along `axis` for a card showing `adding`. */
+  fits: (card: CardId, axis: Axis, adding?: CardKind | null) => boolean
   focus: (card: CardId) => void
   /** Closes the focused card's active tab; the card goes with its last one. */
   closeFocusedTab: () => void
@@ -98,6 +107,42 @@ function afterPaint(run: () => void): void {
 }
 
 const STORAGE_KEY = 'ferro.layout'
+/** Layout changes come in bursts, a divider drag above all; this writes the last of each. */
+const WRITE_DELAY_MS = 250
+
+const debouncedStorage: StateStorage = {
+  getItem: (key) => localStorage.getItem(key),
+  setItem: (() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let write: (() => void) | undefined
+    // A reload or quit inside the delay still keeps the last change.
+    const flush = () => write?.()
+    return (key: string, value: string) => {
+      clearTimeout(timer)
+      write = () => {
+        clearTimeout(timer)
+        window.removeEventListener('pagehide', flush)
+        localStorage.setItem(key, value)
+      }
+      window.addEventListener('pagehide', flush)
+      timer = setTimeout(write, WRITE_DELAY_MS)
+    }
+  })(),
+  removeItem: (key) => localStorage.removeItem(key),
+}
+
+/** How many tabs `recent` remembers. */
+const RECENT_KEPT = 50
+
+/** `recent` with the tabs on screen in `layout` moved to the end. */
+function seen(layout: Layout, recent: readonly TabId[]): readonly TabId[] {
+  const shown = cardIds(layout.tree.root).flatMap((card) => {
+    const strip = stripOf(layout, card)
+    return strip ? [activeTab(strip).id] : []
+  })
+  if (shown.every((tab, index) => recent.at(index - shown.length) === tab)) return recent
+  return [...recent.filter((tab) => !shown.includes(tab)), ...shown].slice(-RECENT_KEPT)
+}
 
 export const useLayout = create<LayoutStore>()(
   persist(
@@ -113,6 +158,9 @@ export const useLayout = create<LayoutStore>()(
         else if (motion) set({ motion: null })
       }
 
+      const fits = (card: CardId, axis: Axis, adding: CardKind | null = null) =>
+        canSplitCard(get(), card, axis, get().area, adding)
+
       /** Applies a change; a card it adds eases in from nothing. */
       const update = (change: (layout: Layout) => Layout) => {
         settleMotion()
@@ -121,11 +169,12 @@ export const useLayout = create<LayoutStore>()(
         if (next === layout) return
         const before = cardIds(layout.tree.root)
         const added = cardIds(next.tree.root).find((card) => !before.includes(card))
+        const recent = seen(next, get().recent)
         if (added === undefined || reducedMotion()) {
-          set(next)
+          set({ ...next, recent })
           return
         }
-        set({ ...next, motion: { kind: 'open', card: added } })
+        set({ ...next, recent, motion: { kind: 'open', card: added } })
         afterPaint(() => {
           if (get().motion?.card === added) set({ motion: null })
         })
@@ -168,8 +217,12 @@ export const useLayout = create<LayoutStore>()(
         motion: null,
         resizing: false,
         closed: [],
-        split: (card, axis, content, side) =>
-          update((layout) => splitCard(layout, card, axis, content, side)),
+        area: null,
+        recent: [],
+        split: (card, axis, content, side) => {
+          if (fits(card, axis, content?.kind ?? null))
+            update((layout) => splitCard(layout, card, axis, content, side))
+        },
         close,
         toggleMaximized: (card) => update((layout) => toggleMaximized(layout, card)),
         openTab: (card, content) => update((layout) => openTab(layout, card, content)),
@@ -199,23 +252,39 @@ export const useLayout = create<LayoutStore>()(
         },
         setTab: (card, tab, content) => update((layout) => setTab(layout, card, tab, content)),
         moveTab: (tab, target, index) => update((layout) => moveTab(layout, tab, target, index)),
-        moveTabBeside: (tab, beside, axis, side) =>
-          update((layout) => moveTabBeside(layout, tab, beside, axis, side)),
+        moveTabBeside: (tab, beside, axis, side) => {
+          const kind = allTabs(get()).find((each) => each.tab.id === tab)?.tab.kind ?? null
+          if (fits(beside, axis, kind))
+            update((layout) => moveTabBeside(layout, tab, beside, axis, side))
+        },
         resize: (path, divider, boundary, min) =>
           set((layout) => resizeSplit(layout, path, divider, boundary, min)),
         even: (path, divider) => update((layout) => evenSplit(layout, path, divider)),
         setResizing: (resizing) => set({ resizing }),
+        setArea: (area) => {
+          const current = get().area
+          if (current?.width !== area.width || current.height !== area.height) set({ area })
+        },
+        fits,
         focus: (card) => {
           const layout = get()
           const next = focusCard(layout, card)
           if (next !== layout) set(next)
         },
-        show: (kind) => update((layout) => showKind(layout, kind).layout),
+        show: (kind) =>
+          update((layout) => showKind(layout, kind, (card, axis) => fits(card, axis, kind)).layout),
         closeFocusedTab: () => {
           const tab = focusedTab(get())
           if (tab) closeOne(get().focused, tab.id)
         },
-        openThread: (thread, where) => update((layout) => openThread(layout, thread, where)),
+        openThread: (thread, where) => {
+          // A thread that has no room beside opens as a tab instead.
+          const room =
+            typeof where === 'object' && 'beside' in where
+              ? fits(where.beside, where.axis, 'thread')
+              : true
+          update((layout) => openThread(layout, thread, room ? where : 'tab'))
+        },
         newDraft: () => update(newDraft),
         bindDraft: (thread) => update((layout) => bindDraft(layout, thread)),
         closeDraft: () => {
@@ -233,6 +302,7 @@ export const useLayout = create<LayoutStore>()(
     {
       name: STORAGE_KEY,
       version: STORAGE_VERSION,
+      storage: createJSONStorage(() => debouncedStorage),
       partialize: (layout): StoredLayout => storedLayout(layout),
       migrate: (stored, version) => migrateLayout(stored, version),
       merge: (stored, current) => ({ ...current, ...restoreLayout(stored) }),

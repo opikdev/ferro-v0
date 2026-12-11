@@ -1,6 +1,5 @@
-/** Keeps cards large enough to use. */
-export const MAX_DEPTH = 2
-export const MAX_CARDS = 4
+/** A cap for speed and sense; how many fit is otherwise up to the space they share. */
+export const MAX_CARDS = 6
 
 export type CardId = number & { readonly brand: 'CardId' }
 export type Axis = 'row' | 'column'
@@ -32,16 +31,10 @@ export function cardIds(node: LayoutNode): CardId[] {
   return node.kind === 'card' ? [node.id] : node.children.flatMap(cardIds)
 }
 
-/**
- * Whether `target` is open, fewer than `MAX_CARDS` are open, and splitting it along `axis` stays
- * within `MAX_DEPTH`. Splitting along the parent's axis adds a sibling, so it never goes deeper.
- */
-export function canSplit(tree: CardTree, target: CardId, axis: Axis): boolean {
-  if (cardIds(tree.root).length >= MAX_CARDS) return false
-  const place = locate(tree.root, target, undefined, 0)
-  if (!place) return false
-  const depth = place.parentAxis === axis ? place.depth : place.depth + 1
-  return depth <= MAX_DEPTH
+/** Whether `target` is open and fewer than `MAX_CARDS` are. Room on screen is the layout's call. */
+export function canSplit(tree: CardTree, target: CardId): boolean {
+  const ids = cardIds(tree.root)
+  return ids.length < MAX_CARDS && ids.includes(target)
 }
 
 /** Opens a new card beside `target`: on the `row` or `column` axis, after it unless `side` says. */
@@ -51,7 +44,7 @@ export function splitCard(
   axis: Axis,
   side: Side = 'after',
 ): { tree: CardTree; card: CardId } | undefined {
-  if (!canSplit(tree, target, axis)) return undefined
+  if (!canSplit(tree, target)) return undefined
   const added = cardId(tree.nextId)
   return {
     tree: { root: split(tree.root, target, axis, added, side), nextId: tree.nextId + 1 },
@@ -130,20 +123,6 @@ function updateAt(
   if (!child) return node
   const updated = updateAt(child, rest, change)
   return updated === child ? node : { ...node, children: node.children.with(first, updated) }
-}
-
-function locate(
-  node: LayoutNode,
-  target: CardId,
-  parentAxis: Axis | undefined,
-  depth: number,
-): { parentAxis: Axis | undefined; depth: number } | undefined {
-  if (node.kind === 'card') return node.id === target ? { parentAxis, depth } : undefined
-  for (const child of node.children) {
-    const found = locate(child, target, node.axis, depth + 1)
-    if (found) return found
-  }
-  return undefined
 }
 
 function isCard(node: LayoutNode, id: CardId): boolean {

@@ -74,21 +74,20 @@ describe('card tree', () => {
 
   it('does not split a missing card', () => {
     expect(splitCard(createTree(), cardId(7), 'row')).toBeUndefined()
-    expect(canSplit(createTree(), cardId(7), 'row')).toBe(false)
+    expect(canSplit(createTree(), cardId(7))).toBe(false)
   })
 
-  it('stops nesting at the maximum depth but still adds siblings there', () => {
-    const tree = splits(createTree(), [0, 'row'], [1, 'column'])
+  it('nests as deep as the space allows', () => {
+    const tree = splits(createTree(), [0, 'row'], [1, 'column'], [2, 'row'], [3, 'column'])
 
-    expect(canSplit(tree, cardId(2), 'row')).toBe(false)
-    expect(canSplit(tree, cardId(2), 'column')).toBe(true)
+    expect(canSplit(tree, cardId(4))).toBe(true)
   })
 
   it('stops at the maximum number of cards', () => {
-    const tree = splits(createTree(), [0, 'row'], [1, 'row'], [2, 'row'])
+    const tree = splits(createTree(), [0, 'row'], [1, 'row'], [2, 'row'], [3, 'row'], [4, 'row'])
 
-    expect(cardIds(tree.root)).toHaveLength(4)
-    expect(splitCard(tree, cardId(3), 'column')).toBeUndefined()
+    expect(cardIds(tree.root)).toHaveLength(6)
+    expect(splitCard(tree, cardId(5), 'column')).toBeUndefined()
   })
 
   it('lists cards in layout order', () => {

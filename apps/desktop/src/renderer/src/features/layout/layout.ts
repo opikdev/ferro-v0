@@ -394,7 +394,11 @@ export function toggleMaximized(layout: Layout, card: CardId): Layout {
  * of that kind brought forward, else a new card beside, else a new tab in another card. The
  * focused card itself is never taken over. Returns the layout and that card.
  */
-export function showKind(layout: Layout, kind: CardKind): { layout: Layout; card: CardId } {
+export function showKind(
+  layout: Layout,
+  kind: CardKind,
+  fits: (card: CardId, axis: Axis) => boolean = () => true,
+): { layout: Layout; card: CardId } {
   const from = layout.focused
   const cards = cardIds(layout.tree.root)
   const showing = cards.find((card) => {
@@ -407,7 +411,7 @@ export function showKind(layout: Layout, kind: CardKind): { layout: Layout; card
     if (tab) return { layout: selectTab(layout, card, tab.id), card }
   }
   const content: TabContent = { kind, ref: 'follow' }
-  const split = splitCard(layout, from, 'row', content)
+  const split = fits(from, 'row') ? splitCard(layout, from, 'row', content) : layout
   if (split !== layout) return { layout: split, card: split.focused }
   const other = cards.find((card) => card !== from) ?? from
   return { layout: openTab(layout, other, content), card: other }

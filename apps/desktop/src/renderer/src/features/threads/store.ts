@@ -215,7 +215,9 @@ async function refresh(): Promise<void> {
     window.ferro.request('thread.list', null),
   ])
   // Transcripts off screen may have missed events while disconnected; they reload when shown.
-  const shown = shownThreads(useLayout.getState())
+  const shown = shownThreads(useLayout.getState()).filter((id) =>
+    threads.some((thread) => thread.id === id),
+  )
   useThreads.setState((state) => ({
     projects,
     threads,

@@ -1,11 +1,13 @@
 import {
   Cancel01Icon,
   CollapseIcon,
+  DashboardSquare01Icon,
   ExpandIcon,
   LayoutTwoColumnIcon,
   LayoutTwoRowIcon,
   MoreHorizontalIcon,
 } from '@hugeicons/core-free-icons'
+import { useShallow } from 'zustand/react/shallow'
 
 import { Icon, IconAction } from '@/components/icon'
 import {
@@ -16,15 +18,17 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useSidebarShown } from '@/features/sidebar/store'
+import { useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
 
 import { COMMANDS, type CommandId, formatChord } from '../../../../shared/commands'
 import { CardBody } from './card-body'
 import { DropTarget } from './drop-target'
 import { canCloseCard } from './layout'
-import { canSplitCard } from './room'
+import { canSplitCard, isCramped, soleCard } from './room'
 import { useLayout } from './store'
 import { TabStripView } from './tab-strip-view'
+import { tabTitle } from './tab-title'
 import { activeTab, type CardKind, type Tab, type TabId, type TabStrip } from './tabs'
 import { type CardId, cardIds } from './tree'
 
@@ -35,16 +39,19 @@ const HEAVY_KEPT = 6
 export function CardView({ card }: { card: CardId }) {
   const strip = useLayout((layout) => layout.strips[card])
   const first = useLayout((layout) => cardIds(layout.tree.root)[0])
-  const many = useLayout((layout) => cardIds(layout.tree.root).length > 1)
+  // A card shown alone, maximized or in a small window, needs no ring to say it's the one.
+  const many = useLayout(
+    (layout) => cardIds(layout.tree.root).length > 1 && soleCard(layout, layout.area) === null,
+  )
   const focused = useLayout((layout) => layout.focused === card)
-  const maximizedCard = useLayout((layout) => layout.maximized)
+  const sole = useLayout((layout) => soleCard(layout, layout.area))
   const focus = useLayout((layout) => layout.focus)
   const sidebarShown = useSidebarShown()
   if (!strip) return null
 
   // With the sidebar hidden, the top-left card's header makes room for the lights and the
   // toggle, Search and New thread beside them.
-  const firstInRow = !sidebarShown && card === (maximizedCard ?? first)
+  const firstInRow = !sidebarShown && card === (sole ?? first)
 
   return (
     <section
@@ -93,6 +100,7 @@ function CardActions({ card, shown }: { card: CardId; shown: boolean }) {
   const splitsDown = useLayout((layout) => canSplitCard(layout, card, 'column', layout.area))
   const closable = useLayout((layout) => canCloseCard(layout, card))
   const maximized = useLayout((layout) => layout.maximized === card)
+  const cramped = useLayout((layout) => isCramped(layout, layout.area))
   const split = useLayout((layout) => layout.split)
   const close = useLayout((layout) => layout.close)
   const toggleMaximized = useLayout((layout) => layout.toggleMaximized)
@@ -110,12 +118,13 @@ function CardActions({ card, shown }: { card: CardId; shown: boolean }) {
       command: 'splitDown' as const,
       run: () => split(card, 'column'),
     },
-    (closable || maximized) && {
-      label: maximized ? 'Restore' : 'Maximize',
-      icon: maximized ? CollapseIcon : ExpandIcon,
-      command: 'maximizeCard' as const,
-      run: () => toggleMaximized(card),
-    },
+    !cramped &&
+      (closable || maximized) && {
+        label: maximized ? 'Restore' : 'Maximize',
+        icon: maximized ? CollapseIcon : ExpandIcon,
+        command: 'maximizeCard' as const,
+        run: () => toggleMaximized(card),
+      },
     closable && {
       label: 'Close card',
       icon: Cancel01Icon,
@@ -123,7 +132,7 @@ function CardActions({ card, shown }: { card: CardId; shown: boolean }) {
       run: () => close(card),
     },
   ].filter((action) => action !== false)
-  if (actions.length === 0) return null
+  if (actions.length === 0 && !cramped) return null
 
   return (
     <div
@@ -132,6 +141,7 @@ function CardActions({ card, shown }: { card: CardId; shown: boolean }) {
         shown ? 'opacity-100' : 'opacity-0',
       )}
     >
+      {cramped && <CardSwitcher />}
       <div className="hidden gap-px @min-[360px]/card:flex">
         {actions.map((action) => (
           <IconAction
@@ -143,27 +153,73 @@ function CardActions({ card, shown }: { card: CardId; shown: boolean }) {
           />
         ))}
       </div>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label="Card actions"
-          className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground @min-[360px]/card:hidden"
-        >
-          <Icon icon={MoreHorizontalIcon} />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {actions.map((action) => {
-            const [keys] = COMMANDS[action.command].keys
-            return (
-              <DropdownMenuItem key={action.command} onClick={action.run}>
-                <Icon icon={action.icon} />
-                {action.label}
-                {keys && <DropdownMenuShortcut>{formatChord(keys)}</DropdownMenuShortcut>}
-              </DropdownMenuItem>
-            )
-          })}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {actions.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label="Card actions"
+            className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground @min-[360px]/card:hidden"
+          >
+            <Icon icon={MoreHorizontalIcon} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {actions.map((action) => {
+              const [keys] = COMMANDS[action.command].keys
+              return (
+                <DropdownMenuItem key={action.command} onClick={action.run}>
+                  <Icon icon={action.icon} />
+                  {action.label}
+                  {keys && <DropdownMenuShortcut>{formatChord(keys)}</DropdownMenuShortcut>}
+                </DropdownMenuItem>
+              )
+            })}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </div>
+  )
+}
+
+/** With the window too small for them all, the other cards are a pick away. */
+function CardSwitcher() {
+  const cards = useLayout(useShallow((layout) => cardIds(layout.tree.root)))
+  const focused = useLayout((layout) => layout.focused)
+  const strips = useLayout((layout) => layout.strips)
+  const anchor = useLayout((layout) => layout.anchor)
+  const threads = useThreads((state) => state.threads)
+  const loaded = useThreads((state) => state.loaded)
+  const focus = useLayout((layout) => layout.focus)
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`Cards: ${cards.length}`}
+        className="flex h-7 items-center gap-1 rounded-md px-1.5 text-muted-foreground hover:bg-hover hover:text-foreground"
+      >
+        <Icon icon={DashboardSquare01Icon} />
+        <span className="text-xs tabular-nums">{cards.length}</span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {cards.map((each) => {
+          const strip = strips[each]
+          const title = strip && tabTitle(activeTab(strip), { threads, anchor, loaded })
+          return (
+            <DropdownMenuItem key={each} onClick={() => focus(each)}>
+              <span className="min-w-0 flex-1 truncate">{title?.label ?? 'Card'}</span>
+              {strip && strip.tabs.length > 1 && (
+                <span className="text-[11.5px] text-faint tabular-nums">
+                  {strip.tabs.length} tabs
+                </span>
+              )}
+              {each === focused && (
+                <span className="size-1.5 flex-none rounded-full bg-foreground">
+                  <span className="sr-only">Showing</span>
+                </span>
+              )}
+            </DropdownMenuItem>
+          )
+        })}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 

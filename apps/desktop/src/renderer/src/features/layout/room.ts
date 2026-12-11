@@ -58,3 +58,23 @@ export function canSplitCard(
   const half = (height - GAP_PX) / 2
   return half >= Math.max(kept.height, added.height) && width >= added.width
 }
+
+/** The card that fills the workspace: the maximized one, else the focused one when cramped. */
+export function soleCard(layout: Layout, area: Area | null): CardId | null {
+  return layout.maximized ?? (isCramped(layout, area) ? layout.focused : null)
+}
+
+/**
+ * Whether the window is too small for every card to keep the least room any card needs. Then
+ * only the card the user is in shows, and the others wait behind a menu.
+ */
+export function isCramped(layout: Layout, area: Area | null): boolean {
+  if (!area) return false
+  const { cards } = layoutFrames(layout.tree.root, { hidden: null, maximized: null })
+  if (cards.length < 2) return false
+  return cards.some(
+    ({ rect }) =>
+      rect.w * area.width - GAP_PX < OTHER_MIN.width ||
+      rect.h * area.height - GAP_PX < OTHER_MIN.height,
+  )
+}

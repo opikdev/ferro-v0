@@ -6,6 +6,7 @@ import { CardView } from './card-view'
 import { boxStyle } from './frame-style'
 import { Gutter } from './gutter'
 import { layoutFrames } from './rects'
+import { soleCard } from './room'
 import { useLayout } from './store'
 
 const EASE =
@@ -19,7 +20,8 @@ const EASE =
 export function Workspace() {
   const root = useLayout((layout) => layout.tree.root)
   const hidden = useLayout((layout) => layout.motion?.card ?? null)
-  const maximized = useLayout((layout) => layout.maximized)
+  // A window too small for every card shows the one the user is in, as if maximized.
+  const maximized = useLayout((layout) => soleCard(layout, layout.area))
   const resizing = useLayout((layout) => layout.resizing)
   const setArea = useLayout((layout) => layout.setArea)
   const ref = useRef<HTMLElement>(null)

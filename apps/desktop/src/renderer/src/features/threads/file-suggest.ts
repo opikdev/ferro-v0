@@ -9,7 +9,11 @@ import type { Suggest } from './use-suggestions'
 export function fileSuggest(files: readonly WorktreeFile[], rest?: Suggest): Suggest {
   return (token) => {
     if (token.trigger !== '@') return rest?.(token) ?? null
-    return rankFiles(files, token.query).map(fileRow)
+    return {
+      label: 'Files',
+      items: rankFiles(files, token.query).map(fileRow),
+      empty: 'No file matches.',
+    }
   }
 }
 

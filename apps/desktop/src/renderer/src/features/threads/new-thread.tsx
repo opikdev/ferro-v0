@@ -22,6 +22,7 @@ import { IssueList, issuePrompt } from '@/features/tasks/issue-list'
 
 import { BAR_CHIP } from './bar-chip'
 import { BranchPicker } from './branch-picker'
+import { commandSuggest, useCommands } from './command-suggest'
 import { Composer } from './composer'
 import { type DraftKey, draftOf, rememberFirstPrompt, setDraft, useDrafts } from './drafts'
 import { fileSuggest } from './file-suggest'
@@ -97,7 +98,15 @@ export function NewThread() {
     0,
   )
   const listed = files.state === 'ready' ? files.value : null
-  const suggest = useMemo(() => (listed ? fileSuggest(listed) : undefined), [listed])
+  const commands = useCommands(
+    project?.id ?? null,
+    (agentChoice ?? DEFAULT_AGENT).runtime,
+    NEW_DRAFT,
+  )
+  const suggest = useMemo(
+    () => fileSuggest(listed ?? [], commandSuggest(commands)),
+    [listed, commands],
+  )
   // Outside git a thread can only work in the folder, so there's nothing to choose.
   const plain = project?.defaultBranch === null
   const effective = plain ? null : approach

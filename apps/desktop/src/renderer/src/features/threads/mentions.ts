@@ -1,4 +1,4 @@
-import type { WorktreeFile } from '@ferro/protocol'
+import type { AgentCommand, WorktreeFile } from '@ferro/protocol'
 
 /** What the user is typing that opens the suggestion menu: `@` names a file, `/` a command. */
 export interface Token {
@@ -52,6 +52,26 @@ export function rankFiles(files: readonly WorktreeFile[], query: string): Worktr
     )
     .slice(0, MAX_FILES)
     .map(({ file }) => file)
+}
+
+/**
+ * Commands for a `/` query: names that start with it, then names that contain it, then ones
+ * whose description does; alphabetical within each.
+ */
+export function rankCommands(commands: readonly AgentCommand[], query: string): AgentCommand[] {
+  const wanted = query.toLowerCase()
+  const scored: { command: AgentCommand; score: number }[] = []
+  for (const command of commands) {
+    const name = command.name.toLowerCase()
+    let score: number | null = null
+    if (name.startsWith(wanted)) score = 0
+    else if (name.includes(wanted)) score = 1
+    else if (command.description.toLowerCase().includes(wanted)) score = 2
+    if (score !== null) scored.push({ command, score })
+  }
+  return scored
+    .toSorted((a, b) => a.score - b.score || a.command.name.localeCompare(b.command.name))
+    .map(({ command }) => command)
 }
 
 /** Lower is better; `null` doesn't match. An empty query matches everything equally. */

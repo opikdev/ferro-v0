@@ -3,8 +3,17 @@ import { type KeyboardEvent, type RefObject, type SyntheticEvent, useState } fro
 import { activeToken, complete, type Token } from './mentions'
 import { optionId, type Suggestion, SUGGESTIONS_ID } from './suggestions'
 
+/** What the menu lists for a token. */
+export interface Offer {
+  /** Names the list for assistive tech, such as "Files". */
+  label: string
+  items: readonly Suggestion[]
+  /** Said when the list is empty, so the menu doesn't vanish mid-word or while loading. */
+  empty: string
+}
+
 /** What a composer offers for a token; `null` when the trigger means nothing here. */
-export type Suggest = (token: Token) => readonly Suggestion[] | null
+export type Suggest = (token: Token) => Offer | null
 
 /** The `@` and `/` menu: which token it's for, its rows, and the keys that drive it. */
 export function useSuggestions({
@@ -25,11 +34,11 @@ export function useSuggestions({
   const [moved, setMoved] = useState({ key: '', index: 0 })
 
   const token = focused && suggest ? activeToken(text, caret) : null
-  const items = token && token.start !== dismissed ? suggest?.(token) : null
-  const open = token !== null && items !== null && items !== undefined
-  const rows = items ?? []
+  const offer = (token && token.start !== dismissed ? suggest?.(token) : null) ?? null
+  const open = token !== null && offer !== null
+  const rows = offer?.items ?? []
   const key = token ? `${token.trigger}${token.start}:${token.query}` : ''
-  const highlight = moved.key === key ? Math.min(moved.index, (items?.length ?? 1) - 1) : 0
+  const highlight = moved.key === key ? Math.min(moved.index, Math.max(rows.length - 1, 0)) : 0
 
   const pick = (item: Suggestion) => {
     if (!token) return
@@ -67,9 +76,7 @@ export function useSuggestions({
   }
 
   return {
-    open,
-    token,
-    items: rows,
+    offer: open ? offer : null,
     highlight,
     pick,
     onKeyDown,

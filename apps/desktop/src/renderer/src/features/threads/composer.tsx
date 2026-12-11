@@ -143,12 +143,12 @@ export function Composer({
 
   return (
     <div className="relative">
-      {menu.open && menu.token && (
+      {menu.offer && (
         <SuggestionList
-          items={menu.items}
+          items={menu.offer.items}
           highlight={menu.highlight}
-          label={menu.token.trigger === '@' ? 'Files' : 'Commands'}
-          empty={menu.token.trigger === '@' ? 'No file matches.' : 'No command matches.'}
+          label={menu.offer.label}
+          empty={menu.offer.empty}
           onHighlight={menu.setHighlight}
           onPick={menu.pick}
         />

@@ -1,4 +1,13 @@
-import type { Effort, Line, Notice, Project, Task, Thread, ThreadEvent } from '@ferro/protocol'
+import type {
+  AgentCommand,
+  Effort,
+  Line,
+  Notice,
+  Project,
+  Task,
+  Thread,
+  ThreadEvent,
+} from '@ferro/protocol'
 
 import { appendSample, sampleEvents } from './sample-events'
 import { SAMPLE_IMAGE_PATH, SAMPLE_IMAGE_SVG } from './sample-showcase'
@@ -329,12 +338,36 @@ const SAMPLE_BRANCHES = [
   { name: 'origin/fix/login-redirect', remote: true, current: false },
 ]
 
+const SAMPLE_COMMANDS: AgentCommand[] = [
+  { name: 'review', description: 'Review a pull request', hint: '[pr]', text: '/review' },
+  {
+    name: 'security-review',
+    description: 'Complete a security review of the pending changes',
+    hint: null,
+    text: '/security-review',
+  },
+  {
+    name: 'compact',
+    description: 'Free up context by summarizing the conversation so far',
+    hint: '<optional instructions>',
+    text: '/compact',
+  },
+  { name: 'init', description: 'Write a CLAUDE.md for the codebase', hint: null, text: '/init' },
+  {
+    name: 'frontend-design',
+    description: 'Guidance for distinctive visual design when building UI',
+    hint: null,
+    text: '/frontend-design',
+  },
+]
+
 const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max']
 
 const SAMPLE_METHODS = new Set([
   'project.list',
   'project.branches',
   'project.files',
+  'project.commands',
   'thread.list',
   'thread.archived',
   'task.list',
@@ -408,6 +441,8 @@ export function callSample(method: string, params: unknown): unknown {
     }
     case 'project.branches':
       return SAMPLE_BRANCHES
+    case 'project.commands':
+      return SAMPLE_COMMANDS
     case 'project.files':
       return SAMPLE_FILES.map((path) => ({ path, status: null }))
     case 'files.list':

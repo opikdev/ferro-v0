@@ -1,7 +1,7 @@
-import type { WorktreeFile } from '@ferro/protocol'
+import type { AgentCommand, WorktreeFile } from '@ferro/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { activeToken, complete, rankFiles } from './mentions'
+import { activeToken, complete, rankCommands, rankFiles } from './mentions'
 
 describe('activeToken', () => {
   it('opens on @ at the start of a word', () => {
@@ -60,5 +60,29 @@ describe('rankFiles', () => {
   it('matches letters in order across the path', () => {
     expect(paths('srcidx')).toEqual(['src/compose/index.ts'])
     expect(paths('zzz')).toEqual([])
+  })
+})
+
+function command(name: string, description = ''): AgentCommand {
+  return { name, description, hint: null, text: `/${name}` }
+}
+
+describe('rankCommands', () => {
+  const commands = [
+    command('security-review', 'Review the pending changes for security'),
+    command('review', 'Review a pull request'),
+    command('compact', 'Free up context'),
+    command('preview', 'Open the app'),
+  ]
+  const names = (query: string) => rankCommands(commands, query).map((each) => each.name)
+
+  it('lists everything by name when nothing is typed', () => {
+    expect(names('')).toEqual(['compact', 'preview', 'review', 'security-review'])
+  })
+
+  it('ranks a name that starts with the query, then one containing it, then a description', () => {
+    expect(names('rev')).toEqual(['review', 'preview', 'security-review'])
+    expect(names('context')).toEqual(['compact'])
+    expect(names('zzz')).toEqual([])
   })
 })

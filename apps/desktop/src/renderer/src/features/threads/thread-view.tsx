@@ -28,6 +28,7 @@ import { clearComments, useComments, withComments } from '@/features/changes/com
 import { LineWidget } from '@/features/line/line-widget'
 import { GoalTasks } from '@/features/tasks/goal-tasks'
 
+import { commandSuggest, useCommands } from './command-suggest'
 import { Composer } from './composer'
 import { recalled, threadDraft } from './drafts'
 import { fileSuggest } from './file-suggest'
@@ -200,6 +201,7 @@ export function ThreadView({ thread }: { thread: Thread }) {
                 <div hidden={waiting !== undefined}>
                   <ThreadComposer
                     key={thread.id}
+                    thread={thread}
                     draft={threadDraft(thread.id)}
                     history={history}
                     placeholder={
@@ -303,9 +305,16 @@ function waitingRequests(transcript: Transcript): AgentRequest[] {
   )
 }
 
-/** The thread's composer, offering the worktree's files for `@`. */
-function ThreadComposer(props: ComponentProps<typeof Composer>) {
+/** The thread's composer, offering the worktree's files for `@` and the agent's commands for `/`. */
+function ThreadComposer({
+  thread,
+  ...props
+}: ComponentProps<typeof Composer> & { thread: Thread }) {
   const files = useThreadFiles()?.files
-  const suggest = useMemo(() => (files ? fileSuggest(files) : undefined), [files])
+  const commands = useCommands(thread.project, thread.runtime, props.draft)
+  const suggest = useMemo(
+    () => fileSuggest(files ?? [], commandSuggest(commands)),
+    [files, commands],
+  )
   return <Composer {...props} suggest={suggest} />
 }

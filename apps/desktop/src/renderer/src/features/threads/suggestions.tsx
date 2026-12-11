@@ -9,6 +9,8 @@ import { cn } from '@/lib/utils'
 export interface Suggestion {
   id: string
   label: string
+  /** What goes after a command, such as `[pr]`. */
+  hint?: string
   /** Quieter text after the label, such as a file's folder or what a command does. */
   detail?: string
   icon: IconSvgElement
@@ -80,7 +82,8 @@ export function SuggestionList({
           className={cn(ITEM, 'min-h-7 text-[12.5px]')}
         >
           <Icon icon={item.icon} size="sm" />
-          <span className="truncate text-foreground">{item.label}</span>
+          <span className="shrink-0 text-foreground">{item.label}</span>
+          {item.hint && <span className="max-w-40 shrink-0 truncate text-faint">{item.hint}</span>}
           {item.detail && <span className="min-w-0 flex-1 truncate">{item.detail}</span>}
           {item.tag && <span className="ml-auto pl-2 text-[11.5px] text-faint">{item.tag}</span>}
         </div>

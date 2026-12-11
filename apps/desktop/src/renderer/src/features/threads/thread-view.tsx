@@ -138,7 +138,8 @@ export function ThreadView({ thread }: { thread: Thread }) {
                         rewindable
                           ? {
                               rewind: (turn) => void rewindTo(thread.id, turn.id),
-                              resend: (turn, prompt) => void resend(thread.id, turn.id, prompt),
+                              resend: (turn, prompt, attachments) =>
+                                void resend(thread.id, turn.id, prompt, attachments),
                             }
                           : null
                       }

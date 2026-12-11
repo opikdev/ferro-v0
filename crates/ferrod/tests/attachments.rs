@@ -110,7 +110,7 @@ async fn an_attachment_moves_to_its_thread_and_the_agent_hears_where() {
 }
 
 #[tokio::test]
-async fn an_attachment_is_sent_once_and_must_be_waiting() {
+async fn an_attachment_stays_with_its_thread_and_must_be_waiting() {
     let running = daemon(Some(HEARS), LONG_IDLE).await;
     let mut client = Client::connect(&running.home).await;
     let project = add_project(&mut client, running.dir.path()).await;
@@ -123,14 +123,35 @@ async fn an_attachment_is_sent_once_and_must_be_waiting() {
         .await;
     settled(&mut client, &thread, ThreadState::Idle).await;
 
+    let resent = client
+        .call(
+            "turn.send",
+            json!({ "thread": thread.id, "prompt": "Read it again", "mode": "now", "attachments": [staged.id] }),
+        )
+        .await;
+    assert!(
+        matches!(resent.outcome, Outcome::Result(_)),
+        "resending in its thread sends the file it took: {resent:?}"
+    );
+    settled(&mut client, &thread, ThreadState::Idle).await;
+    let heard = fs::read_to_string(running.dir.path().join("heard")).expect("heard");
+    assert_eq!(heard.matches("notes.txt").count(), 2, "{heard}");
+
+    let other: Thread = client
+        .result(
+            "thread.create",
+            json!({ "project": project.id, "prompt": "Elsewhere", "runtime": "claude", "model": null, "effort": null, "workflow": null, "kind": "task", "workIn": "worktree", "from": null, "attachments": [] }),
+        )
+        .await;
+    settled(&mut client, &other, ThreadState::Idle).await;
     let again = client
         .call(
             "turn.send",
-            json!({ "thread": thread.id, "prompt": "Again", "mode": "now", "attachments": [staged.id] }),
+            json!({ "thread": other.id, "prompt": "Again", "mode": "now", "attachments": [staged.id] }),
         )
         .await;
     let Outcome::Error(error) = again.outcome else {
-        panic!("a sent attachment can't go twice");
+        panic!("a sent attachment can't go to another thread");
     };
     assert_eq!(
         error.message,

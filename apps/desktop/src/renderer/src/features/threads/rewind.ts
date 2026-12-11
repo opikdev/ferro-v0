@@ -1,4 +1,4 @@
-import type { ThreadId, TurnId } from '@ferro/protocol'
+import type { Attachment, ThreadId, TurnId } from '@ferro/protocol'
 
 import { attempt, sendTurn, upsertThread } from './store'
 
@@ -9,7 +9,15 @@ export async function rewindTo(thread: ThreadId, turn: TurnId): Promise<boolean>
   return rewound !== undefined
 }
 
-/** Sends `prompt` in place of `turn`: edit and resend, or retry with the same words. */
-export async function resend(thread: ThreadId, turn: TurnId, prompt: string): Promise<boolean> {
-  return (await rewindTo(thread, turn)) && sendTurn(thread, prompt)
+/**
+ * Sends `prompt` and its files in place of `turn`: edit and resend, or retry with the same
+ * words. The files are the thread's already, so they go again as they are.
+ */
+export async function resend(
+  thread: ThreadId,
+  turn: TurnId,
+  prompt: string,
+  attachments: readonly Attachment[],
+): Promise<boolean> {
+  return (await rewindTo(thread, turn)) && sendTurn(thread, prompt, 'now', attachments)
 }

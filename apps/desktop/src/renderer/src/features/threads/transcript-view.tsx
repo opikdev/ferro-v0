@@ -1,4 +1,4 @@
-import type { AgentRequest, Item, PromptSource } from '@ferro/protocol'
+import type { AgentRequest, Attachment, Item, PromptSource } from '@ferro/protocol'
 import {
   Alert02Icon,
   ArrowRight01Icon,
@@ -46,7 +46,7 @@ interface TranscriptProps {
 
 export interface TurnRewind {
   rewind: (turn: Turn) => void
-  resend: (turn: Turn, prompt: string) => void
+  resend: (turn: Turn, prompt: string, attachments: readonly Attachment[]) => void
 }
 
 /** The thread's turns, each prompt an anchor the scroller can bring to the top. */
@@ -70,7 +70,7 @@ export function TranscriptView({ transcript, agent, root, onContinue, rewind }: 
           rewind && {
             later,
             rewind: () => rewind.rewind(turn),
-            resend: (prompt) => rewind.resend(turn, prompt),
+            resend: (prompt, attachments) => rewind.resend(turn, prompt, attachments),
           }
         }
       />
@@ -192,7 +192,9 @@ function TurnView({
           onContinue={onContinue}
           // Trying again only makes sense for the latest turn, with the user's own words.
           onRetry={
-            last && actions && turn.source === 'user' ? () => actions.resend(turn.prompt) : null
+            last && actions && turn.source === 'user'
+              ? () => actions.resend(turn.prompt, turn.attachments)
+              : null
           }
         />
         {turn.after.map((note, index) => (

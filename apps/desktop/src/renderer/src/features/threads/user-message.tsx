@@ -23,8 +23,8 @@ const COPIED_MS = 1200
 export interface MessageActions {
   /** Takes the message back with everything after it. */
   rewind: () => void
-  /** Sends `text` in the message's place. */
-  resend: (text: string) => void
+  /** Sends `text` and `attachments` in the message's place. */
+  resend: (text: string, attachments: readonly Attachment[]) => void
   /** How many of the user's messages come after this one. */
   later: number
 }
@@ -51,11 +51,12 @@ export function UserMessage({
     return (
       <EditMessage
         text={text}
+        attachments={attachments}
         later={actions.later}
         onCancel={() => setEditing(false)}
-        onResend={(edited) => {
+        onResend={(edited, kept) => {
           setEditing(false)
-          actions.resend(edited)
+          actions.resend(edited, kept)
         }}
       />
     )
@@ -157,16 +158,19 @@ function RewindButton({ later, onRewind }: { later: number; onRewind: () => void
 /** The message as a box to change, in its bubble's place; ⌘↵ resends, Esc cancels. */
 function EditMessage({
   text,
+  attachments,
   later,
   onCancel,
   onResend,
 }: {
   text: string
+  attachments: readonly Attachment[]
   later: number
   onCancel: () => void
-  onResend: (text: string) => void
+  onResend: (text: string, attachments: readonly Attachment[]) => void
 }) {
   const [draft, setDraft] = useState(text)
+  const [kept, setKept] = useState(attachments)
   const ready = draft.trim() !== ''
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Escape') {
@@ -174,11 +178,17 @@ function EditMessage({
       onCancel()
     } else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && ready) {
       event.preventDefault()
-      onResend(draft.trim())
+      onResend(draft.trim(), kept)
     }
   }
   return (
     <div className="mt-2.5 mb-1.5 ml-auto flex w-[82%] flex-col gap-2 rounded-3xl border border-ring/40 bg-raised p-2.5">
+      {kept.length > 0 && (
+        <AttachmentChips
+          attachments={kept}
+          onRemove={(gone) => setKept(kept.filter((each) => each.id !== gone.id))}
+        />
+      )}
       <textarea
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- editing starts on the user's request
         autoFocus
@@ -196,7 +206,7 @@ function EditMessage({
         <Button variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
-        <Button disabled={!ready} onClick={() => onResend(draft.trim())}>
+        <Button disabled={!ready} onClick={() => onResend(draft.trim(), kept)}>
           Resend
         </Button>
       </div>

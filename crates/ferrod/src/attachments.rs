@@ -96,13 +96,19 @@ impl Attachments {
     ) -> Result<Vec<Attachment>, AttachmentError> {
         let mut adopted = Vec::with_capacity(ids.len());
         for &id in ids {
-            let staged = self.root.join(STAGED).join(id.to_string());
-            let name = only_file(&staged)
-                .await
-                .ok_or(AttachmentError::Missing(id))?;
             let folder = self.thread_folder(thread).join(id.to_string());
-            fs::create_dir_all(self.thread_folder(thread)).await?;
-            fs::rename(&staged, &folder).await?;
+            // Resending a message sends the files it already took to the thread.
+            let name = if let Some(name) = only_file(&folder).await {
+                name
+            } else {
+                let staged = self.root.join(STAGED).join(id.to_string());
+                let name = only_file(&staged)
+                    .await
+                    .ok_or(AttachmentError::Missing(id))?;
+                fs::create_dir_all(self.thread_folder(thread)).await?;
+                fs::rename(&staged, &folder).await?;
+                name
+            };
             let path = folder.join(&name);
             let size = fs::metadata(&path).await?.len();
             adopted.push(Attachment {

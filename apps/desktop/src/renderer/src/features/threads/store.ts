@@ -14,6 +14,7 @@ import { persist } from 'zustand/middleware'
 import { useDaemonStatus } from '@/features/daemon/status'
 import { showError } from '@/features/notices/show'
 
+import { dropThreadDraft } from './drafts'
 import {
   applyDelta,
   applyEvent,
@@ -206,6 +207,7 @@ function receive(notice: Notice): void {
       return
     case 'thread.removed':
       dropThread(notice.params.thread)
+      dropThreadDraft(notice.params.thread)
       return
     case 'thread.event': {
       const { thread } = notice.params

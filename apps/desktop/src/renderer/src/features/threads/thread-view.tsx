@@ -1,6 +1,6 @@
 import type { AgentRequest, Thread } from '@ferro/protocol'
 import { ArrowDown02Icon } from '@hugeicons/core-free-icons'
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import {
@@ -20,6 +20,7 @@ import { LineWidget } from '@/features/line/line-widget'
 import { GoalTasks } from '@/features/tasks/goal-tasks'
 
 import { Composer } from './composer'
+import { recalled, threadDraft } from './drafts'
 import { MessageNav, useThreadCommand } from './message-nav'
 import { RequestDock } from './request-dock'
 import { resend, rewindTo } from './rewind'
@@ -70,6 +71,17 @@ export function ThreadView({ thread }: { thread: Thread }) {
   // Outside git there are no snapshots to go back to.
   const plain = project?.defaultBranch === null
   const rewindable = !running && !goal && !shipped && !plain && thread.archivedAt === null
+
+  const history = useMemo(
+    () =>
+      recalled(
+        (transcript?.turns ?? [])
+          .filter((turn) => turn.source === 'user')
+          .map((turn) => turn.prompt)
+          .toReversed(),
+      ),
+    [transcript?.turns],
+  )
 
   const panel = useRef<HTMLDivElement>(null)
   const search = useThreadSearch(transcript, thread.worktree.path)
@@ -166,6 +178,8 @@ export function ThreadView({ thread }: { thread: Thread }) {
                 <div hidden={waiting !== undefined}>
                   <Composer
                     key={thread.id}
+                    draft={threadDraft(thread.id)}
+                    history={history}
                     placeholder={
                       turnRunning
                         ? `${agent} is working. Stop it to change course.`

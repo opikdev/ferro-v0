@@ -41,6 +41,7 @@ import {
 import { StatusIcon } from '@/features/tasks/status-icon'
 import { useTasks } from '@/features/tasks/store'
 import { ago, when } from '@/features/threads/ago'
+import { useHasDraft } from '@/features/threads/drafts'
 import { isUnread } from '@/features/threads/manage'
 import { useNow } from '@/features/threads/now'
 import { ProjectTile } from '@/features/threads/project-tile'
@@ -121,6 +122,8 @@ function Row({ thread, group, tabStop }: RowProps) {
   const attention = group === 'needsYou'
   const need = attention ? (goalIdle ? goalNeed(pieces, tasks) : needOf(thread)) : null
   const sub = subLine(thread, group, status.text)
+  // The open thread shows its own box; elsewhere a draft would be easy to forget.
+  const draft = useHasDraft(thread.id) && !current
 
   const body = (
     <>
@@ -150,6 +153,7 @@ function Row({ thread, group, tabStop }: RowProps) {
           )}
           {thread.line && group === 'working' && <StageBar line={thread.line} />}
           <span className="truncate">
+            {draft && <span className="text-subtle-foreground">Draft · </span>}
             {sub.text}
             {sub.time !== undefined && (
               <Tooltip>

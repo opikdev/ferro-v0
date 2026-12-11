@@ -1,9 +1,12 @@
 import type { ContextUsage } from '@ferro/protocol'
-import { ArrowUp02Icon, StopIcon } from '@hugeicons/core-free-icons'
+import { ArrowUp02Icon, Loading03Icon, StopIcon } from '@hugeicons/core-free-icons'
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
+
+import { type DraftKey, setDraft, useDraft } from './drafts'
 
 interface ComposerProps {
   placeholder: string
@@ -21,9 +24,19 @@ interface ComposerProps {
   focusOnShow?: boolean
   /** Shown under the box, such as where new work will run. */
   children?: ReactNode
-  /** What the box starts with, such as an issue to work on. */
-  initialText?: string
+  /** Where the text is kept until it's sent, so switching away or quitting loses nothing. */
+  draft: DraftKey
+  /** Earlier prompts for ↑ and ↓, newest first. */
+  history?: readonly string[]
 }
+
+/** Where history stands: which prompt is shown, and the draft to go back to past the newest. */
+interface Recall {
+  at: number
+  stash: string
+}
+
+const NO_HISTORY: readonly string[] = []
 
 export function Composer({
   placeholder,
@@ -35,9 +48,12 @@ export function Composer({
   controls,
   focusOnShow = false,
   children,
-  initialText = '',
+  draft,
+  history = NO_HISTORY,
 }: ComposerProps) {
-  const [text, setText] = useState(initialText)
+  const text = useDraft(draft)
+  const setText = (next: string) => setDraft(draft, next)
+  const [recall, setRecall] = useState<Recall | null>(null)
   const [sending, setSending] = useState(false)
   const input = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
@@ -53,14 +69,54 @@ export function Composer({
     setSending(true)
     const sent = await onSend(prompt)
     setSending(false)
-    if (sent) setText('')
+    if (sent) {
+      setText('')
+      setRecall(null)
+    }
+  }
+
+  const stop = () => {
+    onStop?.()
+    // The button turns back into Send or goes, so the caret is the place to be.
+    input.current?.focus()
+  }
+
+  const show = (prompt: string, next: Recall | null) => {
+    setRecall(next)
+    setText(prompt)
+  }
+
+  /** ↑ from the first character steps back through earlier prompts; ↓ from the last returns. */
+  const step = (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+    const box = event.currentTarget
+    const atStart = box.selectionStart === 0 && box.selectionEnd === 0
+    const atEnd = box.selectionStart === box.value.length
+    if (event.key === 'ArrowUp' && (recall !== null || atStart)) {
+      const at = recall === null ? 0 : recall.at + 1
+      const prompt = history[at]
+      if (prompt === undefined) return false
+      show(prompt, { at, stash: recall?.stash ?? text })
+      return true
+    }
+    if (event.key === 'ArrowDown' && recall !== null && atEnd) {
+      const at = recall.at - 1
+      show(history[at] ?? recall.stash, at < 0 ? null : { at, stash: recall.stash })
+      return true
+    }
+    return false
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
-    event.preventDefault()
-    void send()
+    if (event.nativeEvent.isComposing || event.altKey || event.metaKey || event.ctrlKey) return
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault()
+      void send()
+    } else if (!event.shiftKey && step(event)) {
+      event.preventDefault()
+    }
   }
+
+  const hasText = text.trim() !== ''
 
   return (
     <div>
@@ -69,28 +125,39 @@ export function Composer({
         <textarea
           ref={input}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setRecall(null)
+            setText(event.target.value)
+          }}
           onKeyDown={onKeyDown}
           placeholder={placeholder}
           aria-label="Message"
-          className="h-11 w-full resize-none border-0 bg-transparent text-[14px] leading-normal text-foreground outline-none placeholder:text-faint"
+          // Grows with the text up to a part of the window, then scrolls.
+          className="field-sizing-content max-h-[40vh] min-h-11 w-full resize-none border-0 bg-transparent text-[14px] leading-normal text-foreground outline-none placeholder:text-faint"
         />
-        <div className="flex items-center gap-1">
+        <div className="flex h-7.5 items-center gap-1">
           {controls}
           <span className="flex-1" />
           {context && <ContextRing usage={context} />}
           {running && onStop ? (
-            <RoundButton label="Stop" onClick={onStop} className="bg-foreground text-background">
+            <RoundButton label="Stop" onClick={stop} className="bg-foreground text-background">
               <Icon icon={StopIcon} size="md" />
             </RoundButton>
           ) : (
-            <RoundButton
-              label="Send"
-              onClick={() => void send()}
-              className="bg-primary text-primary-foreground hover:bg-primary-hover"
-            >
-              <Icon icon={ArrowUp02Icon} size="md" />
-            </RoundButton>
+            // Only with something to send: an empty box has no Send to press.
+            (hasText || sending) && (
+              <RoundButton
+                label="Send"
+                onClick={() => void send()}
+                className="bg-primary text-primary-foreground hover:bg-primary-hover"
+              >
+                <Icon
+                  icon={sending ? Loading03Icon : ArrowUp02Icon}
+                  size="md"
+                  className={cn(sending && 'animate-spin motion-reduce:animate-none')}
+                />
+              </RoundButton>
+            )
           )}
         </div>
       </div>

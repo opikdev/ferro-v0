@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use ferro_protocol::{
-    AgentModel, AgentRequest, Answer, Effort, Item, ItemKind, ItemStatus, TurnStatus,
+    AgentCommand, AgentModel, AgentRequest, Answer, Effort, Item, ItemKind, ItemStatus, TurnStatus,
 };
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt as _, BufReader};
@@ -13,6 +13,7 @@ use tokio::process::{ChildStdout, Command};
 use tokio::sync::mpsc;
 
 use self::parse::{Output, Parser, PendingKind, PendingRequest};
+use crate::catalog;
 use crate::process::{Process, json_lines, lock};
 use crate::{AgentEvent, Mode, SessionError, SessionParams, stderr};
 
@@ -441,6 +442,46 @@ pub(crate) async fn models(program: &std::path::Path) -> Result<Vec<AgentModel>,
         }
     }
     Err("Codex closed before listing its models".to_owned())
+}
+
+/// The skills Codex offers in `cwd`, the project's own among them.
+///
+/// # Errors
+///
+/// When Codex can't start or won't list them.
+pub(crate) async fn commands(
+    program: &std::path::Path,
+    cwd: &std::path::Path,
+) -> Result<Vec<AgentCommand>, String> {
+    const LIST_ID: u64 = 2;
+    let mut command = Command::new(program);
+    command.arg("app-server");
+    let (_process, pipes) = Process::spawn(command)
+        .await
+        .map_err(|error| error.to_string())?;
+    let input = json_lines(pipes.stdin);
+    for message in [
+        json!({ "id": 1, "method": "initialize", "params": initialize_params() }),
+        json!({ "method": "initialized", "params": {} }),
+        json!({ "id": LIST_ID, "method": "skills/list", "params": { "cwds": [cwd] } }),
+    ] {
+        input
+            .send(message)
+            .map_err(|_| "Codex closed early".to_owned())?;
+    }
+    let mut lines = BufReader::new(pipes.stdout).lines();
+    while let Ok(Some(line)) = lines.next_line().await {
+        let Ok(message) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
+        if message["id"].as_u64() == Some(LIST_ID) && message["method"].is_null() {
+            if let Some(error) = message["error"]["message"].as_str() {
+                return Err(format!("Codex couldn't list its skills: {error}"));
+            }
+            return Ok(catalog::codex(&message["result"]));
+        }
+    }
+    Err("Codex closed before listing its skills".to_owned())
 }
 
 fn model_list(data: &Value) -> Vec<AgentModel> {

@@ -1,6 +1,7 @@
 //! Drives the agent CLIs Ferro runs and reports what they do as protocol items.
 
 mod acp;
+mod catalog;
 mod claude;
 mod codex;
 mod discovery;
@@ -16,4 +17,6 @@ pub use codex::CodexSession;
 pub use discovery::{find, user_path};
 pub use event::AgentEvent;
 pub use mode::Mode;
-pub use session::{Session, SessionError, SessionParams, Untrusted, models, program, steers};
+pub use session::{
+    Session, SessionError, SessionParams, Untrusted, commands, models, program, steers,
+};

@@ -1,7 +1,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use ferro_protocol::{AgentModel, AgentRequest, Answer, Effort, Runtime};
+use ferro_protocol::{AgentCommand, AgentModel, AgentRequest, Answer, Effort, Runtime};
 use tokio::sync::mpsc;
 
 use crate::{AcpSession, AgentEvent, ClaudeSession, CodexSession, Mode};
@@ -150,6 +150,23 @@ pub const fn program(runtime: Runtime) -> &'static str {
         Runtime::Claude => "claude",
         Runtime::Codex => "codex",
         Runtime::Antigravity => "agy",
+    }
+}
+
+/// The commands and skills a runtime offers in `cwd`, for a message to start with.
+///
+/// # Errors
+///
+/// A sentence saying why the CLI couldn't list them.
+pub async fn commands(
+    runtime: Runtime,
+    program: &Path,
+    cwd: &Path,
+) -> Result<Vec<AgentCommand>, String> {
+    match runtime {
+        Runtime::Claude => crate::claude::commands(program, cwd).await,
+        Runtime::Codex => crate::codex::commands(program, cwd).await,
+        Runtime::Antigravity => crate::acp::commands(program, cwd).await,
     }
 }
 

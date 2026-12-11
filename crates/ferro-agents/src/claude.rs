@@ -4,9 +4,10 @@ mod steering;
 mod tools;
 
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use ferro_protocol::{AgentModel, AgentRequest, Answer, RequestKind, TurnStatus};
+use ferro_protocol::{AgentCommand, AgentModel, AgentRequest, Answer, RequestKind, TurnStatus};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt as _, BufReader};
 use tokio::process::{ChildStdout, Command};
@@ -15,6 +16,7 @@ use uuid::Uuid;
 
 use self::parse::{Output, Parser, PendingRequest};
 use self::steering::{Steering, TurnEnd};
+use crate::catalog;
 use crate::process::{Process, json_lines, lock};
 use crate::{AgentEvent, Mode, SessionError, SessionParams, Untrusted, stderr};
 
@@ -198,7 +200,23 @@ impl ClaudeSession {
 /// # Errors
 ///
 /// When Claude can't start or closes before answering.
-pub(crate) async fn models(program: &std::path::Path) -> Result<Vec<AgentModel>, String> {
+pub(crate) async fn models(program: &Path) -> Result<Vec<AgentModel>, String> {
+    let answer = initialize(program, &std::env::temp_dir()).await?;
+    Ok(parse::models(&answer["models"]))
+}
+
+/// The commands and skills Claude Code offers in `cwd`, which adds the project's own.
+///
+/// # Errors
+///
+/// When Claude can't start or closes before answering.
+pub(crate) async fn commands(program: &Path, cwd: &Path) -> Result<Vec<AgentCommand>, String> {
+    let answer = initialize(program, cwd).await?;
+    Ok(catalog::claude(&answer["commands"]))
+}
+
+/// Claude's answer to `initialize` in `cwd`, which costs no turn.
+async fn initialize(program: &Path, cwd: &Path) -> Result<Value, String> {
     let mut command = Command::new(program);
     command.args([
         "--print",
@@ -211,7 +229,7 @@ pub(crate) async fn models(program: &std::path::Path) -> Result<Vec<AgentModel>,
     for variable in HOST_VARIABLES {
         command.env_remove(variable);
     }
-    command.current_dir(std::env::temp_dir());
+    command.current_dir(cwd);
     let (_process, pipes) = Process::spawn(command)
         .await
         .map_err(|error| error.to_string())?;
@@ -221,14 +239,14 @@ pub(crate) async fn models(program: &std::path::Path) -> Result<Vec<AgentModel>,
         .map_err(|_| "Claude Code closed early".to_owned())?;
     let mut lines = BufReader::new(pipes.stdout).lines();
     while let Ok(Some(line)) = lines.next_line().await {
-        let Ok(message) = serde_json::from_str::<Value>(&line) else {
+        let Ok(mut message) = serde_json::from_str::<Value>(&line) else {
             continue;
         };
         if message["type"] == "control_response" {
-            return Ok(parse::models(&message["response"]["response"]["models"]));
+            return Ok(message["response"]["response"].take());
         }
     }
-    Err("Claude Code closed before listing its models".to_owned())
+    Err("Claude Code closed before it said what it offers".to_owned())
 }
 
 /// Claude ends an interrupted turn as failed, with a diagnostic meant for its own logs.

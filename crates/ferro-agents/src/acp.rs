@@ -3,14 +3,16 @@ mod parse;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use ferro_protocol::{AgentModel, AgentRequest, Answer, Effort};
+use ferro_protocol::{AgentCommand, AgentModel, AgentRequest, Answer, Effort};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt as _, BufReader};
 use tokio::process::{ChildStdout, Command};
 use tokio::sync::mpsc;
 
 use self::parse::{OptionKind, Output, Parser, PendingRequest};
+use crate::catalog;
 use crate::process::{Process, json_lines, lock};
 use crate::{AgentEvent, Mode, SessionError, SessionParams, stderr};
 
@@ -400,6 +402,55 @@ pub(crate) async fn models(program: &Path) -> Result<Vec<AgentModel>, String> {
         return Ok(list);
     }
     Err("the agent closed before opening a session".to_owned())
+}
+
+/// How long to wait, once a session opens, for the agent to say its commands.
+const COMMANDS_WAIT: Duration = Duration::from_secs(3);
+
+/// The commands the agent offers in `cwd`, which it sends once a session opens there.
+///
+/// # Errors
+///
+/// When the agent can't start or won't open a session.
+pub(crate) async fn commands(program: &Path, cwd: &Path) -> Result<Vec<AgentCommand>, String> {
+    const NEW_SESSION_ID: u64 = 2;
+    let mut command = Command::new(program);
+    command.arg("acp").current_dir(cwd);
+    let (_process, pipes) = Process::spawn(command)
+        .await
+        .map_err(|error| error.to_string())?;
+    let input = json_lines(pipes.stdin);
+    for message in [
+        json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": initialize_params() }),
+        json!({ "jsonrpc": "2.0", "id": NEW_SESSION_ID, "method": "session/new", "params": { "cwd": cwd, "mcpServers": [] } }),
+    ] {
+        input
+            .send(message)
+            .map_err(|_| "the agent closed early".to_owned())?;
+    }
+    let mut lines = BufReader::new(pipes.stdout).lines();
+    let read = async {
+        while let Ok(Some(line)) = lines.next_line().await {
+            let Ok(message) = serde_json::from_str::<Value>(&line) else {
+                continue;
+            };
+            if message["id"].as_u64() == Some(NEW_SESSION_ID) {
+                if let Some(error) = message["error"]["message"].as_str() {
+                    return Err(error.to_owned());
+                }
+                continue;
+            }
+            let update = &message["params"]["update"];
+            if update["sessionUpdate"] == "available_commands_update" {
+                return Ok(catalog::acp(&update["availableCommands"]));
+            }
+        }
+        Err("the agent closed before opening a session".to_owned())
+    };
+    // An agent with no commands never says so, so going quiet means none.
+    tokio::time::timeout(COMMANDS_WAIT, read)
+        .await
+        .unwrap_or_else(|_| Ok(Vec::new()))
 }
 
 /// Antigravity lists each effort as a model of its own, `gemini-4-hydrogen-high` named

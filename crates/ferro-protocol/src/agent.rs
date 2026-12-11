@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::ProjectId;
+
 /// An agent CLI Ferro can run a thread on.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -119,4 +121,24 @@ pub struct Agent {
 pub struct Capabilities {
     /// A message in the middle of a turn.
     pub steer: bool,
+}
+
+/// A command or skill the agent runs when a message starts with it, as `/` offers them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentCommand {
+    pub name: String,
+    pub description: String,
+    /// What goes after it, such as `[issue description]`.
+    pub hint: Option<String>,
+    /// What the message starts with to run it: `/review`, or `$skill` for a Codex skill.
+    pub text: String,
+}
+
+/// Which agent to ask, in which project's folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ListCommands {
+    pub project: ProjectId,
+    pub runtime: Runtime,
 }

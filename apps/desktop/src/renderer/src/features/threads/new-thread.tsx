@@ -18,6 +18,7 @@ import { WorkflowPicker } from '@/features/line/workflow-picker'
 import { SetupChecklist } from '@/features/setup/setup-checklist'
 import { IssueList, issuePrompt } from '@/features/tasks/issue-list'
 
+import { BranchPicker } from './branch-picker'
 import { Composer } from './composer'
 import { ProjectTile } from './project-tile'
 import { addProject, chooseComposeProject, closeNewThread, createThread, useThreads } from './store'
@@ -43,10 +44,14 @@ export function NewThread() {
   const approach = useLineChoice((state) => state.approach)
   const chosen = useThreads((state) => state.composeProject)
   const [issue, setIssue] = useState<Issue | null>(null)
+  // A branch picked in one project means nothing in the next.
+  const [picked, setPicked] = useState<{ project: string; branch: string } | null>(null)
   const project =
     projects.find((each) => each.id === chosen) ??
     projects.find((each) => each.id === lastUsed) ??
     projects.at(0)
+
+  const from = project && picked?.project === project.id ? picked.branch : null
 
   useEscape(closeNewThread)
 
@@ -58,6 +63,7 @@ export function NewThread() {
       ...(agentChoice ?? DEFAULT_AGENT),
       kind: approach === 'goal' ? 'goal' : 'task',
       workflow: approach === 'goal' ? null : approach,
+      from: target.id === project?.id ? from : null,
     })
   }
 
@@ -114,14 +120,21 @@ export function NewThread() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            {project && (
-              <span className="inline-flex h-6.5 items-center gap-1.5 px-1.5 whitespace-nowrap">
-                <Icon icon={GitBranchIcon} />
-                {approach === 'goal'
-                  ? `Plans from ${project.defaultBranch}`
-                  : `New worktree from ${project.defaultBranch}`}
-              </span>
-            )}
+            {project &&
+              (approach === 'goal' ? (
+                // The Planner reads the project's own checkout, so there's nothing to pick.
+                <span className="inline-flex h-6.5 items-center gap-1.5 px-1.5 whitespace-nowrap">
+                  <Icon icon={GitBranchIcon} />
+                  Plans from {project.defaultBranch}
+                </span>
+              ) : (
+                <BranchPicker
+                  project={project}
+                  branch={from ?? project.defaultBranch}
+                  label="New worktree from"
+                  onPick={(branch) => setPicked({ project: project.id, branch })}
+                />
+              ))}
           </div>
         </Composer>
       </div>

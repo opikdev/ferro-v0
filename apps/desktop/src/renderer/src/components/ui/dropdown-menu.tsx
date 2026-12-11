@@ -5,8 +5,8 @@ import type { ComponentProps, ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
 
-/** The prototype's `.menu`, `.mi`, `.mh`, `.msep`, `.mdesc` and `.mchk`. */
-const ITEM =
+/** The prototype's `.menu`, `.mi`, `.mh`, `.msep`, `.mdesc` and `.mchk`; shared with the combobox. */
+export const ITEM =
   "relative flex min-h-8 w-full cursor-default items-center gap-2.5 rounded-md px-2.5 text-left text-subtle-foreground outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-hover data-highlighted:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
 
 /** Shared with the context menu, whose items are the same Base UI menu items. */

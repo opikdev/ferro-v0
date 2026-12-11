@@ -97,6 +97,7 @@ export const WINDOW_METHODS = [
   'goal.interrupt',
   'issue.list',
   'project.setup',
+  'project.branches',
   'project.setTrust',
   'settings.get',
   'settings.set',

@@ -1,6 +1,7 @@
 import type { Method, Notice, ParamsOf, ResultOf } from '@ferro/protocol'
 
 import type { CommandId } from './commands'
+import type { KeyOverrides } from './keymap'
 
 export type DaemonStatus =
   | { state: 'starting' }
@@ -22,6 +23,9 @@ export const IpcChannel = {
   updateCheck: 'update:check',
   updateInstall: 'update:install',
   commandRun: 'command:run',
+  keybindings: 'keybindings:get',
+  setKeybindings: 'keybindings:set',
+  keybindingsChanged: 'keybindings:changed',
   fullScreenChanged: 'window:full-screen-changed',
   fullScreen: 'window:full-screen',
   copyText: 'clipboard:copy-text',
@@ -184,6 +188,12 @@ export interface FerroApi {
   }
   /** Called with a command chosen from the app menu. */
   onCommand(listener: (command: CommandId) => void): () => void
+  /** The keys the user chose in place of commands' own, kept by main. */
+  keybindings: {
+    get(): Promise<unknown>
+    set(overrides: KeyOverrides): Promise<void>
+    onChange(listener: (overrides: unknown) => void): () => void
+  }
   isFullScreen(): Promise<boolean>
   onFullScreen(listener: (fullScreen: boolean) => void): () => void
   copyText(text: string): Promise<void>

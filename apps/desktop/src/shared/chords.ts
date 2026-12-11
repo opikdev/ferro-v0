@@ -1,4 +1,5 @@
-import { COMMANDS, type Chord, type CommandId, isCommandId, parseChord } from './commands'
+import type { Chord, CommandId } from './commands'
+import { bindings } from './keymap'
 
 const CODE_KEYS: Record<string, string> = {
   Comma: ',',
@@ -61,18 +62,10 @@ export function matches(chord: Chord, event: KeyEvent, mac: boolean): boolean {
   )
 }
 
-const SHORTCUTS = Object.entries(COMMANDS).flatMap(([id, command]) =>
-  isCommandId(id)
-    ? command.keys
-        .map(parseChord)
-        .flatMap((chord) => (chord.mod || chord.ctrl ? [{ id, chord }] : []))
-    : [],
-)
-
 /**
  * The app command a ⌘ or Ctrl chord runs. A page in Preview gets the keys first, so these are
  * sent on to the window; keys without them stay the page's.
  */
 export function shortcutFor(event: KeyEvent, mac: boolean): CommandId | undefined {
-  return SHORTCUTS.find(({ chord }) => matches(chord, event, mac))?.id
+  return bindings().find(({ chord }) => (chord.mod || chord.ctrl) && matches(chord, event, mac))?.id
 }

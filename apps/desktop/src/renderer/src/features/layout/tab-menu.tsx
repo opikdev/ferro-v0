@@ -6,9 +6,10 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useKeys } from '@/features/commands/use-keymap'
 import { useThread, useThreads } from '@/features/threads/store'
 
-import { COMMANDS, type CommandId, formatChord } from '../../../../shared/commands'
+import { type CommandId, formatChord } from '../../../../shared/commands'
 import { canCloseTab, openThreads, stripOf } from './layout'
 import { canSplitCard } from './room'
 import { useLayout } from './store'
@@ -17,7 +18,7 @@ import { activeTab, type Tab } from './tabs'
 import { type CardId, cardIds } from './tree'
 
 function Keys({ command }: { command: CommandId }) {
-  const [keys] = COMMANDS[command].keys
+  const [keys] = useKeys(command)
   return keys ? <DropdownMenuShortcut>{formatChord(keys)}</DropdownMenuShortcut> : null
 }
 

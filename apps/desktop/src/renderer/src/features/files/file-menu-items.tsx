@@ -7,11 +7,12 @@ import {
   DropdownMenuShortcut,
 } from '@/components/ui/dropdown-menu'
 import { showChange } from '@/features/changes/selection'
+import { useKeys } from '@/features/commands/use-keymap'
 import { showError } from '@/features/notices/show'
 import { useEditors } from '@/features/sidebar/editors'
 
 import { EDITORS } from '../../../../shared/api'
-import { COMMANDS, formatChord } from '../../../../shared/commands'
+import { formatChord } from '../../../../shared/commands'
 import { addToMessage, fullPath } from './file-actions'
 
 /** How long "Copied" shows before the menu closes. */
@@ -77,7 +78,7 @@ export function FileMenuItems({
       )
     })
   const name = target.path.split('/').at(-1) ?? target.path
-  const [relativeKeys] = COMMANDS.copyRelativePath.keys
+  const [relativeKeys] = useKeys('copyRelativePath')
 
   return (
     <>

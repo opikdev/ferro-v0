@@ -4,13 +4,13 @@ import { Loading03Icon, Mic01Icon } from '@hugeicons/core-free-icons'
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useKeys } from '@/features/commands/use-keymap'
 import { cn } from '@/lib/utils'
 
-import { COMMANDS, formatChord } from '../../../../shared/commands'
+import { formatChord } from '../../../../shared/commands'
 import { downloadSpeechModel, useSpeechModel } from './store'
 import type { Dictation } from './use-dictation'
 
-const SHORTCUT = formatChord(COMMANDS.dictate.keys[0])
 const MEGABYTE = 1_000_000
 /** The meter's bars, in px: a floor so silence still shows a line, and the loudest height. */
 const BAR_MIN = 2
@@ -25,6 +25,8 @@ export function DictationButton({
   onToggle: () => void
 }) {
   const model = useSpeechModel((state) => state.model)
+  const [keys] = useKeys('dictate')
+  const shortcut = keys ? formatChord(keys) : ''
   if (!model) return null
   if (model.state === 'downloading') return <Downloading model={model} />
   if (model.state !== 'ready') {
@@ -81,7 +83,7 @@ export function DictationButton({
           )}
         </TooltipTrigger>
         <TooltipContent>
-          {on ? `Stop dictating ${SHORTCUT} · Esc discards` : `Dictate ${SHORTCUT}`}
+          {on ? `Stop dictating ${shortcut} · Esc discards` : `Dictate ${shortcut}`}
         </TooltipContent>
       </Tooltip>
     </div>

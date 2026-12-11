@@ -17,11 +17,12 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useKeymap } from '@/features/commands/use-keymap'
 import { useSidebarShown } from '@/features/sidebar/store'
 import { useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
 
-import { COMMANDS, type CommandId, formatChord } from '../../../../shared/commands'
+import { type CommandId, formatChord } from '../../../../shared/commands'
 import { CardBody } from './card-body'
 import { DropTarget } from './drop-target'
 import { canCloseCard, openThreads } from './layout'
@@ -96,6 +97,7 @@ interface Action {
  * is over it; a narrow card folds them into one menu so its tabs keep their room.
  */
 function CardActions({ card, shown }: { card: CardId; shown: boolean }) {
+  const keysOf = useKeymap()
   const splitsRight = useLayout((layout) => canSplitCard(layout, card, 'row', layout.area))
   const splitsDown = useLayout((layout) => canSplitCard(layout, card, 'column', layout.area))
   const closable = useLayout((layout) => canCloseCard(layout, card))
@@ -163,7 +165,7 @@ function CardActions({ card, shown }: { card: CardId; shown: boolean }) {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {actions.map((action) => {
-              const [keys] = COMMANDS[action.command].keys
+              const [keys] = keysOf(action.command)
               return (
                 <DropdownMenuItem key={action.command} onClick={action.run}>
                   <Icon icon={action.icon} />

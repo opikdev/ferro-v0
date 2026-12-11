@@ -1,5 +1,6 @@
 import { matches } from '../../../../shared/chords'
-import { COMMANDS, type CommandId, isCommandId, parseChord } from '../../../../shared/commands'
+import type { Chord, CommandId } from '../../../../shared/commands'
+import { bindings } from '../../../../shared/keymap'
 import { inTerminal, isEditable } from './keys'
 
 interface Handler {
@@ -39,15 +40,17 @@ export function runCommand(id: CommandId): boolean {
   return true
 }
 
-const BINDINGS = Object.entries(COMMANDS).flatMap(([id, command]) =>
-  isCommandId(id) ? command.keys.map((keys) => ({ id, keys, chord: parseChord(keys) })) : [],
-)
+/** ⌥ alone still edits text (⌥← moves by word), so only ⌘ and Ctrl leave a field alone. */
+function typing(chord: Chord): boolean {
+  return !chord.mod && !chord.ctrl
+}
 
 /** The command `event` asks for where it was pressed, if any. */
 export function commandFor(event: KeyboardEvent, mac = MAC): CommandId | undefined {
-  // ⌥ alone still edits text (⌥← moves by word), so only ⌘ and Ctrl leave a field alone.
-  const typing = (chord: (typeof BINDINGS)[number]['chord']) => !chord.mod && !chord.ctrl
-  return BINDINGS.find(
+  // Keys pressed to rebind a command are the recorder's, not the command they run now.
+  if (event.target instanceof Element && event.target.closest('[data-key-recorder]'))
+    return undefined
+  return bindings().find(
     ({ keys, chord }) =>
       matches(chord, event, mac) &&
       !(typing(chord) && isEditable(event.target)) &&

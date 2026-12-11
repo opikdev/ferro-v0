@@ -5,6 +5,7 @@ import { app, BrowserWindow } from 'electron'
 
 import { Daemon } from './daemon'
 import { registerIpc } from './ipc'
+import { loadKeybindings, registerKeybindings } from './keybindings'
 import { setAppMenu } from './menu'
 import { askBeforeQuitting } from './quit'
 import { harden, registerAppScheme, serveRenderer } from './security'
@@ -71,10 +72,12 @@ if (!app.requestSingleInstanceLock()) {
     await app.whenReady()
     if (!app.isPackaged) app.dock?.setIcon(join(app.getAppPath(), DEV_ICON))
     harden()
+    loadKeybindings()
     setAppMenu()
     serveRenderer(join(import.meta.dirname, '../renderer'))
     const updates = new Updates()
     registerIpc(daemon, updates)
+    registerKeybindings()
     daemon.start()
     createMainWindow()
     updates.start()

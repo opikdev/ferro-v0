@@ -3,10 +3,11 @@ import { FolderOpenIcon } from '@hugeicons/core-free-icons'
 import { useRef, useState } from 'react'
 
 import { Icon } from '@/components/icon'
+import { useKeys } from '@/features/commands/use-keymap'
 import { usePlaceCommand } from '@/features/layout/use-place-command'
 import { cn } from '@/lib/utils'
 
-import { COMMANDS, formatChord } from '../../../../shared/commands'
+import { formatChord } from '../../../../shared/commands'
 import { findInFocusedCode } from './code-view'
 import { FilePane } from './file-pane'
 import { FileTreeView } from './file-tree-view'
@@ -24,7 +25,7 @@ export function FilesView({ thread }: { thread: Thread }) {
   const opened = list.find((file) => file.path === place.opened)
   const root = useRef<HTMLDivElement>(null)
   const search = useRef<HTMLInputElement>(null)
-  const [findKeys] = COMMANDS.find.keys
+  const [findKeys] = useKeys('find')
   const note =
     files.state === 'loading'
       ? 'Reading the worktree…'

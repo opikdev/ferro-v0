@@ -3,9 +3,10 @@ import { type IconSvgElement, HugeiconsIcon } from '@hugeicons/react'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useKeymap } from '@/features/commands/use-keymap'
 import { cn } from '@/lib/utils'
 
-import { COMMANDS, type CommandId, formatChord, toAriaKeys } from '../../../shared/commands'
+import { type CommandId, formatChord, toAriaKeys } from '../../../shared/commands'
 
 const ICON_PX = { xs: 12, sm: 14, md: 16, lg: 18 } as const
 export type IconSize = keyof typeof ICON_PX
@@ -39,7 +40,8 @@ interface IconActionProps {
 
 /** The prototype's `.ib`: an icon-only button, named by its tooltip and for screen readers. */
 export function IconAction({ icon, label, onClick, command, className }: IconActionProps) {
-  const [keys] = command ? COMMANDS[command].keys : []
+  const keysOf = useKeymap()
+  const [keys] = command ? keysOf(command) : []
   return (
     <Tooltip>
       <TooltipTrigger

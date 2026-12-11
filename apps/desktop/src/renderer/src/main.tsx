@@ -2,6 +2,8 @@ import './index.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
+import { syncKeymap } from '@/features/commands/use-keymap'
+
 import { App } from './app'
 import { syncNamedAgents } from './features/agents/named'
 import { syncAgents } from './features/agents/store'
@@ -37,6 +39,7 @@ startNotifications()
 syncUpdates()
 registerAppCommands()
 startKeymap()
+syncKeymap()
 startEscape()
 syncFullScreen()
 syncTitle()

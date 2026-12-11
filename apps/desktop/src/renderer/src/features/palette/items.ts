@@ -27,6 +27,7 @@ import { toggleSidebar } from '@/features/sidebar/store'
 import { newThread, openThread, projectOf } from '@/features/threads/store'
 
 import { COMMANDS, type CommandId, formatChord } from '../../../../shared/commands'
+import { keysOf as boundKeys } from '../../../../shared/keymap'
 import { ranked } from './rank'
 import { openNextWaiting } from './store'
 
@@ -81,7 +82,7 @@ const CARD_ACTIONS: readonly { command: CommandId; icon: IconSvgElement }[] = [
 
 /** The command's first keys, as the palette shows them on the right. */
 function keysOf(command: CommandId): string | undefined {
-  const [keys] = COMMANDS[command].keys
+  const [keys] = boundKeys(command)
   return keys && formatChord(keys)
 }
 

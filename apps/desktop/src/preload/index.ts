@@ -58,6 +58,15 @@ const api: FerroApi = {
     ipcRenderer.on(IpcChannel.commandRun, forward)
     return () => ipcRenderer.off(IpcChannel.commandRun, forward)
   },
+  keybindings: {
+    get: () => ipcRenderer.invoke(IpcChannel.keybindings),
+    set: (overrides) => ipcRenderer.invoke(IpcChannel.setKeybindings, overrides),
+    onChange(listener) {
+      const forward = (_event: IpcRendererEvent, overrides: unknown) => listener(overrides)
+      ipcRenderer.on(IpcChannel.keybindingsChanged, forward)
+      return () => ipcRenderer.off(IpcChannel.keybindingsChanged, forward)
+    },
+  },
   isFullScreen: () => ipcRenderer.invoke(IpcChannel.fullScreen),
   onFullScreen(listener) {
     const forward = (_event: IpcRendererEvent, fullScreen: boolean) => listener(fullScreen)

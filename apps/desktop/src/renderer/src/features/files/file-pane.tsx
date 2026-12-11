@@ -13,12 +13,13 @@ import { Segmented } from '@/components/ui/segmented'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { showChange } from '@/features/changes/selection'
+import { useKeys } from '@/features/commands/use-keymap'
 import { useEditors } from '@/features/sidebar/editors'
 import { Markdown } from '@/features/threads/markdown'
 import { cn } from '@/lib/utils'
 
 import { EDITORS } from '../../../../shared/api'
-import { COMMANDS, formatChord } from '../../../../shared/commands'
+import { formatChord } from '../../../../shared/commands'
 import { bytes } from './bytes'
 import { CodeView } from './code-view'
 import { askAbout, fullPath } from './file-actions'
@@ -60,7 +61,7 @@ export function FilePane({ thread, file, place, version, onBack }: FilePaneProps
   const text = ready?.type === 'text' ? ready : null
   const markdown = text !== null && MARKDOWN.test(name) && text.text !== ''
   const showsCode = text !== null && text.text !== '' && !(markdown && renderMarkdown)
-  const [wrapKeys] = COMMANDS.toggleWrap.keys
+  const [wrapKeys] = useKeys('toggleWrap')
 
   return (
     <section aria-label={file.path} className="flex min-h-0 min-w-0 flex-1 flex-col">

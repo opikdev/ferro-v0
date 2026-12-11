@@ -2,6 +2,7 @@ import { app, BrowserWindow, Menu, type MenuItemConstructorOptions } from 'elect
 
 import { IpcChannel } from '../shared/api'
 import { COMMANDS, type CommandId, toAccelerator } from '../shared/commands'
+import { keysOf } from '../shared/keymap'
 import { canUpdate } from './updates'
 
 /** Words macOS menus keep in lower case. */
@@ -42,7 +43,7 @@ function send(command: CommandId): void {
  * page, where a focused terminal or field can keep it.
  */
 function commandItem(id: CommandId): MenuItemConstructorOptions {
-  const [keys] = COMMANDS[id].keys
+  const [keys] = keysOf(id)
   return {
     label: titleCase(COMMANDS[id].label),
     ...(keys && { accelerator: toAccelerator(keys), registerAccelerator: false }),

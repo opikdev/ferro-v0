@@ -1,19 +1,22 @@
 import type { SpeechModel } from '@ferro/protocol'
 
 import { Button } from '@/components/ui/button'
+import { useKeys } from '@/features/commands/use-keymap'
 import { downloadSpeechModel, removeSpeechModel, useSpeechModel } from '@/features/dictation/store'
 
-import { COMMANDS, formatChord } from '../../../../shared/commands'
+import { formatChord } from '../../../../shared/commands'
 import { Page, Row, Section } from './parts'
 
 const MEGABYTE = 1_000_000
 
 export function DictationPage() {
   const model = useSpeechModel((state) => state.model)
+  const [dictateKeys] = useKeys('dictate')
+  const press = dictateKeys ? `press ${formatChord(dictateKeys)} or ` : 'press '
   return (
     <Page
       title="Dictation"
-      lead={`Talk instead of typing: press ${formatChord(COMMANDS.dictate.keys[0])} or the microphone in the message box. A speech model turns what you say into text on your Mac, so your voice never leaves it.`}
+      lead={`Talk instead of typing: ${press}the microphone in the message box. A speech model turns what you say into text on your Mac, so your voice never leaves it.`}
     >
       <Section title="Speech model">
         {model && (

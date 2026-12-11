@@ -20,7 +20,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// Applied in order; append new ones, never edit one that has shipped.
-const MIGRATIONS: [&str; 9] = [
+const MIGRATIONS: [&str; 10] = [
     include_str!("store/001-threads.sql"),
     include_str!("store/002-runtimes.sql"),
     include_str!("store/003-snapshots.sql"),
@@ -30,6 +30,7 @@ const MIGRATIONS: [&str; 9] = [
     include_str!("store/007-archive-pin.sql"),
     include_str!("store/008-asks.sql"),
     include_str!("store/009-target.sql"),
+    include_str!("store/010-plain-folders.sql"),
 ];
 const THREAD_COLUMNS: &str = "id, project, title, state, worktree_path, branch, base, created_at, \
                               updated_at, runtime, model, effort, line, kind, goal, archived_at, \
@@ -51,7 +52,8 @@ pub(crate) struct StoredProject {
     pub(crate) id: ProjectId,
     pub(crate) name: String,
     pub(crate) path: PathBuf,
-    pub(crate) default_branch: String,
+    /// `None` for a plain folder outside git.
+    pub(crate) default_branch: Option<String>,
     pub(crate) added_at: Millis,
     /// The setup the user trusted, if any.
     pub(crate) trusted_setup: Option<ProjectSetup>,
@@ -76,9 +78,15 @@ impl Store {
         db.pragma_update_and_check(None, "journal_mode", "WAL", |_| Ok(()))?;
         // Safe with WAL: a crash can lose the last commits but never corrupts the file.
         db.pragma_update(None, "synchronous", "NORMAL")?;
-        db.pragma_update(None, "foreign_keys", true)?;
-        let migrations: Migrations<'_> = MIGRATIONS.into_iter().map(M::up).collect();
+        // Off while migrating, as SQLite asks for a table made again; each migration checks the
+        // keys before it commits instead.
+        db.pragma_update(None, "foreign_keys", false)?;
+        let migrations: Migrations<'_> = MIGRATIONS
+            .into_iter()
+            .map(|sql| M::up(sql).foreign_key_check())
+            .collect();
         migrations.to_latest(&mut db)?;
+        db.pragma_update(None, "foreign_keys", true)?;
         Ok(Self { db: Mutex::new(db) })
     }
 
@@ -553,4 +561,64 @@ fn from_text<T: DeserializeOwned>(row: &Row<'_>, column: usize) -> rusqlite::Res
 
 fn conversion(column: usize, error: impl Error + Send + Sync + 'static) -> rusqlite::Error {
     rusqlite::Error::FromSqlConversionFailure(column, Type::Text, Box::new(error))
+}
+
+#[cfg(test)]
+mod tests {
+    use rusqlite::Connection;
+    use rusqlite_migration::{M, Migrations};
+
+    use super::{MIGRATIONS, Store};
+
+    /// The migration that makes the projects table again, before it, so it meets real data.
+    const BEFORE_PLAIN_FOLDERS: usize = 9;
+
+    #[test]
+    fn projects_and_their_threads_come_through_the_plain_folder_migration() {
+        let dir = tempfile::tempdir().expect("a temp folder");
+        let path = dir.path().join("ferro.db");
+        let mut db = Connection::open(&path).expect("the database opens");
+        let before: Migrations<'_> = MIGRATIONS[..BEFORE_PLAIN_FOLDERS]
+            .iter()
+            .map(|sql| M::up(sql))
+            .collect();
+        before
+            .to_latest(&mut db)
+            .expect("the earlier migrations run");
+        db.execute_batch(
+            "INSERT INTO projects (id, name, path, default_branch, added_at, trusted_setup)
+               VALUES ('p1', 'repo', CAST('/repo' AS BLOB), 'main', 1, NULL);
+             INSERT INTO threads (id, project, title, state, worktree_path, branch, base,
+                                  created_at, updated_at)
+               VALUES ('t1', 'p1', 'Fix it', 'idle', CAST('/w' AS BLOB), 'ferro/a', 'abc', 1, 1);",
+        )
+        .expect("the rows go in");
+        drop(db);
+
+        let store = Store::open(&path).expect("the store migrates");
+        let db = store.db();
+        let kept: (String, Option<String>, String) = db
+            .query_row(
+                "SELECT projects.name, projects.default_branch, threads.title
+                   FROM threads JOIN projects ON projects.id = threads.project",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .expect("the thread keeps its project");
+        assert_eq!(
+            kept,
+            (
+                "repo".to_owned(),
+                Some("main".to_owned()),
+                "Fix it".to_owned()
+            )
+        );
+        let orphan = db.execute(
+            "INSERT INTO threads (id, project, title, state, worktree_path, branch, base,
+                                  created_at, updated_at)
+               VALUES ('t2', 'nope', 'Lost', 'idle', CAST('/w' AS BLOB), '', '', 1, 1)",
+            [],
+        );
+        assert!(orphan.is_err(), "foreign keys are checked again");
+    }
 }

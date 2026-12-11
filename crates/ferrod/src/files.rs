@@ -10,6 +10,18 @@ use ferro_protocol::{FileContent, FileStatus, WorktreeFile};
 
 use crate::git::{self, GitError};
 
+/// A plain folder lists at most this many files, so a huge one can't stall the app.
+const MAX_PLAIN_FILES: usize = 20_000;
+/// Folders a plain folder's list leaves out, as a `.gitignore` usually would.
+const SKIPPED_FOLDERS: [&str; 6] = [
+    "node_modules",
+    "target",
+    "dist",
+    "build",
+    "__pycache__",
+    "venv",
+];
+
 /// Bytes of a file sent at most, so a huge log can't stall the app.
 const MAX_READ_BYTES: usize = 1024 * 1024;
 /// How far into a file to look for the NUL byte that marks it as binary, as git does.
@@ -32,6 +44,8 @@ pub(crate) enum FileError {
     Outside(String),
     #[error("reading {path}: {source}")]
     Read { path: String, source: io::Error },
+    #[error("listing the folder: {0}")]
+    List(io::Error),
     #[error(transparent)]
     Git(#[from] GitError),
 }
@@ -48,6 +62,50 @@ pub(crate) async fn list(worktree: &Path) -> Result<Vec<WorktreeFile>, FileError
     Ok(files
         .into_iter()
         .map(|(path, status)| WorktreeFile { path, status })
+        .collect())
+}
+
+/// A plain folder's files, which git can't list: hidden ones and dependency folders are left
+/// out, and so is anything past the first [`MAX_PLAIN_FILES`].
+pub(crate) async fn list_plain(folder: &Path) -> Result<Vec<WorktreeFile>, FileError> {
+    let folder = folder.to_owned();
+    tokio::task::spawn_blocking(move || walk(&folder))
+        .await
+        .expect("walking a folder doesn't panic")
+        .map_err(FileError::List)
+}
+
+fn walk(folder: &Path) -> io::Result<Vec<WorktreeFile>> {
+    let mut found = Vec::new();
+    let mut pending = vec![folder.to_owned()];
+    while let Some(dir) = pending.pop() {
+        for entry in std::fs::read_dir(&dir)? {
+            let entry = entry?;
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            if name.starts_with('.') {
+                continue;
+            }
+            let kind = entry.file_type()?;
+            if kind.is_dir() {
+                if !SKIPPED_FOLDERS.contains(&name.as_ref()) {
+                    pending.push(entry.path());
+                }
+            } else if kind.is_file() {
+                let path = entry.path();
+                let relative = path.strip_prefix(folder).unwrap_or(&path);
+                found.push(relative.to_string_lossy().replace('\\', "/"));
+                if found.len() == MAX_PLAIN_FILES {
+                    pending.clear();
+                    break;
+                }
+            }
+        }
+    }
+    found.sort();
+    Ok(found
+        .into_iter()
+        .map(|path| WorktreeFile { path, status: None })
         .collect())
 }
 

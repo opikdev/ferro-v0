@@ -12,10 +12,11 @@ export type Project = { id: ProjectId,
  */
 name: string, 
 /**
- * The repository's top folder.
+ * The repository's top folder, or the folder itself when it isn't in git.
  */
 path: string, 
 /**
- * The branch new tasks start from.
+ * The branch new tasks start from. `None` for a plain folder outside git, whose threads
+ * work in the folder itself and leave a thread's branch fields empty.
  */
-defaultBranch: string, addedAt: Millis, trust: Trust, };
+defaultBranch: string | null, addedAt: Millis, trust: Trust, };

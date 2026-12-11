@@ -12,10 +12,11 @@ pub struct Project {
     pub id: ProjectId,
     /// The repository folder's name.
     pub name: String,
-    /// The repository's top folder.
+    /// The repository's top folder, or the folder itself when it isn't in git.
     pub path: PathBuf,
-    /// The branch new tasks start from.
-    pub default_branch: String,
+    /// The branch new tasks start from. `None` for a plain folder outside git, whose threads
+    /// work in the folder itself and leave a thread's branch fields empty.
+    pub default_branch: Option<String>,
     pub added_at: Millis,
     pub trust: Trust,
 }

@@ -94,8 +94,8 @@ async fn a_thread_runs_claude_in_its_own_worktree_and_logs_each_turn() {
     let mut client = Client::connect(&running.home).await;
     let project = add_project(&mut client, running.dir.path()).await;
     assert_eq!(
-        (project.name.as_str(), project.default_branch.as_str()),
-        ("repo", "main")
+        (project.name.as_str(), project.default_branch.as_deref()),
+        ("repo", Some("main"))
     );
     let again: Project = client
         .result("project.add", json!({ "path": project.path }))
@@ -306,21 +306,81 @@ async fn a_turn_claude_cannot_take_fails_with_the_reason() {
 }
 
 #[tokio::test]
-async fn a_folder_outside_git_is_refused() {
-    let running = daemon(None, LONG_IDLE).await;
+async fn a_folder_outside_git_is_a_project_whose_threads_work_in_it() {
+    let running = daemon(Some(REPLIES), LONG_IDLE).await;
     let mut client = Client::connect(&running.home).await;
+    let folder = running.dir.path().join("notes");
+    for file in [
+        "todo.md",
+        "drafts/a.md",
+        ".hidden",
+        "node_modules/left/out.js",
+    ] {
+        let path = folder.join(file);
+        std::fs::create_dir_all(path.parent().expect("a parent")).expect("a folder");
+        std::fs::write(path, "hi\n").expect("a file");
+    }
 
-    let response = client
-        .call("project.add", json!({ "path": running.dir.path() }))
+    let project: Project = client
+        .result("project.add", json!({ "path": folder }))
         .await;
-
-    let ferro_protocol::Outcome::Error(error) = response.outcome else {
-        panic!("expected an error, got {response:?}");
-    };
-    assert!(
-        error.message.ends_with("isn't in a git repository"),
-        "{error:?}"
+    assert_eq!(
+        (project.name.as_str(), project.default_branch.as_deref()),
+        ("notes", None)
     );
+    assert_eq!(project.path, folder.canonicalize().expect("the folder"));
+
+    let ask = |kind: &str, work_in: &str, workflow: Option<&str>| json!({ "project": project.id, "prompt": "Tidy up", "runtime": "claude", "model": null, "effort": null, "workflow": workflow, "kind": kind, "workIn": work_in, "from": null });
+    for refused in [
+        ask("task", "worktree", None),
+        ask("task", "checkout", Some("quickFix")),
+        ask("goal", "checkout", None),
+    ] {
+        assert_eq!(
+            refusal(client.call("thread.create", refused).await),
+            "the project isn't a git repository, so a thread works in its folder, with no branch, \
+             workflow or goal"
+        );
+    }
+
+    let thread: Thread = client
+        .result("thread.create", ask("task", "checkout", None))
+        .await;
+    assert_eq!(thread.worktree.path, project.path);
+    settled(&mut client, &thread, ThreadState::Idle).await;
+    assert_eq!(
+        log(&mut client, &thread).await,
+        ["started: Tidy up", "reply: hi there", "ended completed"]
+    );
+    assert_eq!(
+        refusal(
+            client
+                .call("thread.create", ask("task", "checkout", None))
+                .await
+        ),
+        "“Tidy up” is already working in the folder; archive it first"
+    );
+    let listed: Vec<ferro_protocol::WorktreeFile> = client
+        .result("files.list", json!({ "thread": thread.id }))
+        .await;
+    let paths: Vec<&str> = listed.iter().map(|file| file.path.as_str()).collect();
+    assert_eq!(paths, ["drafts/a.md", "ran-in", "todo.md"]);
+    let branches: Vec<Branch> = client
+        .result("project.branches", json!({ "project": project.id }))
+        .await;
+    assert_eq!(branches, []);
+    let diff = client
+        .call(
+            "changes.get",
+            json!({ "thread": thread.id, "scope": { "type": "branch" } }),
+        )
+        .await;
+    assert!(refusal(diff).starts_with("the project isn't a git repository"));
+
+    let missing = client
+        .call("project.add", json!({ "path": folder.join("nope") }))
+        .await;
+    assert!(refusal(missing).ends_with("nope isn't a folder"));
 }
 
 #[tokio::test]

@@ -99,6 +99,15 @@ pub(crate) enum ThreadError {
     CheckoutDirty(String),
     #[error("a thread in the checkout has no workflow; use a new worktree for one")]
     CheckoutLine,
+    #[error(
+        "the project isn't a git repository, so a thread works in its folder, with no branch, \
+         workflow or goal"
+    )]
+    PlainFolder,
+    #[error("“{0}” is already working in the folder; archive it first")]
+    FolderTaken(String),
+    #[error("{0} isn't a folder")]
+    NotAFolder(PathBuf),
     #[error("the agent isn't waiting on that request")]
     NotWaiting,
     #[error("Ferro has no record of what that turn changed")]
@@ -313,31 +322,35 @@ impl Threads {
             .project(project)?
             .ok_or(ThreadError::NoProject(project))?;
         let id = ThreadId::new();
-        let (worktree, line) = match (kind, work_in) {
-            (ThreadKind::Task, WorkIn::Worktree) => (
+        let (worktree, line) = match (project.default_branch.as_deref(), kind, work_in) {
+            (None, ThreadKind::Task, WorkIn::Checkout) if workflow.is_none() && from.is_none() => {
+                (self.use_folder(&project)?, None)
+            }
+            (None, ..) => return Err(ThreadError::PlainFolder),
+            (Some(default), ThreadKind::Task, WorkIn::Worktree) => (
                 self.new_worktree(
                     &project,
                     id,
-                    from.as_deref().unwrap_or(&project.default_branch),
+                    from.as_deref().unwrap_or(default),
                     Start::Local,
                 )
                 .await?,
                 workflow.map(Line::new),
             ),
             // The line lands a branch on another, and here there's only the one.
-            (ThreadKind::Task, WorkIn::Checkout) if workflow.is_some() => {
+            (Some(_), ThreadKind::Task, WorkIn::Checkout) if workflow.is_some() => {
                 return Err(ThreadError::CheckoutLine);
             }
-            (ThreadKind::Task, WorkIn::Checkout) => {
+            (Some(_), ThreadKind::Task, WorkIn::Checkout) => {
                 (self.use_checkout(&project, from.as_deref()).await?, None)
             }
             // The Planner only reads, so it reads the project's own checkout.
-            (ThreadKind::Goal, _) => (
+            (Some(default), ThreadKind::Goal, _) => (
                 Worktree {
                     base: git::head(&project.path).await?,
                     path: project.path.clone(),
-                    branch: project.default_branch.clone(),
-                    target: project.default_branch.clone(),
+                    branch: default.to_owned(),
+                    target: default.to_owned(),
                 },
                 None,
             ),
@@ -401,6 +414,20 @@ impl Threads {
             Some(other) => Err(ThreadError::CheckoutTaken(other.title)),
             None => Ok(()),
         }
+    }
+
+    /// Hands a plain folder to a new thread. Outside git there's no branch to name.
+    fn use_folder(&self, project: &StoredProject) -> Result<Worktree, ThreadError> {
+        self.checkout_free(project).map_err(|error| match error {
+            ThreadError::CheckoutTaken(title) => ThreadError::FolderTaken(title),
+            other => other,
+        })?;
+        Ok(Worktree {
+            path: project.path.clone(),
+            branch: String::new(),
+            base: String::new(),
+            target: String::new(),
+        })
     }
 
     /// Hands the project's checkout to a new thread, first switching it to `branch` when given.
@@ -467,7 +494,11 @@ impl Threads {
             .thread(thread)?
             .ok_or(ThreadError::NoThread(thread))?;
         let turn = TurnId::new();
-        let start = snapshot(&record.worktree.path, turn, TURN_START).await;
+        let start = if self.in_git(&record)? {
+            snapshot(&record.worktree.path, turn, TURN_START).await
+        } else {
+            None
+        };
         let mut runs = self.runs.lock().await;
         if runs.get(&thread).is_some_and(|run| run.turn.is_some()) {
             return Err(ThreadError::Busy);
@@ -645,6 +676,9 @@ impl Threads {
                 return;
             }
         };
+        if !self.in_git(&record).unwrap_or(true) {
+            return;
+        }
         let Some(end) = snapshot(&record.worktree.path, turn, TURN_END).await else {
             return;
         };
@@ -654,7 +688,22 @@ impl Threads {
     }
 
     pub(crate) async fn files(&self, thread: ThreadId) -> Result<Vec<WorktreeFile>, ThreadError> {
-        Ok(files::list(&self.worktree(thread)?).await?)
+        let record = self.record(thread)?;
+        if self.in_git(&record)? {
+            Ok(files::list(&record.worktree.path).await?)
+        } else {
+            Ok(files::list_plain(&record.worktree.path).await?)
+        }
+    }
+
+    /// Whether the thread's project is in git; a plain folder's threads have no branches,
+    /// snapshots or changes to show.
+    fn in_git(&self, record: &Thread) -> Result<bool, ThreadError> {
+        let project = self
+            .store
+            .project(record.project)?
+            .ok_or(ThreadError::NoProject(record.project))?;
+        Ok(project.default_branch.is_some())
     }
 
     pub(crate) async fn read_file(
@@ -682,6 +731,9 @@ impl Threads {
             .store
             .thread(thread)?
             .ok_or(ThreadError::NoThread(thread))?;
+        if !self.in_git(&record)? {
+            return Err(ThreadError::PlainFolder);
+        }
         let worktree = &record.worktree.path;
         let (from, to) = match scope {
             ChangeScope::Turn { turn } => {

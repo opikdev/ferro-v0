@@ -452,7 +452,7 @@ async fn deleting_a_goal_keeps_the_projects_checkout_and_its_tasks_threads() {
         "the project's checkout stays"
     );
     assert_eq!(
-        git(&project.path, &["branch", "--show-current"]),
+        Some(git(&project.path, &["branch", "--show-current"])),
         project.default_branch
     );
     let alpha = thread_where(&mut client, &alpha, |thread| thread.goal.is_none()).await;

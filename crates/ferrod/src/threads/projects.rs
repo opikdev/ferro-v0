@@ -1,6 +1,6 @@
 //! Projects, and whether agents may run what a project configures.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use ferro_agents::Untrusted;
 use ferro_protocol::{Branch, Millis, Notice, Project, ProjectId, ProjectSetup};
@@ -12,7 +12,14 @@ use crate::store::StoredProject;
 
 impl Threads {
     pub(crate) async fn add_project(&self, path: &Path) -> Result<Project, ThreadError> {
-        let root = git::toplevel(path).await?;
+        let (root, default_branch) = match git::toplevel(path).await {
+            Ok(root) => {
+                let branch = git::default_branch(&root).await?;
+                (root, Some(branch))
+            }
+            // Outside git the folder itself is the project.
+            Err(_) => (plain_folder(path).await?, None),
+        };
         if let Some(project) = self.store.project_at(&root)? {
             return Ok(described(project).await);
         }
@@ -22,7 +29,7 @@ impl Threads {
                 || root.display().to_string(),
                 |name| name.to_string_lossy().into_owned(),
             ),
-            default_branch: git::default_branch(&root).await?,
+            default_branch,
             path: root,
             added_at: Millis::now(),
             trusted_setup: None,
@@ -46,6 +53,9 @@ impl Threads {
     /// them. Threads' own branches aren't among them.
     pub(crate) async fn project_branches(&self, id: ProjectId) -> Result<Vec<Branch>, ThreadError> {
         let project = self.store.project(id)?.ok_or(ThreadError::NoProject(id))?;
+        let Some(default_branch) = &project.default_branch else {
+            return Ok(Vec::new());
+        };
         let mut branches: Vec<Branch> = git::branches(&project.path)
             .await?
             .into_iter()
@@ -53,7 +63,7 @@ impl Threads {
             .collect();
         if let Some(at) = branches
             .iter()
-            .position(|branch| branch.name == project.default_branch)
+            .position(|branch| &branch.name == default_branch)
         {
             let default = branches.remove(at);
             branches.insert(0, default);
@@ -98,6 +108,17 @@ impl Threads {
             setup::read(dir).await,
             project.trusted_setup.as_ref(),
         ))
+    }
+}
+
+async fn plain_folder(path: &Path) -> Result<PathBuf, ThreadError> {
+    let folder = tokio::fs::canonicalize(path)
+        .await
+        .map_err(|_| ThreadError::NotAFolder(path.to_owned()))?;
+    if tokio::fs::metadata(&folder).await?.is_dir() {
+        Ok(folder)
+    } else {
+        Err(ThreadError::NotAFolder(path.to_owned()))
     }
 }
 

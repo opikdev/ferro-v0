@@ -21,6 +21,7 @@ import {
 } from '../shared/api'
 import type { Daemon } from './daemon'
 import { isSystemNote, notify, setBadge } from './notifications'
+import { callSampleTerminal, isSampleTerminalCall, startSampleTerminals } from './sample-terminals'
 import { callSample, isSampleMethod, startSamples } from './samples'
 import { isTrustedSender } from './security'
 import type { Updates } from './updates'
@@ -64,6 +65,8 @@ export function registerIpc(daemon: Daemon, updates: Updates): void {
       trusted(event)
       if (!isWindowMethod(method)) throw new Error(`the window may not call ${String(method)}`)
       try {
+        if (SAMPLES && isSampleTerminalCall(method, params))
+          return { ok: true, result: callSampleTerminal(method, params) }
         if (SAMPLES && isSampleMethod(method))
           return { ok: true, result: callSample(method, params) }
         return { ok: true, result: await daemon.call(method, params) }
@@ -144,7 +147,10 @@ export function registerIpc(daemon: Daemon, updates: Updates): void {
   })
   updates.onStatus((status) => broadcast(IpcChannel.updateStatusChanged, status))
   daemon.onStatus((status) => broadcast(IpcChannel.daemonStatusChanged, status))
-  if (SAMPLES) startSamples((notice) => broadcast(IpcChannel.notice, notice))
+  if (SAMPLES) {
+    startSamples((notice) => broadcast(IpcChannel.notice, notice))
+    startSampleTerminals((notice) => broadcast(IpcChannel.notice, notice))
+  }
   daemon.onNotice((notice) => {
     // Real threads mustn't slip in among the samples.
     if (SAMPLES && /^(thread|task|goal)\./.test(notice.method)) return

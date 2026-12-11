@@ -12,7 +12,8 @@ import { SAMPLE_IMAGE_PATH, SAMPLE_IMAGE_SVG } from './sample-showcase'
  * to show, plus the files the sample messages link to and one of each odd case it must handle.
  */
 
-const REPO = resolve(app.getAppPath(), '../..')
+/** The repo the dev app runs from; sample threads read and run in it. */
+export const SAMPLE_REPO = resolve(app.getAppPath(), '../..')
 
 /** Files the sample messages link to; they aren't in the repo, so they read as a stub. */
 const LINKED = [
@@ -49,7 +50,7 @@ const STATUSES: Readonly<Record<string, FileStatus>> = {
 let repoFiles: string[] | null = null
 
 function listRepo(): string[] {
-  repoFiles ??= execFileSync('git', ['ls-files'], { cwd: REPO, encoding: 'utf8' })
+  repoFiles ??= execFileSync('git', ['ls-files'], { cwd: SAMPLE_REPO, encoding: 'utf8' })
     .split('\n')
     .filter(Boolean)
   return repoFiles
@@ -93,7 +94,7 @@ export function readSampleFile(path: string): FileContent {
 }
 
 function readRepoFile(path: string): FileContent {
-  const full = join(REPO, path)
+  const full = join(SAMPLE_REPO, path)
   const size = statSync(full).size
   const image = IMAGES[extname(path).toLowerCase()]
   const bytes = readStart(full, image ? size : MAX_TEXT_BYTES)

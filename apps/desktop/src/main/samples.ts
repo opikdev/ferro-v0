@@ -412,6 +412,11 @@ function change(params: unknown, more: Partial<Thread>): Thread {
   return found
 }
 
+/** Whether `id` names one of the sample threads, which ferrod doesn't know. */
+export function isSampleThread(id: unknown): boolean {
+  return threads.some((each) => each.id === id)
+}
+
 /** Whether a method is answered here rather than by ferrod. */
 export function isSampleMethod(method: string): boolean {
   return SAMPLE_METHODS.has(method)

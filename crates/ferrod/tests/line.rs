@@ -85,6 +85,7 @@ async fn factory(gh: bool) -> Running {
             gh,
             pr_poll: POLL,
             tool_program: None,
+            user_home: None,
         },
     )
     .await
@@ -412,6 +413,7 @@ async fn a_change_waiting_to_ship_still_waits_after_a_restart() {
         gh: None,
         pr_poll: POLL,
         tool_program: None,
+        user_home: None,
     };
     let running = spawn(dir, home, options).await;
     let mut client = Client::connect(&running.home).await;

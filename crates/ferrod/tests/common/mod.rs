@@ -192,18 +192,42 @@ pub async fn start(options: Options) -> Running {
 }
 
 pub async fn spawn(dir: TempDir, home: Home, options: Options) -> Running {
-    let task = tokio::spawn({
-        let home = home.clone();
-        async move { ferrod::run(&home, options).await }
-    });
-    tokio::time::timeout(WAIT, async {
-        while UnixStream::connect(home.socket()).await.is_err() {
+    let task = tokio::time::timeout(WAIT, listening(&home, &options))
+        .await
+        .expect("daemon starts listening");
+    Running { dir, home, task }
+}
+
+async fn listening(home: &Home, options: &Options) -> JoinHandle<Result<(), RunError>> {
+    loop {
+        remove_stale_socket(home);
+        let task = tokio::spawn({
+            let (home, options) = (home.clone(), options.clone());
+            async move { ferrod::run(&home, options).await }
+        });
+        while !task.is_finished() {
+            if UnixStream::connect(home.socket()).await.is_ok() {
+                return task;
+            }
             tokio::time::sleep(POLL).await;
         }
-    })
-    .await
-    .expect("daemon starts listening");
-    Running { dir, home, task }
+        // Tests run many daemons in one process: a child another test is forking holds
+        // copies of this daemon's lock and socket until it execs. Production runs one.
+        match task.await.expect("daemon task") {
+            Err(RunError::AlreadyRunning { .. }) => tokio::time::sleep(POLL).await,
+            ended => panic!("daemon ended before listening: {ended:?}"),
+        }
+    }
+}
+
+/// An aborted daemon leaves its socket behind; a forked child may still be listening on it.
+fn remove_stale_socket(home: &Home) {
+    match fs::remove_file(home.socket()) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            panic!("removing the stale socket: {error}")
+        }
+        _ => {}
+    }
 }
 
 pub async fn stopped(running: Running) -> (TempDir, Home) {

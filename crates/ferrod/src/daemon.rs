@@ -3,15 +3,16 @@ use std::sync::Arc;
 
 use ferro_protocol::{
     AddAttachment, AddProject, Agent, AgentCommand, AgentRef, AnswerRequest, Attachment, BoardFile,
-    BoardSearch, BoardTask, Branch, BranchCommit, CreateThread, DeleteThread, DictationAudio,
-    DictationText, EditQueued, EditTask, FileChange, FileContent, FileSides, GetChanges,
-    GetFileSides, GoalRef, Handler, InterruptTurn, Issue, LineAction, ListCommands, ListFiles,
-    ListTerminals, MoveTask, NamedAgent, NewTask, Notice, OpenTerminal, PROTOCOL_VERSION,
-    PinThread, Project, ProjectRef, ProjectSetup, QueuedRef, ReadFile, RenameThread,
-    ResizeTerminal, RevertChange, RevertUndo, RewindTurn, RpcError, SaveNamedAgent, SendTurn,
-    SetMergeWhenGreen, SetModel, SetTaskStatus, SetTrust, Settings, SpeechModel, Spend, Task,
-    TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents,
-    ThreadRef, VersionInfo, WorktreeFile, WriteTerminal,
+    BoardSearch, BoardTask, Branch, BranchCommit, CheckSetup, CloneProject, CloneRef,
+    CreateProject, CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued, EditTask,
+    FileChange, FileContent, FileSides, GetChanges, GetFileSides, GitIdentity, GoalRef, Handler,
+    InterruptTurn, Issue, LineAction, ListCommands, ListFiles, ListTerminals, LocateProject,
+    MoveTask, NamedAgent, NewTask, Notice, OpenTerminal, PROTOCOL_VERSION, PinThread, Project,
+    ProjectRef, ProjectSetup, QueuedRef, ReadFile, Readiness, RenameThread, ResizeTerminal,
+    RevertChange, RevertUndo, RewindTurn, RpcError, RunSetup, SaveNamedAgent, SendTurn,
+    SetCommitter, SetMergeWhenGreen, SetModel, SetTaskStatus, SetTrust, Settings, SpeechModel,
+    Spend, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent,
+    ThreadEvents, ThreadRef, UpdateProject, VersionInfo, WorktreeFile, WriteTerminal,
 };
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
@@ -97,6 +98,64 @@ impl Handler for Daemon {
 
     async fn project_files(&self, params: ProjectRef) -> Result<Vec<WorktreeFile>, RpcError> {
         Ok(self.threads.project_files(params.project).await?)
+    }
+
+    async fn project_update(&self, params: UpdateProject) -> Result<Project, RpcError> {
+        Ok(self.threads.update_project(params).await?)
+    }
+
+    async fn project_remove(&self, params: ProjectRef) -> Result<(), RpcError> {
+        Ok(self.threads.remove_project(params.project).await?)
+    }
+
+    async fn project_locate(&self, params: LocateProject) -> Result<Project, RpcError> {
+        Ok(self
+            .threads
+            .locate_project(params.project, &params.path)
+            .await?)
+    }
+
+    async fn project_init(&self, params: ProjectRef) -> Result<Project, RpcError> {
+        Ok(self.threads.init_project(params.project).await?)
+    }
+
+    async fn project_create(&self, params: CreateProject) -> Result<Project, RpcError> {
+        Ok(self
+            .threads
+            .create_project(&params.name, &params.parent)
+            .await?)
+    }
+
+    async fn project_clone(&self, params: CloneProject) -> Result<Project, RpcError> {
+        Ok(self.threads.clone_project(params).await?)
+    }
+
+    fn project_cancel_clone(&self, params: CloneRef) -> impl Future<Output = Result<(), RpcError>> {
+        self.threads.cancel_clone(&params.clone);
+        ready(Ok(()))
+    }
+
+    async fn setup_check(&self, params: CheckSetup) -> Result<Readiness, RpcError> {
+        Ok(self.threads.check_setup(params.project).await?)
+    }
+
+    fn setup_run(&self, params: RunSetup) -> impl Future<Output = Result<Terminal, RpcError>> {
+        ready(
+            self.terminals
+                .open_setup(self.threads.user_home(), params.step, params.size)
+                .map_err(RpcError::from),
+        )
+    }
+
+    async fn project_committer(&self, params: ProjectRef) -> Result<Option<GitIdentity>, RpcError> {
+        Ok(self.threads.committer(params.project).await?)
+    }
+
+    async fn project_set_committer(&self, params: SetCommitter) -> Result<GitIdentity, RpcError> {
+        Ok(self
+            .threads
+            .set_committer(params.project, &params.name, &params.email)
+            .await?)
     }
 
     async fn project_set_trust(&self, params: SetTrust) -> Result<Project, RpcError> {
@@ -243,6 +302,10 @@ impl Handler for Daemon {
 
     async fn agent_list(&self, (): ()) -> Result<Vec<Agent>, RpcError> {
         Ok(self.threads.agents().await)
+    }
+
+    async fn agent_refresh(&self, (): ()) -> Result<Vec<Agent>, RpcError> {
+        Ok(self.threads.refresh_agents().await)
     }
 
     fn task_list(&self, (): ()) -> impl Future<Output = Result<Vec<Task>, RpcError>> {

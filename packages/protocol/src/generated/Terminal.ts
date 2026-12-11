@@ -5,7 +5,11 @@ import type { TerminalPurpose } from "./TerminalPurpose";
 import type { TerminalState } from "./TerminalState";
 import type { ThreadId } from "./ThreadId";
 
-export type Terminal = { id: TerminalId, thread: ThreadId, purpose: TerminalPurpose, 
+export type Terminal = { id: TerminalId, 
+/**
+ * The thread whose worktree it runs in; `None` for a setup step.
+ */
+thread: ThreadId | null, purpose: TerminalPurpose, 
 /**
  * What it runs, as the user would type it.
  */

@@ -15,6 +15,7 @@ mod notifications;
 mod params;
 mod project;
 mod queue;
+mod readiness;
 mod rpc;
 mod settings;
 mod speech;
@@ -49,8 +50,15 @@ pub use params::{
     AddProject, AnswerRequest, CreateThread, DeleteThread, GoalTasks, InterruptTurn, PinThread,
     RenameThread, RewindTurn, SendTurn, SetModel, ThreadEvents, ThreadRef,
 };
-pub use project::{AgentFile, Branch, Hook, McpServer, Project, ProjectSetup, SetTrust, Trust};
+pub use project::{
+    AgentFile, Branch, CloneProgress, CloneProject, CloneRef, CreateProject, Hook, LocateProject,
+    McpServer, Project, ProjectColor, ProjectSetup, SetTrust, Trust, UpdateProject,
+};
 pub use queue::{EditQueued, Queue, QueuedPrompt, QueuedRef, SendMode};
+pub use readiness::{
+    AgentReadiness, CheckSetup, GitHubReadiness, GitIdentity, GitReadiness, Readiness, RunSetup,
+    SetCommitter, SetupStep, SignIn,
+};
 pub use rpc::{JsonRpcVersion, Notification, Outcome, Request, RequestId, Response, RpcError};
 pub use settings::{Access, Settings, Spend};
 pub use speech::{DictationAudio, DictationText, SpeechModel};

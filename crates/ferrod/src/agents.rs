@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use ferro_protocol::{Agent, AgentCommand, Capabilities, Runtime};
-use tokio::sync::{Mutex, OnceCell};
+use tokio::sync::Mutex;
 
 #[derive(Debug, thiserror::Error)]
 #[error("{} isn't installed: there's no `{}` on your PATH", .0.name(), ferro_agents::program(*.0))]
@@ -18,7 +18,8 @@ const COMMANDS_KEPT: Duration = Duration::from_secs(120);
 pub(crate) struct Agents {
     /// Where to find a CLI instead of on the user's `PATH`.
     overrides: HashMap<Runtime, PathBuf>,
-    listed: OnceCell<Vec<Agent>>,
+    /// Listed once, and again when the user fixes one.
+    listed: Mutex<Option<Vec<Agent>>>,
     /// Each runtime's commands in a folder, and when they were listed. Held while listing, so
     /// two asks at once start the CLI once.
     commands: Mutex<HashMap<(Runtime, PathBuf), Listed>>,
@@ -34,7 +35,7 @@ impl Agents {
     pub(crate) fn new(overrides: HashMap<Runtime, PathBuf>) -> Self {
         Self {
             overrides,
-            listed: OnceCell::new(),
+            listed: Mutex::default(),
             commands: Mutex::default(),
         }
     }
@@ -76,15 +77,28 @@ impl Agents {
         Ok(found.ok_or(NotInstalled(runtime)))
     }
 
-    pub(crate) async fn list(&self) -> &[Agent] {
-        self.listed
-            .get_or_init(|| async {
-                let listings = Runtime::ALL.map(|runtime| self.describe(runtime));
-                let [claude, codex, antigravity] = listings;
-                let (claude, codex, antigravity) = tokio::join!(claude, codex, antigravity);
-                vec![claude, codex, antigravity]
-            })
-            .await
+    pub(crate) async fn list(&self) -> Vec<Agent> {
+        let mut listed = self.listed.lock().await;
+        if let Some(agents) = listed.as_ref() {
+            return agents.clone();
+        }
+        let agents = self.describe_all().await;
+        *listed = Some(agents.clone());
+        agents
+    }
+
+    /// Lists every agent again, as after one is installed or signed in.
+    pub(crate) async fn relist(&self) -> Vec<Agent> {
+        let mut listed = self.listed.lock().await;
+        let agents = self.describe_all().await;
+        *listed = Some(agents.clone());
+        agents
+    }
+
+    async fn describe_all(&self) -> Vec<Agent> {
+        let [claude, codex, antigravity] = Runtime::ALL.map(|runtime| self.describe(runtime));
+        let (claude, codex, antigravity) = tokio::join!(claude, codex, antigravity);
+        vec![claude, codex, antigravity]
     }
 
     async fn describe(&self, runtime: Runtime) -> Agent {

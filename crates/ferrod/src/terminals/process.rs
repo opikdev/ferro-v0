@@ -3,7 +3,7 @@
 use std::net::TcpListener;
 use std::path::Path;
 
-use ferro_protocol::{TerminalPurpose, TerminalSize};
+use ferro_protocol::TerminalSize;
 use nix::unistd::Pid;
 use portable_pty::{Child, CommandBuilder, ExitStatus, MasterPty, PtySize, native_pty_system};
 
@@ -21,6 +21,17 @@ pub(super) struct Process {
     pub(super) group: Option<Pid>,
 }
 
+/// What a terminal runs.
+#[derive(Debug, Clone)]
+pub(super) enum Program {
+    /// The user's login shell.
+    Shell,
+    /// The project's dev script, told which port to use.
+    DevServer { port: Option<u16> },
+    /// A setup step's command.
+    Setup(&'static str),
+}
+
 /// What a new program hands over once: its output and the handle to wait on.
 pub(super) struct Launch {
     pub(super) reader: Box<dyn std::io::Read + Send>,
@@ -30,22 +41,21 @@ pub(super) struct Launch {
 }
 
 pub(super) fn spawn(
-    worktree: &Path,
-    purpose: TerminalPurpose,
+    cwd: &Path,
+    program: &Program,
     size: TerminalSize,
-    port: Option<u16>,
 ) -> Result<(Process, Launch), TerminalError> {
     let shell = std::env::var("SHELL").unwrap_or_else(|_| FALLBACK_SHELL.to_owned());
     let mut command = CommandBuilder::new(&shell);
-    let shown = match purpose {
-        TerminalPurpose::Shell => {
+    let shown = match program {
+        Program::Shell => {
             command.arg("-l");
             Path::new(&shell)
                 .file_name()
                 .map_or_else(|| shell.clone(), |name| name.to_string_lossy().into_owned())
         }
-        TerminalPurpose::DevServer => {
-            let dev = dev_script::dev_command(worktree).ok_or(TerminalError::NoDevScript)?;
+        Program::DevServer { port } => {
+            let dev = dev_script::dev_command(cwd).ok_or(TerminalError::NoDevScript)?;
             // Through a login shell, so the PATH has the user's node and package manager.
             command.args(["-lc", &dev]);
             if let Some(port) = port {
@@ -53,8 +63,14 @@ pub(super) fn spawn(
             }
             dev
         }
+        Program::Setup(setup) => {
+            command.args(["-lc", setup]);
+            // Sign-ins and installers write under the home the step runs in.
+            command.env("HOME", cwd);
+            (*setup).to_owned()
+        }
     };
-    command.cwd(worktree);
+    command.cwd(cwd);
     command.env("TERM", "xterm-256color");
     command.env("COLORTERM", "truecolor");
     command.env("TERM_PROGRAM", "Ferro");

@@ -5,17 +5,20 @@ mod agents;
 mod ansi;
 mod attachments;
 mod changes;
+mod clone;
 mod connection;
 mod daemon;
 mod files;
 mod git;
 mod home;
+mod identity;
 mod lifecycle;
 mod lock;
 mod logging;
 mod mcp;
 mod named_agents;
 mod package_json;
+mod readiness;
 mod setup;
 mod speech;
 mod stations;
@@ -72,6 +75,8 @@ pub struct Options {
     pub pr_poll: Duration,
     /// The `ferrod` that serves agents the Board's tools with `ferrod mcp`; without it, agents get none.
     pub tool_program: Option<PathBuf>,
+    /// Where git's identity and agent CLIs' sessions are read from instead of the user's home.
+    pub user_home: Option<PathBuf>,
 }
 
 impl Default for Options {
@@ -82,6 +87,7 @@ impl Default for Options {
             gh: None,
             pr_poll: Duration::from_secs(30),
             tool_program: None,
+            user_home: None,
         }
     }
 }
@@ -124,7 +130,8 @@ pub async fn run(home: &Home, options: Options) -> Result<(), RunError> {
         },
     )
     .map_err(StoreError::from)?
-    .with_tools(options.tool_program);
+    .with_tools(options.tool_program)
+    .with_user_home(options.user_home);
     let threads = Arc::new(threads);
     threads.resume_lines().map_err(StoreError::from)?;
     threads.start_scheduling();

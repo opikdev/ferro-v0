@@ -552,6 +552,9 @@ impl Threads {
             .store
             .project(task.project)?
             .ok_or(ThreadError::NoProject(task.project))?;
+        if !project.path.is_dir() {
+            return Err(ThreadError::FolderMissing);
+        }
         // A goal's tasks branch from where the goal aims; the rest from the default branch.
         let goal = task
             .parent

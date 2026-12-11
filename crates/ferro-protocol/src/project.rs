@@ -5,13 +5,17 @@ use ts_rs::TS;
 
 use crate::{Millis, ProjectId};
 
-/// A git repository the user added; tasks branch off it.
+/// A git repository or plain folder the user added; tasks branch off it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Project {
     pub id: ProjectId,
-    /// The repository folder's name.
+    /// What the user calls it; the folder's name until renamed.
     pub name: String,
+    /// The colour of its tile, kept from when it was added unless the user changed it.
+    pub color: ProjectColor,
+    /// One or two letters on its tile, chosen so no two projects show the same.
+    pub letters: String,
     /// The repository's top folder, or the folder itself when it isn't in git.
     pub path: PathBuf,
     /// The branch new tasks start from. `None` for a plain folder outside git, whose threads
@@ -19,6 +23,114 @@ pub struct Project {
     pub default_branch: Option<String>,
     pub added_at: Millis,
     pub trust: Trust,
+    /// Its folder isn't there any more, so nothing can start in it until it's found again.
+    pub missing: bool,
+}
+
+/// A project tile's colour, one of eight that read apart on graphite.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum ProjectColor {
+    Sky,
+    Amber,
+    Violet,
+    Lime,
+    Rose,
+    Teal,
+    Sand,
+    Pink,
+}
+
+impl ProjectColor {
+    pub const ALL: [Self; 8] = [
+        Self::Sky,
+        Self::Amber,
+        Self::Violet,
+        Self::Lime,
+        Self::Rose,
+        Self::Teal,
+        Self::Sand,
+        Self::Pink,
+    ];
+
+    /// The name stored in the database and sent over the wire.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Sky => "sky",
+            Self::Amber => "amber",
+            Self::Violet => "violet",
+            Self::Lime => "lime",
+            Self::Rose => "rose",
+            Self::Teal => "teal",
+            Self::Sand => "sand",
+            Self::Pink => "pink",
+        }
+    }
+
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|color| color.as_str() == name)
+    }
+}
+
+/// Changes how a project shows; its folder is never touched.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateProject {
+    pub project: ProjectId,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub color: Option<ProjectColor>,
+    #[serde(default)]
+    pub letters: Option<String>,
+}
+
+/// Points a project whose folder went missing at where it is now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct LocateProject {
+    pub project: ProjectId,
+    pub path: PathBuf,
+}
+
+/// Makes an empty repository and adds it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateProject {
+    /// The new folder's name.
+    pub name: String,
+    /// The folder it goes in.
+    pub parent: PathBuf,
+}
+
+/// Clones a repository into a new folder and adds it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CloneProject {
+    /// The client's name for this clone, which its progress and cancelling use.
+    pub clone: String,
+    /// An https or ssh URL, or `owner/name` on GitHub.
+    pub source: String,
+    /// The folder the clone goes in; a taken name gets `-2`, `-3` and so on.
+    pub parent: PathBuf,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CloneRef {
+    pub clone: String,
+}
+
+/// How far a clone has got.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct CloneProgress {
+    pub clone: String,
+    /// What git is doing, such as `Receiving objects`.
+    pub stage: String,
+    pub percent: Option<u8>,
 }
 
 /// Whether agents in a project may run what the project itself configures.

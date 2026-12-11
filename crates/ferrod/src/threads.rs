@@ -132,6 +132,18 @@ pub(crate) enum ThreadError {
     FolderTaken(String),
     #[error("{0} isn't a folder")]
     NotAFolder(PathBuf),
+    #[error("{0}")]
+    BadProject(&'static str),
+    #[error("that folder holds a different repository")]
+    NotSameRepository,
+    #[error("that folder is already the project {0}")]
+    AlreadyAProject(String),
+    #[error("there's already a folder named {0} there")]
+    FolderExists(String),
+    #[error("the project's folder isn't there; locate it or remove the project")]
+    FolderMissing,
+    #[error(transparent)]
+    Clone(#[from] crate::clone::CloneError),
     #[error(transparent)]
     Attachment(#[from] AttachmentError),
     #[error("{} couldn't list its commands: {problem}", .runtime.name())]
@@ -211,6 +223,10 @@ pub(crate) struct Threads {
     tools: AgentTools,
     /// Where the user's own named agents are kept.
     personal_agents: PathBuf,
+    /// The user's home folder, where git keeps its identity and agent CLIs their sessions.
+    user_home: PathBuf,
+    /// Clones in progress, by the client's name for each, so they can be cancelled.
+    clones: std::sync::Mutex<HashMap<String, CancellationToken>>,
 }
 
 /// A live agent session for a thread. It outlives its turns, so a follow-up starts at once.
@@ -300,6 +316,8 @@ impl Threads {
             stop_then_send: std::sync::Mutex::default(),
             tools: AgentTools::new(home.root().to_path_buf()),
             personal_agents: home.root().join(named_agents::PERSONAL_DIR),
+            user_home: std::env::home_dir().unwrap_or_else(|| home.root().to_path_buf()),
+            clones: std::sync::Mutex::default(),
         };
         threads.end_orphaned_turns()?;
         threads.hold_queues()?;
@@ -307,6 +325,19 @@ impl Threads {
             tracing::warn!(%error, "couldn't clear old attachments");
         }
         Ok(threads)
+    }
+
+    /// Reads git's identity and agent CLIs' sessions from `home` instead of the user's own.
+    /// The user's own home, where setup steps run and git keeps its global config.
+    pub(crate) fn user_home(&self) -> &Path {
+        &self.user_home
+    }
+
+    pub(crate) fn with_user_home(mut self, home: Option<PathBuf>) -> Self {
+        if let Some(home) = home {
+            self.user_home = home;
+        }
+        self
     }
 
     /// Gives agents the Board's tools, served by `program` with `ferrod mcp`.
@@ -348,7 +379,7 @@ impl Threads {
     }
 
     pub(crate) async fn agents(&self) -> Vec<Agent> {
-        self.agents.list().await.to_vec()
+        self.agents.list().await
     }
 
     pub(crate) fn threads(&self) -> Result<Vec<Thread>, ThreadError> {
@@ -384,6 +415,9 @@ impl Threads {
             .store
             .project(project)?
             .ok_or(ThreadError::NoProject(project))?;
+        if !project.path.is_dir() {
+            return Err(ThreadError::FolderMissing);
+        }
         if let Some(name) = &agent {
             self.named_agent(project.id, name).await?;
         }
@@ -547,6 +581,8 @@ impl Threads {
             Start::Local => from.to_owned(),
             Start::Fresh => git::freshest(&project.path, from).await,
         };
+        // A project added before Ferro filled in a missing name for commits gets one now.
+        self.sign_commits(&project.path).await;
         let base = git::add_worktree(&project.path, &path, &branch, &start_at).await?;
         Ok(Worktree {
             path,

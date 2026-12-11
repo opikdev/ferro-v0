@@ -4,14 +4,16 @@ use crate::daemon::VersionInfo;
 use crate::typescript::Binding;
 use crate::{
     AddAttachment, AddProject, Agent, AgentCommand, AgentRef, AnswerRequest, Attachment, BoardFile,
-    BoardSearch, BoardTask, Branch, BranchCommit, CreateThread, DeleteThread, DictationAudio,
-    DictationText, EditQueued, EditTask, FileChange, FileContent, FileSides, GetChanges,
-    GetFileSides, GoalRef, InterruptTurn, Issue, LineAction, ListCommands, ListFiles,
-    ListTerminals, MoveTask, NamedAgent, NewTask, OpenTerminal, PinThread, Project, ProjectRef,
-    ProjectSetup, QueuedRef, ReadFile, RenameThread, ResizeTerminal, RevertChange, RevertUndo,
-    RewindTurn, RpcError, SaveNamedAgent, SendTurn, SetMergeWhenGreen, SetModel, SetTaskStatus,
-    SetTrust, Settings, SpeechModel, Spend, Task, TaskRef, Terminal, TerminalRef,
-    TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef, WorktreeFile, WriteTerminal,
+    BoardSearch, BoardTask, Branch, BranchCommit, CheckSetup, CloneProject, CloneRef,
+    CreateProject, CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued, EditTask,
+    FileChange, FileContent, FileSides, GetChanges, GetFileSides, GitIdentity, GoalRef,
+    InterruptTurn, Issue, LineAction, ListCommands, ListFiles, ListTerminals, LocateProject,
+    MoveTask, NamedAgent, NewTask, OpenTerminal, PinThread, Project, ProjectRef, ProjectSetup,
+    QueuedRef, ReadFile, Readiness, RenameThread, ResizeTerminal, RevertChange, RevertUndo,
+    RewindTurn, RpcError, RunSetup, SaveNamedAgent, SendTurn, SetCommitter, SetMergeWhenGreen,
+    SetModel, SetTaskStatus, SetTrust, Settings, SpeechModel, Spend, Task, TaskRef, Terminal,
+    TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef, UpdateProject,
+    WorktreeFile, WriteTerminal,
 };
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
@@ -69,12 +71,37 @@ methods! {
     project_files: "project.files" (ProjectRef) -> Vec<WorktreeFile>;
     /// The commands and skills an agent offers in the project, for `/` to list.
     project_commands: "project.commands" (ListCommands) -> Vec<AgentCommand>;
+    project_update: "project.update" (UpdateProject) -> Project;
+    /// Takes a project out of Ferro: its threads are archived, its folder stays. Adding the
+    /// folder again brings it back with them.
+    project_remove: "project.remove" (ProjectRef) -> ();
+    /// Points a missing project at its folder's new place, if it's the same repository.
+    project_locate: "project.locate" (LocateProject) -> Project;
+    /// Starts git in a plain-folder project, committing what's in it.
+    project_init: "project.init" (ProjectRef) -> Project;
+    /// Makes a new folder with an empty repository and adds it.
+    project_create: "project.create" (CreateProject) -> Project;
+    /// Clones a repository and adds it, reporting progress as `project.cloneProgress`.
+    project_clone: "project.clone" (CloneProject) -> Project;
+    /// Stops a clone and deletes the folder it was making.
+    project_cancel_clone: "project.cancelClone" (CloneRef) -> ();
+    /// What's in the way of running threads: agents, git and GitHub, checked now.
+    setup_check: "setup.check" (CheckSetup) -> Readiness;
+    /// Runs a setup step, such as an agent's sign-in, in a terminal of its own; a step started
+    /// again replaces its earlier run.
+    setup_run: "setup.run" (RunSetup) -> Terminal;
+    /// Who the project's commits are made as; `None` when git has no name or email for it.
+    project_committer: "project.committer" (ProjectRef) -> Option<GitIdentity>;
+    /// Sets who the project's commits are made as, in its own git config only.
+    project_set_committer: "project.setCommitter" (SetCommitter) -> GitIdentity;
 
     settings_get: "settings.get" (()) -> Settings;
     settings_set: "settings.set" (Settings) -> Settings;
     spend_today: "spend.today" (()) -> Spend;
     /// The agent CLIs on this machine and their models; slow the first time, then cached.
     agent_list: "agent.list" (()) -> Vec<Agent>;
+    /// Lists the agents again, after one was installed or signed in.
+    agent_refresh: "agent.refresh" (()) -> Vec<Agent>;
     /// Every thread that isn't archived, most recently updated first.
     thread_list: "thread.list" (()) -> Vec<Thread>;
     /// Makes a worktree for a new thread and starts its first turn there.
@@ -216,6 +243,71 @@ mod tests {
         }
 
         fn agent_list(&self, (): ()) -> impl Future<Output = Result<Vec<Agent>, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn agent_refresh(&self, (): ()) -> impl Future<Output = Result<Vec<Agent>, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn project_update(
+            &self,
+            _: UpdateProject,
+        ) -> impl Future<Output = Result<Project, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn project_remove(&self, _: ProjectRef) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn project_locate(
+            &self,
+            _: LocateProject,
+        ) -> impl Future<Output = Result<Project, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn project_init(&self, _: ProjectRef) -> impl Future<Output = Result<Project, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn project_create(
+            &self,
+            _: CreateProject,
+        ) -> impl Future<Output = Result<Project, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn project_clone(
+            &self,
+            _: CloneProject,
+        ) -> impl Future<Output = Result<Project, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn project_cancel_clone(&self, _: CloneRef) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn setup_check(&self, _: CheckSetup) -> impl Future<Output = Result<Readiness, RpcError>> {
+            ready(Err(unused()))
+        }
+        fn setup_run(&self, _: RunSetup) -> impl Future<Output = Result<Terminal, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn project_committer(
+            &self,
+            _: ProjectRef,
+        ) -> impl Future<Output = Result<Option<GitIdentity>, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn project_set_committer(
+            &self,
+            _: SetCommitter,
+        ) -> impl Future<Output = Result<GitIdentity, RpcError>> {
             ready(Err(unused()))
         }
 

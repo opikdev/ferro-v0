@@ -76,6 +76,7 @@ fn options(dir: &Path) -> Options {
         gh: None,
         pr_poll: POLL,
         tool_program: None,
+        user_home: None,
     }
 }
 

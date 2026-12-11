@@ -116,6 +116,10 @@ async fn a_dev_server_needs_a_command_restarts_in_place_and_keeps_its_port() {
     let thread = create(&mut client, &project, "Hi").await;
     settled(&mut client, &thread, ThreadState::Idle).await;
 
+    let setup = json!({ "thread": thread.id, "purpose": "setup", "size": SIZE });
+    let refused = client.call("terminal.open", setup).await;
+    assert!(format!("{refused:?}").contains("setup.run"), "{refused:?}");
+
     let open = json!({ "thread": thread.id, "purpose": "devServer", "size": SIZE });
     let refused = client.call("terminal.open", open.clone()).await;
     assert!(

@@ -11,6 +11,8 @@ pub enum TerminalPurpose {
     Shell,
     /// The project's dev script.
     DevServer,
+    /// A setup step, such as signing an agent in; it belongs to no thread.
+    Setup,
 }
 
 /// Where a terminal's program is in its life, decided by the daemon so every client agrees.
@@ -39,7 +41,8 @@ impl TerminalState {
 #[serde(rename_all = "camelCase")]
 pub struct Terminal {
     pub id: TerminalId,
-    pub thread: ThreadId,
+    /// The thread whose worktree it runs in; `None` for a setup step.
+    pub thread: Option<ThreadId>,
     pub purpose: TerminalPurpose,
     /// What it runs, as the user would type it.
     pub command: String,

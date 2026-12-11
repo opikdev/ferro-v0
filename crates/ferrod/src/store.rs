@@ -10,8 +10,8 @@ use std::str::FromStr;
 use std::sync::{Mutex, MutexGuard};
 
 use ferro_protocol::{
-    Ask, Effort, EventBody, Line, Millis, ProjectId, ProjectSetup, TaskId, Thread, ThreadEvent,
-    ThreadId, ThreadState, TurnId, Worktree,
+    Ask, Effort, EventBody, Line, Millis, ProjectColor, ProjectId, ProjectSetup, TaskId, Thread,
+    ThreadEvent, ThreadId, ThreadState, TurnId, Worktree,
 };
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension as _, Row, params};
@@ -21,7 +21,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// Applied in order; append new ones, never edit one that has shipped.
-const MIGRATIONS: [&str; 14] = [
+const MIGRATIONS: [&str; 15] = [
     include_str!("store/001-threads.sql"),
     include_str!("store/002-runtimes.sql"),
     include_str!("store/003-snapshots.sql"),
@@ -36,11 +36,15 @@ const MIGRATIONS: [&str; 14] = [
     include_str!("store/012-board.sql"),
     include_str!("store/013-task-source.sql"),
     include_str!("store/014-named-agents.sql"),
+    include_str!("store/015-project-identity.sql"),
 ];
 const THREAD_COLUMNS: &str = "id, project, title, state, worktree_path, branch, base, created_at, \
                               updated_at, runtime, model, effort, line, kind, goal, archived_at, \
                               pinned_at, asks, target, queue, agent";
-const PROJECT_COLUMNS: &str = "id, name, path, default_branch, added_at, trusted_setup";
+const PROJECT_COLUMNS: &str =
+    "id, name, path, default_branch, added_at, trusted_setup, color, letters, root_commit";
+/// Projects the user hasn't removed.
+const LIVE: &str = "removed_at IS NULL";
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -62,6 +66,11 @@ pub(crate) struct StoredProject {
     pub(crate) added_at: Millis,
     /// The setup the user trusted, if any.
     pub(crate) trusted_setup: Option<ProjectSetup>,
+    /// Chosen when it's added; `None` only for a project added before tiles were kept.
+    pub(crate) color: Option<ProjectColor>,
+    pub(crate) letters: Option<String>,
+    /// The repository's first commit, which finds it again after its folder moves.
+    pub(crate) root_commit: Option<String>,
 }
 
 /// What deleting a thread left behind outside the database, and the tasks it took with it.
@@ -101,14 +110,18 @@ impl Store {
 
     pub(crate) fn insert_project(&self, project: &StoredProject) -> rusqlite::Result<()> {
         self.db().execute(
-            "INSERT INTO projects (id, name, path, default_branch, added_at)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
+            "INSERT INTO projects (id, name, path, default_branch, added_at, color, letters,
+                                   root_commit)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 project.id.to_string(),
                 project.name,
                 project.path.as_os_str().as_bytes(),
                 project.default_branch,
                 project.added_at.0,
+                project.color.map(ProjectColor::as_str),
+                project.letters,
+                project.root_commit,
             ],
         )?;
         Ok(())
@@ -117,13 +130,14 @@ impl Store {
     pub(crate) fn project(&self, id: ProjectId) -> rusqlite::Result<Option<StoredProject>> {
         self.db()
             .query_row(
-                &format!("SELECT {PROJECT_COLUMNS} FROM projects WHERE id = ?1"),
+                &format!("SELECT {PROJECT_COLUMNS} FROM projects WHERE id = ?1 AND {LIVE}"),
                 [id.to_string()],
                 project,
             )
             .optional()
     }
 
+    /// The project at `path`, removed or not, so adding a removed one's folder brings it back.
     pub(crate) fn project_at(&self, path: &Path) -> rusqlite::Result<Option<StoredProject>> {
         self.db()
             .query_row(
@@ -137,9 +151,40 @@ impl Store {
     pub(crate) fn projects(&self) -> rusqlite::Result<Vec<StoredProject>> {
         let db = self.db();
         let mut statement = db.prepare(&format!(
-            "SELECT {PROJECT_COLUMNS} FROM projects ORDER BY added_at"
+            "SELECT {PROJECT_COLUMNS} FROM projects WHERE {LIVE} ORDER BY added_at"
         ))?;
         statement.query_map([], project)?.collect()
+    }
+
+    pub(crate) fn update_project(&self, project: &StoredProject) -> rusqlite::Result<()> {
+        self.db().execute(
+            "UPDATE projects SET name = ?2, path = ?3, default_branch = ?4, color = ?5,
+                                 letters = ?6, root_commit = ?7
+             WHERE id = ?1",
+            params![
+                project.id.to_string(),
+                project.name,
+                project.path.as_os_str().as_bytes(),
+                project.default_branch,
+                project.color.map(ProjectColor::as_str),
+                project.letters,
+                project.root_commit,
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Hides a project, or brings it back with `None`.
+    pub(crate) fn set_project_removed(
+        &self,
+        id: ProjectId,
+        at: Option<Millis>,
+    ) -> rusqlite::Result<()> {
+        self.db().execute(
+            "UPDATE projects SET removed_at = ?2 WHERE id = ?1",
+            params![id.to_string(), at.map(|at| at.0)],
+        )?;
+        Ok(())
     }
 
     pub(crate) fn insert_thread(&self, thread: &Thread) -> rusqlite::Result<()> {
@@ -199,6 +244,7 @@ impl Store {
         let db = self.db();
         let mut statement = db.prepare(&format!(
             "SELECT {THREAD_COLUMNS} FROM threads WHERE archived_at IS NOT NULL
+               AND project IN (SELECT id FROM projects WHERE {LIVE})
              ORDER BY archived_at DESC"
         ))?;
         statement.query_map([], thread)?.collect()
@@ -496,6 +542,12 @@ fn project(row: &Row<'_>) -> rusqlite::Result<StoredProject> {
         default_branch: row.get(3)?,
         added_at: Millis(row.get(4)?),
         trusted_setup: optional_json(row, 5)?,
+        color: row
+            .get::<_, Option<String>>(6)?
+            .as_deref()
+            .and_then(ProjectColor::from_name),
+        letters: row.get(7)?,
+        root_commit: row.get(8)?,
     })
 }
 

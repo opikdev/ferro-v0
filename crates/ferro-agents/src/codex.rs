@@ -420,35 +420,8 @@ impl Reader {
 ///
 /// When Codex can't start or won't list them.
 pub(crate) async fn models(program: &std::path::Path) -> Result<Vec<AgentModel>, String> {
-    const LIST_ID: u64 = 2;
-    let mut command = Command::new(program);
-    command.arg("app-server");
-    let (_process, pipes) = Process::spawn(command)
-        .await
-        .map_err(|error| error.to_string())?;
-    let input = json_lines(pipes.stdin);
-    for message in [
-        json!({ "id": 1, "method": "initialize", "params": initialize_params() }),
-        json!({ "method": "initialized", "params": {} }),
-        json!({ "id": LIST_ID, "method": "model/list", "params": {} }),
-    ] {
-        input
-            .send(message)
-            .map_err(|_| "Codex closed early".to_owned())?;
-    }
-    let mut lines = BufReader::new(pipes.stdout).lines();
-    while let Ok(Some(line)) = lines.next_line().await {
-        let Ok(message) = serde_json::from_str::<Value>(&line) else {
-            continue;
-        };
-        if message["id"].as_u64() == Some(LIST_ID) && message["method"].is_null() {
-            if let Some(error) = message["error"]["message"].as_str() {
-                return Err(format!("Codex couldn't list its models: {error}"));
-            }
-            return Ok(model_list(&message["result"]["data"]));
-        }
-    }
-    Err("Codex closed before listing its models".to_owned())
+    let result = ask_once(program, "model/list", json!({}), "list its models").await?;
+    Ok(model_list(&result["data"]))
 }
 
 /// The skills Codex offers in `cwd`, the project's own among them.
@@ -460,7 +433,52 @@ pub(crate) async fn commands(
     program: &std::path::Path,
     cwd: &std::path::Path,
 ) -> Result<Vec<AgentCommand>, String> {
-    const LIST_ID: u64 = 2;
+    let params = json!({ "cwds": [cwd] });
+    let result = ask_once(program, "skills/list", params, "list its skills").await?;
+    Ok(catalog::codex(&result))
+}
+
+/// Who Codex is signed in as: the account's email and plan, `None` when signed out.
+///
+/// # Errors
+///
+/// When Codex can't start or won't say.
+pub async fn account(program: &std::path::Path) -> Result<Option<CodexAccount>, String> {
+    let result = ask_once(program, "account/read", json!({}), "read its account").await?;
+    Ok(codex_account(&result["account"]))
+}
+
+/// Who Codex is signed in as.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CodexAccount {
+    ChatGpt {
+        email: Option<String>,
+        plan: Option<String>,
+    },
+    ApiKey,
+    Bedrock,
+}
+
+fn codex_account(account: &Value) -> Option<CodexAccount> {
+    match account["type"].as_str()? {
+        "chatgpt" => Some(CodexAccount::ChatGpt {
+            email: account["email"].as_str().map(str::to_owned),
+            plan: account["planType"].as_str().map(str::to_owned),
+        }),
+        "apiKey" => Some(CodexAccount::ApiKey),
+        "amazonBedrock" => Some(CodexAccount::Bedrock),
+        _ => None,
+    }
+}
+
+/// Sends one request to a short-lived app-server and returns its result.
+async fn ask_once(
+    program: &std::path::Path,
+    method: &str,
+    params: Value,
+    doing: &str,
+) -> Result<Value, String> {
+    const REQUEST_ID: u64 = 2;
     let mut command = Command::new(program);
     command.arg("app-server");
     let (_process, pipes) = Process::spawn(command)
@@ -470,7 +488,7 @@ pub(crate) async fn commands(
     for message in [
         json!({ "id": 1, "method": "initialize", "params": initialize_params() }),
         json!({ "method": "initialized", "params": {} }),
-        json!({ "id": LIST_ID, "method": "skills/list", "params": { "cwds": [cwd] } }),
+        json!({ "id": REQUEST_ID, "method": method, "params": params }),
     ] {
         input
             .send(message)
@@ -478,17 +496,17 @@ pub(crate) async fn commands(
     }
     let mut lines = BufReader::new(pipes.stdout).lines();
     while let Ok(Some(line)) = lines.next_line().await {
-        let Ok(message) = serde_json::from_str::<Value>(&line) else {
+        let Ok(mut message) = serde_json::from_str::<Value>(&line) else {
             continue;
         };
-        if message["id"].as_u64() == Some(LIST_ID) && message["method"].is_null() {
+        if message["id"].as_u64() == Some(REQUEST_ID) && message["method"].is_null() {
             if let Some(error) = message["error"]["message"].as_str() {
-                return Err(format!("Codex couldn't list its skills: {error}"));
+                return Err(format!("Codex couldn't {doing}: {error}"));
             }
-            return Ok(catalog::codex(&message["result"]));
+            return Ok(message["result"].take());
         }
     }
-    Err("Codex closed before listing its skills".to_owned())
+    Err(format!("Codex closed before it could {doing}"))
 }
 
 fn model_list(data: &Value) -> Vec<AgentModel> {
@@ -615,5 +633,33 @@ fn permissions(mode: Mode) -> (&'static str, &'static str, Value) {
             "danger-full-access",
             json!({ "type": "dangerFullAccess" }),
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{CodexAccount, codex_account};
+
+    #[test]
+    fn an_account_says_how_codex_is_signed_in() {
+        let chatgpt = json!({ "type": "chatgpt", "email": "sam@example.com", "planType": "plus" });
+        assert_eq!(
+            codex_account(&chatgpt),
+            Some(CodexAccount::ChatGpt {
+                email: Some("sam@example.com".to_owned()),
+                plan: Some("plus".to_owned()),
+            })
+        );
+        assert_eq!(
+            codex_account(&json!({ "type": "apiKey" })),
+            Some(CodexAccount::ApiKey)
+        );
+        assert_eq!(
+            codex_account(&json!({ "type": "amazonBedrock" })),
+            Some(CodexAccount::Bedrock)
+        );
+        assert_eq!(codex_account(&json!(null)), None);
     }
 }

@@ -3,4 +3,4 @@
 /**
  * What a terminal is for, which decides what it runs.
  */
-export type TerminalPurpose = "shell" | "devServer";
+export type TerminalPurpose = "shell" | "devServer" | "setup";

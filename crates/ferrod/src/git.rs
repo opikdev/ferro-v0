@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use ferro_protocol::Branch;
+use ferro_protocol::{Branch, GitIdentity};
 use tokio::io::AsyncWriteExt as _;
 use tokio::process::Command;
 
@@ -422,6 +422,58 @@ pub(crate) async fn resolve(dir: &Path, name: &str) -> Result<String, GitError> 
         ["rev-parse", "--verify", &format!("{name}^{{commit}}")],
     )
     .await
+}
+
+/// The repository's first commit, the same in every clone and wherever its folder moves.
+pub(crate) async fn root_commit(repo: &Path) -> Option<String> {
+    let roots = git(repo, ["rev-list", "--max-parents=0", "HEAD"])
+        .await
+        .ok()?;
+    roots.lines().last().map(str::to_owned)
+}
+
+/// Starts git in `dir` on `main` and commits what's in it as the user whose git config is in
+/// `home`, so worktrees have a commit to start from.
+pub(crate) async fn init_with_commit(
+    dir: &Path,
+    home: &Path,
+    committer: Option<&GitIdentity>,
+) -> Result<(), GitError> {
+    git(dir, ["init", "--quiet", "-b", "main"]).await?;
+    if let Some(committer) = committer {
+        set_committer(dir, committer).await?;
+    }
+    git(dir, ["add", "--all"]).await?;
+    run(
+        dir,
+        ["commit", "--quiet", "--allow-empty", "-m", "Initial commit"],
+        [("HOME", home)],
+    )
+    .await?;
+    Ok(())
+}
+
+/// Who commits in `dir` are made as, from any of git's config files; `None` when git lacks
+/// the name or the email.
+pub(crate) async fn committer(dir: &Path, home: &Path) -> Option<GitIdentity> {
+    let get = |key: &'static str| run(dir, ["config", "--get", key], [("HOME", home)]);
+    let (name, email) = (get("user.name").await.ok()?, get("user.email").await.ok()?);
+    (!name.is_empty() && !email.is_empty()).then_some(GitIdentity { name, email })
+}
+
+/// Sets who commits in the repository at `dir` are made as, in its own config only.
+pub(crate) async fn set_committer(dir: &Path, committer: &GitIdentity) -> Result<(), GitError> {
+    git(dir, ["config", "--local", "user.name", &committer.name]).await?;
+    git(dir, ["config", "--local", "user.email", &committer.email]).await?;
+    Ok(())
+}
+
+/// Reconnects the repository and the given worktrees after the repository's folder moved.
+pub(crate) async fn repair_worktrees(repo: &Path, worktrees: &[PathBuf]) -> Result<(), GitError> {
+    let mut args = vec![OsStr::new("worktree"), OsStr::new("repair")];
+    args.extend(worktrees.iter().map(|path| path.as_os_str()));
+    git(repo, args).await?;
+    Ok(())
 }
 
 /// The repository's `origin` URL, if it has one.

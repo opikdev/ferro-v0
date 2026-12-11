@@ -2,8 +2,8 @@ use serde_json::Value;
 
 use crate::typescript::Binding;
 use crate::{
-    ItemDelta, Notification, Project, Settings, SpeechModel, Spend, Task, TaskRef, Terminal,
-    TerminalOutput, Thread, ThreadEvent, ThreadRef,
+    CloneProgress, ItemDelta, Notification, Project, ProjectRef, Settings, SpeechModel, Spend,
+    Task, TaskRef, Terminal, TerminalOutput, Thread, ThreadEvent, ThreadRef,
 };
 
 /// Declares every notification once: the `Notice` enum ferrod sends and the table the
@@ -54,8 +54,12 @@ notifications! {
     TaskUpdated: "task.updated" (Task);
     /// A task was discarded, or replaced when the Planner planned again.
     TaskRemoved: "task.removed" (TaskRef);
-    /// A project was added, or its trust changed.
+    /// A project was added, or changed.
     ProjectUpdated: "project.updated" (Project);
+    /// A project was removed; its threads were archived.
+    ProjectRemoved: "project.removed" (ProjectRef);
+    /// A clone the user started got further.
+    CloneProgress: "project.cloneProgress" (CloneProgress);
     SettingsUpdated: "settings.updated" (Settings);
     /// An agent reported what a turn cost.
     SpendUpdated: "spend.updated" (Spend);

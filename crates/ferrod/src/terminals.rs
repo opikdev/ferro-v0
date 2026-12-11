@@ -1,4 +1,5 @@
-//! Shells and dev servers running in threads' worktrees, each in its own pseudo-terminal.
+//! Shells and dev servers running in threads' worktrees, and setup steps in the user's home,
+//! each in its own pseudo-terminal.
 
 mod dev_script;
 mod output;
@@ -12,14 +13,14 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use ferro_protocol::{
-    Millis, Notice, RpcError, Terminal, TerminalId, TerminalOutput, TerminalPurpose,
+    Millis, Notice, RpcError, SetupStep, Terminal, TerminalId, TerminalOutput, TerminalPurpose,
     TerminalScrollback, TerminalSize, TerminalState, ThreadId,
 };
 use nix::sys::signal::{Signal, killpg};
 use tokio::sync::{broadcast, mpsc};
 
 use self::output::{Decoder, Scrollback};
-use self::process::{Launch, Process};
+use self::process::{Launch, Process, Program};
 
 /// Bytes read from a terminal at once.
 const READ_BYTES: usize = 16 * 1024;
@@ -41,6 +42,8 @@ pub(crate) enum TerminalError {
          then a dev or start script in package.json."
     )]
     NoDevScript,
+    #[error("setup steps run through setup.run")]
+    SetupInThread,
     #[error("starting the terminal: {0}")]
     Start(anyhow::Error),
     #[error("talking to the terminal: {0}")]
@@ -53,6 +56,15 @@ impl From<TerminalError> for RpcError {
     }
 }
 
+/// What a terminal about to start runs, where, and for whom.
+struct NewTerminal<'a> {
+    thread: Option<ThreadId>,
+    cwd: &'a Path,
+    program: Program,
+    purpose: TerminalPurpose,
+    port: Option<u16>,
+}
+
 /// Every open terminal, oldest first.
 pub(crate) struct Terminals {
     notices: broadcast::Sender<Notice>,
@@ -63,7 +75,8 @@ pub(crate) struct Terminals {
 
 struct Session {
     info: Mutex<Terminal>,
-    worktree: PathBuf,
+    cwd: PathBuf,
+    program: Program,
     process: Mutex<Process>,
     scrollback: Mutex<Scrollback>,
     /// Counts restarts, so the pump of a program that was replaced leaves the session alone.
@@ -90,7 +103,7 @@ impl Terminals {
     ) -> Result<Terminal, TerminalError> {
         let same = |session: &Session| {
             let info = lock(&session.info);
-            info.thread == thread && info.purpose == purpose
+            info.thread == Some(thread) && info.purpose == purpose
         };
         if let Some(running) = self
             .sessions()
@@ -104,10 +117,64 @@ impl Terminals {
             return Ok(lock(&running.info).clone());
         }
 
-        let port = (purpose == TerminalPurpose::DevServer)
-            .then(|| self.port_for(thread))
-            .flatten();
-        let (process, launch) = process::spawn(worktree, purpose, size, port)?;
+        let (program, port) = match purpose {
+            TerminalPurpose::Shell => (Program::Shell, None),
+            TerminalPurpose::DevServer => {
+                let port = self.port_for(thread);
+                (Program::DevServer { port }, port)
+            }
+            TerminalPurpose::Setup => return Err(TerminalError::SetupInThread),
+        };
+        let new = NewTerminal {
+            thread: Some(thread),
+            cwd: worktree,
+            program,
+            purpose,
+            port,
+        };
+        self.start(new, size, same)
+    }
+
+    /// Runs a setup step in the user's home, in place of any setup step that came before.
+    pub(crate) fn open_setup(
+        &self,
+        home: &Path,
+        step: SetupStep,
+        size: TerminalSize,
+    ) -> Result<Terminal, TerminalError> {
+        // Installing one agent while signing in to another is fine; the same step twice isn't.
+        let command = step.command();
+        let same =
+            |session: &Session| matches!(session.program, Program::Setup(run) if run == command);
+        for earlier in self.sessions().into_iter().filter(|session| same(session)) {
+            earlier.stopping.store(true, Ordering::SeqCst);
+            earlier.hang_up();
+        }
+        let program = Program::Setup(step.command());
+        let new = NewTerminal {
+            thread: None,
+            cwd: home,
+            program,
+            purpose: TerminalPurpose::Setup,
+            port: None,
+        };
+        self.start(new, size, same)
+    }
+
+    fn start(
+        &self,
+        new: NewTerminal<'_>,
+        size: TerminalSize,
+        same: impl Fn(&Session) -> bool,
+    ) -> Result<Terminal, TerminalError> {
+        let NewTerminal {
+            thread,
+            cwd,
+            program,
+            purpose,
+            port,
+        } = new;
+        let (process, launch) = process::spawn(cwd, &program, size)?;
         let info = Terminal {
             id: TerminalId::new(),
             thread,
@@ -122,7 +189,8 @@ impl Terminals {
         };
         let session = Arc::new(Session {
             info: Mutex::new(info.clone()),
-            worktree: worktree.to_owned(),
+            cwd: cwd.to_owned(),
+            program,
             process: Mutex::new(process),
             scrollback: Mutex::default(),
             generation: AtomicU64::new(0),
@@ -134,7 +202,7 @@ impl Terminals {
             open.retain(|old| !same(old));
             open.push(Arc::clone(&session));
         }
-        tracing::info!(terminal = %info.id, %thread, command = %info.command, "terminal opened");
+        tracing::info!(terminal = %info.id, ?thread, command = %info.command, "terminal opened");
         // Announced before it runs, so a program that ends at once can't be reported ended first.
         let _ = self.notices.send(Notice::TerminalUpdated(info.clone()));
         self.run(session, launch, 0);
@@ -144,14 +212,11 @@ impl Terminals {
     /// Stops the terminal's program and starts it again in the same terminal, output cleared.
     pub(crate) fn restart(&self, id: TerminalId) -> Result<Terminal, TerminalError> {
         let session = self.session(id)?;
-        let (purpose, port) = {
-            let info = lock(&session.info);
-            (info.purpose, info.port)
-        };
+        let purpose = lock(&session.info).purpose;
         let size = lock(&session.process).size();
         let generation = session.generation.fetch_add(1, Ordering::SeqCst) + 1;
         session.hang_up();
-        let (process, launch) = process::spawn(&session.worktree, purpose, size, port)?;
+        let (process, launch) = process::spawn(&session.cwd, &session.program, size)?;
         *lock(&session.process) = process;
         session.stopping.store(false, Ordering::SeqCst);
         lock(&session.scrollback).clear();
@@ -183,7 +248,7 @@ impl Terminals {
         self.sessions()
             .iter()
             .map(|session| lock(&session.info).clone())
-            .filter(|info| info.thread == thread)
+            .filter(|info| info.thread == Some(thread))
             .collect()
     }
 
@@ -228,7 +293,7 @@ impl Terminals {
             let mut open = lock(&self.open);
             let (closed, kept) = open
                 .drain(..)
-                .partition(|session| lock(&session.info).thread == thread);
+                .partition(|session| lock(&session.info).thread == Some(thread));
             *open = kept;
             closed
         };
@@ -304,7 +369,7 @@ impl Session {
 /// A dev server starts until it prints where it listens; a shell is ready at once.
 fn first_state(purpose: TerminalPurpose) -> TerminalState {
     match purpose {
-        TerminalPurpose::Shell => TerminalState::Running,
+        TerminalPurpose::Shell | TerminalPurpose::Setup => TerminalState::Running,
         TerminalPurpose::DevServer => TerminalState::Starting,
     }
 }

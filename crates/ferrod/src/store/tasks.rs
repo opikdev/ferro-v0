@@ -60,7 +60,9 @@ impl Store {
     pub(crate) fn tasks(&self) -> rusqlite::Result<Vec<Task>> {
         let db = self.db();
         let mut query = db.prepare(&format!(
-            "SELECT {TASK_COLUMNS} FROM tasks ORDER BY project, number"
+            "SELECT {TASK_COLUMNS} FROM tasks
+              WHERE project IN (SELECT id FROM projects WHERE removed_at IS NULL)
+              ORDER BY project, number"
         ))?;
         query.query_map([], task)?.collect()
     }

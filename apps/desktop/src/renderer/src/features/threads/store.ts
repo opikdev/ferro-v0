@@ -35,6 +35,8 @@ interface ThreadsState {
   transcripts: Partial<Record<ThreadId, Transcript>>
   /** The project a new thread starts in, when the user picked one; else the last used. */
   composeProject: ProjectId | null
+  /** The named agent the new thread goes to, by name; `null` for none. */
+  composeAgent: string | null
   /** When each thread was last looked at, to mark finished ones the user hasn't seen. */
   seen: Partial<Record<ThreadId, number>>
   /** The first list has arrived; until then the sidebar shows placeholders. */
@@ -50,6 +52,7 @@ export const useThreads = create<ThreadsState>()(
       threads: [],
       transcripts: {},
       composeProject: null,
+      composeAgent: null,
       seen: {},
       loaded: false,
     }),
@@ -110,10 +113,17 @@ function look(): void {
   }
 }
 
-/** Opens the new-thread composer in `project`, or else in the project last used. */
-export function newThread(project?: ProjectId): void {
-  useThreads.setState({ composeProject: project ?? null })
+/**
+ * Opens the new-thread composer in `project`, or else in the project last used, for the named
+ * agent `agent` when given.
+ */
+export function newThread(project?: ProjectId, agent?: string): void {
+  useThreads.setState({ composeProject: project ?? null, composeAgent: agent ?? null })
   useLayout.getState().newDraft()
+}
+
+export function chooseComposeAgent(agent: string | null): void {
+  useThreads.setState({ composeAgent: agent })
 }
 
 export function chooseComposeProject(project: ProjectId): void {

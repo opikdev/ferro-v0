@@ -96,6 +96,7 @@ export function menuTemplate({ dev, updates }: MenuBuild): MenuItemConstructorOp
       submenu: [
         commandItem('toggleSidebar'),
         commandItem('palette'),
+        commandItem('quickOpen'),
         separator,
         commandItem('splitRight'),
         commandItem('splitDown'),

@@ -1,33 +1,55 @@
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Dialog } from '@base-ui/react/dialog'
+import type { BaseUIEvent } from '@base-ui/react/types'
 import { Search01Icon } from '@hugeicons/core-free-icons'
-import { type RefObject, useRef, useState } from 'react'
+import { type KeyboardEvent, type RefObject, useRef, useState } from 'react'
 
 import { ClearButton } from '@/components/clear-button'
 import { Icon } from '@/components/icon'
+import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
+import { Skeleton } from '@/components/ui/skeleton'
+import { AgentTile } from '@/features/agents/agent-tile'
+import { useRoster } from '@/features/agents/named'
+import { RuntimeLogo } from '@/features/agents/runtime-logo'
+import { useAgents } from '@/features/agents/store'
 import { canRun } from '@/features/commands/registry'
+import { useDaemonStatus } from '@/features/daemon/status'
+import { useFetched } from '@/features/daemon/use-fetched'
+import { FileIcon } from '@/features/files/file-icon'
 import { useLayout } from '@/features/layout/store'
+import { groupOf } from '@/features/sidebar/order'
+import { NeedBadge } from '@/features/tasks/need-badge'
+import { StatusIcon } from '@/features/tasks/status-icon'
+import { useTasks } from '@/features/tasks/store'
+import { ProjectTile } from '@/features/threads/project-tile'
 import { useThread, useThreads } from '@/features/threads/store'
 import { useUpdates } from '@/features/updates/store'
+import { cn } from '@/lib/utils'
 
-import { CARD_COMMANDS, type Group, type Item, search } from './items'
+import { CARD_COMMANDS } from './actions'
+import { type Files, type Item, type Lead, type Notice, search } from './items'
+import { completion, modeOf, PREFIXES } from './modes'
+import { recentPicks, rememberPick } from './recent'
 import { setPaletteOpen, usePalette } from './store'
 
-const GROUPS: readonly Group[] = ['Threads', 'Actions', 'Settings']
+/** Rows a file list shows while it loads. */
+const LOADING_ROWS = 3
+/** A file search in the mixed list waits for this many characters, as `search` does. */
+const FILES_FROM = 2
 
-/** Finds a thread or an action by name; opened with ⌘K. */
+/** Finds a thread, file, agent, action or setting by name; opened with ⌘K, ⌘⇧P or ⌘P. */
 export function PaletteView() {
   const open = usePalette((state) => state.open)
   const input = useRef<HTMLInputElement>(null)
   return (
     <Dialog.Root open={open} onOpenChange={setPaletteOpen}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/45" />
+        <Dialog.Backdrop className="fixed inset-0 z-dialog bg-black/45 transition-opacity duration-120 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
         <Dialog.Popup
           aria-label="Command palette"
           initialFocus={input}
-          className="fixed top-[12vh] left-1/2 z-40 w-[min(600px,92vw)] -translate-x-1/2 overflow-hidden rounded-3xl bg-raised shadow-[0_20px_60px_rgba(0,0,0,0.5),inset_0_0_0_1px_var(--border)]"
+          className="fixed top-[12vh] left-1/2 z-dialog w-[min(600px,92vw)] -translate-x-1/2 overflow-hidden rounded-3xl bg-raised shadow-[0_20px_60px_rgba(0,0,0,0.5),inset_0_0_0_1px_var(--border)] transition-[opacity,scale,translate] duration-120 ease-out outline-none data-ending-style:opacity-0 data-starting-style:-translate-y-1 data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-none"
         >
           <Palette input={input} />
         </Dialog.Popup>
@@ -36,25 +58,93 @@ export function PaletteView() {
   )
 }
 
-function run(item: Item): void {
+function run(item: Item, alt = false): void {
   setPaletteOpen(false)
-  item.run()
+  rememberPick(item.id)
+  if (alt && item.alt) item.alt()
+  else item.run()
 }
 
-// Mounted only while open, so each opening starts with an empty search.
+/** The open thread's files, listed only when a search asks for them. */
+function useFiles(wanted: boolean, thread: string | undefined, worktree: boolean): Files {
+  const key = wanted && thread && worktree ? thread : null
+  const fetched = useFetched(
+    key,
+    () => window.ferro.request('files.list', { thread: thread ?? '' }),
+    0,
+  )
+  if (!thread || !worktree) return { state: 'none' }
+  if (!wanted) return { state: 'loading' }
+  return fetched.state === 'failed' ? { state: 'failed' } : fetched
+}
+
+// Mounted only while open, so each opening starts from what it was opened with.
 function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
   const threads = useThreads((state) => state.threads)
   const projects = useThreads((state) => state.projects)
+  const tasks = useTasks((state) => state.tasks)
+  const agents = useAgents((state) => state.agents)
+  const connected = useDaemonStatus((state) => state.state === 'connected')
   const updatable = useUpdates((state) => state.status.state !== 'off')
-  const [query, setQuery] = useState('')
+  const initial = usePalette((state) => state.initial)
+  const [query, setQuery] = useState(initial)
+  // ⌘P while the palette is open switches it to files.
+  const [opened, setOpened] = useState(initial)
+  if (opened !== initial) {
+    setOpened(initial)
+    setQuery(initial)
+  }
   // Read once per opening: the palette covers the cards, so they can't change under it.
   const [cardCommands] = useState(() => CARD_COMMANDS.filter(canRun))
+  const [recent] = useState(recentPicks)
+  const [now] = useState(Date.now)
   const anchor = useThread(useLayout((layout) => layout.anchor))
-  const found = search(query, { threads, projects, updatable, cardCommands, anchor })
-  const groups = GROUPS.map((group) => ({
-    value: group,
-    items: found.filter((item) => item.group === group),
-  })).filter((group) => group.items.length > 0)
+  const named = useRoster(anchor?.project)
+  const { mode, prefix, words } = modeOf(query)
+  const files = useFiles(
+    mode === 'files' || (mode === 'all' && words.trim().length >= FILES_FROM),
+    anchor?.id,
+    anchor !== undefined && anchor.kind !== 'goal',
+  )
+  const found = search(query, {
+    threads,
+    projects,
+    updatable,
+    cardCommands,
+    anchor,
+    anchorDone: anchor !== undefined && groupOf(anchor, tasks, threads) === 'done',
+    named,
+    agents,
+    files,
+    connected,
+    recent,
+    now,
+  })
+  const highlighted = useRef<Item | undefined>(undefined)
+
+  const onKeyDown = (event: BaseUIEvent<KeyboardEvent<HTMLInputElement>>) => {
+    if (event.key === 'Escape') {
+      // The list is always open inline, so it would otherwise keep Escape for itself.
+      event.preventBaseUIHandler()
+      if (query === '') {
+        setPaletteOpen(false)
+      } else {
+        // The dialog would close on it too; a search to clear comes first.
+        event.stopPropagation()
+        setQuery('')
+      }
+    } else if (event.key === 'Tab' && completion(query)) {
+      event.preventDefault()
+      setQuery(completion(query) ?? query)
+    } else if (event.key === 'Backspace' && prefix !== '' && words === '') {
+      event.preventDefault()
+      setQuery('')
+    } else if (event.key === 'Enter' && event.metaKey && highlighted.current?.alt) {
+      event.preventDefault()
+      event.preventBaseUIHandler()
+      run(highlighted.current, true)
+    }
+  }
 
   return (
     <Autocomplete.Root
@@ -62,31 +152,52 @@ function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
       open
       mode="none"
       autoHighlight="always"
-      items={groups}
+      items={found.sections.map((section) => ({ value: section.group, items: section.items }))}
       value={query}
       onValueChange={setQuery}
+      onItemHighlighted={(item: Item | undefined) => {
+        highlighted.current = item
+      }}
       itemToStringValue={(item: Item) => item.label}
     >
       <div className="flex h-12.5 items-center gap-2.5 border-b border-border px-3.5 text-muted-foreground">
         <Icon icon={Search01Icon} size="md" />
         <Autocomplete.Input
           ref={input}
-          aria-label="Search threads and actions"
-          placeholder="Search threads, or type > for actions"
-          // The list is always open inline, so it would otherwise keep Escape for itself.
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') setPaletteOpen(false)
-          }}
+          aria-label="Search threads, files, agents and actions"
+          placeholder="Search threads, files, actions…"
+          onKeyDown={onKeyDown}
           className="min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-faint"
         />
         <Autocomplete.Clear render={<ClearButton />} />
         <Kbd>esc</Kbd>
       </div>
-      <Autocomplete.Empty className="px-2.5 py-6 text-center text-subtle-foreground empty:hidden">
-        Nothing matches.
-      </Autocomplete.Empty>
+      <fieldset aria-label="Search in" className="flex gap-1.5 border-b border-border px-3 py-2">
+        {PREFIXES.map((each) => (
+          <button
+            key={each.mode}
+            type="button"
+            aria-pressed={mode === each.mode}
+            // Keeps the caret in the search, so typing carries on after a click.
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => setQuery(mode === each.mode ? words : each.prefix + words)}
+            className="h-6 rounded-full px-2.25 font-mono text-[12px] text-muted-foreground hover:bg-hover hover:text-foreground aria-pressed:bg-selected aria-pressed:text-foreground"
+          >
+            {each.chip}
+          </button>
+        ))}
+      </fieldset>
+      {found.notice && <NoticeRow notice={found.notice} />}
+      {found.sections.length === 0 && query.trim() !== '' && found.notice === null && (
+        <div className="px-2.5 py-6 text-center">
+          <p className="text-subtle-foreground">Nothing matches “{words.trim() || query}”.</p>
+          <p className="mt-1 text-[12px] text-muted-foreground">
+            Try @thread, @file, @agent or &gt; for actions.
+          </p>
+        </div>
+      )}
       <Autocomplete.List className="max-h-[52vh] overflow-auto p-1.5 empty:hidden">
-        {(group: (typeof groups)[number]) => (
+        {(group: { value: string; items: Item[] }) => (
           <Autocomplete.Group key={group.value} items={group.items}>
             <Autocomplete.GroupLabel className="px-2.5 pt-2 pb-1 text-[11.5px] text-muted-foreground">
               {group.value}
@@ -94,18 +205,28 @@ function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
             <Autocomplete.Collection>
               {(item: Item) => (
                 <Autocomplete.Item
-                  key={item.id}
+                  key={`${item.group}:${item.id}`}
                   value={item}
-                  onClick={() => run(item)}
+                  onClick={(event) => run(item, event.metaKey)}
                   className="flex h-9 cursor-default items-center gap-2.5 rounded-lg px-2.5 text-subtle-foreground data-highlighted:bg-hover data-highlighted:text-foreground"
                 >
-                  <Icon icon={item.icon} size="md" />
-                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  <LeadMark lead={item.lead} />
+                  <span className="flex min-w-0 flex-1 items-center gap-2">
+                    <span className="truncate">
+                      <Highlighted text={item.label} positions={item.positions} />
+                    </span>
+                    {item.detail && (
+                      <span className="min-w-0 truncate text-[12px] text-faint">{item.detail}</span>
+                    )}
+                    {item.state === 'working' && <StatusIcon column="working" size="xs" />}
+                  </span>
+                  {item.need && <NeedBadge need={item.need} />}
                   {item.aside && (
-                    <span className="flex-none text-[11.5px] text-muted-foreground">
+                    <span className="max-w-[40%] flex-none truncate text-[11.5px] text-muted-foreground">
                       {item.aside}
                     </span>
                   )}
+                  {item.keys && <Kbd>{item.keys}</Kbd>}
                 </Autocomplete.Item>
               )}
             </Autocomplete.Collection>
@@ -114,4 +235,96 @@ function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
       </Autocomplete.List>
     </Autocomplete.Root>
   )
+}
+
+function LeadMark({ lead }: { lead: Lead }) {
+  switch (lead.type) {
+    case 'icon':
+      return <Icon icon={lead.icon} size="md" />
+    case 'project':
+      return lead.project ? (
+        <ProjectTile project={lead.project} small />
+      ) : (
+        <span aria-hidden className="size-4 flex-none" />
+      )
+    case 'file':
+      return <FileIcon name={lead.name} />
+    case 'agent':
+      return <AgentTile agent={lead.agent} small />
+    case 'runtime':
+      return <RuntimeLogo runtime={lead.runtime} className="size-4" />
+  }
+}
+
+/** The label with the characters the query matched drawn brighter. */
+function Highlighted({
+  text,
+  positions,
+}: {
+  text: string
+  positions?: readonly number[] | undefined
+}) {
+  if (!positions || positions.length === 0) return text
+  const matched = new Set(positions)
+  const runs: { text: string; matched: boolean }[] = []
+  // By UTF-16 index, as the matcher counts.
+  for (let at = 0; at < text.length; at++) {
+    const char = text.charAt(at)
+    const last = runs.at(-1)
+    if (last && last.matched === matched.has(at)) last.text += char
+    else runs.push({ text: char, matched: matched.has(at) })
+  }
+  return runs.map((each, at) =>
+    each.matched ? (
+      // oxlint-disable-next-line react/no-array-index-key -- runs have no identity but their place
+      <span key={at} className="font-medium text-foreground">
+        {each.text}
+      </span>
+    ) : (
+      each.text
+    ),
+  )
+}
+
+function NoticeRow({ notice }: { notice: Notice }) {
+  switch (notice) {
+    case 'offline':
+      return (
+        <div className="flex items-center gap-3 border-b border-border px-3.5 py-2 text-[12.5px] text-attention">
+          <span className="flex-1">
+            The background service isn’t running, so threads and files can’t be searched.
+          </span>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              window.ferro.daemon.retry().catch((error: unknown) => {
+                console.error('could not retry ferrod:', error)
+              })
+            }}
+          >
+            Try again
+          </Button>
+        </div>
+      )
+    case 'noThread':
+      return (
+        <p className="px-4 py-5 text-center text-muted-foreground">
+          Open a thread to search its files.
+        </p>
+      )
+    case 'filesFailed':
+      return (
+        <p className="px-4 py-5 text-center text-muted-foreground">
+          Couldn’t list this thread’s files.
+        </p>
+      )
+    case 'filesLoading':
+      return (
+        <div aria-label="Listing files" className="flex flex-col gap-1 p-1.5">
+          {Array.from({ length: LOADING_ROWS }, (_, at) => (
+            <Skeleton key={at} className={cn('h-9 rounded-lg', at > 0 && 'opacity-60')} />
+          ))}
+        </div>
+      )
+  }
 }

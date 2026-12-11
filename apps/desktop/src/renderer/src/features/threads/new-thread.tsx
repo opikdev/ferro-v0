@@ -25,7 +25,7 @@ import { commandSuggest, useCommands } from './command-suggest'
 import { Composer } from './composer'
 import { type DraftKey, draftOf, rememberFirstPrompt, setDraft, useDrafts } from './drafts'
 import { fileSuggest } from './file-suggest'
-import { closeNewThread, createThread, useThreads } from './store'
+import { chooseComposeAgent, closeNewThread, createThread, useThreads } from './store'
 import { FolderChip, useWorkIn, WorkInPicker } from './work-in-picker'
 
 const DEFAULT_AGENT = { runtime: 'claude', model: null, effort: null } as const
@@ -91,7 +91,7 @@ export function NewThread() {
 
   const from = project && picked?.project === project.id ? picked.branch : null
   const roster = useRoster(project?.id)
-  const [namedPick, setNamedPick] = useState<string | null>(null)
+  const namedPick = useThreads((state) => state.composeAgent)
   // A goal is split by the Planner, which no named agent replaces.
   const named =
     approach === 'goal' ? null : (roster.find((each) => each.name === namedPick) ?? null)
@@ -199,7 +199,7 @@ export function NewThread() {
                         agents: roster,
                         chosen: named?.name ?? null,
                         onChoose: (agent) => {
-                          setNamedPick(agent?.name ?? null)
+                          chooseComposeAgent(agent?.name ?? null)
                           if (agent) choose(choiceFor(agent, agents, agentChoice))
                         },
                       },

@@ -21,6 +21,7 @@ import { useTasks } from '@/features/tasks/store'
 
 import { renameThread } from './manage'
 import { ProjectTile } from './project-tile'
+import { takeRenameRequest, useRenameRequest } from './rename-request'
 import { newThread, openThread, useThreads } from './store'
 import { conversationText, type Transcript } from './transcript'
 
@@ -45,6 +46,11 @@ export function ThreadHeader({
 }) {
   const [renaming, setRenaming] = useState(false)
   const goal = useThreads((state) => state.threads.find((each) => each.id === thread.goal))
+  const asked = useRenameRequest((state) => state.thread === thread.id)
+  if (asked && !renaming) setRenaming(true)
+  useEffect(() => {
+    if (asked) takeRenameRequest()
+  }, [asked])
 
   return (
     // One row, since it stays on screen above the whole thread.

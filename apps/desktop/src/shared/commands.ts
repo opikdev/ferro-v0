@@ -35,6 +35,7 @@ export const COMMANDS = {
   settings: { label: 'Settings…', keys: ['mod+,'] },
   checkForUpdates: { label: 'Check for updates…', keys: [] },
   palette: { label: 'Command palette', keys: ['mod+k', 'mod+shift+p'] },
+  quickOpen: { label: 'Go to file', keys: ['mod+p'] },
   toggleSidebar: { label: 'Toggle sidebar', keys: ['mod+b'] },
   nextNeedsYou: { label: 'Next thread that needs you', keys: ['mod+j'] },
   previousThread: { label: 'Previous thread', keys: ['alt+up'] },

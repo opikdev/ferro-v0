@@ -6,6 +6,7 @@ export const KEY_GROUPS: readonly { title: string; ids: readonly CommandId[] }[]
     title: 'General',
     ids: [
       'palette',
+      'quickOpen',
       'settings',
       'toggleSidebar',
       'find',

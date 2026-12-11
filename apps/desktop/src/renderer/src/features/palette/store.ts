@@ -3,14 +3,28 @@ import { create } from 'zustand'
 import { useLayout } from '@/features/layout/store'
 import { openThread, useThreads } from '@/features/threads/store'
 
-export const usePalette = create<{ open: boolean }>()(() => ({ open: false }))
+interface PaletteState {
+  open: boolean
+  /** What the search starts with when it opens, such as a mode's prefix. */
+  initial: string
+}
+
+export const usePalette = create<PaletteState>()(() => ({ open: false, initial: '' }))
 
 export function setPaletteOpen(open: boolean): void {
   usePalette.setState({ open })
 }
 
 export function togglePalette(): void {
-  usePalette.setState((state) => ({ open: !state.open }))
+  usePalette.setState((state) => ({ open: !state.open, initial: '' }))
+}
+
+/** Opens the palette searching with `initial`, or closes it when it already does. */
+export function togglePaletteWith(initial: string): void {
+  usePalette.setState((state) => ({
+    open: !(state.open && state.initial === initial),
+    initial,
+  }))
 }
 
 /** Opens the next thread waiting for the user, newest first, after the one shown. */

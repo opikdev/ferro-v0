@@ -1,7 +1,7 @@
 import { registerLayoutCommands } from '@/features/layout/layout-commands'
 import { useLayout } from '@/features/layout/store'
 import { showError, showInfo } from '@/features/notices/show'
-import { openNextWaiting, togglePalette } from '@/features/palette/store'
+import { openNextWaiting, togglePalette, togglePaletteWith } from '@/features/palette/store'
 import { openAddProject } from '@/features/projects/store'
 import { closeSettings, openSettings, useSettings } from '@/features/settings/store'
 import { openAdjacent } from '@/features/sidebar/act'
@@ -10,6 +10,9 @@ import { newThread } from '@/features/threads/store'
 import { checkForUpdates, restartToUpdate, useUpdates } from '@/features/updates/store'
 
 import { registerCommand } from './registry'
+
+/** ⌘P searches files, as in code editors. */
+const FILE_PREFIX = '@file '
 
 /** A manual check always answers, even when there is nothing new. */
 function checkForUpdatesAndSay(): void {
@@ -56,6 +59,7 @@ export function registerAppCommands(): () => void {
     }),
     registerCommand('checkForUpdates', { run: checkForUpdatesAndSay }),
     registerCommand('palette', { run: togglePalette }),
+    registerCommand('quickOpen', { run: () => togglePaletteWith(FILE_PREFIX) }),
     registerCommand('toggleSidebar', { run: toggleSidebar }),
     registerCommand('nextNeedsYou', { run: openNextWaiting }),
     registerCommand('previousThread', { run: () => openAdjacent(-1) }),

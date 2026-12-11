@@ -31,6 +31,7 @@ function task(id: string, extra: Partial<Task> = {}): Task {
     madeBy: 'you',
     rank: 0,
     thread: null,
+    source: null,
     createdAt: 0,
     updatedAt: 0,
     ...extra,

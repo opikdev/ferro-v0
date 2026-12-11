@@ -597,7 +597,7 @@ impl Threads {
     }
 
     /// A task with the project's next number, ranked last.
-    fn new_task(
+    pub(super) fn new_task(
         &self,
         project: ProjectId,
         TaskFields {
@@ -642,12 +642,13 @@ impl Threads {
             made_by,
             rank: last_rank + RANK_STEP,
             thread,
+            source: None,
             created_at: now,
             updated_at: now,
         })
     }
 
-    fn save(&self, task: &Task) -> Result<(), ThreadError> {
+    pub(super) fn save(&self, task: &Task) -> Result<(), ThreadError> {
         self.store.save_task(task)?;
         self.notify(Notice::TaskUpdated(task.clone()));
         Ok(())
@@ -793,6 +794,7 @@ mod tests {
             made_by: MadeBy::You,
             rank: 0,
             thread: None,
+            source: None,
             created_at: Millis(0),
             updated_at: Millis(0),
         }

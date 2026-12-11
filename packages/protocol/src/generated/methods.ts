@@ -5,6 +5,9 @@ import type { Agent } from "./Agent";
 import type { AgentCommand } from "./AgentCommand";
 import type { AnswerRequest } from "./AnswerRequest";
 import type { Attachment } from "./Attachment";
+import type { BoardFile } from "./BoardFile";
+import type { BoardSearch } from "./BoardSearch";
+import type { BoardTask } from "./BoardTask";
 import type { Branch } from "./Branch";
 import type { BranchCommit } from "./BranchCommit";
 import type { CreateThread } from "./CreateThread";
@@ -60,7 +63,7 @@ import type { VersionInfo } from "./VersionInfo";
 import type { WorktreeFile } from "./WorktreeFile";
 import type { WriteTerminal } from "./WriteTerminal";
 
-export const PROTOCOL_VERSION = 20;
+export const PROTOCOL_VERSION = 21;
 
 export interface Methods {
   "daemon.version": { params: null; result: VersionInfo };
@@ -131,4 +134,7 @@ export interface Methods {
   "goal.approveAll": { params: GoalRef; result: null };
   "goal.interrupt": { params: GoalRef; result: null };
   "issue.list": { params: ProjectRef; result: Array<Issue> };
+  "board.task": { params: BoardTask; result: string };
+  "board.search": { params: BoardSearch; result: string };
+  "board.file": { params: BoardFile; result: string };
 }

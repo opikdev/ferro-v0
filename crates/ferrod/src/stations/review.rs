@@ -29,6 +29,8 @@ pub(crate) struct Request<'a> {
     pub(crate) task: &'a str,
     pub(crate) diff: &'a str,
     pub(crate) checks: &'a [CheckResult],
+    /// Whether the Reviewer can file what needn't block the change as a follow-up.
+    pub(crate) follow_ups: bool,
 }
 
 /// Runs the Reviewer in `params.cwd` and returns its verdict.
@@ -59,6 +61,13 @@ fn prompt(request: &Request<'_>) -> String {
             .join("\n")
     };
     let diff = cut(request.diff, MAX_DIFF_BYTES);
+    let follow_ups = if request.follow_ups {
+        "\nSomething worth doing that needn't hold up this change, such as a cleanup nearby or \
+         a missing test elsewhere, is not a note: file it with the board_file tool, which \
+         changes no files, and approve."
+    } else {
+        ""
+    };
     format!(
         "You are the Reviewer. Another agent made the change below in this repository. Judge \
          whether it does what was asked, correctly and completely, and whether anything in it \
@@ -71,7 +80,7 @@ fn prompt(request: &Request<'_>) -> String {
          {{\"approved\": true or false, \"summary\": \"one or two sentences\", \"notes\": \
          [\"path:line: what must change and why\"]}}\n\
          Approve unless something must change; list only what must change in notes, at most \
-         five, most important first.",
+         five, most important first.{follow_ups}",
         task = request.task,
     )
 }

@@ -13,6 +13,7 @@ mod home;
 mod lifecycle;
 mod lock;
 mod logging;
+mod mcp;
 mod package_json;
 mod setup;
 mod speech;
@@ -47,6 +48,7 @@ use crate::threads::{ForgeOptions, Threads};
 
 pub use home::Home;
 pub use logging::init_logging;
+pub use mcp::{COMMAND as TOOLS_COMMAND, serve as serve_tools};
 pub use store::StoreError;
 
 /// `sun_path` on macOS holds 104 bytes including the trailing NUL.
@@ -67,6 +69,8 @@ pub struct Options {
     pub gh: Option<PathBuf>,
     /// How often an open pull request's CI is looked at.
     pub pr_poll: Duration,
+    /// The `ferrod` that serves agents the Board's tools with `ferrod mcp`; without it, agents get none.
+    pub tool_program: Option<PathBuf>,
 }
 
 impl Default for Options {
@@ -76,6 +80,7 @@ impl Default for Options {
             agents: HashMap::new(),
             gh: None,
             pr_poll: Duration::from_secs(30),
+            tool_program: None,
         }
     }
 }
@@ -117,7 +122,8 @@ pub async fn run(home: &Home, options: Options) -> Result<(), RunError> {
             poll: options.pr_poll,
         },
     )
-    .map_err(StoreError::from)?;
+    .map_err(StoreError::from)?
+    .with_tools(options.tool_program);
     let threads = Arc::new(threads);
     threads.resume_lines().map_err(StoreError::from)?;
     threads.start_scheduling();

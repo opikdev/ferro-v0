@@ -1,3 +1,4 @@
+mod board;
 mod goals;
 mod line;
 mod manage;
@@ -26,6 +27,7 @@ use ferro_protocol::{
 use tokio::sync::{Mutex, broadcast, mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
+use self::board::{AgentTools, ToolToken};
 pub(crate) use self::line::ForgeOptions;
 use self::queue::WorkEnded;
 use self::title::title;
@@ -62,6 +64,12 @@ pub(crate) enum ThreadError {
     NoThread(ThreadId),
     #[error("the thread is already running")]
     Busy,
+    #[error("only an agent Ferro runs can use this, and only while its session lasts")]
+    NotAnAgent,
+    #[error("there's no task {0} in this project; search the board to find one")]
+    NoSuchTask(String),
+    #[error("this run has filed enough follow-ups; mention the rest in your reply instead")]
+    FiledEnough,
     #[error("that message is no longer queued")]
     NotQueued,
     #[error("the thread has no workflow")]
@@ -192,6 +200,7 @@ pub(crate) struct Threads {
     queues: Mutex<()>,
     /// Threads whose work the user stopped to send a queued message next.
     stop_then_send: std::sync::Mutex<HashSet<ThreadId>>,
+    tools: AgentTools,
 }
 
 /// A live agent session for a thread. It outlives its turns, so a follow-up starts at once.
@@ -204,6 +213,8 @@ struct Run {
     turn: Option<ActiveTurn>,
     /// Requests the agent is waiting on, by their id.
     waiting: HashMap<String, Waiting>,
+    /// Lets the agent use the Board's tools while the run lasts.
+    _tools: Option<ToolToken>,
 }
 
 struct ActiveTurn {
@@ -277,6 +288,7 @@ impl Threads {
             scheduling: Mutex::default(),
             queues: Mutex::default(),
             stop_then_send: std::sync::Mutex::default(),
+            tools: AgentTools::new(home.root().to_path_buf()),
         };
         threads.end_orphaned_turns()?;
         threads.hold_queues()?;
@@ -284,6 +296,12 @@ impl Threads {
             tracing::warn!(%error, "couldn't clear old attachments");
         }
         Ok(threads)
+    }
+
+    /// Gives agents the Board's tools, served by `program` with `ferrod mcp`.
+    pub(crate) fn with_tools(mut self, program: Option<PathBuf>) -> Self {
+        self.tools.serve_with(program);
+        self
     }
 
     /// Ends the turns a previous daemon left running: their agents went with it. A thread that
@@ -671,6 +689,7 @@ impl Threads {
     async fn start(self: &Arc<Self>, thread: &Thread) -> Result<Run, ThreadError> {
         let program = self.agents.program(thread.runtime).await??;
         let (events, received) = mpsc::unbounded_channel();
+        let (tools, token) = self.tools.issue(thread.id).unzip();
         let params = SessionParams {
             program,
             cwd: thread.worktree.path.clone(),
@@ -682,6 +701,7 @@ impl Threads {
                 .untrusted(thread.project, &thread.worktree.path)
                 .await?,
             readable: vec![self.attachments.root().to_path_buf()],
+            tools,
         };
         let session = Session::start(thread.runtime, params, events)
             .await
@@ -697,6 +717,7 @@ impl Threads {
             model: (thread.model.clone(), thread.effort),
             turn: None,
             waiting: HashMap::new(),
+            _tools: token,
         })
     }
 

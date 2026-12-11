@@ -3,7 +3,7 @@ use std::io;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-const HOME_ENV: &str = "FERRO_HOME";
+pub(crate) const HOME_ENV: &str = "FERRO_HOME";
 const DEFAULT_DIR: &str = ".ferro";
 const PRIVATE_DIR_MODE: u32 = 0o700;
 

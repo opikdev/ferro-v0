@@ -84,6 +84,7 @@ async fn factory(gh: bool) -> Running {
             agents: [(Runtime::Claude, claude)].into(),
             gh,
             pr_poll: POLL,
+            tool_program: None,
         },
     )
     .await
@@ -410,6 +411,7 @@ async fn a_change_waiting_to_ship_still_waits_after_a_restart() {
         agents: [(Runtime::Claude, claude)].into(),
         gh: None,
         pr_poll: POLL,
+        tool_program: None,
     };
     let running = spawn(dir, home, options).await;
     let mut client = Client::connect(&running.home).await;

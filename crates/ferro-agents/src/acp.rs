@@ -14,7 +14,7 @@ use tokio::sync::mpsc;
 use self::parse::{OptionKind, Output, Parser, PendingRequest};
 use crate::catalog;
 use crate::process::{Process, json_lines, lock};
-use crate::{AgentEvent, Mode, SessionError, SessionParams, stderr};
+use crate::{AgentEvent, Mode, SessionError, SessionParams, ToolServer, stderr};
 
 const PROTOCOL_VERSION: u64 = 1;
 const CLIENT_NAME: &str = "ferro";
@@ -35,6 +35,8 @@ struct State {
     model: Option<String>,
     effort: Option<Effort>,
     cwd: String,
+    /// The MCP servers every session gets: Ferro's tools, when it gives any.
+    mcp_servers: Value,
     /// The agent's session, once `session/new` or `session/resume` answers.
     session: Option<String>,
     /// A prompt is running; its response ends the turn.
@@ -115,6 +117,7 @@ impl AcpSession {
             model: params.model,
             effort: params.effort,
             cwd: params.cwd.to_string_lossy().into_owned(),
+            mcp_servers: mcp_servers(params.tools.as_ref()),
             session: None,
             prompting: false,
             queued: Vec::new(),
@@ -220,7 +223,7 @@ impl State {
     }
 
     fn new_session(&mut self) -> Result<(), SessionError> {
-        let params = json!({ "cwd": self.cwd, "mcpServers": [] });
+        let params = json!({ "cwd": self.cwd, "mcpServers": self.mcp_servers });
         self.rpc
             .request(Purpose::NewSession, "session/new", &params)
     }
@@ -302,8 +305,7 @@ impl Reader {
         let outcome = match (purpose, error) {
             (Purpose::Initialize, None) => match self.resume.clone() {
                 Some(session) => {
-                    let params =
-                        json!({ "sessionId": session, "cwd": state.cwd, "mcpServers": [] });
+                    let params = json!({ "sessionId": session, "cwd": state.cwd, "mcpServers": state.mcp_servers });
                     state
                         .rpc
                         .request(Purpose::ResumeSession, "session/resume", &params)
@@ -412,6 +414,21 @@ const COMMANDS_WAIT: Duration = Duration::from_secs(3);
 /// # Errors
 ///
 /// When the agent can't start or won't open a session.
+fn mcp_servers(tools: Option<&ToolServer>) -> Value {
+    let servers: Vec<Value> = tools
+        .into_iter()
+        .map(|tools| {
+            let env: Vec<Value> = tools
+                .env
+                .iter()
+                .map(|(name, value)| json!({ "name": name, "value": value }))
+                .collect();
+            json!({ "name": tools.name, "command": tools.command, "args": tools.args, "env": env })
+        })
+        .collect();
+    Value::Array(servers)
+}
+
 pub(crate) async fn commands(program: &Path, cwd: &Path) -> Result<Vec<AgentCommand>, String> {
     const NEW_SESSION_ID: u64 = 2;
     let mut command = Command::new(program);

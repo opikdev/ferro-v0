@@ -3,14 +3,15 @@ use serde_json::Value;
 use crate::daemon::VersionInfo;
 use crate::typescript::Binding;
 use crate::{
-    AddAttachment, AddProject, Agent, AgentCommand, AnswerRequest, Attachment, Branch,
-    BranchCommit, CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued, EditTask,
-    FileChange, FileContent, FileSides, GetChanges, GetFileSides, GoalRef, InterruptTurn, Issue,
-    LineAction, ListCommands, ListFiles, ListTerminals, MoveTask, NewTask, OpenTerminal, PinThread,
-    Project, ProjectRef, ProjectSetup, QueuedRef, ReadFile, RenameThread, ResizeTerminal,
-    RevertChange, RevertUndo, RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetModel,
-    SetTaskStatus, SetTrust, Settings, SpeechModel, Spend, Task, TaskRef, Terminal, TerminalRef,
-    TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef, WorktreeFile, WriteTerminal,
+    AddAttachment, AddProject, Agent, AgentCommand, AnswerRequest, Attachment, BoardFile,
+    BoardSearch, BoardTask, Branch, BranchCommit, CreateThread, DeleteThread, DictationAudio,
+    DictationText, EditQueued, EditTask, FileChange, FileContent, FileSides, GetChanges,
+    GetFileSides, GoalRef, InterruptTurn, Issue, LineAction, ListCommands, ListFiles,
+    ListTerminals, MoveTask, NewTask, OpenTerminal, PinThread, Project, ProjectRef, ProjectSetup,
+    QueuedRef, ReadFile, RenameThread, ResizeTerminal, RevertChange, RevertUndo, RewindTurn,
+    RpcError, SendTurn, SetMergeWhenGreen, SetModel, SetTaskStatus, SetTrust, Settings,
+    SpeechModel, Spend, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread,
+    ThreadEvent, ThreadEvents, ThreadRef, WorktreeFile, WriteTerminal,
 };
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
@@ -169,6 +170,12 @@ methods! {
     goal_interrupt: "goal.interrupt" (GoalRef) -> ();
     /// The project's open issues on GitHub, newest first.
     issue_list: "issue.list" (ProjectRef) -> Vec<Issue>;
+    /// For an agent: one task, as text it reads.
+    board_task: "board.task" (BoardTask) -> String;
+    /// For an agent: the project's tasks that match, one line each.
+    board_search: "board.search" (BoardSearch) -> String;
+    /// For an agent: files a follow-up into Triage, or names open tasks that look the same.
+    board_file: "board.file" (BoardFile) -> String;
 }
 
 #[cfg(test)]
@@ -483,6 +490,18 @@ mod tests {
         }
 
         fn issue_list(&self, _: ProjectRef) -> impl Future<Output = Result<Vec<Issue>, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn board_task(&self, _: BoardTask) -> impl Future<Output = Result<String, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn board_search(&self, _: BoardSearch) -> impl Future<Output = Result<String, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn board_file(&self, _: BoardFile) -> impl Future<Output = Result<String, RpcError>> {
             ready(Err(unused()))
         }
 

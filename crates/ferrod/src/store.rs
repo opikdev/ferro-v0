@@ -21,7 +21,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// Applied in order; append new ones, never edit one that has shipped.
-const MIGRATIONS: [&str; 12] = [
+const MIGRATIONS: [&str; 13] = [
     include_str!("store/001-threads.sql"),
     include_str!("store/002-runtimes.sql"),
     include_str!("store/003-snapshots.sql"),
@@ -34,6 +34,7 @@ const MIGRATIONS: [&str; 12] = [
     include_str!("store/010-plain-folders.sql"),
     include_str!("store/011-queue.sql"),
     include_str!("store/012-board.sql"),
+    include_str!("store/013-task-source.sql"),
 ];
 const THREAD_COLUMNS: &str = "id, project, title, state, worktree_path, branch, base, created_at, \
                               updated_at, runtime, model, effort, line, kind, goal, archived_at, \

@@ -2,15 +2,16 @@ use std::future::ready;
 use std::sync::Arc;
 
 use ferro_protocol::{
-    AddAttachment, AddProject, Agent, AgentCommand, AnswerRequest, Attachment, Branch,
-    BranchCommit, CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued, EditTask,
-    FileChange, FileContent, FileSides, GetChanges, GetFileSides, GoalRef, Handler, InterruptTurn,
-    Issue, LineAction, ListCommands, ListFiles, ListTerminals, MoveTask, NewTask, Notice,
-    OpenTerminal, PROTOCOL_VERSION, PinThread, Project, ProjectRef, ProjectSetup, QueuedRef,
-    ReadFile, RenameThread, ResizeTerminal, RevertChange, RevertUndo, RewindTurn, RpcError,
-    SendTurn, SetMergeWhenGreen, SetModel, SetTaskStatus, SetTrust, Settings, SpeechModel, Spend,
-    Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents,
-    ThreadRef, VersionInfo, WorktreeFile, WriteTerminal,
+    AddAttachment, AddProject, Agent, AgentCommand, AnswerRequest, Attachment, BoardFile,
+    BoardSearch, BoardTask, Branch, BranchCommit, CreateThread, DeleteThread, DictationAudio,
+    DictationText, EditQueued, EditTask, FileChange, FileContent, FileSides, GetChanges,
+    GetFileSides, GoalRef, Handler, InterruptTurn, Issue, LineAction, ListCommands, ListFiles,
+    ListTerminals, MoveTask, NewTask, Notice, OpenTerminal, PROTOCOL_VERSION, PinThread, Project,
+    ProjectRef, ProjectSetup, QueuedRef, ReadFile, RenameThread, ResizeTerminal, RevertChange,
+    RevertUndo, RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetModel, SetTaskStatus,
+    SetTrust, Settings, SpeechModel, Spend, Task, TaskRef, Terminal, TerminalRef,
+    TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef, VersionInfo, WorktreeFile,
+    WriteTerminal,
 };
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
@@ -301,6 +302,18 @@ impl Handler for Daemon {
 
     async fn issue_list(&self, params: ProjectRef) -> Result<Vec<Issue>, RpcError> {
         Ok(self.threads.issues(params.project).await?)
+    }
+
+    fn board_task(&self, params: BoardTask) -> impl Future<Output = Result<String, RpcError>> {
+        ready(self.threads.board_task(&params).map_err(RpcError::from))
+    }
+
+    fn board_search(&self, params: BoardSearch) -> impl Future<Output = Result<String, RpcError>> {
+        ready(self.threads.board_search(&params).map_err(RpcError::from))
+    }
+
+    fn board_file(&self, params: BoardFile) -> impl Future<Output = Result<String, RpcError>> {
+        ready(self.threads.board_file(&params).map_err(RpcError::from))
     }
 
     fn thread_list(&self, (): ()) -> impl Future<Output = Result<Vec<Thread>, RpcError>> {

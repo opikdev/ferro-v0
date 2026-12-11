@@ -147,6 +147,8 @@ impl Threads {
         )
         .await?;
         let task = self.first_prompt(record.id)?;
+        let (tools, _token) = self.tools.issue(record.id).unzip();
+        let follow_ups = tools.is_some();
         let params = SessionParams {
             program,
             cwd: worktree.clone(),
@@ -156,11 +158,13 @@ impl Threads {
             resume: None,
             untrusted: self.untrusted(record.project, worktree).await?,
             readable: vec![self.attachments.root().to_path_buf()],
+            tools,
         };
         let request = review::Request {
             task: &task,
             diff: &diff,
             checks,
+            follow_ups,
         };
         let thread = record.id;
         Ok(review::review(record.runtime, params, &request, |micros| {

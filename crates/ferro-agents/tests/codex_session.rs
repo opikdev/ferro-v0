@@ -49,6 +49,7 @@ async fn start(dir: &Path) -> (CodexSession, mpsc::UnboundedReceiver<AgentEvent>
         resume: None,
         untrusted: None,
         readable: Vec::new(),
+        tools: None,
     };
     let session = CodexSession::start(params, events).await.expect("starts");
     (session, received)

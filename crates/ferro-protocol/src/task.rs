@@ -36,6 +36,8 @@ pub struct Task {
     pub rank: i64,
     /// Its thread once started; for a goal, the thread where the user talks with the Planner.
     pub thread: Option<ThreadId>,
+    /// The task whose agent filed it, for a follow-up an agent found along the way.
+    pub source: Option<TaskId>,
     pub created_at: Millis,
     pub updated_at: Millis,
 }
@@ -44,7 +46,7 @@ pub struct Task {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum TaskStatus {
-    /// Made by an agent; waits for the user to accept it.
+    /// Made by an agent or the Planner; waits for the user to accept it.
     Triage,
     /// Kept for later; nothing starts it.
     Backlog,
@@ -93,6 +95,8 @@ pub enum Delegate {
 pub enum MadeBy {
     You,
     Planner,
+    /// An agent at work on another task, which filed it as a follow-up.
+    Agent,
 }
 
 /// A task the user adds on the Board.

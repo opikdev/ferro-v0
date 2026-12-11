@@ -126,6 +126,7 @@ const task = (inProject: string, title: string, more: Partial<Task> = {}): Task 
     madeBy: 'you',
     rank: serial * RANK_STEP,
     thread: null,
+    source: null,
     createdAt: now - DAY,
     updatedAt: now - DAY,
     ...more,

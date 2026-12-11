@@ -15,7 +15,7 @@ use tokio::sync::mpsc;
 use self::parse::{Output, Parser, PendingKind, PendingRequest};
 use crate::catalog;
 use crate::process::{Process, json_lines, lock};
-use crate::{AgentEvent, Mode, SessionError, SessionParams, stderr};
+use crate::{AgentEvent, Mode, SessionError, SessionParams, ToolServer, stderr};
 
 const CLIENT_NAME: &str = "ferro";
 const CLIENT_TITLE: &str = "Ferro";
@@ -516,7 +516,36 @@ fn model_list(data: &Value) -> Vec<AgentModel> {
 fn app_server(params: &SessionParams) -> Command {
     let mut command = Command::new(&params.program);
     command.arg("app-server").current_dir(&params.cwd);
+    if let Some(tools) = &params.tools {
+        for setting in tool_settings(tools) {
+            command.arg("-c").arg(setting);
+        }
+    }
     command
+}
+
+/// The tool server as `-c` overrides; each value is TOML, so strings go in as JSON strings,
+/// which TOML reads the same.
+fn tool_settings(tools: &ToolServer) -> Vec<String> {
+    let key = format!("mcp_servers.{}", tools.name);
+    let quoted = |text: &str| Value::String(text.to_string()).to_string();
+    let env: Vec<String> = tools
+        .env
+        .iter()
+        .map(|(name, value)| format!("{name} = {}", quoted(value)))
+        .collect();
+    let mut settings = vec![
+        format!("{key}.command={}", quoted(&tools.command.to_string_lossy())),
+        format!("{key}.args={}", json!(tools.args)),
+        format!("{key}.env={{ {} }}", env.join(", ")),
+    ];
+    settings.extend(
+        tools
+            .tools
+            .iter()
+            .map(|tool| format!("{key}.tools.{tool}.approval_mode=\"approve\"")),
+    );
+    settings
 }
 
 fn initialize_params() -> Value {

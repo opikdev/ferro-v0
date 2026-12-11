@@ -94,6 +94,7 @@ export function callSampleTask(board: SampleBoard, method: string, params: unkno
         madeBy: 'you',
         rank: Math.max(0, ...mine.map((each) => each.rank)) + RANK_STEP,
         thread: null,
+        source: null,
         createdAt: now,
         updatedAt: now,
       }

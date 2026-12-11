@@ -51,4 +51,8 @@ rank: number,
 /**
  * Its thread once started; for a goal, the thread where the user talks with the Planner.
  */
-thread: ThreadId | null, createdAt: Millis, updatedAt: Millis, };
+thread: ThreadId | null, 
+/**
+ * The task whose agent filed it, for a follow-up an agent found along the way.
+ */
+source: TaskId | null, createdAt: Millis, updatedAt: Millis, };

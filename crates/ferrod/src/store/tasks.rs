@@ -7,7 +7,7 @@ use super::{Store, from_text, json, optional_parsed, optional_text, parsed, text
 
 const TASK_COLUMNS: &str = "id, project, number, title, description, criteria, priority, parent, \
      blocked_by, status, delegate, workflow, runtime, model, effort, made_by, rank, thread, \
-     created_at, updated_at";
+     created_at, updated_at, source";
 /// Every column but the id, as an upsert sets them, so children keep pointing at their parent.
 const UPDATE_COLUMNS: &str = "project = excluded.project, number = excluded.number, \
      title = excluded.title, description = excluded.description, criteria = excluded.criteria, \
@@ -15,7 +15,8 @@ const UPDATE_COLUMNS: &str = "project = excluded.project, number = excluded.numb
      status = excluded.status, delegate = excluded.delegate, workflow = excluded.workflow, \
      runtime = excluded.runtime, model = excluded.model, effort = excluded.effort, \
      made_by = excluded.made_by, rank = excluded.rank, thread = excluded.thread, \
-     created_at = excluded.created_at, updated_at = excluded.updated_at";
+     created_at = excluded.created_at, updated_at = excluded.updated_at, \
+     source = excluded.source";
 
 impl Store {
     /// Saves a task, new or changed, whole.
@@ -24,7 +25,7 @@ impl Store {
             &format!(
                 "INSERT INTO tasks ({TASK_COLUMNS})
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
-                         ?17, ?18, ?19, ?20)
+                         ?17, ?18, ?19, ?20, ?21)
                  ON CONFLICT (id) DO UPDATE SET {UPDATE_COLUMNS}"
             ),
             params![
@@ -48,6 +49,7 @@ impl Store {
                 task.thread.map(|thread| thread.to_string()),
                 task.created_at.0,
                 task.updated_at.0,
+                task.source.map(|source| source.to_string()),
             ],
         )?;
         Ok(())
@@ -110,5 +112,6 @@ fn task(row: &Row<'_>) -> rusqlite::Result<Task> {
         thread: optional_parsed(row, 17)?,
         created_at: Millis(row.get(18)?),
         updated_at: Millis(row.get(19)?),
+        source: optional_parsed(row, 20)?,
     })
 }

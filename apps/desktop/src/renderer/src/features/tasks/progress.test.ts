@@ -35,6 +35,7 @@ function task(id: string, status: Task['status'], extra: Partial<Task> = {}): Ta
     madeBy: 'planner',
     rank: 0,
     thread: null,
+    source: null,
     createdAt: 0,
     updatedAt: 0,
     ...extra,

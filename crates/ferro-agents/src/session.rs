@@ -24,6 +24,19 @@ pub struct SessionParams {
     /// Folders outside `cwd` the agent may read, such as where attachments are kept. Only
     /// Claude Code needs telling: Codex and Antigravity read outside their folder anyway.
     pub readable: Vec<PathBuf>,
+    /// Ferro's own tools for the agent, if it gets any.
+    pub tools: Option<ToolServer>,
+}
+
+/// An MCP server the agent starts on stdio, whose tools it may use without asking.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToolServer {
+    pub name: String,
+    pub command: PathBuf,
+    pub args: Vec<String>,
+    pub env: Vec<(String, String)>,
+    /// The tools it serves, which the agent uses without asking the user.
+    pub tools: Vec<String>,
 }
 
 /// A project's own hooks, MCP servers and plugins, held back from the agent.

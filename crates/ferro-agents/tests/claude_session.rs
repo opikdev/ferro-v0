@@ -5,7 +5,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use ferro_agents::{AgentEvent, ClaudeSession, Mode, SessionParams};
+use ferro_agents::{AgentEvent, ClaudeSession, Mode, SessionParams, ToolServer};
 use ferro_protocol::{Item, ItemKind, ItemStatus, TurnStatus};
 use tempfile::TempDir;
 use tokio::sync::mpsc;
@@ -23,6 +23,22 @@ while IFS= read -r line; do
       echo '{"type":"system","subtype":"init","session_id":"s-1"}'
       echo '{"type":"assistant","message":{"id":"m1","model":"claude-sonnet-5-5","content":[{"type":"text","text":"hi there"}]}}'
       echo '{"type":"result","subtype":"success","is_error":false,"result":"hi there","session_id":"s-1"}'
+      ;;
+  esac
+done
+"#;
+
+/// Asks to use one of Ferro's tools, and ends the turn once answered, saving the answer.
+const ASKS_FOR_A_TOOL: &str = r#"#!/bin/sh
+printf '%s\n' "$@" > args
+while IFS= read -r line; do
+  case "$line" in
+    *'"type":"user"'*)
+      echo '{"type":"control_request","request_id":"r1","request":{"subtype":"can_use_tool","tool_name":"mcp__ferro__board_file","input":{"title":"Retry 429s"}}}'
+      ;;
+    *'"control_response"'*)
+      printf '%s\n' "$line" > answer
+      echo '{"type":"result","subtype":"success","is_error":false,"result":"filed","session_id":"s-1"}'
       ;;
   esac
 done
@@ -51,12 +67,8 @@ fn fake_claude(dir: &Path, script: &str) -> PathBuf {
     program
 }
 
-async fn start(
-    dir: &TempDir,
-    script: &str,
-) -> (ClaudeSession, mpsc::UnboundedReceiver<AgentEvent>) {
-    let (events, received) = mpsc::unbounded_channel();
-    let params = SessionParams {
+fn params(dir: &TempDir, script: &str) -> SessionParams {
+    SessionParams {
         program: fake_claude(dir.path(), script),
         cwd: dir.path().to_path_buf(),
         mode: Mode::AcceptEdits,
@@ -65,7 +77,19 @@ async fn start(
         resume: None,
         untrusted: None,
         readable: Vec::new(),
-    };
+        tools: None,
+    }
+}
+
+async fn start(
+    dir: &TempDir,
+    script: &str,
+) -> (ClaudeSession, mpsc::UnboundedReceiver<AgentEvent>) {
+    start_with(params(dir, script)).await
+}
+
+async fn start_with(params: SessionParams) -> (ClaudeSession, mpsc::UnboundedReceiver<AgentEvent>) {
+    let (events, received) = mpsc::unbounded_channel();
     let session = ClaudeSession::start(params, events).await.expect("starts");
     (session, received)
 }
@@ -109,6 +133,48 @@ async fn a_turn_reports_the_session_the_reply_and_its_end() {
     let args = fs::read_to_string(dir.path().join("args")).expect("the script saved its args");
     assert!(args.contains("--permission-mode\nacceptEdits\n"), "{args}");
     assert!(args.contains("--session-id\n"), "{args}");
+}
+
+#[tokio::test]
+async fn ferros_own_tools_run_without_asking_even_in_plan_mode() {
+    let dir = TempDir::new().expect("temp dir");
+    let (mut session, mut events) = start_with(SessionParams {
+        mode: Mode::Plan,
+        tools: Some(ToolServer {
+            name: "ferro".into(),
+            command: PathBuf::from("/opt/ferrod"),
+            args: vec!["mcp".into()],
+            env: vec![("FERRO_TOOL_TOKEN".into(), "t-1".into())],
+            tools: vec!["board_file".into(), "board_task".into()],
+        }),
+        ..params(&dir, ASKS_FOR_A_TOOL)
+    })
+    .await;
+
+    session.send("review this").expect("sends");
+
+    // No approval card: the first thing seen is the turn ending.
+    assert_eq!(
+        next(&mut events).await,
+        AgentEvent::TurnEnded {
+            status: TurnStatus::Completed,
+            error: None
+        }
+    );
+    let answer =
+        fs::read_to_string(dir.path().join("answer")).expect("the script saved the answer");
+    assert!(answer.contains(r#""behavior":"allow""#), "{answer}");
+    assert!(answer.contains(r#""request_id":"r1""#), "{answer}");
+    let args = fs::read_to_string(dir.path().join("args")).expect("the script saved its args");
+    assert!(
+        args.contains("--allowedTools=mcp__ferro__board_file,mcp__ferro__board_task\n"),
+        "{args}"
+    );
+    assert!(
+        args.contains(r#"--mcp-config={"mcpServers":{"ferro":{"#),
+        "{args}"
+    );
+    assert!(args.contains(r#""FERRO_TOOL_TOKEN":"t-1""#), "{args}");
 }
 
 #[tokio::test]

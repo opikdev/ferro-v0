@@ -75,6 +75,7 @@ fn options(dir: &Path) -> Options {
         agents: [(Runtime::Claude, dir.join("claude"))].into(),
         gh: None,
         pr_poll: POLL,
+        tool_program: None,
     }
 }
 

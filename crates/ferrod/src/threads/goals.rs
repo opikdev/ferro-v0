@@ -108,6 +108,7 @@ impl Threads {
             resume: None,
             untrusted: self.untrusted(goal.project, &goal.worktree.path).await?,
             readable: Vec::new(),
+            tools: None,
         };
         let request = planner::Request {
             goal: &first,

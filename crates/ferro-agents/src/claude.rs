@@ -8,7 +8,9 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use ferro_protocol::{AgentCommand, AgentModel, AgentRequest, Answer, RequestKind, TurnStatus};
+use ferro_protocol::{
+    AgentCommand, AgentModel, AgentRequest, Answer, Item, ItemKind, RequestKind, TurnStatus,
+};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt as _, BufReader};
 use tokio::process::{ChildStdout, Command};
@@ -19,7 +21,7 @@ use self::parse::{Output, Parser, PendingRequest};
 use self::steering::{Steering, TurnEnd};
 use crate::catalog;
 use crate::process::{Process, json_lines, lock};
-use crate::{AgentEvent, Mode, SessionError, SessionParams, Untrusted, stderr};
+use crate::{AgentEvent, Mode, SessionError, SessionParams, ToolServer, Untrusted, stderr};
 
 /// Set by a Claude Code that runs Ferro, which would make the agent's `claude` think it's nested.
 const HOST_VARIABLES: [&str; 2] = ["CLAUDECODE", "CLAUDE_CODE_SESSION_ID"];
@@ -88,6 +90,11 @@ impl ClaudeSession {
         if let Some(untrusted) = &params.untrusted {
             command.args(["--settings", &untrusted_settings(untrusted).to_string()]);
         }
+        if let Some(tools) = &params.tools {
+            // Both options take several values: with `=` neither swallows the next option.
+            command.arg(format!("--mcp-config={}", tool_config(tools)));
+            command.arg(format!("--allowedTools={}", allowed_tools(tools).join(",")));
+        }
         match &params.resume {
             Some(id) => command.args(["--resume", id]),
             None => command.args(["--session-id", &session_id]),
@@ -106,6 +113,7 @@ impl ClaudeSession {
         tokio::spawn(
             Reader {
                 input: input.clone(),
+                allowed: params.tools.as_ref().map_or_default(allowed_tools),
                 pending: Arc::clone(&pending),
                 steering: Arc::clone(&steering),
                 events,
@@ -274,6 +282,9 @@ fn stopped(end: AgentEvent) -> AgentEvent {
 /// Reads Claude's output for the session's life.
 struct Reader {
     input: mpsc::UnboundedSender<Value>,
+    /// Ferro's own tools, which run without asking: in Plan mode Claude asks despite
+    /// `--allowedTools`.
+    allowed: Vec<String>,
     pending: Pending,
     steering: Arc<Mutex<Steering>>,
     events: mpsc::UnboundedSender<AgentEvent>,
@@ -283,9 +294,19 @@ impl Reader {
     async fn run(self, stdout: ChildStdout, stderr: tokio::task::JoinHandle<String>) {
         let mut parser = Parser::default();
         let mut lines = BufReader::new(stdout).lines();
+        let mut allowed_request = None;
         while let Ok(Some(line)) = lines.next_line().await {
             for output in parser.line(&line) {
                 match output {
+                    Output::Pending(request) if self.allowed.contains(&request.tool) => {
+                        allowed_request = Some(request.id.clone());
+                        // Fails only once Claude has exited, which ends this loop.
+                        self.input.send(allow(&request)).ok();
+                    }
+                    Output::Event(AgentEvent::Item(Item {
+                        kind: ItemKind::Request(request),
+                        ..
+                    })) if allowed_request.as_ref() == Some(&request.id) => {}
                     Output::Event(event @ AgentEvent::TurnEnded { .. }) => {
                         let end = lock(&self.steering).turn_ended();
                         match end {
@@ -339,6 +360,44 @@ fn untrusted_settings(untrusted: &Untrusted) -> Value {
         "enableAllProjectMcpServers": false,
         "disabledMcpjsonServers": untrusted.mcp_servers,
         "enabledPlugins": plugins,
+    })
+}
+
+fn tool_config(tools: &ToolServer) -> Value {
+    let env: serde_json::Map<String, Value> = tools
+        .env
+        .iter()
+        .map(|(name, value)| (name.clone(), Value::String(value.clone())))
+        .collect();
+    json!({
+        "mcpServers": {
+            tools.name.as_str(): {
+                "type": "stdio",
+                "command": tools.command,
+                "args": tools.args,
+                "env": env,
+            },
+        },
+    })
+}
+
+/// The server's tools by the names Claude gives them.
+fn allowed_tools(tools: &ToolServer) -> Vec<String> {
+    tools
+        .tools
+        .iter()
+        .map(|tool| format!("mcp__{}__{tool}", tools.name))
+        .collect()
+}
+
+fn allow(request: &PendingRequest) -> Value {
+    json!({
+        "type": "control_response",
+        "response": {
+            "subtype": "success",
+            "request_id": request.id,
+            "response": { "behavior": "allow", "updatedInput": request.input },
+        },
     })
 }
 

@@ -2,6 +2,7 @@
 
 mod agent;
 mod attachment;
+mod board;
 mod changes;
 mod daemon;
 mod events;
@@ -27,6 +28,7 @@ pub use agent::{
     Agent, AgentCommand, AgentModel, Capabilities, Effort, ListCommands, Runtime, UnknownName,
 };
 pub use attachment::{AddAttachment, Attachment};
+pub use board::{BoardFile, BoardSearch, BoardTask};
 pub use changes::{
     BranchCommit, ChangeScope, FileChange, FileSides, FileStatus, GetChanges, GetFileSides,
     RevertChange, RevertUndo,

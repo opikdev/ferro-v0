@@ -250,6 +250,18 @@ li[data-selected] + li[data-selected] > [data-row] {
   );
 }
 
+/* Tabs fade out at an edge they scroll past; the strip sets how far from each side. */
+@utility scroll-fade-x {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-start, 0px),
+    #000 calc(100% - var(--fade-end, 0px)),
+    transparent
+  );
+  scrollbar-width: none;
+}
+
 @utility drag-region {
   -webkit-app-region: drag;
 }

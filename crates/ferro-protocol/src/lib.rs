@@ -39,7 +39,7 @@ pub use params::{
 pub use project::{Branch, Hook, McpServer, Project, ProjectSetup, SetTrust, Trust};
 pub use rpc::{JsonRpcVersion, Notification, Outcome, Request, RequestId, Response, RpcError};
 pub use settings::{Access, Settings, Spend};
-pub use task::{GoalRef, Issue, ProjectRef, Task, TaskRef, TaskState, ThreadKind};
+pub use task::{GoalRef, Issue, ProjectRef, Task, TaskRef, TaskState, ThreadKind, WorkIn};
 pub use terminal::{
     ListTerminals, OpenTerminal, ResizeTerminal, Terminal, TerminalOutput, TerminalPurpose,
     TerminalRef, TerminalScrollback, TerminalSize, WriteTerminal,

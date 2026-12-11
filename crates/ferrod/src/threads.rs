@@ -19,7 +19,7 @@ use ferro_protocol::{
     Access, Agent, AgentRequest, Answer, Ask, ChangeScope, CreateThread, EventBody, FileChange,
     FileContent, GetChanges, Item, ItemDelta, ItemKind, ItemStatus, Line, Millis, Notice,
     ProjectId, PromptSource, RpcError, Runtime, Stage, TaskId, Thread, ThreadEvent, ThreadId,
-    ThreadKind, ThreadState, TurnId, TurnStatus, Worktree, WorktreeFile,
+    ThreadKind, ThreadState, TurnId, TurnStatus, WorkIn, Worktree, WorktreeFile,
 };
 use tokio::sync::{Mutex, broadcast, mpsc, watch};
 use tokio_util::sync::CancellationToken;
@@ -93,6 +93,12 @@ pub(crate) enum ThreadError {
     Forge(#[from] ForgeError),
     #[error(transparent)]
     Review(#[from] ReviewError),
+    #[error("“{0}” is already working in the checkout; archive it, or use a new worktree")]
+    CheckoutTaken(String),
+    #[error("the checkout has uncommitted changes; commit or stash them before switching to {0}")]
+    CheckoutDirty(String),
+    #[error("a thread in the checkout has no workflow; use a new worktree for one")]
+    CheckoutLine,
     #[error("the agent isn't waiting on that request")]
     NotWaiting,
     #[error("Ferro has no record of what that turn changed")]
@@ -298,6 +304,7 @@ impl Threads {
             effort,
             workflow,
             kind,
+            work_in,
             from,
         }: CreateThread,
     ) -> Result<Thread, ThreadError> {
@@ -306,8 +313,8 @@ impl Threads {
             .project(project)?
             .ok_or(ThreadError::NoProject(project))?;
         let id = ThreadId::new();
-        let (worktree, line) = match kind {
-            ThreadKind::Task => (
+        let (worktree, line) = match (kind, work_in) {
+            (ThreadKind::Task, WorkIn::Worktree) => (
                 self.new_worktree(
                     &project,
                     id,
@@ -317,8 +324,15 @@ impl Threads {
                 .await?,
                 workflow.map(Line::new),
             ),
+            // The line lands a branch on another, and here there's only the one.
+            (ThreadKind::Task, WorkIn::Checkout) if workflow.is_some() => {
+                return Err(ThreadError::CheckoutLine);
+            }
+            (ThreadKind::Task, WorkIn::Checkout) => {
+                (self.use_checkout(&project, from.as_deref()).await?, None)
+            }
             // The Planner only reads, so it reads the project's own checkout.
-            ThreadKind::Goal => (
+            (ThreadKind::Goal, _) => (
                 Worktree {
                     base: git::head(&project.path).await?,
                     path: project.path.clone(),
@@ -374,6 +388,45 @@ impl Threads {
         }
         self.user_wrote(thread)?;
         self.send_as(thread, prompt, PromptSource::User).await
+    }
+
+    /// Refuses when a thread not archived already works in the project's checkout.
+    fn checkout_free(&self, project: &StoredProject) -> Result<(), ThreadError> {
+        match self.store.threads()?.into_iter().find(|thread| {
+            thread.project == project.id
+                && thread.kind == ThreadKind::Task
+                && thread.archived_at.is_none()
+                && thread.worktree.path == project.path
+        }) {
+            Some(other) => Err(ThreadError::CheckoutTaken(other.title)),
+            None => Ok(()),
+        }
+    }
+
+    /// Hands the project's checkout to a new thread, first switching it to `branch` when given.
+    async fn use_checkout(
+        &self,
+        project: &StoredProject,
+        branch: Option<&str>,
+    ) -> Result<Worktree, ThreadError> {
+        self.checkout_free(project)?;
+        let current = git::current_branch(&project.path).await?;
+        let branch = match branch.map(git::local_name) {
+            Some(wanted) if wanted != current => {
+                if git::is_dirty(&project.path).await? {
+                    return Err(ThreadError::CheckoutDirty(wanted.to_owned()));
+                }
+                git::switch(&project.path, wanted).await?;
+                wanted.to_owned()
+            }
+            _ => current,
+        };
+        Ok(Worktree {
+            path: project.path.clone(),
+            base: git::head(&project.path).await?,
+            target: branch.clone(),
+            branch,
+        })
     }
 
     /// Makes a thread's worktree on a branch of its own, from the branch `from`.

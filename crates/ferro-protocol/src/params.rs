@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Answer, Effort, ProjectId, Runtime, ThreadId, ThreadKind, TurnId, Workflow};
+use crate::{Answer, Effort, ProjectId, Runtime, ThreadId, ThreadKind, TurnId, WorkIn, Workflow};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -24,8 +24,9 @@ pub struct CreateThread {
     /// How far Ferro takes the change on its own; `None` leaves it to the user.
     pub workflow: Option<Workflow>,
     pub kind: ThreadKind,
-    /// The branch a task's worktree starts from, and its change goes back into; `None` for the
-    /// project's default branch.
+    pub work_in: WorkIn,
+    /// The branch a task's worktree starts from, and its change goes back into, or the branch
+    /// the checkout switches to. `None` for the default branch, or the checkout's own.
     pub from: Option<String>,
 }
 

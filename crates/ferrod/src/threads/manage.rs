@@ -65,6 +65,14 @@ impl Threads {
     }
 
     pub(crate) fn unarchive(&self, thread: ThreadId) -> Result<Thread, ThreadError> {
+        let record = self.record(thread)?;
+        let project = self
+            .store
+            .project(record.project)?
+            .ok_or(ThreadError::NoProject(record.project))?;
+        if record.kind == ThreadKind::Task && record.worktree.path == project.path {
+            self.checkout_free(&project)?;
+        }
         let restored = self
             .store
             .set_archived(thread, None)?

@@ -76,6 +76,8 @@ pub struct Branch {
     pub name: String,
     /// Only the remote has it, so a worktree from it starts from the remote's copy.
     pub remote: bool,
+    /// The project's checkout is on it.
+    pub current: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

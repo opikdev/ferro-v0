@@ -67,16 +67,22 @@ pub(crate) async fn branches(repo: &Path) -> Result<Vec<Branch>, GitError> {
         [
             "for-each-ref",
             "--sort=-committerdate",
-            "--format=%(refname)",
+            // `*` before the branch the checkout is on.
+            "--format=%(HEAD)%(refname)",
             "refs/heads",
             "refs/remotes/origin",
         ],
     )
     .await?;
     let mut local = Vec::new();
+    let mut current = None;
     let mut remote = Vec::new();
-    for name in refs.lines() {
+    for line in refs.lines() {
+        let name = line.trim_start_matches(['*', ' ']);
         if let Some(branch) = name.strip_prefix("refs/heads/") {
+            if line.starts_with('*') {
+                current = Some(branch.to_owned());
+            }
             local.push(branch.to_owned());
         } else if let Some(branch) = name.strip_prefix("refs/remotes/")
             && branch != REMOTE_HEAD
@@ -92,11 +98,30 @@ pub(crate) async fn branches(repo: &Path) -> Result<Vec<Branch>, GitError> {
     Ok(local
         .into_iter()
         .map(|name| Branch {
+            current: current.as_ref() == Some(&name),
             name,
             remote: false,
         })
-        .chain(remote.into_iter().map(|name| Branch { name, remote: true }))
+        .chain(remote.into_iter().map(|name| Branch {
+            name,
+            remote: true,
+            current: false,
+        }))
         .collect())
+}
+
+/// The branch the checkout is on.
+pub(crate) async fn current_branch(dir: &Path) -> Result<String, GitError> {
+    git(dir, ["symbolic-ref", "--quiet", "--short", "HEAD"])
+        .await
+        .map_err(|_| GitError::Failed("the checkout isn't on a branch".to_owned()))
+}
+
+/// Puts the checkout on `branch`, making a local copy first when only the remote has it.
+pub(crate) async fn switch(dir: &Path, branch: &str) -> Result<(), GitError> {
+    git(dir, ["switch", "--quiet", local_name(branch)])
+        .await
+        .map(drop)
 }
 
 /// The branch's own name: `feature` for the remote's `origin/feature`.

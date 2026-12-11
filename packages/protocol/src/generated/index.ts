@@ -89,6 +89,7 @@ export * from "./TurnId";
 export * from "./TurnStatus";
 export * from "./Verdict";
 export * from "./VersionInfo";
+export * from "./WorkIn";
 export * from "./Workflow";
 export * from "./Worktree";
 export * from "./WorktreeFile";

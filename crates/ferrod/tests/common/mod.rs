@@ -85,7 +85,7 @@ pub async fn create_from(
     client
         .result(
             "thread.create",
-            json!({ "project": project.id, "prompt": prompt, "runtime": "claude", "model": null, "effort": null, "workflow": workflow, "kind": "task", "from": from }),
+            json!({ "project": project.id, "prompt": prompt, "runtime": "claude", "model": null, "effort": null, "workflow": workflow, "kind": "task", "workIn": "worktree", "from": from }),
         )
         .await
 }
@@ -95,7 +95,7 @@ pub async fn create_goal(client: &mut Client, project: &Project, prompt: &str) -
     client
         .result(
             "thread.create",
-            json!({ "project": project.id, "prompt": prompt, "runtime": "claude", "model": null, "effort": null, "workflow": null, "kind": "goal" }),
+            json!({ "project": project.id, "prompt": prompt, "runtime": "claude", "model": null, "effort": null, "workflow": null, "kind": "goal", "workIn": "worktree" }),
         )
         .await
 }

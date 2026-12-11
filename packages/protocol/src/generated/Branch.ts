@@ -11,4 +11,8 @@ name: string,
 /**
  * Only the remote has it, so a worktree from it starts from the remote's copy.
  */
-remote: boolean, };
+remote: boolean, 
+/**
+ * The project's checkout is on it.
+ */
+current: boolean, };

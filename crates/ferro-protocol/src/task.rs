@@ -45,6 +45,17 @@ pub enum ThreadKind {
     Goal,
 }
 
+/// Where a task's agent works.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub enum WorkIn {
+    /// A new worktree on a branch of its own, so it can't touch the user's checkout.
+    #[default]
+    Worktree,
+    /// The project's own checkout, on whichever branch the user picks. One thread at a time.
+    Checkout,
+}
+
 /// An open issue on the project's forge, to start work from.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]

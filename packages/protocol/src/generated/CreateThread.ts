@@ -3,6 +3,7 @@ import type { Effort } from "./Effort";
 import type { ProjectId } from "./ProjectId";
 import type { Runtime } from "./Runtime";
 import type { ThreadKind } from "./ThreadKind";
+import type { WorkIn } from "./WorkIn";
 import type { Workflow } from "./Workflow";
 
 export type CreateThread = { project: ProjectId, 
@@ -13,9 +14,9 @@ prompt: string, runtime: Runtime, model: string | null, effort: Effort | null,
 /**
  * How far Ferro takes the change on its own; `None` leaves it to the user.
  */
-workflow: Workflow | null, kind: ThreadKind, 
+workflow: Workflow | null, kind: ThreadKind, workIn: WorkIn, 
 /**
- * The branch a task's worktree starts from, and its change goes back into; `None` for the
- * project's default branch.
+ * The branch a task's worktree starts from, and its change goes back into, or the branch
+ * the checkout switches to. `None` for the default branch, or the checkout's own.
  */
 from: string | null, };

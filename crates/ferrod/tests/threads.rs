@@ -168,7 +168,7 @@ async fn a_task_starts_from_the_branch_picked_and_goes_back_into_it() {
     let thread: Thread = client
         .result(
             "thread.create",
-            json!({ "project": project.id, "prompt": "Fix it", "runtime": "claude", "model": null, "effort": null, "workflow": null, "kind": "task", "from": "release" }),
+            json!({ "project": project.id, "prompt": "Fix it", "runtime": "claude", "model": null, "effort": null, "workflow": null, "kind": "task", "workIn": "worktree", "from": "release" }),
         )
         .await;
 
@@ -181,12 +181,100 @@ async fn a_task_starts_from_the_branch_picked_and_goes_back_into_it() {
     let branches: Vec<Branch> = client
         .result("project.branches", json!({ "project": project.id }))
         .await;
-    let names: Vec<&str> = branches.iter().map(|branch| branch.name.as_str()).collect();
+    let names: Vec<(&str, bool)> = branches
+        .iter()
+        .map(|branch| (branch.name.as_str(), branch.current))
+        .collect();
     assert_eq!(
         names,
-        ["main", "release"],
+        [("main", true), ("release", false)],
         "default first, threads' own left out"
     );
+}
+
+#[tokio::test]
+async fn a_thread_in_the_checkout_switches_its_branch_and_keeps_it_to_itself() {
+    let running = daemon(Some(REPLIES), LONG_IDLE).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    git(&project.path, &["branch", "release"]);
+    let in_checkout = |prompt: &str, workflow: Option<&str>| json!({ "project": project.id, "prompt": prompt, "runtime": "claude", "model": null, "effort": null, "workflow": workflow, "kind": "task", "workIn": "checkout", "from": "release" });
+
+    std::fs::write(project.path.join("draft.txt"), "mine\n").expect("an edit");
+    let dirty = client
+        .call("thread.create", in_checkout("Say hi", None))
+        .await;
+    assert_eq!(
+        refusal(dirty),
+        "the checkout has uncommitted changes; commit or stash them before switching to release"
+    );
+    assert_eq!(git(&project.path, &["branch", "--show-current"]), "main");
+    std::fs::remove_file(project.path.join("draft.txt")).expect("the edit goes");
+
+    let with_line = client
+        .call("thread.create", in_checkout("Say hi", Some("quickFix")))
+        .await;
+    assert_eq!(
+        refusal(with_line),
+        "a thread in the checkout has no workflow; use a new worktree for one"
+    );
+
+    let thread: Thread = client
+        .result("thread.create", in_checkout("Say hi", None))
+        .await;
+    assert_eq!(thread.worktree.path, project.path);
+    assert_eq!(
+        (
+            thread.worktree.branch.as_str(),
+            thread.worktree.target.as_str()
+        ),
+        ("release", "release")
+    );
+    assert_eq!(git(&project.path, &["branch", "--show-current"]), "release");
+    settled(&mut client, &thread, ThreadState::Idle).await;
+
+    let second = client
+        .call("thread.create", in_checkout("Again", None))
+        .await;
+    assert_eq!(
+        refusal(second),
+        "“Say hi” is already working in the checkout; archive it, or use a new worktree"
+    );
+
+    client
+        .result::<Thread>("thread.archive", json!({ "thread": thread.id }))
+        .await;
+    let other: Thread = client
+        .result("thread.create", in_checkout("Again", None))
+        .await;
+    let restore = client
+        .call("thread.unarchive", json!({ "thread": thread.id }))
+        .await;
+    assert_eq!(
+        refusal(restore),
+        "“Again” is already working in the checkout; archive it, or use a new worktree"
+    );
+    settled(&mut client, &other, ThreadState::Idle).await;
+
+    client
+        .result::<()>(
+            "thread.delete",
+            json!({ "thread": thread.id, "tasks": null }),
+        )
+        .await;
+    assert!(
+        project.path.join("README.md").exists(),
+        "the checkout stays"
+    );
+    assert_eq!(git(&project.path, &["branch", "--show-current"]), "release");
+}
+
+/// The message a request was refused with.
+fn refusal(response: ferro_protocol::Response) -> String {
+    let ferro_protocol::Outcome::Error(error) = response.outcome else {
+        panic!("expected an error, got {response:?}");
+    };
+    error.message
 }
 
 #[tokio::test]

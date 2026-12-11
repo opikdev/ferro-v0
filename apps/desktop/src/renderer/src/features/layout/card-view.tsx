@@ -20,6 +20,7 @@ import { cn } from '@/lib/utils'
 
 import { COMMANDS, type CommandId, formatChord } from '../../../../shared/commands'
 import { CardBody } from './card-body'
+import { DropTarget } from './drop-target'
 import { canCloseCard } from './layout'
 import { canSplitCard } from './room'
 import { useLayout } from './store'
@@ -62,7 +63,9 @@ export function CardView({ card }: { card: CardId }) {
         <TabStripView card={card} strip={strip} focused={focused || !many} />
         <CardActions card={card} shown={focused} />
       </header>
-      <CardTabs card={card} strip={strip} />
+      <DropTarget card={card}>
+        <CardTabs card={card} strip={strip} />
+      </DropTarget>
       {many && focused && (
         // Over the content, so no tab's own background hides it.
         <div

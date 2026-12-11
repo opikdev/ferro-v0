@@ -29,6 +29,7 @@ import {
   SidebarMenuSubItem,
 } from '@/components/ui/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { startDrag } from '@/features/layout/drag'
 import { useOpenThreads, useSelectedThread } from '@/features/layout/store'
 import { WORKFLOWS } from '@/features/line/workflows'
 import { NeedBadge } from '@/features/tasks/need-badge'
@@ -193,6 +194,8 @@ function Row({ thread, group, tabStop }: RowProps) {
               tabIndex={tabStop ? 0 : -1}
               aria-label={`${rowLabel(thread, sub, now)}${selected ? ', selected' : ''}`}
               aria-current={current ? 'page' : undefined}
+              draggable
+              onDragStart={(event) => startDrag(event, { thread: thread.id })}
               onClick={(event) => clickRow(thread.id, event)}
               onKeyDown={(event) => onRowKey(event, thread, group)}
               className={rowClass}

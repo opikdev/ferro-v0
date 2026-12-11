@@ -21,24 +21,18 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
 
+import { draggedOver, startDrag } from './drag'
 import { KIND_INFO } from './kinds'
 import { canCloseTab } from './layout'
 import { useLayout } from './store'
 import { TabMenuItems } from './tab-menu'
 import { type TabTitle, tabTitle } from './tab-title'
-import { activeTab, type Tab, type TabStrip, tabId } from './tabs'
+import { activeTab, type Tab, type TabStrip } from './tabs'
 import type { CardId } from './tree'
 
-const TAB_DRAG_TYPE = 'application/x-ferro-tab'
 /** How far from an edge the strip fades the tabs it scrolls past. */
 const FADE = '16px'
 const NO_FADE = '0px'
-
-function draggedTab(event: DragEvent): number | undefined {
-  if (!event.dataTransfer.types.includes(TAB_DRAG_TYPE)) return undefined
-  const id = Number(event.dataTransfer.getData(TAB_DRAG_TYPE))
-  return Number.isInteger(id) ? id : undefined
-}
 
 /** The slot a drag over `tab` points at: before it on its left half, else after it. */
 function slotAt(event: DragEvent, index: number): number {
@@ -67,6 +61,7 @@ interface TabStripViewProps {
  */
 export function TabStripView({ card, strip, focused }: TabStripViewProps) {
   const moveTab = useLayout((layout) => layout.moveTab)
+  const openThread = useLayout((layout) => layout.openThread)
   const openTab = useLayout((layout) => layout.openTab)
   const selectTab = useLayout((layout) => layout.selectTab)
   const [dropIndex, setDropIndex] = useState<number | null>(null)
@@ -101,7 +96,7 @@ export function TabStripView({ card, strip, focused }: TabStripViewProps) {
   }, [active])
 
   const allowDrop = (event: DragEvent, index: number) => {
-    if (!event.dataTransfer.types.includes(TAB_DRAG_TYPE)) return
+    if (!draggedOver(event)) return
     event.preventDefault()
     event.dataTransfer.dropEffect = 'move'
     setDropIndex(index)
@@ -111,8 +106,9 @@ export function TabStripView({ card, strip, focused }: TabStripViewProps) {
     event.preventDefault()
     event.stopPropagation()
     setDropIndex(null)
-    const id = draggedTab(event)
-    if (id !== undefined) moveTab(tabId(id), card, index)
+    const dragged = draggedOver(event)
+    if (dragged && 'thread' in dragged) openThread(dragged.thread, { card, index })
+    else if (dragged) moveTab(dragged.tab, card, index)
   }
 
   // A roving tablist: arrows move focus, Enter or Space opens, Delete closes.
@@ -275,10 +271,7 @@ function TabButton({
                   aria-selected={selected}
                   tabIndex={selected ? 0 : -1}
                   draggable
-                  onDragStart={(event) => {
-                    event.dataTransfer.setData(TAB_DRAG_TYPE, String(tab.id))
-                    event.dataTransfer.effectAllowed = 'move'
-                  }}
+                  onDragStart={(event) => startDrag(event, { tab: tab.id, kind: tab.kind })}
                   onClick={() => selectTab(card, tab.id)}
                   // The middle button closes, as in a browser; holding it down mustn't autoscroll.
                   onMouseDown={(event) => {

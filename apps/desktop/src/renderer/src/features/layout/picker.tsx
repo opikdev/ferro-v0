@@ -130,6 +130,7 @@ function KindStep({ card, tab, onThread }: KindStepProps) {
             )
           })}
         </div>
+        <p className="mt-4 text-center text-xs text-muted-foreground">Or drag a thread here.</p>
       </div>
     </div>
   )

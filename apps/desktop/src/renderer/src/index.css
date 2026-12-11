@@ -250,6 +250,12 @@ li[data-selected] + li[data-selected] > [data-row] {
   );
 }
 
+/* Pages and terminals would take a drag meant for the cards. */
+:root[data-dragging] iframe,
+:root[data-dragging] .xterm {
+  pointer-events: none;
+}
+
 /* Tabs fade out at an edge they scroll past; the strip sets how far from each side. */
 @utility scroll-fade-x {
   mask-image: linear-gradient(

@@ -128,7 +128,7 @@ function NewThreadAction() {
       icon={PencilEdit02Icon}
       label="New thread"
       command="newThread"
-      onClick={newThread}
+      onClick={() => newThread()}
     />
   )
 }

@@ -249,6 +249,14 @@ describe('layout', () => {
     expect(closeCard(maximized, second).maximized).toBeNull()
     expect(toggleMaximized(maximized, second).maximized).toBeNull()
   })
+
+  it('focuses the card it maximizes, and gives way when focus goes elsewhere', () => {
+    const maximized = toggleMaximized(focusCard(twoThreads(), first), second)
+
+    expect(maximized.focused).toBe(second)
+    expect(focusCard(maximized, first).maximized).toBeNull()
+    expect(focusCard(maximized, second).maximized).toBe(second)
+  })
 })
 
 describe('showKind', () => {

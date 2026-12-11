@@ -144,9 +144,11 @@ function settle(layout: Layout): Layout {
   if (here !== undefined) anchor = here
   else if (anchor === null || !open.includes(anchor))
     anchor = shownThreads(layout)[0] ?? open[0] ?? anchor
-  return focused === layout.focused && anchor === layout.anchor
+  // A maximized card gives way once focus goes to another, which would be out of sight.
+  const maximized = layout.maximized === focused ? focused : null
+  return focused === layout.focused && anchor === layout.anchor && maximized === layout.maximized
     ? layout
-    : { ...layout, focused, anchor }
+    : { ...layout, focused, anchor, maximized }
 }
 
 export function focusCard(layout: Layout, card: CardId): Layout {
@@ -385,8 +387,10 @@ export function evenSplit(layout: Layout, path: readonly number[], divider: numb
   return { ...layout, tree: evenDivider(layout.tree, path, divider) }
 }
 
+/** Maximizing a card also focuses it, since the card that had focus goes out of sight. */
 export function toggleMaximized(layout: Layout, card: CardId): Layout {
-  return { ...layout, maximized: layout.maximized === card ? null : card }
+  if (layout.maximized === card) return { ...layout, maximized: null }
+  return settle({ ...layout, focused: card, maximized: card })
 }
 
 /**

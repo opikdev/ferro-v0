@@ -69,7 +69,7 @@ export function PreviewToolbar({
   return (
     <div
       role="toolbar"
-      aria-label="Preview"
+      aria-label="Browser"
       className="@container flex h-[34px] flex-none items-center gap-1.5 bg-raised px-2 text-subtle-foreground"
     >
       {page.canGoBack && (
@@ -105,7 +105,7 @@ export function PreviewToolbar({
       <span className="hidden @min-[480px]:contents">
         <IconAction
           icon={LinkSquare02Icon}
-          label="Open in your browser"
+          label="Open in default browser"
           onClick={actions.openInBrowser}
         />
       </span>
@@ -186,7 +186,7 @@ function MoreMenu({ actions }: { actions: PageActions }) {
         <Icon icon={MoreHorizontalIcon} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
-        <Item onClick={actions.openInBrowser}>Open in your browser</Item>
+        <Item onClick={actions.openInBrowser}>Open in default browser</Item>
         <Item onClick={actions.copyAddress}>Copy address</Item>
         <Item onClick={actions.screenshot}>Add a screenshot to the message</Item>
         <DropdownMenuSeparator />

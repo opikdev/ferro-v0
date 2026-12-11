@@ -76,10 +76,10 @@ export const KIND_INFO: Readonly<Record<CardKind, KindInfo>> = {
     empty: { title: 'No worktree yet', hint: 'A thread working on a task gets one.' },
   },
   shell: {
-    label: 'Shell',
+    label: 'Terminal',
     icon: CommandLineIcon,
     purpose: 'Run commands in the worktree',
-    empty: { title: 'No shell yet', hint: "Opens in the thread's worktree." },
+    empty: { title: 'No terminal yet', hint: "Opens in the thread's worktree." },
   },
   devServer: {
     label: 'Dev server',
@@ -88,9 +88,9 @@ export const KIND_INFO: Readonly<Record<CardKind, KindInfo>> = {
     empty: { title: 'No dev server yet', hint: 'Runs on its own port for each thread.' },
   },
   preview: {
-    label: 'Preview',
+    label: 'Browser',
     icon: BrowserIcon,
     purpose: "See the thread's app",
-    empty: { title: 'Nothing to preview', hint: "Shows the thread's dev server." },
+    empty: { title: 'Nothing to show yet', hint: "Shows the thread's dev server." },
   },
 }

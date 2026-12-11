@@ -116,7 +116,7 @@ export function DevServerView({ thread }: { thread: Thread }) {
         {running && first && (
           <IconAction
             icon={BrowserIcon}
-            label="Open in Preview"
+            label="Open in Browser"
             onClick={() => useLayout.getState().show('preview')}
           />
         )}
@@ -139,7 +139,7 @@ export function DevServerView({ thread }: { thread: Thread }) {
           {running && first && (
             <>
               <DropdownMenuItem onClick={() => window.open(first)}>
-                Open in your browser
+                Open in default browser
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => void window.ferro.copyText(first)}>
                 Copy address
@@ -194,7 +194,7 @@ function StateChip({ state, restarting }: { state: TerminalState; restarting: bo
   )
 }
 
-/** The address it serves; a click shows it in Preview, ⇧-click in the browser. */
+/** The address it serves; a click shows it in Browser, ⇧-click in the default browser. */
 function AddressChip({ url, own }: { url: string; own: boolean }) {
   const open = (event: MouseEvent) => {
     if (event.shiftKey) window.open(url)
@@ -241,7 +241,7 @@ function MoreAddresses({ urls }: { urls: readonly string[] }) {
             </span>
             <IconAction
               icon={BrowserIcon}
-              label="Open in your browser"
+              label="Open in default browser"
               onClick={() => window.open(url)}
             />
           </div>

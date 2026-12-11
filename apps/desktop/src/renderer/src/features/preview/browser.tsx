@@ -194,7 +194,7 @@ export function Browser({
         {blocked !== null && <ElsewhereNotice url={blocked} onDismiss={() => setElsewhere(null)} />}
         <section
           ref={stage}
-          aria-label={`Preview of ${shownAddress(state.url ?? url)}`}
+          aria-label={`Browser showing ${shownAddress(state.url ?? url)}`}
           className="relative flex min-h-0 flex-1 flex-col items-center justify-center"
         >
           {chosen && fitted && (
@@ -288,7 +288,7 @@ function ElsewhereNotice({ url, onDismiss }: { url: string; onDismiss: () => voi
   const host = URL.parse(url)?.host ?? url
   return (
     <output className="flex flex-none items-center gap-2 bg-raised py-1 pr-1 pl-3 text-[12.5px] text-subtle-foreground">
-      <span className="min-w-0 flex-1">Preview only opens local addresses.</span>
+      <span className="min-w-0 flex-1">Browser only opens local addresses.</span>
       <Button
         variant="ghost"
         size="pick"
@@ -297,7 +297,7 @@ function ElsewhereNotice({ url, onDismiss }: { url: string; onDismiss: () => voi
           onDismiss()
         }}
       >
-        Open {host} in your browser
+        Open {host} in default browser
       </Button>
       <Button variant="ghost" size="pick" onClick={onDismiss}>
         Dismiss

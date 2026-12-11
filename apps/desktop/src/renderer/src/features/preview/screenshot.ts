@@ -29,5 +29,5 @@ const two = (part: number) => String(part).padStart(2, '0')
 
 function screenshotName(now: Date): string {
   // `.` between the time's parts, as `:` can't be in a macOS file name.
-  return `Preview ${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} at ${two(now.getHours())}.${two(now.getMinutes())}.${two(now.getSeconds())}.png`
+  return `Browser ${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} at ${two(now.getHours())}.${two(now.getMinutes())}.${two(now.getSeconds())}.png`
 }

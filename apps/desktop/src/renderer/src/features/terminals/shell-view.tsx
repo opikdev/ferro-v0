@@ -21,7 +21,7 @@ import { EndedBanner, OutputMenu, Quiet, shortPath, TerminalHeader } from './ter
 import { TerminalScreen, type TerminalScreenHandle } from './terminal-screen'
 import { useStartedTerminal } from './use-start'
 
-/** A Shell card's body: the user's shell in the thread's worktree. */
+/** A Terminal card's body: the user's shell in the thread's worktree. */
 export function ShellView({ thread }: { thread: Thread }) {
   const { terminal, failure, start } = useStartedTerminal(thread, 'shell')
   const root = useRef<HTMLDivElement>(null)
@@ -55,14 +55,14 @@ export function ShellView({ thread }: { thread: Thread }) {
         {terminal && !isEnded(terminal) && (
           <IconAction
             icon={Refresh01Icon}
-            label="Restart the shell"
+            label="Restart the terminal"
             onClick={() => (terminal.busy ? setConfirming(true) : restart(terminal))}
           />
         )}
         {terminal && <OutputMenu screen={screen} />}
       </TerminalHeader>
       {failure && (
-        <Quiet icon={CommandLineIcon} title="Couldn’t start the shell" hint={failure}>
+        <Quiet icon={CommandLineIcon} title="Couldn’t start the terminal" hint={failure}>
           <Button variant="secondary" onClick={() => void start()}>
             Try again
           </Button>
@@ -87,14 +87,14 @@ export function ShellView({ thread }: { thread: Thread }) {
           }
         >
           {terminal.exitCode === null || terminal.exitCode === 0
-            ? 'The shell exited.'
-            : `The shell exited with code ${terminal.exitCode}.`}
+            ? 'The terminal exited.'
+            : `The terminal exited with code ${terminal.exitCode}.`}
         </EndedBanner>
       )}
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Restart the shell?</AlertDialogTitle>
+            <AlertDialogTitle>Restart the terminal?</AlertDialogTitle>
             <AlertDialogDescription>
               A command is still running in it, and restarting stops it.
             </AlertDialogDescription>

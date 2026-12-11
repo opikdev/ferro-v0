@@ -16,7 +16,7 @@ import { Quiet } from '@/features/terminals/terminal-parts'
 
 import { Browser } from './browser'
 
-/** A Preview card's body: the thread's dev server, as a page. */
+/** A Browser card's body: the thread's dev server, as a page. */
 export function PreviewView({ thread }: { thread: Thread }) {
   const server = useTerminal(thread.id, 'devServer')
   const [failure, setFailure] = useState<string | null>(null)

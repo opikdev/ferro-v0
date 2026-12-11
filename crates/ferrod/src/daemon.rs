@@ -3,17 +3,19 @@ use std::sync::Arc;
 
 use ferro_protocol::{
     AddAttachment, AddProject, Agent, AgentCommand, AnswerRequest, Attachment, Branch,
-    CreateThread, DeleteThread, EditQueued, FileChange, FileContent, GetChanges, GoalRef, Handler,
-    InterruptTurn, Issue, LineAction, ListCommands, ListFiles, ListTerminals, Notice, OpenTerminal,
-    PROTOCOL_VERSION, PinThread, Project, ProjectRef, ProjectSetup, QueuedRef, ReadFile,
-    RenameThread, ResizeTerminal, RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetModel,
-    SetTrust, Settings, Spend, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread,
-    ThreadEvent, ThreadEvents, ThreadRef, VersionInfo, WorktreeFile, WriteTerminal,
+    CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued, FileChange, FileContent,
+    GetChanges, GoalRef, Handler, InterruptTurn, Issue, LineAction, ListCommands, ListFiles,
+    ListTerminals, Notice, OpenTerminal, PROTOCOL_VERSION, PinThread, Project, ProjectRef,
+    ProjectSetup, QueuedRef, ReadFile, RenameThread, ResizeTerminal, RewindTurn, RpcError,
+    SendTurn, SetMergeWhenGreen, SetModel, SetTrust, Settings, SpeechModel, Spend, Task, TaskRef,
+    Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef,
+    VersionInfo, WorktreeFile, WriteTerminal,
 };
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
 
 use crate::lifecycle::{Activity, Counter, Hold};
+use crate::speech::Speech;
 use crate::terminals::Terminals;
 use crate::threads::Threads;
 
@@ -23,6 +25,7 @@ pub(crate) struct Daemon {
     activity: Arc<watch::Sender<Activity>>,
     pub(crate) threads: Arc<Threads>,
     terminals: Arc<Terminals>,
+    speech: Arc<Speech>,
 }
 
 impl Daemon {
@@ -31,12 +34,14 @@ impl Daemon {
         activity: Arc<watch::Sender<Activity>>,
         threads: Arc<Threads>,
         terminals: Arc<Terminals>,
+        speech: Arc<Speech>,
     ) -> Self {
         Self {
             shutdown,
             activity,
             threads,
             terminals,
+            speech,
         }
     }
 
@@ -267,6 +272,41 @@ impl Handler for Daemon {
             .threads
             .add_attachment(&params.name, &params.data)
             .await?)
+    }
+
+    fn speech_model(&self, (): ()) -> impl Future<Output = Result<SpeechModel, RpcError>> {
+        ready(Ok(self.speech.model()))
+    }
+
+    fn speech_download(&self, (): ()) -> impl Future<Output = Result<SpeechModel, RpcError>> {
+        ready(Ok(self.speech.download()))
+    }
+
+    fn speech_remove(&self, (): ()) -> impl Future<Output = Result<SpeechModel, RpcError>> {
+        ready(
+            self.speech
+                .remove()
+                .map_err(|error| RpcError::internal(&error)),
+        )
+    }
+
+    async fn dictation_start(&self, (): ()) -> Result<(), RpcError> {
+        Ok(self.speech.start().await?)
+    }
+
+    async fn dictation_feed(&self, params: DictationAudio) -> Result<DictationText, RpcError> {
+        let text = self.speech.feed(&params.pcm).await?;
+        Ok(DictationText { text })
+    }
+
+    async fn dictation_finish(&self, (): ()) -> Result<DictationText, RpcError> {
+        let text = self.speech.finish().await?;
+        Ok(DictationText { text })
+    }
+
+    fn dictation_cancel(&self, (): ()) -> impl Future<Output = Result<(), RpcError>> {
+        self.speech.cancel();
+        ready(Ok(()))
     }
 
     fn thread_set_model(&self, params: SetModel) -> impl Future<Output = Result<Thread, RpcError>> {

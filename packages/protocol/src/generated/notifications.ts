@@ -2,6 +2,7 @@
 import type { ItemDelta } from "./ItemDelta";
 import type { Project } from "./Project";
 import type { Settings } from "./Settings";
+import type { SpeechModel } from "./SpeechModel";
 import type { Spend } from "./Spend";
 import type { Task } from "./Task";
 import type { TaskRef } from "./TaskRef";
@@ -23,4 +24,5 @@ export interface Notifications {
   "project.updated": Project;
   "settings.updated": Settings;
   "spend.updated": Spend;
+  "speech.updated": SpeechModel;
 }

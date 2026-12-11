@@ -8,6 +8,7 @@ import { registerAppCommands } from './features/commands/app-commands'
 import { startEscape } from './features/commands/escape'
 import { startKeymap } from './features/commands/registry'
 import { watchDaemonStatus } from './features/daemon/status'
+import { syncSpeech } from './features/dictation/store'
 import { startNotifications } from './features/notifications/store'
 import { syncSettings } from './features/settings/store'
 import { syncNarrow } from './features/sidebar/store'
@@ -26,6 +27,7 @@ syncAgents()
 syncTerminals()
 syncTasks()
 syncSettings()
+syncSpeech()
 startNotifications()
 syncUpdates()
 registerAppCommands()

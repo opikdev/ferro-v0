@@ -271,6 +271,7 @@ function receive(notice: Notice): void {
       })
       return
     }
+    case 'speech.updated':
     case 'terminal.output':
     case 'terminal.updated':
     case 'task.updated':

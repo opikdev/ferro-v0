@@ -4,12 +4,12 @@ use crate::daemon::VersionInfo;
 use crate::typescript::Binding;
 use crate::{
     AddAttachment, AddProject, Agent, AgentCommand, AnswerRequest, Attachment, Branch,
-    CreateThread, DeleteThread, EditQueued, FileChange, FileContent, GetChanges, GoalRef,
-    InterruptTurn, Issue, LineAction, ListCommands, ListFiles, ListTerminals, OpenTerminal,
-    PinThread, Project, ProjectRef, ProjectSetup, QueuedRef, ReadFile, RenameThread,
+    CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued, FileChange, FileContent,
+    GetChanges, GoalRef, InterruptTurn, Issue, LineAction, ListCommands, ListFiles, ListTerminals,
+    OpenTerminal, PinThread, Project, ProjectRef, ProjectSetup, QueuedRef, ReadFile, RenameThread,
     ResizeTerminal, RewindTurn, RpcError, SendTurn, SetMergeWhenGreen, SetModel, SetTrust,
-    Settings, Spend, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent,
-    ThreadEvents, ThreadRef, WorktreeFile, WriteTerminal,
+    Settings, SpeechModel, Spend, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread,
+    ThreadEvent, ThreadEvents, ThreadRef, WorktreeFile, WriteTerminal,
 };
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
@@ -81,6 +81,18 @@ methods! {
     thread_rename: "thread.rename" (RenameThread) -> Thread;
     /// Keeps a file for a message not sent yet, which then names it by id.
     attachment_add: "attachment.add" (AddAttachment) -> Attachment;
+    /// Whether the speech model dictation needs is here.
+    speech_model: "speech.model" (()) -> SpeechModel;
+    /// Starts downloading the speech model; `speech.updated` follows its progress.
+    speech_download: "speech.download" (()) -> SpeechModel;
+    speech_remove: "speech.remove" (()) -> SpeechModel;
+    /// Starts listening, ending a dictation still running. Slow the first time: the model loads.
+    dictation_start: "dictation.start" (()) -> ();
+    /// Hears more audio; returns everything heard so far, its last words still open to change.
+    dictation_feed: "dictation.feed" (DictationAudio) -> DictationText;
+    /// Ends the dictation and returns its text, read again from the whole clip.
+    dictation_finish: "dictation.finish" (()) -> DictationText;
+    dictation_cancel: "dictation.cancel" (()) -> ();
     thread_set_model: "thread.setModel" (SetModel) -> Thread;
     thread_pin: "thread.pin" (PinThread) -> Thread;
     /// Puts a thread away, keeping its worktree; refused while it runs or waits on the user.
@@ -199,6 +211,40 @@ mod tests {
             &self,
             _: AddAttachment,
         ) -> impl Future<Output = Result<Attachment, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn speech_model(&self, (): ()) -> impl Future<Output = Result<SpeechModel, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn speech_download(&self, (): ()) -> impl Future<Output = Result<SpeechModel, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn speech_remove(&self, (): ()) -> impl Future<Output = Result<SpeechModel, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn dictation_start(&self, (): ()) -> impl Future<Output = Result<(), RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn dictation_feed(
+            &self,
+            _: DictationAudio,
+        ) -> impl Future<Output = Result<DictationText, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn dictation_finish(
+            &self,
+            (): (),
+        ) -> impl Future<Output = Result<DictationText, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn dictation_cancel(&self, (): ()) -> impl Future<Output = Result<(), RpcError>> {
             ready(Err(unused()))
         }
 

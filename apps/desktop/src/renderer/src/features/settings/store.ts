@@ -4,7 +4,13 @@ import { create } from 'zustand'
 import { useDaemonStatus } from '@/features/daemon/status'
 import { attempt, useThreads } from '@/features/threads/store'
 
-export type SettingsPage = 'projects' | 'runtimes' | 'budgets' | 'notifications' | 'keyboard'
+export type SettingsPage =
+  | 'projects'
+  | 'runtimes'
+  | 'budgets'
+  | 'notifications'
+  | 'dictation'
+  | 'keyboard'
 
 interface SettingsState {
   /** `null` until ferrod answers. */

@@ -38,12 +38,22 @@ export function serveRenderer(root: string): void {
   })
 }
 
-/** Denies every permission, navigation, new window and webview, in every window created later. */
+/**
+ * Denies every permission but the microphone, which dictation needs, and every navigation, new
+ * window and webview, in every window created later.
+ */
 export function harden(): void {
-  session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) =>
-    callback(false),
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) =>
+    callback(
+      permission === 'media' &&
+        'mediaTypes' in details &&
+        (details.mediaTypes ?? []).every((type) => type === 'audio'),
+    ),
   )
-  session.defaultSession.setPermissionCheckHandler(() => false)
+  session.defaultSession.setPermissionCheckHandler(
+    (_contents, permission, _origin, details) =>
+      permission === 'media' && details.mediaType === 'audio',
+  )
 
   app.on('web-contents-created', (_event, contents) => {
     contents.on('will-attach-webview', (event) => event.preventDefault())

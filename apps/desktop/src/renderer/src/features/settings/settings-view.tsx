@@ -1,5 +1,6 @@
 import { AgentsPage } from './agents-page'
 import { BudgetsPage } from './budgets-page'
+import { DictationPage } from './dictation-page'
 import { KeyboardPage } from './keyboard-page'
 import { NotificationsPage } from './notifications-page'
 import { ProjectsPage } from './projects-page'
@@ -14,6 +15,7 @@ export function SettingsView({ page }: { page: SettingsPage }) {
       {page === 'runtimes' && <AgentsPage />}
       {page === 'budgets' && <BudgetsPage />}
       {page === 'notifications' && <NotificationsPage />}
+      {page === 'dictation' && <DictationPage />}
       {page === 'keyboard' && <KeyboardPage />}
     </main>
   )

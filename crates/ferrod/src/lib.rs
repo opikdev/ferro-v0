@@ -15,6 +15,7 @@ mod lock;
 mod logging;
 mod package_json;
 mod setup;
+mod speech;
 mod stations;
 mod store;
 mod terminals;
@@ -39,6 +40,7 @@ use crate::agents::Agents;
 use crate::daemon::Daemon;
 use crate::lifecycle::Activity;
 use crate::lock::InstanceLock;
+use crate::speech::{PARAKEET, Speech};
 use crate::store::Store;
 use crate::terminals::Terminals;
 use crate::threads::{ForgeOptions, Threads};
@@ -102,6 +104,7 @@ pub async fn run(home: &Home, options: Options) -> Result<(), RunError> {
     let activity = Arc::new(watch::Sender::new(Activity::default()));
     let (notices, _) = broadcast::channel(NOTICE_BUFFER);
     let terminals = Arc::new(Terminals::new(notices.clone()));
+    let speech = Arc::new(Speech::new(&home.models(), PARAKEET, notices.clone()));
     let threads = Threads::open(
         store,
         home,
@@ -125,6 +128,7 @@ pub async fn run(home: &Home, options: Options) -> Result<(), RunError> {
         Arc::clone(&activity),
         Arc::clone(&threads),
         terminals,
+        speech,
     ));
     let mut clients = activity.subscribe();
     tokio::spawn(lifecycle::exit_when_idle(

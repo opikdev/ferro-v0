@@ -17,6 +17,8 @@ mac:
     - target: zip
       arch: arm64
   category: public.app-category.developer-tools
+  extendInfo:
+    NSMicrophoneUsageDescription: Ferro listens while you dictate. What you say is turned into text on your Mac.
   icon: build/icon.png
   # Unsigned until there is a Developer ID; Apple silicon still needs the ad hoc signature.
   identity: null

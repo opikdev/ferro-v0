@@ -17,6 +17,7 @@ export const COMMANDS = {
   previousMessage: { label: 'Previous message', keys: ['mod+up'] },
   nextMessage: { label: 'Next message', keys: ['mod+down'] },
   keyboardShortcuts: { label: 'Keyboard shortcuts', keys: [] },
+  dictate: { label: 'Dictate', keys: ['ctrl+alt+d'] },
 } as const satisfies Record<string, { label: string; keys: readonly string[] }>
 
 export type CommandId = keyof typeof COMMANDS

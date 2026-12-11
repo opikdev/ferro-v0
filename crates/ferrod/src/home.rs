@@ -52,6 +52,12 @@ impl Home {
         self.root.join("ferro.db")
     }
 
+    /// Downloaded models, such as the one dictation runs.
+    #[must_use]
+    pub fn models(&self) -> PathBuf {
+        self.root.join("models")
+    }
+
     /// Where each thread's checkout lives, under its project's name.
     #[must_use]
     pub fn worktrees(&self) -> PathBuf {

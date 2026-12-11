@@ -2,8 +2,8 @@ use serde_json::Value;
 
 use crate::typescript::Binding;
 use crate::{
-    ItemDelta, Notification, Project, Settings, Spend, Task, TaskRef, Terminal, TerminalOutput,
-    Thread, ThreadEvent, ThreadRef,
+    ItemDelta, Notification, Project, Settings, SpeechModel, Spend, Task, TaskRef, Terminal,
+    TerminalOutput, Thread, ThreadEvent, ThreadRef,
 };
 
 /// Declares every notification once: the `Notice` enum ferrod sends and the table the
@@ -59,6 +59,8 @@ notifications! {
     SettingsUpdated: "settings.updated" (Settings);
     /// An agent reported what a turn cost.
     SpendUpdated: "spend.updated" (Spend);
+    /// The speech model was downloaded, removed, or got further along downloading.
+    SpeechUpdated: "speech.updated" (SpeechModel);
 }
 
 impl From<&Notice> for Notification {

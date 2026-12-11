@@ -1,10 +1,22 @@
 import type { Attachment, ContextUsage, SendMode } from '@ferro/protocol'
 import { ArrowUp02Icon, Loading03Icon, PlusSignIcon, StopIcon } from '@hugeicons/core-free-icons'
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { registerCommand } from '@/features/commands/registry'
+import { type Anchor, placeDictated } from '@/features/dictation/dictated-text'
+import { DictationButton } from '@/features/dictation/dictation-button'
+import { downloadSpeechModel, useSpeechModel } from '@/features/dictation/store'
+import { useDictation } from '@/features/dictation/use-dictation'
 import { cn } from '@/lib/utils'
 
 import { attachFiles } from './attach'
@@ -14,6 +26,7 @@ import {
   clearDraft,
   type DraftKey,
   draftAttachmentsOf,
+  draftOf,
   setDraft,
   setDraftAttachments,
   useDraft,
@@ -84,8 +97,58 @@ export function Composer({
     if (focusOnShow) input.current?.focus()
   }, [focusOnShow])
 
+  const anchor = useRef<Anchor | null>(null)
+  const dictation = useDictation({
+    onHeard: (heard) => {
+      if (anchor.current) setText(placeDictated(anchor.current, heard).text)
+    },
+    // Esc takes back what was said, leaving the text as it was.
+    onCancel: () => {
+      if (anchor.current) setText(anchor.current.before + anchor.current.after)
+      anchor.current = null
+    },
+  })
+  const dictating = dictation.phase !== 'idle'
+
+  const startDictating = () => {
+    const box = input.current
+    const from = box?.selectionStart ?? text.length
+    const to = box?.selectionEnd ?? text.length
+    anchor.current = { before: text.slice(0, from), after: text.slice(to) }
+    setRecall(null)
+    void dictation.start()
+  }
+
+  /** Puts the final text in place of the live one; returns the whole message. */
+  const stopDictating = async (): Promise<string> => {
+    const final = await dictation.finish()
+    const around = anchor.current
+    anchor.current = null
+    if (final === null || !around) return draftOf(draft)
+    const placed = placeDictated(around, final)
+    setText(placed.text)
+    requestAnimationFrame(() => {
+      input.current?.focus()
+      input.current?.setSelectionRange(placed.caret, placed.caret)
+    })
+    return placed.text
+  }
+
+  const toggleDictation = () => {
+    if (dictation.phase === 'idle') startDictating()
+    else if (dictation.phase !== 'finishing') void stopDictating()
+  }
+
+  const onDictate = useEffectEvent(() => {
+    const model = useSpeechModel.getState().model
+    if (model?.state === 'ready') toggleDictation()
+    else if (model?.state === 'missing' || model?.state === 'failed') downloadSpeechModel()
+  })
+  useEffect(() => registerCommand('dictate', { run: () => onDictate() }), [])
+
   const send = async (mode: SendMode) => {
-    const prompt = text.trim()
+    if (dictation.phase === 'finishing') return
+    const prompt = (dictating ? await stopDictating() : text).trim()
     if (prompt === '' || sending) {
       input.current?.focus()
       return
@@ -151,6 +214,14 @@ export function Composer({
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    // While dictating the box only listens; ↵ still sends what was said.
+    if (dictating) {
+      if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+        event.preventDefault()
+        void send(mode(event.metaKey))
+      }
+      return
+    }
     if (menu.onKeyDown(event)) {
       event.preventDefault()
       // Esc that closes the menu shouldn't also close the view around it.
@@ -226,7 +297,9 @@ export function Composer({
             void attach(pasted)
           }}
           {...menu.inputProps}
-          placeholder={placeholder}
+          // What's said lands at the caret, so typing waits until the dictation ends.
+          readOnly={dictating}
+          placeholder={dictating ? 'Listening…' : placeholder}
           aria-label="Message"
           // Grows with the text up to a part of the window, then scrolls.
           className="field-sizing-content max-h-[40vh] min-h-11 w-full resize-none border-0 bg-transparent text-[14px] leading-normal text-foreground outline-none placeholder:text-faint"
@@ -273,6 +346,7 @@ export function Composer({
               <TooltipContent>Sends when the work ends ↵</TooltipContent>
             </Tooltip>
           )}
+          <DictationButton dictation={dictation} onToggle={toggleDictation} />
           {running && onStop ? (
             <RoundButton label="Stop" onClick={stop} className="bg-foreground text-background">
               <Icon icon={StopIcon} size="md" />

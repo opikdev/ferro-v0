@@ -68,22 +68,6 @@ function ToastList() {
         <div className="min-w-0">
           <ToastPrimitive.Title className="truncate font-medium" />
           <ToastPrimitive.Description className="line-clamp-3 text-[12.5px] break-words text-subtle-foreground select-text" />
-          {item.data?.actions && (
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {item.data.actions.map((action) => (
-                <Button
-                  key={action.label}
-                  variant={action.primary ? 'default' : 'secondary'}
-                  onClick={() => {
-                    toast.close(item.id)
-                    action.run()
-                  }}
-                >
-                  {action.label}
-                </Button>
-              ))}
-            </div>
-          )}
         </div>
         <div className="flex items-center gap-1">
           {item.actionProps && <ToastPrimitive.Action render={<Button variant="secondary" />} />}
@@ -95,6 +79,22 @@ function ToastList() {
             <HugeiconsIcon icon={Cancel01Icon} strokeWidth={1.5} />
           </ToastPrimitive.Close>
         </div>
+        {item.data?.actions && (
+          <div className="col-span-full flex flex-wrap justify-end gap-1.5">
+            {item.data.actions.map((action) => (
+              <Button
+                key={action.label}
+                variant={action.primary ? 'default' : 'secondary'}
+                onClick={() => {
+                  toast.close(item.id)
+                  action.run()
+                }}
+              >
+                {action.label}
+              </Button>
+            ))}
+          </div>
+        )}
       </ToastPrimitive.Content>
     </Toast>
   ))

@@ -86,7 +86,8 @@ export function NewThread() {
             </>
           }
         >
-          <div className="flex flex-wrap items-center gap-0.5 px-1 pt-1.5 text-[12.5px] text-muted-foreground">
+          {/* The line bar's look, hung under the composer instead of over it. */}
+          <div className="mx-2.5 flex h-9 items-center gap-0.5 rounded-b-xl bg-raised px-1.5 text-[12.5px] text-muted-foreground">
             <DropdownMenu>
               <DropdownMenuTrigger className="inline-flex h-6.5 items-center gap-1.5 rounded-md px-1.5 whitespace-nowrap hover:bg-hover hover:text-foreground data-popup-open:bg-hover data-popup-open:text-foreground">
                 {project ? (

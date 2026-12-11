@@ -1,6 +1,5 @@
-import type { TaskId, Thread } from '@ferro/protocol'
+import type { ProjectId, TaskId, Thread } from '@ferro/protocol'
 import { Add01Icon, KanbanIcon, LeftToRightListBulletIcon } from '@hugeicons/core-free-icons'
-import { useState } from 'react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
@@ -8,6 +7,7 @@ import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { resolve, useAgents } from '@/features/agents/store'
+import { useLayout } from '@/features/layout/store'
 import { ProjectTile } from '@/features/threads/project-tile'
 import { projectOf, useThreads } from '@/features/threads/store'
 
@@ -27,6 +27,17 @@ const useBoardView = create<{ view: View }>()(
 /** What the card shows: the tasks, one task, or a new one being written. */
 type Page = { type: 'tasks' } | { type: 'task'; task: TaskId } | { type: 'new' }
 
+const TASKS: Page = { type: 'tasks' }
+
+/** Each project's page, so a task opened from elsewhere shows on its Board. */
+const usePages = create<Partial<Record<ProjectId, Page>>>()(() => ({}))
+
+/** Shows `task` on the Board, bringing a Board card up. */
+export function openOnBoard(task: { id: TaskId; project: ProjectId }) {
+  usePages.setState({ [task.project]: { type: 'task', task: task.id } })
+  useLayout.getState().show('board')
+}
+
 /** A Board card's body: the tasks of the project its thread is in. */
 export function BoardView({ thread }: { thread: Thread }) {
   const threads = useThreads((state) => state.threads)
@@ -35,10 +46,11 @@ export function BoardView({ thread }: { thread: Thread }) {
   const view = useBoardView((state) => state.view)
   const agents = useAgents((state) => state.agents)
   const choice = useAgents((state) => state.choice)
-  const [page, setPage] = useState<Page>({ type: 'tasks' })
+  const page = usePages((state) => state[thread.project]) ?? TASKS
+  const setPage = (next: Page) => usePages.setState({ [thread.project]: next })
   const entries = entriesOf(thread.project, tasks, threads)
   const open = (task: TaskId) => setPage({ type: 'task', task })
-  const back = () => setPage({ type: 'tasks' })
+  const back = () => setPage(TASKS)
   const shown = page.type === 'task' ? tasks.find((task) => task.id === page.task) : undefined
 
   if (page.type === 'new' || shown) {

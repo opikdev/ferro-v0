@@ -31,6 +31,7 @@ import { CodeSnippet, DiffSnippet } from '@/features/code/code-snippet'
 import { ANSI } from '@/features/code/highlight'
 import { cn } from '@/lib/utils'
 
+import { boardStep } from './board-steps'
 import { clock, duration, seconds } from './durations'
 import { Markdown } from './markdown'
 import { useClock } from './now'
@@ -304,27 +305,29 @@ function ToolRow({
   const target = toolTarget(tool, context.root)
   const exitCode = tool.exitCode ?? null
   const failed = status === 'failed' || (exitCode !== null && exitCode !== 0)
+  const board = kind.type === 'mcp' ? boardStep(tool, status, failed) : null
   const time = context.times[item.id]
   const took = tool.durationMs ?? (time?.end ? time.end - time.start : null)
-  const title =
-    failed && kind.type === 'command' && exitCode !== null ? (
-      <>
-        <Target>{target}</Target> exited with code {exitCode}
-      </>
-    ) : (
-      <>
-        {status === 'running'
-          ? look.running
-          : status === 'interrupted'
-            ? 'Stopped'
-            : status === 'denied'
-              ? 'Denied'
-              : failed
-                ? look.failed
-                : look.done}{' '}
-        <Target>{target}</Target>
-      </>
-    )
+  const title = board ? (
+    board.title
+  ) : failed && kind.type === 'command' && exitCode !== null ? (
+    <>
+      <Target>{target}</Target> exited with code {exitCode}
+    </>
+  ) : (
+    <>
+      {status === 'running'
+        ? look.running
+        : status === 'interrupted'
+          ? 'Stopped'
+          : status === 'denied'
+            ? 'Denied'
+            : failed
+              ? look.failed
+              : look.done}{' '}
+      <Target>{target}</Target>
+    </>
+  )
   const description =
     status === 'running' && time ? (
       clock(now - time.start)
@@ -340,7 +343,7 @@ function ToolRow({
     <TraceLine status={status === 'running' ? 'running' : failed ? 'error' : undefined}>
       <TraceIcon>
         <Icon
-          icon={statusIcon(status, failed) ?? look.icon}
+          icon={statusIcon(status, failed) ?? board?.icon ?? look.icon}
           className={spin(status === 'running')}
         />
       </TraceIcon>
@@ -348,7 +351,7 @@ function ToolRow({
       {description && <TraceDescription>{description}</TraceDescription>}
     </TraceLine>
   )
-  const body = toolBody(tool, failed, target)
+  const body = board && !board.opens ? null : toolBody(tool, failed, target)
   if (!body) return <div data-search={item.id}>{line}</div>
   return (
     <TraceCollapsible

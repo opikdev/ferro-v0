@@ -40,6 +40,10 @@ export function blocks(items: readonly Item[]): Block[] {
     if (isHelper(item)) {
       closeRun()
       result.push({ type: 'helper', id: item.id, item, steps: [] })
+    } else if (isFiling(item)) {
+      // A follow-up the agent filed waits for the user, so it doesn't fold away with the rest.
+      closeRun()
+      result.push({ type: 'steps', id: item.id, rows: [{ type: 'step', item }] })
     } else if (FOLDED.has(item.kind.type)) {
       run.push(item)
     } else {
@@ -103,6 +107,19 @@ function toRows(items: readonly Item[]): Row[] {
 /** The steps of a run, flat, as the run's summary and status count them. */
 export function rowItems(rows: readonly Row[]): Item[] {
   return rows.flatMap((row) => (row.type === 'step' ? [row.item] : row.items))
+}
+
+/** The MCP server Ferro gives agents, whose calls are Board actions rather than tools. */
+export const BOARD_SERVER = 'ferro'
+const FILE_TOOL = 'board_file'
+
+function isFiling(item: Item): boolean {
+  return (
+    item.kind.type === 'tool' &&
+    item.kind.server === BOARD_SERVER &&
+    item.kind.target === FILE_TOOL &&
+    item.status === 'done'
+  )
 }
 
 export function isHelper(item: Item): boolean {

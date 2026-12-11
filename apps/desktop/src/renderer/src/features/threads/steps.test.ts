@@ -17,6 +17,12 @@ const say = (text: string): Item => ({
 const read = (path: string) => tool({ type: 'read' }, path)
 const edit = (path: string) => tool({ type: 'edit', added: 1, removed: 0 }, path)
 
+/** A call to one of the Board's tools, which Ferro serves as `ferro`. */
+const board = (name: string, status: Item['status'] = 'done'): Item => ({
+  ...tool({ type: 'mcp' }, name, status),
+  kind: { type: 'tool', kind: { type: 'mcp' }, target: name, server: 'ferro' },
+})
+
 const thought: Item = { id: 'r1', status: 'done', kind: { type: 'reasoning', text: 'Hmm' } }
 const plan = (id: string, text: string): Item => ({
   id,
@@ -29,6 +35,17 @@ describe('blocks', () => {
     const items = [read('a.ts'), read('b.ts'), say('Found it'), edit('a.ts')]
 
     expect(blocks(items).map((block) => block.type)).toEqual(['steps', 'item', 'steps'])
+  })
+
+  it('keeps a follow-up the agent filed out of the fold, and other Board calls in it', () => {
+    const filed = board('board_file')
+    const items = [board('board_task'), read('a.ts'), filed, board('board_file', 'failed')]
+
+    expect(blocks(items).map((block) => [block.type, block.id])).toEqual([
+      ['steps', items[0]?.id],
+      ['steps', filed.id],
+      ['steps', items[3]?.id],
+    ])
   })
 
   it('keeps a helper apart from the steps around it', () => {

@@ -97,6 +97,11 @@ export function TaskChips({ entry, tasks }: { entry: Entry; tasks: readonly Task
   const { task, thread, group } = entry
   const project = useThreads((state) => state.projects.find((each) => each.id === task.project))
   const parent = tasks.find((each) => each.id === task.parent)
+  // What an agent filed waits in Triage; saying where it came from helps the user decide.
+  const filedFrom =
+    task.madeBy === 'agent' && task.status === 'triage'
+      ? (tasks.find((each) => each.id === task.source) ?? null)
+      : undefined
   const blocker =
     task.status === 'todo' || task.status === 'backlog' ? blockerOf(task, tasks) : undefined
   const progress = progressOf(task, tasks)
@@ -105,6 +110,11 @@ export function TaskChips({ entry, tasks }: { entry: Entry; tasks: readonly Task
   return (
     <span className="flex min-w-0 flex-none items-center gap-1.5 text-muted-foreground">
       {group === 'needsYou' && thread && <NeedBadge need={needOf(thread)} />}
+      {filedFrom !== undefined && (
+        <span className={cn(CHIP, 'text-subtle-foreground')}>
+          {filedFrom ? `From ${handleOf(filedFrom, project)}` : 'From an agent'}
+        </span>
+      )}
       {blocker && (
         <span className={cn(CHIP, 'text-subtle-foreground')}>
           Waits for {handleOf(blocker, project)}

@@ -108,12 +108,25 @@ const HELPER_REPORT = `Found **2** places that refresh tokens:
 
 Neither shares a promise, which explains the double call.`
 
+/** The token-race task and the follow-up its agent filed, by handle, as samples.ts numbers them. */
+const handles = { own: '', filed: '' }
+
+export function noteFiledSample(own: string, filed: string) {
+  Object.assign(handles, { own, filed })
+}
+
 function tokenRace(thread: Thread, now: number): ThreadEvent[] {
   const root = thread.worktree.path
   const helper = id()
   const log = new Log(thread.id, now - 40 * MINUTE)
   log
     .turn('Two tabs sometimes both refresh the token and one gets logged out. Fix the race.')
+    .item(
+      tool({ type: 'mcp' }, 'board_task', {
+        server: 'ferro',
+        output: `${handles.own} · in progress · high · Fix token refresh race`,
+      }),
+    )
     .item({ id: 'plan', status: 'done', kind: { type: 'plan', steps: PLAN_A } })
     .item({
       id: helper,
@@ -179,8 +192,20 @@ function tokenRace(thread: Thread, now: number): ThreadEvent[] {
     .item({ id: 'plan', status: 'done', kind: { type: 'plan', steps: PLAN_B } })
     .item(run('pnpm test src/auth', TEST_OUTPUT.replace('18 passed', '38 passed'), 0, 5900))
     .item(
+      tool({ type: 'mcp' }, 'board_search', {
+        server: 'ferro',
+        output: 'No task matches.',
+      }),
+    )
+    .item(
+      tool({ type: 'mcp' }, 'board_file', {
+        server: 'ferro',
+        output: `Filed ${handles.filed} in Triage, where the user accepts or deletes it.`,
+      }),
+    )
+    .item(
       say(
-        'Fixed. Refreshes now share one promise across callers, and a Web Lock keeps two tabs from refreshing at once. The new test fails on the old code and passes now.',
+        'Fixed. Refreshes now share one promise across callers, and a Web Lock keeps two tabs from refreshing at once. The new test fails on the old code and passes now. The session timer also retries without backoff; I filed that as a follow-up rather than widen this change.',
       ),
     )
     .end('completed', { model: 'claude-opus-5-5', costMicros: 1_240_000 })

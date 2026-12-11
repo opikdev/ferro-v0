@@ -11,7 +11,7 @@ import type {
 } from '@ferro/protocol'
 
 import { callSampleChanges, isSampleChangesCall } from './sample-changes'
-import { appendSample, sampleEvents } from './sample-events'
+import { appendSample, noteFiledSample, sampleEvents } from './sample-events'
 import { readSampleFile, sampleFiles } from './sample-files'
 import { callSampleTask, isSampleTaskCall, type SampleBoard } from './sample-tasks'
 
@@ -338,6 +338,23 @@ add(
     task('p-ferro', 'Export a thread as Markdown', { status: 'backlog' }),
     task('p-ferro', 'Drop the old GPUI notes', { status: 'canceled' }),
   )
+}
+// What the token-race agent filed while it worked, waiting in Triage
+{
+  const source = tasks.find((each) => each.title === 'Fix token refresh race')
+  const followUp = task('p-otto', 'Back off when the session timer’s refresh fails', {
+    status: 'triage',
+    madeBy: 'agent',
+    source: source?.id ?? null,
+    description:
+      'src/session.ts:42 retries a failed refresh every second with no backoff, which hammers the auth server while it is down. Retry with exponential backoff, capped at a minute.',
+    criteria: [
+      'A failed refresh waits longer before each retry',
+      'Retries stop growing at a minute',
+    ],
+  })
+  tasks.push(followUp)
+  noteFiledSample(`OTT-${source?.number}`, `OTT-${followUp.number}`)
 }
 const search = thread('Search everywhere', 25 * MINUTE, { kind: 'goal', project: 'p-otto' })
 add(search)

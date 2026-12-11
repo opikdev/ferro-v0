@@ -173,6 +173,12 @@ function ShownTask({ task, project, tasks, onClose, onOpen }: DetailProps & { ta
               onOpen={onOpen}
             />
             <Related label="Blocks" list={blocksOf(task, tasks)} name={name} onOpen={onOpen} />
+            <Related
+              label="Follow-ups its agent filed"
+              list={tasks.filter((each) => each.source === task.id)}
+              name={name}
+              onOpen={onOpen}
+            />
           </div>
           <dl className="flex flex-col gap-0.5 self-start text-[12.5px]">
             <Property label="Status">
@@ -193,9 +199,7 @@ function ShownTask({ task, project, tasks, onClose, onOpen }: DetailProps & { ta
               onChange={save}
             />
             <Property label="Made by">
-              <span className="px-2 text-subtle-foreground">
-                {task.madeBy === 'planner' ? 'The Planner' : 'You'}
-              </span>
+              <MadeByText task={task} tasks={tasks} name={name} onOpen={onOpen} />
             </Property>
           </dl>
         </div>
@@ -410,6 +414,38 @@ function ThreadLine({ thread }: { thread: Thread }) {
         </span>
       )}
     </button>
+  )
+}
+
+function MadeByText({
+  task,
+  tasks,
+  name,
+  onOpen,
+}: {
+  task: Task
+  tasks: readonly Task[]
+  name: (task: Task) => string
+  onOpen: (task: TaskId) => void
+}) {
+  const source = tasks.find((each) => each.id === task.source)
+  return (
+    <span className="px-2 text-subtle-foreground">
+      {task.madeBy === 'planner' ? 'The Planner' : task.madeBy === 'agent' ? 'An agent' : 'You'}
+      {source && (
+        <>
+          , on{' '}
+          <button
+            type="button"
+            title={source.title}
+            onClick={() => onOpen(source.id)}
+            className="cursor-pointer tabular-nums underline decoration-faint underline-offset-2 hover:text-foreground hover:decoration-current"
+          >
+            {name(source)}
+          </button>
+        </>
+      )}
+    </span>
   )
 }
 

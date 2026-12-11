@@ -1,11 +1,11 @@
 <!doctype html>
 <!--
-  Ferro's app icon: a soft white ƒ, the function sign, over a mesh of the app's lime accent and mint.
+  Ferro's app icon: Hugeicons' FunctionIcon (ƒ) cut into a mesh of the app's lime accent, lemon to leaf green.
   Render it to icon.png (1024×1024, transparent) with headless Chrome:
   "Google Chrome" --headless=new --hide-scrollbars --default-background-color=00000000 \
     --window-size=1024,1024 --screenshot=icon.png icon.html
   Follows the macOS icon grid: an 824px body centred on the 1024px canvas (100px all round), with room for
-  its shadow, and the glossy rim of current macOS icons, brightest at the top-left and bottom-right.
+  its shadow. The glyph is drawn heavier than the UI's 1.5 stroke so it still reads at 16px.
 -->
 <html>
   <head>
@@ -18,159 +18,105 @@
         height: 1024px;
         background: transparent;
       }
-      .tile {
-        position: absolute;
-        top: 100px;
-        left: 100px;
-        width: 824px;
-        height: 824px;
-        overflow: hidden;
-        border-radius: 45%;
-        corner-shape: squircle;
-        background: #7ccc62;
-        box-shadow:
-          0 12px 28px rgb(0 0 0 / 0.28),
-          0 3px 8px rgb(0 0 0 / 0.14);
-      }
-      canvas {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-      }
-      .glyph {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        /* A green-tinted shadow, as if the sign sits just over the mesh. */
-        filter: drop-shadow(0 26px 38px rgb(24 84 40 / 0.4))
-          drop-shadow(0 5px 10px rgb(24 84 40 / 0.22));
-      }
-      .glow {
-        position: absolute;
-        inset: 0;
-        border-radius: inherit;
-        corner-shape: squircle;
-        box-shadow:
-          inset 14px 14px 36px rgb(255 255 255 / 0.3),
-          inset -14px -14px 36px rgb(255 255 255 / 0.22);
-      }
-      .rim {
-        position: absolute;
-        inset: 0;
-        padding: 9px;
-        border-radius: inherit;
-        corner-shape: squircle;
-        background: linear-gradient(
-          135deg,
-          rgb(255 255 255 / 0.95),
-          rgb(255 255 255 / 0.35) 18%,
-          transparent 36%,
-          transparent 64%,
-          rgb(255 255 255 / 0.35) 82%,
-          rgb(255 255 255 / 0.9)
-        );
-        mask:
-          linear-gradient(#000 0 0) content-box exclude,
-          linear-gradient(#000 0 0);
+      svg {
+        display: block;
       }
     </style>
   </head>
   <body>
-    <div class="tile">
-      <canvas width="824" height="824"></canvas>
-      <svg class="glyph" viewBox="0 0 100 100" role="img" aria-label="Ferro">
-        <defs>
-          <!-- ƒ: a stem leaning right, hooked over at the top and under at the foot, crossed at x-height. -->
-          <g
-            id="f"
-            fill="none"
-            stroke="#000"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            stroke-width="8.8"
-          >
-            <path
-              d="M71.5 25.5C67.5 17.5 55.5 17 52.6 30.5L46.4 69.5C43.5 83 31.5 82.5 27.5 74.5"
-            />
-            <path d="M37 43H63" />
-          </g>
-          <mask id="body" mask-type="alpha"><use href="#f" /></mask>
-          <!-- The glyph's edge: the glyph minus itself shrunk, for the glossy rim. -->
-          <filter id="edge" x="-10%" y="-10%" width="120%" height="120%">
-            <feMorphology in="SourceAlpha" operator="erode" radius="0.6" result="inner" />
-            <feComposite in="SourceAlpha" in2="inner" operator="out" />
-          </filter>
-          <mask id="edge-mask" mask-type="alpha"><use href="#f" filter="url(#edge)" /></mask>
-          <!-- White at the top, softening to a pale lime and mint toward the foot. -->
-          <linearGradient id="base" gradientUnits="userSpaceOnUse" x1="40" y1="17" x2="58" y2="83">
-            <stop offset="0" stop-color="#ffffff" />
-            <stop offset="0.5" stop-color="#f3fbe4" />
-            <stop offset="1" stop-color="#d9f3dc" />
-          </linearGradient>
-          <!-- The same lit edge as the tile: brightest at the top-left and bottom-right. -->
-          <linearGradient id="rim" gradientUnits="userSpaceOnUse" x1="30" y1="20" x2="70" y2="80">
-            <stop offset="0" stop-color="#ffffff" stop-opacity="1" />
-            <stop offset="0.3" stop-color="#ffffff" stop-opacity="0.3" />
-            <stop offset="0.5" stop-color="#ffffff" stop-opacity="0" />
-            <stop offset="0.7" stop-color="#ffffff" stop-opacity="0.3" />
-            <stop offset="1" stop-color="#ffffff" stop-opacity="1" />
-          </linearGradient>
-        </defs>
-        <g mask="url(#body)">
-          <rect width="100" height="100" fill="url(#base)" />
+    <svg width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="Ferro">
+      <defs>
+        <!-- A mesh: blurred shapes in the accent's neighbours, lemon to leaf green. -->
+        <filter id="mesh" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="95" />
+        </filter>
+        <!-- Fine grain, so the blend doesn't band. -->
+        <filter id="grain">
+          <feTurbulence
+            type="fractalNoise"
+            baseFrequency="0.9"
+            numOctaves="2"
+            stitchTiles="stitch"
+          />
+          <feColorMatrix type="saturate" values="0" />
+          <feComponentTransfer>
+            <feFuncA type="linear" slope="0.05" />
+          </feComponentTransfer>
+        </filter>
+        <clipPath id="clip">
+          <rect x="100" y="100" width="824" height="824" rx="185" />
+        </clipPath>
+        <!-- A lit edge at the top-left and bottom-right corners, as macOS icons have. -->
+        <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#fff" stop-opacity="1" />
+          <stop offset="0.35" stop-color="#fff" stop-opacity="0" />
+          <stop offset="0.65" stop-color="#fff" stop-opacity="0" />
+          <stop offset="1" stop-color="#fff" stop-opacity="1" />
+        </linearGradient>
+        <!-- The glyph: the app's ink, a little lighter at the top. -->
+        <!-- The ƒ's shape, drawn once and reused for its cut, its lip and its inner shadow. -->
+        <g
+          id="f"
+          transform="translate(512 512) scale(27) translate(-12 -12)"
+          fill="none"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2.25"
+        >
+          <path
+            d="M5 19C5.26413 19.9564 5.79671 21 7.18729 21C9.59365 21 10.1952 19 12 12C13.8048 5 14.4064 3 16.8127 3C18.2033 3 18.7359 4.04358 19 5"
+          />
+          <path d="M9 10H17" />
         </g>
-        <rect width="100" height="100" fill="url(#rim)" mask="url(#edge-mask)" />
-      </svg>
-      <div class="glow"></div>
-      <div class="rim"></div>
-    </div>
-    <script>
-      /*
-        The mesh: the lime accent at the top-left, cool mint at the top-right, emerald low on the right and
-        a deeper green at the bottom-left, with light pooled behind the sign and a fine grain so it reads as
-        a surface.
-      */
-      const W = 824
-      const H = 824
-      const ctx = document.querySelector('canvas').getContext('2d')
-      ctx.fillStyle = '#7ccc62'
-      ctx.fillRect(0, 0, W, H)
-      const BLOBS = [
-        { x: 0.15, y: 0.1, r: 0.55, color: '200 240 110' },
-        { x: 0.9, y: 0.25, r: 0.45, color: '110 210 150' },
-        { x: 0.85, y: 0.95, r: 0.55, color: '40 150 120' },
-        { x: 0.1, y: 0.95, r: 0.5, color: '70 160 80' },
-      ]
-      ctx.filter = 'blur(60px)'
-      for (const { x, y, r, color } of BLOBS) {
-        const blob = ctx.createRadialGradient(x * W, y * H, 0, x * W, y * H, r * W)
-        blob.addColorStop(0, `rgb(${color} / 1)`)
-        blob.addColorStop(0.55, `rgb(${color} / 0.6)`)
-        blob.addColorStop(1, `rgb(${color} / 0)`)
-        ctx.fillStyle = blob
-        ctx.fillRect(-W, -H, W * 3, H * 3)
-      }
-      const pool = ctx.createRadialGradient(W * 0.5, H * 0.48, 0, W * 0.5, H * 0.48, W * 0.42)
-      pool.addColorStop(0, 'rgb(255 255 230 / 0.35)')
-      pool.addColorStop(1, 'rgb(255 255 230 / 0)')
-      ctx.fillStyle = pool
-      ctx.fillRect(0, 0, W, H)
-      ctx.filter = 'none'
-
-      const GRAIN = 10
-      const grain = ctx.getImageData(0, 0, W, H)
-      // A fixed seed, so every render of the icon is the same.
-      let seed = 7
-      for (let i = 0; i < grain.data.length; i += 4) {
-        seed = (seed * 16807) % 2147483647
-        const shift = (seed / 2147483647 - 0.5) * GRAIN
-        grain.data[i] += shift
-        grain.data[i + 1] += shift
-        grain.data[i + 2] += shift
-      }
-      ctx.putImageData(grain, 0, 0)
-    </script>
+        <!-- Cut into the body: its top inner edge falls into shadow, as light from above can't reach it. -->
+        <filter id="dent" x="-10%" y="-10%" width="120%" height="120%">
+          <feOffset in="SourceAlpha" dy="18" result="lower" />
+          <feGaussianBlur in="lower" stdDeviation="7" result="soft" />
+          <feComposite in="SourceAlpha" in2="soft" operator="out" result="rim" />
+          <feFlood flood-color="#000" flood-opacity="0.9" />
+          <feComposite in2="rim" operator="in" result="shade" />
+          <feMerge>
+            <feMergeNode in="SourceGraphic" />
+            <feMergeNode in="shade" />
+          </feMerge>
+        </filter>
+        <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+          <feDropShadow dx="0" dy="12" stdDeviation="14" flood-opacity="0.3" />
+        </filter>
+      </defs>
+      <rect
+        x="100"
+        y="100"
+        width="824"
+        height="824"
+        rx="185"
+        fill="#c3ee70"
+        filter="url(#shadow)"
+      />
+      <g clip-path="url(#clip)">
+        <g filter="url(#mesh)">
+          <ellipse cx="250" cy="220" rx="320" ry="250" fill="#f2fcb8" />
+          <ellipse cx="860" cy="250" rx="250" ry="320" fill="#a3eba0" />
+          <ellipse cx="520" cy="540" rx="230" ry="210" fill="#c9f27e" />
+          <ellipse cx="200" cy="880" rx="330" ry="230" fill="#e6f06c" />
+          <ellipse cx="860" cy="870" rx="330" ry="290" fill="#78c42c" />
+        </g>
+        <rect x="100" y="100" width="824" height="824" filter="url(#grain)" />
+      </g>
+      <rect
+        x="105"
+        y="105"
+        width="814"
+        height="814"
+        rx="180"
+        fill="none"
+        stroke="url(#rim)"
+        stroke-width="10"
+      />
+      <!-- FunctionIcon's 24px box, scaled so the glyph fills about 60% of the body. -->
+      <!-- The cut: a lit lip along its lower edge, then the hole itself. -->
+      <use href="#f" stroke="#fbffe8" stroke-opacity="0.9" transform="translate(0 7)" />
+      <use href="#f" stroke="#2c3522" filter="url(#dent)" />
+    </svg>
   </body>
 </html>

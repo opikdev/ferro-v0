@@ -280,10 +280,10 @@ function TabButton({
                   onAuxClick={(event) => {
                     if (event.button === 1 && closable) closeTab(card, tab.id)
                   }}
+                  // Room for × always, so a tab keeps its width when hovering shows it.
                   className={cn(
                     'flex h-full min-w-0 flex-1 items-center gap-1.5 px-2.5',
-                    closable && 'group-hover/tab:pr-6.5',
-                    closable && selected && 'pr-6.5',
+                    closable && 'pr-6.5',
                   )}
                 />
               }

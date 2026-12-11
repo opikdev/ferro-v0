@@ -95,7 +95,6 @@ export function ThreadView({ thread }: { thread: Thread }) {
                     <TranscriptView
                       transcript={transcript}
                       agent={agent}
-                      runtime={thread.runtime}
                       root={thread.worktree.path}
                       onContinue={canContinue ? () => void send(CONTINUE_PROMPT) : null}
                       rewind={

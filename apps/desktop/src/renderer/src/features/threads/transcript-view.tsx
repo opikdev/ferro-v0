@@ -1,4 +1,4 @@
-import type { AgentRequest, Item, PromptSource, Runtime } from '@ferro/protocol'
+import type { AgentRequest, Item, PromptSource } from '@ferro/protocol'
 import {
   Alert02Icon,
   ArrowRight01Icon,
@@ -17,12 +17,10 @@ import { Icon, IconAction } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 import { Marker, MarkerContent, MarkerIcon } from '@/components/ui/marker'
 import { MessageScrollerItem } from '@/components/ui/message-scroller'
-import { modelName } from '@/features/agents/names'
-import { useAgents } from '@/features/agents/store'
 import { LineNoteView } from '@/features/line/line-note'
 import { cn } from '@/lib/utils'
 
-import { cost, seconds } from './durations'
+import { seconds } from './durations'
 import { Markdown } from './markdown'
 import { useClock } from './now'
 import { promptHolder } from './search'
@@ -38,7 +36,6 @@ interface TranscriptProps {
   transcript: Transcript
   /** Who did the work, as the thread names it. */
   agent: string
-  runtime: Runtime
   /** The worktree, so paths in steps show from it. */
   root: string
   /** Asks the agent to pick up a turn the user stopped; missing where it can't. */
@@ -53,14 +50,7 @@ export interface TurnRewind {
 }
 
 /** The thread's turns, each prompt an anchor the scroller can bring to the top. */
-export function TranscriptView({
-  transcript,
-  agent,
-  runtime,
-  root,
-  onContinue,
-  rewind,
-}: TranscriptProps) {
+export function TranscriptView({ transcript, agent, root, onContinue, rewind }: TranscriptProps) {
   const { turns } = transcript
   return turns.map((turn, index) => {
     const later = turns.slice(index + 1).filter((each) => each.source === 'user').length
@@ -74,7 +64,6 @@ export function TranscriptView({
         day={day}
         last={last}
         agent={agent}
-        runtime={runtime}
         root={root}
         onContinue={last ? onContinue : null}
         actions={
@@ -94,7 +83,6 @@ function TurnView({
   day,
   last,
   agent,
-  runtime,
   root,
   onContinue,
   actions,
@@ -103,7 +91,6 @@ function TurnView({
   day: string | null
   last: boolean
   agent: string
-  runtime: Runtime
   root: string
   onContinue: (() => void) | null
   actions: MessageActions | null
@@ -188,8 +175,6 @@ function TurnView({
           !waiting && <LoneThinking since={lastEnd} />}
         <TurnEnd
           turn={turn}
-          last={last}
-          runtime={runtime}
           onContinue={onContinue}
           // Trying again only makes sense for the latest turn, with the user's own words.
           onRetry={
@@ -364,23 +349,16 @@ function answered({ kind, answer }: AgentRequest): string {
   }
 }
 
-/** How the turn ended: an error to read, a stop to pick up from, or what the work took. */
+/** How the turn ended: an error to read, a stop to pick up from, or a way to ask again. */
 function TurnEnd({
   turn,
-  last,
-  runtime,
   onContinue,
   onRetry,
 }: {
   turn: Turn
-  last: boolean
-  runtime: Runtime
   onContinue: (() => void) | null
   onRetry: (() => void) | null
 }) {
-  const models = useAgents(
-    (state) => state.agents?.find((agent) => agent.runtime === runtime)?.models,
-  )
   const took = turn.totals.durationMs
   switch (turn.status) {
     case 'running':
@@ -404,33 +382,19 @@ function TurnEnd({
           )}
         </Marker>
       )
-    case 'completed': {
-      const parts = [
-        turn.totals.model && modelName(turn.totals.model, models ?? []),
-        turn.totals.costMicros !== null && cost(turn.totals.costMicros),
-      ].filter(Boolean)
-      if (parts.length === 0 && !onRetry) return null
+    case 'completed':
+      // Model and cost aren't shown per turn; only a way to ask again stays, on hover.
+      if (!onRetry) return null
       return (
-        <div
-          className={cn(
-            'mt-2 mb-1 flex h-6 items-center gap-2 text-[12px] text-muted-foreground tabular-nums',
-            // Older turns keep it out of the way until the pointer comes by.
-            !last &&
-              'opacity-0 transition-opacity duration-(--duration-base) group-hover/turn:opacity-100',
-          )}
-        >
-          {parts.join(' · ')}
-          {onRetry && (
-            <IconAction
-              icon={RepeatIcon}
-              label="Try again"
-              className="size-6 opacity-0 transition-opacity duration-(--duration-base) group-hover/turn:opacity-100 focus-visible:opacity-100"
-              onClick={onRetry}
-            />
-          )}
+        <div className="mt-2 mb-1 flex h-6 items-center">
+          <IconAction
+            icon={RepeatIcon}
+            label="Try again"
+            className="size-6 opacity-0 transition-opacity duration-(--duration-base) group-hover/turn:opacity-100 focus-visible:opacity-100"
+            onClick={onRetry}
+          />
         </div>
       )
-    }
   }
 }
 

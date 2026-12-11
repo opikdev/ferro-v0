@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { clock, cost, duration, seconds } from './durations'
+import { clock, duration, seconds } from './durations'
 
 describe('duration', () => {
   it.each([
@@ -28,14 +28,5 @@ describe('clock', () => {
   it('counts minutes and seconds', () => {
     expect(clock(7000)).toBe('0:07')
     expect(clock(760_000)).toBe('12:40')
-  })
-})
-
-describe('cost', () => {
-  it('shows dollars and cents, and less than a cent as such', () => {
-    expect(cost(40_000)).toBe('$0.04')
-    expect(cost(2_904_000)).toBe('$2.90')
-    expect(cost(3000)).toBe('<$0.01')
-    expect(cost(0)).toBe('$0.00')
   })
 })

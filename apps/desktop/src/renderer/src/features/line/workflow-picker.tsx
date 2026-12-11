@@ -6,6 +6,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItemText,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -61,20 +62,22 @@ export function WorkflowPicker() {
         <Icon icon={ArrowDown01Icon} />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" className="min-w-72">
-        <DropdownMenuLabel>Workflow</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={chosen ?? NONE}>
-          {options.map((option) => (
-            <DropdownMenuRadioItem
-              key={option.id ?? NONE}
-              value={option.id ?? NONE}
-              onClick={() => chooseApproach(option.id)}
-              className="items-start"
-            >
-              <Icon icon={option.icon} className="mt-2" />
-              <DropdownMenuItemText title={option.name} description={option.detail} />
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Workflow</DropdownMenuLabel>
+          <DropdownMenuRadioGroup value={chosen ?? NONE}>
+            {options.map((option) => (
+              <DropdownMenuRadioItem
+                key={option.id ?? NONE}
+                value={option.id ?? NONE}
+                onClick={() => chooseApproach(option.id)}
+                className="items-start"
+              >
+                <Icon icon={option.icon} className="mt-2" />
+                <DropdownMenuItemText title={option.name} description={option.detail} />
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   )

@@ -1,5 +1,5 @@
 import type { Attachment, ContextUsage, SendMode } from '@ferro/protocol'
-import { ArrowUp02Icon, Loading03Icon, PlusSignIcon, StopIcon } from '@hugeicons/core-free-icons'
+import { ArrowUp02Icon, PlusSignIcon, StopIcon } from '@hugeicons/core-free-icons'
 import {
   type KeyboardEvent,
   type ReactNode,
@@ -11,6 +11,9 @@ import {
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { InputGroup, InputGroupAddon, InputGroupTextarea } from '@/components/ui/input-group'
+import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { registerCommand } from '@/features/commands/registry'
 import { type Anchor, placeDictated } from '@/features/dictation/dictated-text'
@@ -36,6 +39,10 @@ import {
 } from './drafts'
 import { SuggestionList } from './suggestions'
 import { type Suggest, useSuggestions } from './use-suggestions'
+
+/** The shell is a field, but the always-focused box keeps its quiet ring instead of the kit's focus ring. */
+const SHELL_FOCUS =
+  'has-[[data-slot=input-group-control]:focus-visible]:[&:not(:has([popover]_[data-slot=input-group-control]:focus-visible))]:border-transparent has-[[data-slot=input-group-control]:focus-visible]:[&:not(:has([popover]_[data-slot=input-group-control]:focus-visible))]:ring-1 has-[[data-slot=input-group-control]:focus-visible]:[&:not(:has([popover]_[data-slot=input-group-control]:focus-visible))]:ring-border'
 
 interface ComposerProps {
   placeholder: string
@@ -296,9 +303,10 @@ export function Composer({
           onPick={menu.pick}
         />
       )}
-      <div
+      <InputGroup
         className={cn(
-          'rounded-3xl bg-raised pt-3 pr-3 pb-3 pl-3.5 ring-1 ring-border ring-inset',
+          'h-auto items-stretch rounded-3xl border-0 bg-raised pt-3 pr-3 pb-3 pl-3.5 ring-1 ring-border ring-inset dark:bg-raised',
+          SHELL_FOCUS,
           dragging && 'ring-2 ring-primary',
         )}
       >
@@ -308,7 +316,7 @@ export function Composer({
             <AttachmentChips attachments={files} onRemove={detach} />
           </div>
         )}
-        <textarea
+        <InputGroupTextarea
           ref={input}
           value={text}
           onChange={(event) => {
@@ -330,9 +338,13 @@ export function Composer({
           placeholder={dictating ? 'Listening…' : placeholder}
           aria-label="Message"
           // Grows with the text up to a part of the window, then scrolls.
-          className="field-sizing-content max-h-[40vh] min-h-11 w-full resize-none border-0 bg-transparent text-[14px] leading-normal text-foreground outline-none placeholder:text-faint"
+          className="max-h-[40vh] min-h-11 flex-none p-0 text-[14px] leading-normal text-foreground placeholder:text-faint md:text-[14px]"
         />
-        <div className="flex h-7.5 items-center gap-1">
+        <InputGroupAddon
+          align="block-end"
+          // 5.5px: the gap the field once got from its text baseline; the layout is tuned to it.
+          className="order-none mt-[5.5px] h-7.5 cursor-default gap-1 p-0 text-[length:inherit] font-normal"
+        >
           <Tooltip>
             <TooltipTrigger
               render={
@@ -344,11 +356,11 @@ export function Composer({
                 />
               }
             >
-              <Icon icon={PlusSignIcon} size="md" />
+              <Icon icon={PlusSignIcon} />
             </TooltipTrigger>
             <TooltipContent>Attach files, or paste or drop them</TooltipContent>
           </Tooltip>
-          <input
+          <Input
             ref={picker}
             type="file"
             multiple
@@ -376,7 +388,11 @@ export function Composer({
           )}
           <DictationButton dictation={dictation} onToggle={toggleDictation} />
           {running && onStop ? (
-            <RoundButton label="Stop" onClick={stop} className="bg-foreground text-background">
+            <RoundButton
+              label="Stop"
+              onClick={stop}
+              className="bg-foreground text-background hover:bg-foreground hover:text-background"
+            >
               <Icon icon={StopIcon} size="md" />
             </RoundButton>
           ) : blocked !== null ? (
@@ -391,15 +407,15 @@ export function Composer({
               disabled={!hasText && !sending}
               className={hasText || sending ? 'orb' : 'bg-selected text-faint'}
             >
-              <Icon
-                icon={sending ? Loading03Icon : ArrowUp02Icon}
-                size="md"
-                className={cn(sending && 'animate-spin motion-reduce:animate-none')}
-              />
+              {sending ? (
+                <Spinner className="size-4 motion-reduce:animate-none" />
+              ) : (
+                <Icon icon={ArrowUp02Icon} size="md" />
+              )}
             </RoundButton>
           )}
-        </div>
-      </div>
+        </InputGroupAddon>
+      </InputGroup>
       {running && hasText && (
         <p className="flex gap-3 px-3.5 pt-1.5 text-[11.5px] text-faint">
           <span>↵ queue</span>
@@ -424,19 +440,27 @@ function RoundButton({
   className: string
   children: ReactNode
 }) {
-  const shape = `grid size-7.5 flex-none place-items-center rounded-full ${className}`
+  const shape = cn('size-7.5 flex-none rounded-full disabled:opacity-100', className)
   // A disabled button gets no hover, so there's no tooltip to show.
   if (disabled) {
     return (
-      <button type="button" aria-label={label} disabled className={shape}>
+      <Button variant="ghost" size="icon" aria-label={label} disabled className={shape}>
         {children}
-      </button>
+      </Button>
     )
   }
   return (
     <Tooltip>
       <TooltipTrigger
-        render={<button type="button" aria-label={label} onClick={onClick} className={shape} />}
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={label}
+            onClick={onClick}
+            className={shape}
+          />
+        }
       >
         {children}
       </TooltipTrigger>

@@ -1,6 +1,8 @@
 import type { Thread, ThreadId, WorktreeFile } from '@ferro/protocol'
 import { createContext, type ReactNode, use, useMemo } from 'react'
 
+import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useFetched } from '@/features/daemon/use-fetched'
 import { FileIcon } from '@/features/files/file-icon'
 import { revealFile } from '@/features/files/store'
@@ -84,14 +86,20 @@ export function FileLink({
   const path = files && resolvePath(text, files.root, files.paths)
   if (!files || !path) return fallback
   return (
-    <button
-      type="button"
-      title={`Open ${path}`}
-      onClick={() => revealFile(files.thread, path, lineOf(text))}
-      className="inline-flex max-w-full items-baseline gap-1 rounded-xs bg-raised px-1.25 py-px align-baseline font-mono text-[12px] tracking-normal text-foreground decoration-muted-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
-    >
-      <FileIcon name={path.split('/').at(-1) ?? path} className="relative top-0.5 size-3" />
-      <span className="truncate">{children}</span>
-    </button>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="secondary"
+            onClick={() => revealFile(files.thread, path, lineOf(text))}
+            className="h-auto max-w-full items-baseline gap-1 rounded-xs bg-raised px-1.25 py-px align-baseline font-mono text-[12px] font-normal tracking-normal text-foreground decoration-muted-foreground underline-offset-2 outline-none hover:bg-raised hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+          />
+        }
+      >
+        <FileIcon name={path.split('/').at(-1) ?? path} className="relative top-0.5 size-3" />
+        <span className="truncate">{children}</span>
+      </TooltipTrigger>
+      <TooltipContent>{`Open ${path}`}</TooltipContent>
+    </Tooltip>
   )
 }

@@ -2,6 +2,7 @@ import { ArrowUp02Icon } from '@hugeicons/core-free-icons'
 import type { RefObject } from 'react'
 
 import { Icon } from '@/components/icon'
+import { Button } from '@/components/ui/button'
 import { useMessageScroller, useMessageScrollerVisibility } from '@/components/ui/message-scroller'
 import { isEditable } from '@/features/commands/keys'
 import { usePlaceCommand } from '@/features/layout/use-place-command'
@@ -78,18 +79,18 @@ export function MessageNav({
   }
   const text = last.prompt.replace(/\s+/g, ' ').trim()
   return (
-    <button
-      type="button"
+    <Button
+      variant="secondary"
       onClick={() => {
         const viewport = root.current?.querySelector(VIEWPORT)
         if (viewport) bringToTop(viewport, last.id)
       }}
-      className="absolute top-2 left-1/2 z-10 flex h-7 max-w-[70%] -translate-x-1/2 items-center gap-1.5 rounded-full bg-raised px-3 text-[12px] text-subtle-foreground shadow-popover transition-colors hover:text-foreground"
+      className="absolute top-2 left-1/2 z-10 max-w-[70%] -translate-x-1/2 rounded-full bg-raised px-3 text-[12px] text-subtle-foreground shadow-popover hover:bg-raised hover:text-foreground"
     >
       <Icon icon={ArrowUp02Icon} />
       <span className="truncate">
         {text.length > PEEK_CHARS ? `${text.slice(0, PEEK_CHARS)}…` : text}
       </span>
-    </button>
+    </Button>
   )
 }

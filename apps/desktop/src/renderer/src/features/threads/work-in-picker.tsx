@@ -7,17 +7,19 @@ import {
 } from '@hugeicons/core-free-icons'
 
 import { Icon } from '@/components/icon'
+import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuItemText,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { ItemContent, ItemDescription, ItemTitle } from '@/components/ui/item'
 import { chooseWorkIn, useLineChoice } from '@/features/line/store'
+import { cn } from '@/lib/utils'
 
 import { BAR_CHIP } from './bar-chip'
 import { openThread, useThreads } from './store'
@@ -55,10 +57,14 @@ export function FolderChip({ project }: { project: Project }) {
     )
   }
   return (
-    <button type="button" onClick={() => openThread(holder.id)} className={BAR_CHIP}>
+    <Button
+      variant="ghost"
+      onClick={() => openThread(holder.id)}
+      className={cn(BAR_CHIP, 'h-6.5 px-1.5 text-[length:inherit] font-normal')}
+    >
       <Icon icon={LaptopIcon} />
       <span className="truncate">“{holder.title}” works in the folder. Open it</span>
-    </button>
+    </Button>
   )
 }
 
@@ -97,10 +103,14 @@ export function WorkInChip({ project, onChange }: { project: Project; onChange: 
         >
           <DropdownMenuRadioItem value="worktree" closeOnClick className="items-start">
             <Icon icon={GitForkIcon} className="mt-2" />
-            <DropdownMenuItemText
-              title={PLACES.worktree.label}
-              description="Your files stay as they are"
-            />
+            <ItemContent className="min-w-0 gap-0 py-1.75">
+              <ItemTitle className="line-clamp-none block w-auto text-[13px] leading-normal font-normal text-foreground">
+                {PLACES.worktree.label}
+              </ItemTitle>
+              <ItemDescription className="line-clamp-none text-[11.5px] leading-[1.4]">
+                Your files stay as they are
+              </ItemDescription>
+            </ItemContent>
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem
             value="checkout"
@@ -109,14 +119,16 @@ export function WorkInChip({ project, onChange }: { project: Project; onChange: 
             className="items-start"
           >
             <Icon icon={LaptopIcon} className="mt-2" />
-            <DropdownMenuItemText
-              title={PLACES.checkout.label}
-              description={
-                holder
+            <ItemContent className="min-w-0 gap-0 py-1.75">
+              <ItemTitle className="line-clamp-none block w-auto text-[13px] leading-normal font-normal text-foreground">
+                {PLACES.checkout.label}
+              </ItemTitle>
+              <ItemDescription className="line-clamp-none text-[11.5px] leading-[1.4]">
+                {holder
                   ? `“${holder.title}” works there now.`
-                  : 'Edits your files, one task at a time'
-              }
-            />
+                  : 'Edits your files, one task at a time'}
+              </ItemDescription>
+            </ItemContent>
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
         {holder && (

@@ -4,7 +4,20 @@ import type { IconSvgElement } from '@hugeicons/react'
 import { createContext, type ReactNode, use, useEffect, useRef, useState } from 'react'
 
 import { Icon } from '@/components/icon'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
+} from '@/components/ui/item'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { isEditable } from '@/features/commands/keys'
 import { cn } from '@/lib/utils'
 
@@ -13,6 +26,9 @@ import { answerRequest } from './store'
 
 /** An agent marks the option it suggests this way; Ferro shows it as a badge instead. */
 const RECOMMENDED = ' (Recommended)'
+
+const ANSWER_FIELD =
+  'mt-2 h-9 rounded-lg border-0 bg-card px-3 text-foreground placeholder:text-faint'
 
 /** Which open request this is and how many there are, when more than one waits. */
 const QueuedContext = createContext(1)
@@ -167,42 +183,49 @@ function Questions({
         const recommended = option.label.endsWith(RECOMMENDED)
         const selected = chosen[step]?.includes(option.label) ?? false
         return (
-          <button
+          <Item
             key={option.label}
-            type="button"
             data-choice
             aria-pressed={selected}
             onClick={() => choose(option.label)}
+            // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- the item fills the button with the option's text
+            render={<button type="button" />}
             className={cn(
-              'grid w-full grid-cols-[22px_1fr_auto] items-start gap-x-2 rounded-lg px-2.5 py-2.25 text-left hover:bg-hover',
+              'min-h-14 w-full cursor-default flex-nowrap items-start gap-x-2 border-0 px-2.5 py-2.25 text-left text-[13px] hover:bg-hover',
               selected && 'bg-selected hover:bg-selected',
             )}
           >
-            <span
-              className={cn(
-                'grid size-5 place-items-center rounded-sm bg-hover text-[11px] text-subtle-foreground',
-                selected && 'bg-progress text-primary-foreground',
+            <ItemMedia className="w-5.5 justify-start group-has-data-[slot=item-description]/item:self-start">
+              <Badge
+                className={cn(
+                  'size-5 rounded-sm bg-hover p-0 text-[11px] text-subtle-foreground',
+                  selected && 'bg-progress text-primary-foreground',
+                )}
+              >
+                {selected ? <Icon icon={Tick02Icon} size="sm" /> : number + 1}
+              </Badge>
+            </ItemMedia>
+            <ItemContent className="gap-0">
+              <ItemTitle className="line-clamp-none min-h-5 items-start text-[length:inherit] leading-normal font-normal">
+                {recommended ? option.label.slice(0, -RECOMMENDED.length) : option.label}
+              </ItemTitle>
+              {option.description && (
+                <ItemDescription className="line-clamp-none text-[12px]">
+                  {option.description}
+                </ItemDescription>
               )}
-            >
-              {selected ? <Icon icon={Tick02Icon} size="sm" /> : number + 1}
-            </span>
-            <span>{recommended ? option.label.slice(0, -RECOMMENDED.length) : option.label}</span>
-            {recommended ? (
-              <span className="rounded-full bg-progress-tint px-1.75 py-px text-[11px] text-progress">
-                Recommended
-              </span>
-            ) : (
-              <span />
+            </ItemContent>
+            {recommended && (
+              <ItemActions>
+                <Badge tone="progress" className="h-4.5 px-1.75 text-[11px]">
+                  Recommended
+                </Badge>
+              </ItemActions>
             )}
-            {option.description && (
-              <span className="col-start-2 col-end-4 text-[12px] text-muted-foreground">
-                {option.description}
-              </span>
-            )}
-          </button>
+          </Item>
         )
       })}
-      <input
+      <Input
         key={step}
         value={written[step] ?? ''}
         onChange={(event) =>
@@ -213,7 +236,7 @@ function Questions({
         }}
         placeholder="Or answer in your own words…"
         aria-label={`Your answer to: ${question.prompt}`}
-        className="mt-2 h-9 w-full rounded-lg border-0 bg-card px-3 text-foreground outline-none placeholder:text-faint"
+        className={ANSWER_FIELD}
       />
       <Buttons>
         <Button variant="ghost" onClick={() => onAnswer({ type: 'deny' })}>
@@ -245,31 +268,31 @@ function Steps({
   onStep: (step: number) => void
 }) {
   return (
-    <div
-      role="tablist"
-      aria-label="Questions"
-      className="mb-2 -ml-1 flex flex-wrap items-center gap-1"
+    <Tabs
+      value={String(step)}
+      onValueChange={(next) => onStep(Number(next))}
+      className="mb-2 -ml-1"
     >
-      {headers.map((header, index) => (
-        <button
-          key={header}
-          type="button"
-          role="tab"
-          aria-selected={index === step}
-          aria-label={`${header}, question ${index + 1} of ${headers.length}`}
-          onClick={() => onStep(index)}
-          className={cn(
-            'flex h-6 items-center gap-1 rounded-full px-2.5 text-[12px] text-muted-foreground hover:bg-hover hover:text-foreground',
-            index === step && 'bg-selected text-foreground hover:bg-selected',
-          )}
-        >
-          {answered[index] && index !== step && (
-            <Icon icon={Tick02Icon} size="sm" className="text-progress" />
-          )}
-          {header}
-        </button>
-      ))}
-    </div>
+      <TabsList
+        variant="line"
+        aria-label="Questions"
+        className="h-auto w-auto flex-wrap justify-start gap-1 p-0 group-data-horizontal/tabs:h-auto"
+      >
+        {headers.map((header, index) => (
+          <TabsTrigger
+            key={header}
+            value={String(index)}
+            aria-label={`${header}, question ${index + 1} of ${headers.length}`}
+            className="h-6 flex-none gap-1 rounded-full border-0 px-2.5 text-[12px] font-normal text-muted-foreground after:hidden hover:bg-hover data-active:bg-selected! data-active:text-foreground"
+          >
+            {answered[index] && index !== step && (
+              <Icon icon={Tick02Icon} size="sm" className="text-progress" />
+            )}
+            {header}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   )
 }
 
@@ -286,15 +309,17 @@ function PlanReview({
   const changes = feedback.trim()
   return (
     <Dock icon={CheckListIcon} label={`${agent} made a plan`} title="Start on this plan?">
-      <div className="max-h-64 overflow-auto rounded-lg bg-card px-3 py-2.5 text-[13px] select-text">
-        <Markdown text={markdown} />
-      </div>
-      <input
+      <ScrollArea className="max-h-64 rounded-lg bg-card text-[13px] select-text">
+        <div className="px-3 py-2.5">
+          <Markdown text={markdown} />
+        </div>
+      </ScrollArea>
+      <Input
         value={feedback}
         onChange={(event) => setFeedback(event.target.value)}
         placeholder="Or say what to change…"
         aria-label="What to change in the plan"
-        className="mt-2 h-9 w-full rounded-lg border-0 bg-card px-3 text-foreground outline-none placeholder:text-faint focus:ring-muted-foreground"
+        className={ANSWER_FIELD}
       />
       <Buttons>
         {changes === '' ? (
@@ -325,18 +350,17 @@ function Dock({
 }) {
   const queued = use(QueuedContext)
   return (
-    <section
-      aria-label={label}
-      className="rounded-3xl bg-raised p-3.5 ring-1 ring-attention/35 ring-inset"
-    >
-      <div className="mb-1.5 flex items-center gap-2 text-[12px] text-attention">
-        <Icon icon={icon} />
-        {label}
-        {queued > 1 && <span className="ml-auto text-muted-foreground">1 of {queued}</span>}
-      </div>
-      {steps}
-      <h3 className="mb-2.5 text-[14px] font-medium tracking-[-0.01em]">{title}</h3>
-      {children}
+    <section aria-label={label}>
+      <Card className="block rounded-3xl bg-raised p-3.5 text-[length:inherit] shadow-none ring-1 ring-attention/35 ring-inset">
+        <div className="mb-1.5 flex items-center gap-2 text-[12px] text-attention">
+          <Icon icon={icon} />
+          {label}
+          {queued > 1 && <span className="ml-auto text-muted-foreground">1 of {queued}</span>}
+        </div>
+        {steps}
+        <h3 className="mb-2.5 text-[14px] font-medium tracking-[-0.01em]">{title}</h3>
+        {children}
+      </Card>
     </section>
   )
 }

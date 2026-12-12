@@ -10,6 +10,8 @@ import { type KeyboardEvent, useState } from 'react'
 
 import { Icon, IconAction } from '@/components/icon'
 import { Button } from '@/components/ui/button'
+import { Item } from '@/components/ui/item'
+import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 import { editQueued, removeQueued, resumeQueue, sendQueuedNow } from './store'
@@ -65,9 +67,11 @@ export function QueueBand({
               }}
             />
           ) : (
-            <li
+            <Item
               key={queued.id}
-              className="group/queued flex h-7.5 items-center gap-2 rounded-lg pl-1.5 text-[12.5px] hover:bg-hover"
+              size="xs"
+              render={<li />}
+              className="group/queued h-7.5 flex-nowrap gap-2 border-0 py-0 pr-0 pl-1.5 hover:bg-hover"
             >
               <Icon icon={Clock01Icon} size="xs" className="text-faint" />
               <span className="min-w-0 flex-1 truncate text-subtle-foreground">
@@ -106,7 +110,7 @@ export function QueueBand({
                 label="Remove"
                 onClick={() => removeQueued(thread.id, queued.id)}
               />
-            </li>
+            </Item>
           ),
         )}
       </ul>
@@ -140,8 +144,12 @@ function EditRow({
     }
   }
   return (
-    <li className="my-1 flex flex-col gap-1.5 rounded-lg bg-hover p-1.5">
-      <textarea
+    <Item
+      size="xs"
+      render={<li />}
+      className="my-1 flex-col items-stretch gap-1.5 border-0 bg-hover p-1.5"
+    >
+      <Textarea
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- editing starts on the user's request
         autoFocus
         aria-label="Edit queued message"
@@ -149,7 +157,7 @@ function EditRow({
         onChange={(event) => setDraft(event.currentTarget.value)}
         onKeyDown={onKeyDown}
         onFocus={(event) => event.currentTarget.setSelectionRange(draft.length, draft.length)}
-        className="field-sizing-content max-h-[8lh] resize-none bg-transparent px-1 text-[12.5px] leading-normal outline-none"
+        className="max-h-[8lh] min-h-0 resize-none rounded-none border-0 bg-transparent px-1 py-0 text-[12.5px] leading-normal focus-visible:ring-0 md:text-[12.5px] dark:bg-transparent"
       />
       <div className="flex justify-end gap-1">
         <Button size="pick" variant="ghost" onClick={() => onDone(null)}>
@@ -164,6 +172,6 @@ function EditRow({
           Save
         </Button>
       </div>
-    </li>
+    </Item>
   )
 }

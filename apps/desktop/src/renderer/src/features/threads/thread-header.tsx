@@ -3,6 +3,14 @@ import { GitBranchIcon, MoreHorizontalIcon } from '@hugeicons/core-free-icons'
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { Icon } from '@/components/icon'
+import { Badge } from '@/components/ui/badge'
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -74,20 +82,26 @@ export function ThreadHeader({
             <TitleField thread={thread} onDone={() => setRenaming(false)} />
           ) : (
             <h1 className="min-w-0 flex-1 text-[13.5px] leading-5.5 font-medium tracking-[-0.01em]">
-              <button
-                type="button"
-                title={
-                  onTitleDrag
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      draggable={onTitleDrag !== undefined}
+                      onDragStart={onTitleDrag}
+                      onDoubleClick={() => setRenaming(true)}
+                      className="h-auto max-w-full justify-start rounded-xs p-0 text-left font-[inherit] text-[length:inherit] tracking-[inherit] text-inherit outline-none hover:bg-transparent hover:text-inherit focus-visible:ring-2 focus-visible:ring-ring/50"
+                    />
+                  }
+                >
+                  <span className="truncate">{thread.title}</span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {onTitleDrag
                     ? 'Double-click to rename, drag to move the card'
-                    : 'Double-click to rename'
-                }
-                draggable={onTitleDrag !== undefined}
-                onDragStart={onTitleDrag}
-                onDoubleClick={() => setRenaming(true)}
-                className="block max-w-full cursor-default truncate rounded-xs text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-              >
-                {thread.title}
-              </button>
+                    : 'Double-click to rename'}
+                </TooltipContent>
+              </Tooltip>
             </h1>
           )}
         </div>
@@ -128,31 +142,38 @@ function StateChip({ thread }: { thread: Thread }) {
   if (status.column === 'needsYou') return <NeedBadge need={needOf(thread)} />
   if (!status.text) return null
   return (
-    <span className="inline-flex flex-none items-center gap-1 text-[12px] whitespace-nowrap text-muted-foreground">
+    <Badge
+      variant="ghost"
+      className="h-auto gap-1 rounded-none px-0 text-muted-foreground hover:bg-transparent [&>svg]:size-3!"
+    >
       {status.column === 'working' && <StatusIcon column="working" size="xs" />}
       {status.text}
-    </span>
+    </Badge>
   )
 }
 
 const CRUMB_CLASS =
-  'flex min-w-0 items-center gap-1.5 rounded-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50'
+  'h-auto min-w-0 gap-1.5 rounded-xs p-0 text-[13px] font-normal text-muted-foreground hover:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
 
 /** Where the thread sits: its project, which starts a new thread there, and its goal, if any. */
 function Crumbs({ project, goal }: { project: Project | undefined; goal: Thread | undefined }) {
   return (
-    <nav aria-label="Where this thread is" className="flex-none">
-      <ol className="flex min-w-0 items-center gap-1.5 text-[13px]">
+    <Breadcrumb aria-label="Where this thread is" className="flex-none">
+      <BreadcrumbList className="flex-nowrap gap-1.5 text-[13px]">
         {project && (
-          <li className="flex max-w-36 min-w-0 items-center">
+          <BreadcrumbItem className="max-w-36 min-w-0 gap-0">
             <Tooltip>
               <TooltipTrigger
                 render={
-                  <button
-                    type="button"
-                    aria-label={`New thread in ${project.name}`}
-                    onClick={() => newThread(project.id)}
-                    className={CRUMB_CLASS}
+                  <BreadcrumbLink
+                    render={
+                      <Button
+                        variant="link"
+                        aria-label={`New thread in ${project.name}`}
+                        onClick={() => newThread(project.id)}
+                        className={CRUMB_CLASS}
+                      />
+                    }
                   />
                 }
               >
@@ -161,26 +182,32 @@ function Crumbs({ project, goal }: { project: Project | undefined; goal: Thread 
               </TooltipTrigger>
               <TooltipContent>New thread in {project.name}</TooltipContent>
             </Tooltip>
-          </li>
+          </BreadcrumbItem>
         )}
-        {project && goal && (
-          <li aria-hidden className="text-faint">
-            /
-          </li>
-        )}
+        {project && goal && <CrumbSeparator />}
         {goal && (
-          <li className="flex max-w-44 min-w-0 items-center">
-            <button type="button" onClick={() => openThread(goal.id)} className={CRUMB_CLASS}>
+          <BreadcrumbItem className="max-w-44 min-w-0 gap-0">
+            <BreadcrumbLink
+              render={
+                <Button
+                  variant="link"
+                  onClick={() => openThread(goal.id)}
+                  className={CRUMB_CLASS}
+                />
+              }
+            >
               <span className="truncate">{goal.title}</span>
-            </button>
-          </li>
+            </BreadcrumbLink>
+          </BreadcrumbItem>
         )}
-        <li aria-hidden className="text-faint">
-          /
-        </li>
-      </ol>
-    </nav>
+        <CrumbSeparator />
+      </BreadcrumbList>
+    </Breadcrumb>
   )
+}
+
+function CrumbSeparator() {
+  return <BreadcrumbSeparator className="text-faint">/</BreadcrumbSeparator>
 }
 
 /** In the title's place and type, so nothing moves; Enter or leaving saves, Esc doesn't. */
@@ -235,11 +262,7 @@ function NamedAgentChip({ thread, name }: { thread: Thread; name: string }) {
   const found = useRoster(thread.project).find((each) => each.name === name)
   return (
     <Tooltip>
-      <TooltipTrigger
-        render={
-          <span className="inline-flex h-6 max-w-[30%] items-center gap-1.5 rounded-full bg-raised pr-2.25 pl-1 text-[12px] text-subtle-foreground" />
-        }
-      >
+      <TooltipTrigger render={<Badge className="max-w-[30%] pr-2.25 pl-1" />}>
         <AgentTile agent={found ?? { name, color: null }} small />
         <span className="hidden truncate @lg:inline">{name}</span>
       </TooltipTrigger>
@@ -260,11 +283,11 @@ function BranchChip({ thread }: { thread: Thread }) {
     <Tooltip>
       <TooltipTrigger
         render={
-          <button
-            type="button"
+          <Button
+            variant="secondary"
             aria-label={`Copy branch name ${thread.worktree.branch}`}
             onClick={() => copy(thread.worktree.branch)}
-            className="inline-flex h-6 max-w-64 min-w-0 items-center gap-1.5 rounded-full bg-raised px-2.25 font-mono text-[12px] tracking-normal text-subtle-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="h-6 max-w-64 min-w-0 rounded-full bg-raised px-2.25 font-mono text-[12px] font-normal tracking-normal text-subtle-foreground outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/50"
           />
         }
       >

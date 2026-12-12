@@ -3,6 +3,7 @@ import { Search01Icon, Task01Icon, TaskAdd01Icon } from '@hugeicons/core-free-ic
 import type { IconSvgElement } from '@hugeicons/react'
 import type { ReactNode } from 'react'
 
+import { Button } from '@/components/ui/button'
 import { handleOf } from '@/features/tasks/board'
 import { openOnBoard } from '@/features/tasks/board-view'
 import { useTasks } from '@/features/tasks/store'
@@ -91,12 +92,12 @@ function TaskLink({ handle }: { handle: string }) {
   const task = named.length === 1 ? named[0] : undefined
   if (!task) return <span className="tabular-nums">{handle}</span>
   return (
-    <button
-      type="button"
-      className="cursor-pointer tabular-nums underline decoration-faint underline-offset-2 hover:decoration-current"
+    <Button
+      variant="link"
+      className="inline h-auto p-0 font-[inherit] text-[length:inherit] text-inherit tabular-nums underline decoration-faint underline-offset-2 hover:text-inherit hover:decoration-current"
       onClick={() => openOnBoard(task)}
     >
       {handle}
-    </button>
+    </Button>
   )
 }

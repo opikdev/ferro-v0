@@ -3,6 +3,12 @@ import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ClearButton } from '@/components/clear-button'
 import { IconAction } from '@/components/icon'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from '@/components/ui/input-group'
 import { useMessageScroller } from '@/components/ui/message-scroller'
 
 import { stopFollowing } from './message-nav'
@@ -150,48 +156,52 @@ export function SearchBar({
         ? 'No matches'
         : `${search.index + 1} of ${matches.length}`
   return (
-    <search className="absolute top-2 right-3 z-20 flex h-8 w-60 items-center gap-0.5 rounded-lg bg-raised pr-1 pl-2.5 shadow-popover ring-1 ring-border">
-      <input
-        ref={field}
-        aria-label="Find in thread"
-        placeholder="Find in thread"
-        value={search.query}
-        onChange={(event) => search.type(event.currentTarget.value)}
-        onKeyDown={onKeyDown}
-        className="min-w-0 flex-1 bg-transparent text-[12.5px] outline-none placeholder:text-muted-foreground"
-      />
-      {search.query !== '' && <ClearButton onClear={() => search.type('')} />}
-      <span
-        aria-live="polite"
-        className="shrink-0 px-1 text-[11.5px] text-muted-foreground tabular-nums"
-      >
-        {counted}
-      </span>
-      {matches.length > 1 && (
-        <>
+    <search className="absolute top-2 right-3 z-20 w-60">
+      <InputGroup className="h-8 gap-0.5 border-0 bg-raised pr-1 shadow-popover ring-1 ring-border dark:bg-raised">
+        <InputGroupInput
+          ref={field}
+          aria-label="Find in thread"
+          placeholder="Find in thread"
+          value={search.query}
+          onChange={(event) => search.type(event.currentTarget.value)}
+          onKeyDown={onKeyDown}
+          className="h-auto py-0 pr-0 pl-2.5 text-[12.5px]"
+        />
+        <InputGroupAddon align="inline-end" className="mr-0! gap-0.5 p-0">
+          {search.query !== '' && <ClearButton onClear={() => search.type('')} />}
+          <InputGroupText
+            aria-live="polite"
+            className="shrink-0 px-1 text-[11.5px] leading-normal font-normal tabular-nums"
+          >
+            {counted}
+          </InputGroupText>
+          {matches.length > 1 && (
+            <>
+              <IconAction
+                icon={ArrowUp01Icon}
+                label="Previous match"
+                className="size-6"
+                onClick={() => search.step(-1)}
+              />
+              <IconAction
+                icon={ArrowDown01Icon}
+                label="Next match"
+                className="size-6"
+                onClick={() => search.step(1)}
+              />
+            </>
+          )}
           <IconAction
-            icon={ArrowUp01Icon}
-            label="Previous match"
+            icon={Cancel01Icon}
+            label="Close"
             className="size-6"
-            onClick={() => search.step(-1)}
+            onClick={() => {
+              search.close()
+              onClose()
+            }}
           />
-          <IconAction
-            icon={ArrowDown01Icon}
-            label="Next match"
-            className="size-6"
-            onClick={() => search.step(1)}
-          />
-        </>
-      )}
-      <IconAction
-        icon={Cancel01Icon}
-        label="Close"
-        className="size-6"
-        onClick={() => {
-          search.close()
-          onClose()
-        }}
-      />
+        </InputGroupAddon>
+      </InputGroup>
     </search>
   )
 }

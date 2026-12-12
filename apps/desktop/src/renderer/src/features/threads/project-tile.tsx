@@ -1,5 +1,6 @@
 import type { Project, ProjectColor } from '@ferro/protocol'
 
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { cn } from '@/lib/utils'
 
 /** Eight colours of one lightness, told apart at a glance on graphite. */
@@ -38,17 +39,20 @@ export function ProjectTile({
   if (project.scratch) return <NoProjectTile small={small} />
   const pair = project.letters.length > 1
   return (
-    <span
+    <Avatar
       aria-hidden
-      className={cn(
-        'grid flex-none place-items-center font-semibold tracking-[-0.04em] text-background',
-        small ? 'size-4 rounded-xs' : 'size-4.5 rounded-sm',
-        small ? (pair ? 'text-[8px]' : 'text-[9.5px]') : pair ? 'text-[9px]' : 'text-[10.5px]',
-      )}
+      className={cn('flex-none after:hidden', small ? 'size-4 rounded-xs' : 'size-4.5 rounded-sm')}
       style={{ background: TILE_COLORS[project.color] }}
     >
-      {project.letters}
-    </span>
+      <AvatarFallback
+        className={cn(
+          'rounded-[inherit] bg-transparent font-semibold tracking-[-0.04em] text-background',
+          small ? (pair ? 'text-[8px]' : 'text-[9.5px]') : pair ? 'text-[9px]' : 'text-[10.5px]',
+        )}
+      >
+        {project.letters}
+      </AvatarFallback>
+    </Avatar>
   )
 }
 

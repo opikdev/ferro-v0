@@ -3,6 +3,17 @@ import type { Components, ExtraProps } from 'react-markdown'
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
+import { Checkbox } from '@/components/ui/checkbox'
+import { Separator } from '@/components/ui/separator'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { CodeSnippet } from '@/features/code/code-snippet'
 import { languageNamed } from '@/features/code/highlight'
 import { cn } from '@/lib/utils'
@@ -23,15 +34,22 @@ const COMPONENTS: Components = {
   p: ({ children }) => <p className="mb-2.5 last:mb-0">{children}</p>,
   a: ({ children, href }) =>
     href && WEB_LINK.test(href) ? (
-      <a
-        href={href}
-        target="_blank"
-        rel="noreferrer"
-        title={new URL(href).host}
-        className="text-info underline-offset-2 hover:underline"
-      >
-        {children}
-      </a>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- the trigger fills it with the link's text
+            <a
+              href={href}
+              target="_blank"
+              rel="noreferrer"
+              className="text-info underline-offset-2 hover:underline"
+            />
+          }
+        >
+          {children}
+        </TooltipTrigger>
+        <TooltipContent>{new URL(href).host}</TooltipContent>
+      </Tooltip>
     ) : (
       <FileLink text={href ?? ''} fallback={children}>
         {children}
@@ -69,26 +87,30 @@ const COMPONENTS: Components = {
     )
   },
   table: ({ children }) => (
-    <div className="mb-2.5 overflow-x-auto">
-      <table className="w-full border-collapse text-[13px]">{children}</table>
+    <div className="mb-2.5">
+      <Table className="text-[13px]">{children}</Table>
     </div>
   ),
-  th: ({ children }) => (
-    <th className="border-b border-border px-2 py-1 text-left font-medium">{children}</th>
+  thead: ({ children }) => <TableHeader>{children}</TableHeader>,
+  tbody: ({ children }) => <TableBody>{children}</TableBody>,
+  tr: ({ children }) => (
+    <TableRow className="border-border hover:bg-transparent">{children}</TableRow>
   ),
-  td: ({ children }) => <td className="border-b border-border px-2 py-1">{children}</td>,
-  hr: () => <hr className="my-4 border-border" />,
+  th: ({ children }) => (
+    <TableHead className="h-auto px-2 py-1 whitespace-normal">{children}</TableHead>
+  ),
+  td: ({ children }) => <TableCell className="px-2 py-1 whitespace-normal">{children}</TableCell>,
+  hr: () => <Separator className="my-4" />,
   img: ({ src, alt }) =>
     typeof src === 'string' ? <MarkdownImage src={src} alt={alt ?? ''} /> : null,
   // GFM task lists: the boxes say what's done, they don't take clicks.
   input: ({ checked, type }) =>
     type === 'checkbox' ? (
-      <input
-        type="checkbox"
+      <Checkbox
         checked={checked ?? false}
         disabled
         aria-label={checked ? 'Done' : 'Not done'}
-        className="mr-1.5 size-3.25 translate-y-px accent-progress"
+        className="mr-1.5 inline-flex size-3.25 translate-y-px align-baseline data-checked:border-progress data-checked:bg-progress"
       />
     ) : null,
 }

@@ -8,8 +8,11 @@ import {
 import { type KeyboardEvent, useState } from 'react'
 
 import { Icon, IconAction } from '@/components/icon'
+import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 
@@ -69,12 +72,18 @@ export function UserMessage({
           <AttachmentChips attachments={attachments} />
         </div>
       )}
-      <div
-        data-search={holder ?? undefined}
-        className="max-w-[82%] rounded-3xl bg-raised px-3.25 py-2.25 text-[13.5px] leading-[1.55] whitespace-pre-wrap"
+      <Bubble
+        align="end"
+        variant="muted"
+        className="max-w-[82%] *:data-[slot=bubble-content]:bg-raised"
       >
-        {text}
-      </div>
+        <BubbleContent
+          data-search={holder ?? undefined}
+          className="rounded-3xl border-0 px-3.25 py-2.25 text-[13.5px] leading-[1.55] whitespace-pre-wrap"
+        >
+          {text}
+        </BubbleContent>
+      </Bubble>
       {/* In the flow: the scroller's items clip what's drawn outside them. */}
       <div className="mt-0.5 flex h-6 items-center gap-0.5 opacity-0 transition-opacity duration-(--duration-base) group-focus-within/message:opacity-100 group-hover/message:opacity-100 has-data-popup-open:opacity-100">
         {at !== null && <MessageTime at={at} className="mr-1" />}
@@ -175,14 +184,14 @@ function EditMessage({
     }
   }
   return (
-    <div className="mt-2.5 mb-1.5 ml-auto flex w-[82%] flex-col gap-2 rounded-3xl border border-ring/40 bg-raised p-2.5">
+    <Card className="mt-2.5 mb-1.5 ml-auto w-[82%] gap-2 rounded-3xl border border-ring/40 bg-raised p-2.5 text-[length:inherit] shadow-none">
       {kept.length > 0 && (
         <AttachmentChips
           attachments={kept}
           onRemove={(gone) => setKept(kept.filter((each) => each.id !== gone.id))}
         />
       )}
-      <textarea
+      <Textarea
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- editing starts on the user's request
         autoFocus
         aria-label="Edit message"
@@ -190,7 +199,7 @@ function EditMessage({
         onChange={(event) => setDraft(event.currentTarget.value)}
         onKeyDown={onKeyDown}
         onFocus={(event) => event.currentTarget.setSelectionRange(draft.length, draft.length)}
-        className="field-sizing-content max-h-[12lh] resize-none bg-transparent px-1 py-0.5 text-[13.5px] leading-[1.55] outline-none"
+        className="max-h-[12lh] min-h-0 resize-none rounded-none border-0 bg-transparent px-1 py-0.5 text-[13.5px] leading-[1.55] focus-visible:ring-0 md:text-[13.5px] dark:bg-transparent"
       />
       <p className="px-1 text-[12px] text-muted-foreground">
         Resending takes this message back. {laterNote(later)}
@@ -203,20 +212,26 @@ function EditMessage({
           Resend
         </Button>
       </div>
-    </div>
+    </Card>
   )
 }
 
 /** When a message was sent, as a time of day; the full date on hover. */
 export function MessageTime({ at, className }: { at: number; className?: string }) {
   return (
-    <time
-      dateTime={new Date(at).toISOString()}
-      title={when(at)}
-      className={cn('text-[11.5px] text-muted-foreground tabular-nums', className)}
-    >
-      {TIME.format(at)}
-    </time>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <time
+            dateTime={new Date(at).toISOString()}
+            className={cn('text-[11.5px] text-muted-foreground tabular-nums', className)}
+          />
+        }
+      >
+        {TIME.format(at)}
+      </TooltipTrigger>
+      <TooltipContent>{when(at)}</TooltipContent>
+    </Tooltip>
   )
 }
 

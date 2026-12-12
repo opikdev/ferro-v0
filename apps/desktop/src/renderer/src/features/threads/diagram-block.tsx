@@ -8,6 +8,8 @@ import {
 import { type KeyboardEvent, useState } from 'react'
 
 import { IconAction } from '@/components/icon'
+import { ButtonGroup } from '@/components/ui/button-group'
+import { Card } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { CodeSnippet } from '@/features/code/code-snippet'
@@ -48,9 +50,9 @@ export function DiagramBlock({ code }: { code: string }) {
   }
   if (svg === undefined) {
     return (
-      <div className="mb-2.5 rounded-xl bg-card p-3">
+      <Card className="mb-2.5 gap-0 p-3 text-[length:inherit] shadow-none">
         <Skeleton className="h-40 w-full" />
-      </div>
+      </Card>
     )
   }
   const src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
@@ -58,9 +60,9 @@ export function DiagramBlock({ code }: { code: string }) {
   return size ? (
     <Diagram src={src} size={size} />
   ) : (
-    <div className="mb-2.5 flex justify-center rounded-xl bg-card p-3">
+    <Card className="mb-2.5 items-center gap-0 p-3 text-[length:inherit] shadow-none">
       <img src={src} alt="Diagram" className="h-auto max-w-full" />
-    </div>
+    </Card>
   )
 }
 
@@ -69,14 +71,14 @@ function Diagram({ src, size }: { src: string; size: DiagramSize }) {
   const [zoom, setZoom] = useState(1)
   const [full, setFull] = useState(false)
   return (
-    <div className="group/diagram relative mb-2.5 rounded-xl bg-card p-3">
+    <Card className="group/diagram relative mb-2.5 gap-0 overflow-visible p-3 text-[length:inherit] shadow-none">
       <DiagramCanvas src={src} size={size} zoom={zoom} height={INLINE_HEIGHT} />
-      <div className="absolute top-2 right-2 flex gap-0.5 rounded-lg bg-raised p-0.5 opacity-0 shadow-popover transition-opacity duration-(--duration-fast) group-focus-within/diagram:opacity-100 group-hover/diagram:opacity-100">
+      <ButtonGroup className="absolute top-2 right-2 gap-0.5 rounded-lg bg-raised p-0.5 opacity-0 shadow-popover transition-opacity duration-(--duration-fast) group-focus-within/diagram:opacity-100 group-hover/diagram:opacity-100">
         <ZoomActions zoom={zoom} onZoom={setZoom} />
         <IconAction icon={FullScreenIcon} label="Full screen" onClick={() => setFull(true)} />
-      </div>
+      </ButtonGroup>
       <FullScreenDiagram src={src} size={size} open={full} onOpenChange={setFull} />
-    </div>
+    </Card>
   )
 }
 
@@ -129,10 +131,10 @@ function FullScreenDiagram({
           onZoom={setZoom}
           className="min-h-0 flex-1 rounded-2xl p-6"
         />
-        <div className="absolute top-3 right-3 flex gap-0.5 rounded-lg bg-raised p-0.5 shadow-popover">
+        <ButtonGroup className="absolute top-3 right-3 gap-0.5 rounded-lg bg-raised p-0.5 shadow-popover">
           <ZoomActions zoom={zoom} onZoom={setZoom} />
           <IconAction icon={Cancel01Icon} label="Close" onClick={() => change(false)} />
-        </div>
+        </ButtonGroup>
       </DialogContent>
     </Dialog>
   )

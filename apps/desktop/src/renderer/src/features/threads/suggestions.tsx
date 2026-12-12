@@ -2,9 +2,9 @@ import type { IconSvgElement } from '@hugeicons/react'
 import { useEffect, useRef } from 'react'
 
 import { Icon } from '@/components/icon'
-import { ITEM } from '@/components/ui/dropdown-menu'
+import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { Item } from '@/components/ui/item'
 import { FileIcon } from '@/features/files/file-icon'
-import { cn } from '@/lib/utils'
 
 /** One row of the menu that `@` and `/` open in the composer. */
 export interface Suggestion {
@@ -66,13 +66,15 @@ export function SuggestionList({
       className="absolute inset-x-0 bottom-full z-popover mb-2 max-h-[min(15rem,40vh)] overflow-y-auto rounded-xl bg-raised p-1 shadow-popover"
     >
       {items.length === 0 && (
-        <p className="px-2.5 py-1.5 text-[12.5px] text-muted-foreground">{empty}</p>
+        <Empty className="flex-none items-start p-0 px-2.5 py-1.5 text-left">
+          <EmptyDescription>{empty}</EmptyDescription>
+        </Empty>
       )}
       {items.map((item, index) => (
         // The textarea holds the focus and the keys; options are named by aria-activedescendant.
-        // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the textarea takes the keys
-        <div
+        <Item
           key={item.id}
+          size="xs"
           id={optionId(index)}
           tabIndex={-1}
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- see the listbox
@@ -83,7 +85,7 @@ export function SuggestionList({
           onMouseDown={(event) => event.preventDefault()}
           onMouseMove={() => onHighlight(index)}
           onClick={() => onPick(item)}
-          className={cn(ITEM, 'min-h-7 text-[12.5px]')}
+          className="min-h-7 flex-nowrap gap-2.5 rounded-md border-0 px-2.5 py-0 text-left text-subtle-foreground select-none data-highlighted:bg-hover data-highlighted:text-foreground [&_svg[data-icon-auto]]:size-4"
         >
           {item.fileIcon !== undefined && <FileIcon name={item.fileIcon} className="size-3.5" />}
           {item.icon && <Icon icon={item.icon} size="sm" />}
@@ -91,7 +93,7 @@ export function SuggestionList({
           {item.hint && <span className="max-w-40 shrink-0 truncate text-faint">{item.hint}</span>}
           {item.detail && <span className="min-w-0 flex-1 truncate">{item.detail}</span>}
           {item.tag && <span className="ml-auto pl-2 text-[11.5px] text-faint">{item.tag}</span>}
-        </div>
+        </Item>
       ))}
     </div>
   )

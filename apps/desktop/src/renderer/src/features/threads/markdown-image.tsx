@@ -46,13 +46,13 @@ function WorktreeImage({ src, alt }: { src: string; alt: string }) {
     return <span className="text-muted-foreground">{alt || src}</span>
   }
   return (
-    <button
-      type="button"
+    <Button
+      variant="link"
       aria-label={`Open ${path}`}
       onClick={() => revealFile(files.thread, path)}
-      className="block cursor-zoom-in"
+      className="block h-auto cursor-zoom-in p-0"
     >
       <img src={`data:${content.mime};base64,${content.data}`} alt={alt} className={IMAGE_CLASS} />
-    </button>
+    </Button>
   )
 }

@@ -5,7 +5,6 @@ import {
   CommandLineIcon,
   File01Icon,
   Globe02Icon,
-  Loading03Icon,
   PencilEdit02Icon,
   Search01Icon,
   Shield01Icon,
@@ -17,6 +16,8 @@ import { type ReactNode, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
 import {
   Trace,
   TraceCollapsible,
@@ -82,7 +83,7 @@ export function StepsBlock({
   const shown = rows.slice(hidden)
   return (
     <Trace className="my-2">
-      {hidden > 0 && <EarlierRow count={hidden} onShow={() => setAll(true)} />}
+      {hidden > 0 && <EarlierButton count={hidden} onShow={() => setAll(true)} />}
       {shown.map((row, index) =>
         row.type === 'step' ? (
           <StepRow key={row.item.id} item={row.item} context={context} now={now} />
@@ -102,13 +103,18 @@ export function StepsBlock({
   )
 }
 
-function EarlierRow({ count, onShow }: { count: number; onShow: () => void }) {
+function EarlierButton({ count, onShow }: { count: number; onShow: () => void }) {
   return (
-    <button type="button" aria-label={`Show ${count} earlier steps`} onClick={onShow}>
+    <Button
+      variant="link"
+      aria-label={`Show ${count} earlier steps`}
+      onClick={onShow}
+      className="h-auto justify-start p-0 font-normal"
+    >
       <TraceLine>
         <TraceTitle className="text-muted-foreground">+{count} earlier</TraceTitle>
       </TraceLine>
-    </button>
+    </Button>
   )
 }
 
@@ -154,7 +160,7 @@ export function ThinkingRow({ since, now }: { since: number; now: number }) {
   return (
     <TraceLine status="running">
       <TraceIcon>
-        <Icon icon={Loading03Icon} className="animate-spin motion-reduce:animate-none" />
+        <Working />
       </TraceIcon>
       <TraceTitle>Thinking</TraceTitle>
       <TraceDescription>{clock(now - since)}</TraceDescription>
@@ -203,7 +209,7 @@ function GroupRow({
       <TraceCollapsibleTrigger>
         <TraceLine status={running ? 'running' : failed > 0 ? 'error' : undefined}>
           <TraceIcon>
-            <Icon icon={running ? Loading03Icon : SORT_ICONS[sort]} className={spin(running)} />
+            <StepIcon running={running} icon={SORT_ICONS[sort]} />
           </TraceIcon>
           <TraceTitle>{summary(items)}</TraceTitle>
           {failed > 0 && (
@@ -378,9 +384,9 @@ function ToolRow({
   const line = (
     <TraceLine status={status === 'running' ? 'running' : failed ? 'error' : undefined}>
       <TraceIcon>
-        <Icon
+        <StepIcon
+          running={status === 'running'}
           icon={statusIcon(status, failed) ?? board?.icon ?? look.icon}
-          className={spin(status === 'running')}
         />
       </TraceIcon>
       <TraceTitle>{title}</TraceTitle>
@@ -460,7 +466,7 @@ export function HelperBlock({
   const line = (
     <TraceLine status={running ? 'running' : failed ? 'error' : undefined}>
       <TraceIcon>
-        <Icon icon={statusIcon(item.status, failed) ?? AiBrain01Icon} className={spin(running)} />
+        <StepIcon running={running} icon={statusIcon(item.status, failed) ?? AiBrain01Icon} />
       </TraceIcon>
       <TraceTitle>
         {verb}: {tool.target}
@@ -480,17 +486,7 @@ export function HelperBlock({
       <TraceCollapsibleContent keepMounted={running}>
         {steps.length > 0 && (
           <Trace>
-            {hidden > 0 && (
-              <button
-                type="button"
-                aria-label={`Show ${hidden} earlier steps`}
-                onClick={() => setAll(true)}
-              >
-                <TraceLine>
-                  <TraceTitle className="text-muted-foreground">+{hidden} earlier</TraceTitle>
-                </TraceLine>
-              </button>
-            )}
+            {hidden > 0 && <EarlierButton count={hidden} onShow={() => setAll(true)} />}
             {steps.slice(hidden).map((step) => (
               <StepRow key={step.id} item={step} context={context} now={now} />
             ))}
@@ -513,13 +509,16 @@ function Target({ children }: { children: string }) {
 }
 
 function statusIcon(status: Item['status'], failed: boolean): IconSvgElement | null {
-  if (status === 'running') return Loading03Icon
   if (status === 'interrupted') return StopCircleIcon
   if (status === 'denied') return Shield01Icon
   if (failed) return Cancel01Icon
   return null
 }
 
-function spin(running: boolean): string {
-  return running ? 'animate-spin motion-reduce:animate-none' : ''
+function Working() {
+  return <Spinner className="size-3.5 flex-none motion-reduce:animate-none" />
+}
+
+function StepIcon({ running, icon }: { running: boolean; icon: IconSvgElement }) {
+  return running ? <Working /> : <Icon icon={icon} />
 }

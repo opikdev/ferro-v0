@@ -6,7 +6,6 @@ import {
   CheckListIcon,
   GitBranchIcon,
   HandPointingRight01Icon,
-  Loading03Icon,
   RepeatIcon,
   Tick02Icon,
   StopCircleIcon,
@@ -15,9 +14,13 @@ import type { IconSvgElement } from '@hugeicons/react'
 import { Fragment, type ReactNode, useState } from 'react'
 
 import { Icon, IconAction } from '@/components/icon'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Marker, MarkerContent, MarkerIcon } from '@/components/ui/marker'
 import { MessageScrollerItem } from '@/components/ui/message-scroller'
+import { Spinner } from '@/components/ui/spinner'
 import { LineNoteView, SetupNoteView } from '@/features/line/line-note'
 import { cn } from '@/lib/utils'
 
@@ -110,13 +113,13 @@ function ForkedMarker({ title, onOpen }: { title: string; onOpen: (() => void) |
       <MarkerContent>
         Forked from{' '}
         {onOpen ? (
-          <button
-            type="button"
+          <Button
+            variant="link"
             onClick={onOpen}
-            className="underline-offset-2 hover:text-foreground hover:underline"
+            className="inline h-auto p-0 font-[inherit] text-[length:inherit] underline-offset-2 hover:underline"
           >
             {title}
-          </button>
+          </Button>
         ) : (
           title
         )}
@@ -303,29 +306,30 @@ function FerroPrompt({
   prompt: string
   agent: string
 }) {
-  const [open, setOpen] = useState(false)
   return (
-    <>
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        className="mt-3 mb-2 flex w-full items-center gap-2 text-left text-[12.5px] text-muted-foreground hover:text-subtle-foreground focus-visible:text-subtle-foreground"
+    <Collapsible>
+      <CollapsibleTrigger
+        render={
+          <Button
+            variant="link"
+            className="group/prompt mt-3 mb-2 h-auto w-full justify-start gap-2 p-0 text-left text-[12.5px] font-normal text-muted-foreground hover:text-subtle-foreground focus-visible:text-subtle-foreground"
+          />
+        }
       >
         <Icon
           icon={ArrowRight01Icon}
-          className={cn('transition-transform duration-150', open && 'rotate-90')}
+          className="transition-transform duration-150 group-aria-expanded/prompt:rotate-90"
         />
         <span>
           Ferro sent {SENT_BACK[source]} to the {agent.toLowerCase()}
         </span>
-      </button>
-      {open && (
+      </CollapsibleTrigger>
+      <CollapsibleContent>
         <div className="mb-2.5 ml-1.5 border-l-[1.5px] border-border pl-4 text-[12px] whitespace-pre-wrap text-muted-foreground">
           {prompt}
         </div>
-      )}
-    </>
+      </CollapsibleContent>
+    </Collapsible>
   )
 }
 
@@ -344,7 +348,7 @@ function ItemView({ item, agent }: { item: Item; agent: string }) {
     case 'plan': {
       const done = kind.steps.filter((step) => step.status === 'done').length
       return (
-        <div className="my-1.5 mb-2.5 rounded-xl bg-raised px-3.5 py-3">
+        <Card className="my-1.5 mb-2.5 block bg-raised px-3.5 py-3 text-[length:inherit] shadow-none">
           <Stamp icon={CheckListIcon}>
             Plan · {done} of {kind.steps.length} done
           </Stamp>
@@ -363,17 +367,14 @@ function ItemView({ item, agent }: { item: Item; agent: string }) {
               </li>
             ))}
           </ol>
-        </div>
+        </Card>
       )
     }
     case 'request':
       return kind.answer ? <AnsweredStamp request={kind} /> : <WaitingRow request={kind} />
     case 'compaction':
       return (
-        <Stamp
-          icon={item.status === 'running' ? Loading03Icon : Tick02Icon}
-          spin={item.status === 'running'}
-        >
+        <Stamp icon={Tick02Icon} spin={item.status === 'running'}>
           {item.status === 'running' ? 'Compacting the conversation' : 'Compacted the conversation'}
         </Stamp>
       )
@@ -475,7 +476,12 @@ function TurnEnd({
             {took !== null && ` after ${seconds(took)}`}
           </MarkerContent>
           {onContinue && (
-            <Button variant="ghost" onClick={onContinue} className="-my-1 h-6 px-2">
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={onContinue}
+              className="-my-1 gap-1.5 px-2 text-[12.5px]"
+            >
               Continue
             </Button>
           )}
@@ -519,7 +525,7 @@ function Stamp({
 }) {
   return (
     <div className="mb-1.5 flex max-w-full items-center gap-1.5 text-[12px] text-muted-foreground">
-      <Icon icon={icon} className={cn(spin && 'animate-spin')} />
+      {spin ? <Spinner className="size-3.5 flex-none" /> : <Icon icon={icon} />}
       {children}
     </div>
   )
@@ -540,41 +546,41 @@ function Problem({
   const [all, setAll] = useState(false)
   const long = (detail?.split('\n').length ?? 0) > ERROR_LINES
   return (
-    <div className="my-3 grid grid-cols-[auto_1fr] items-start gap-2.5 rounded-xl bg-raised px-3.5 py-2.75">
+    <Alert className="my-3 grid-cols-[auto_1fr] gap-2.5 border-0 px-3.5 py-2.75 shadow-none [&>svg]:mt-0 [&>svg]:size-4.5">
       <Icon icon={Alert02Icon} size="lg" className="text-destructive" />
       <div className="min-w-0">
         <div className="flex items-center gap-2">
-          <div className="flex-1 text-[13px] font-medium">{title}</div>
+          <AlertTitle className="flex-1 text-[13px] font-medium">{title}</AlertTitle>
           {detail && <CopyText text={detail} label="Copy error" />}
         </div>
         {detail && (
-          <div
+          <AlertDescription
             className={cn(
-              'mt-1.5 text-[12px] break-words whitespace-pre-wrap text-muted-foreground',
+              'mt-1.5 text-[12px] whitespace-pre-wrap text-muted-foreground',
               long && !all && 'line-clamp-6',
             )}
           >
             {detail}
-          </div>
+          </AlertDescription>
         )}
         {long && !all && (
-          <button
-            type="button"
+          <Button
+            variant="link"
             onClick={() => setAll(true)}
-            className="mt-1 text-[12px] text-subtle-foreground hover:text-foreground"
+            className="mt-1 h-auto rounded-none p-0 text-[12px] font-normal text-subtle-foreground hover:text-foreground"
           >
             Show all
-          </button>
+          </Button>
         )}
         {onRetry && (
           <div className="mt-2.5 flex justify-end">
-            <Button variant="secondary" onClick={onRetry} className="h-7">
+            <Button size="sm" variant="secondary" onClick={onRetry} className="px-3">
               Try again
             </Button>
           </div>
         )}
       </div>
-    </div>
+    </Alert>
   )
 }
 

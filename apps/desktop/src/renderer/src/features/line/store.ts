@@ -16,7 +16,7 @@ interface LineChoice {
 const STORAGE_KEY = 'ferro.line'
 
 export const useLineChoice = create<LineChoice>()(
-  persist((): LineChoice => ({ approach: 'ship', workIn: 'worktree' }), { name: STORAGE_KEY }),
+  persist((): LineChoice => ({ approach: null, workIn: 'worktree' }), { name: STORAGE_KEY }),
 )
 
 function isWorkflow(approach: Approach): approach is Workflow {

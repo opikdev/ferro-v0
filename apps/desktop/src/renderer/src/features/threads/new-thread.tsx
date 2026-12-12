@@ -10,6 +10,7 @@ import { useFetched } from '@/features/daemon/use-fetched'
 import { useIsHere, usePlace } from '@/features/layout/place'
 import { useLineChoice } from '@/features/line/store'
 import { WorkflowPicker } from '@/features/line/workflow-picker'
+import { workflowSuggest } from '@/features/line/workflow-suggest'
 import { ProjectPicker } from '@/features/projects/project-picker'
 import { ModelPicker } from '@/features/providers/model-picker'
 import { choose, resolve, useProviders } from '@/features/providers/store'
@@ -107,12 +108,12 @@ export function NewThread() {
     (modelChoice ?? DEFAULT_AGENT).provider,
     NEW_DRAFT,
   )
-  const suggest = useMemo(
-    () => fileSuggest(listed ?? [], commandSuggest(commands)),
-    [listed, commands],
-  )
   // Outside git a thread can only work in the folder, so there's nothing to choose.
   const plain = project?.defaultBranch === null
+  const suggest = useMemo(() => {
+    const slash = commandSuggest(commands)
+    return fileSuggest(listed ?? [], plain ? slash : workflowSuggest(slash))
+  }, [listed, commands, plain])
   const effective = plain ? null : approach
 
   useEscape(closeNewThread, useIsHere(usePlace()))
@@ -180,7 +181,9 @@ export function NewThread() {
           placeholder={
             effective === 'goal'
               ? 'Describe the goal…'
-              : 'Describe the work… @ for files, / for commands'
+              : plain
+                ? 'Describe the work… @ for files, / for commands'
+                : 'Describe the work… @ for files, / for workflows and commands'
           }
           blocked={blocked}
           onSend={start}
@@ -210,8 +213,7 @@ export function NewThread() {
             )
           }
         >
-          {/* The line bar's look, hung under the composer instead of over it. */}
-          <div className="mx-2.5 flex h-9 items-center gap-0.5 rounded-b-xl bg-raised px-1.5 text-[12.5px] text-muted-foreground">
+          <div className="mt-1.5 flex h-8 items-center gap-0.5 px-2 text-[12.5px] text-muted-foreground">
             <ProjectPicker project={project} />
             {project && plain && <FolderChip project={project} />}
             {project &&

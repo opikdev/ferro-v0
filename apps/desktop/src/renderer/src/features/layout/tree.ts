@@ -48,29 +48,63 @@ export function splitCard(
   }
 }
 
-/**
- * The root row's first unit, the left-most card with any cards stacked under it, and the units
- * after it. A root that isn't a row is all one unit.
- */
-export function rootUnits(root: LayoutNode): { first: LayoutNode; rest: readonly LayoutNode[] } {
-  const [first, ...rest] = root.kind === 'split' && root.axis === 'row' ? root.children : [root]
-  return { first: first ?? root, rest }
+/** The root row's units, each a card with any cards stacked with it; a root that isn't a row is one. */
+export function rootUnits(root: LayoutNode): readonly LayoutNode[] {
+  return root.kind === 'split' && root.axis === 'row' ? root.children : [root]
 }
 
-/** Opens a new card in the root's row right after its first unit, taking half that unit's share. */
-export function insertAfterFirst(tree: CardTree): { tree: CardTree; card: CardId } {
-  const added = cardId(tree.nextId)
+/** Which of the root row's units holds `target`, or -1. */
+export function unitOf(root: LayoutNode, target: CardId): number {
+  return rootUnits(root).findIndex((unit) => cardIds(unit).includes(target))
+}
+
+/**
+ * Opens a new card in the root's row on the `side` of the unit holding `card`, taking half that
+ * unit's share, so the card's own unit keeps its width to read.
+ */
+export function insertBesideUnit(
+  tree: CardTree,
+  target: CardId,
+  side: Side,
+): { tree: CardTree; card: CardId } | undefined {
   const { root } = tree
-  const half = root.kind === 'split' && root.axis === 'row' ? (root.sizes[0] ?? 0) / 2 : 0.5
+  const index = unitOf(root, target)
+  if (index < 0) return undefined
+  const added = cardId(tree.nextId)
+  const at = side === 'after' ? index + 1 : index
   const next: LayoutNode =
     root.kind === 'split' && root.axis === 'row'
       ? {
           ...root,
-          children: root.children.toSpliced(1, 0, card(added)),
-          sizes: root.sizes.toSpliced(0, 1, half, half),
+          children: root.children.toSpliced(at, 0, card(added)),
+          sizes: root.sizes.toSpliced(
+            index,
+            1,
+            (root.sizes[index] ?? 0) / 2,
+            (root.sizes[index] ?? 0) / 2,
+          ),
         }
-      : { kind: 'split', axis: 'row', children: [root, card(added)], sizes: [half, half] }
+      : {
+          kind: 'split',
+          axis: 'row',
+          children: side === 'after' ? [root, card(added)] : [card(added), root],
+          sizes: [0.5, 0.5],
+        }
   return { tree: { root: next, nextId: tree.nextId + 1 }, card: added }
+}
+
+/** Moves the card `source` to the `side` of `target` along `axis`, keeping its id. */
+export function moveCard(
+  tree: CardTree,
+  source: CardId,
+  target: CardId,
+  axis: Axis,
+  side: Side,
+): CardTree | undefined {
+  if (source === target) return undefined
+  const rest = closeCard(tree, source)
+  if (!rest || !canSplit(rest, target)) return undefined
+  return { root: split(rest.root, target, axis, source, side), nextId: tree.nextId }
 }
 
 /**

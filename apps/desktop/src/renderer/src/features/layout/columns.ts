@@ -24,7 +24,8 @@ import {
   evenDivider,
   moveDivider,
   type Side,
-  insertAfterFirst,
+  insertBesideUnit,
+  moveCard as moveTreeCard,
   splitCard as splitTreeCard,
 } from './tree'
 
@@ -463,7 +464,7 @@ export function moveTab(
 
 /**
  * Moves a tab into a new tool card beside `beside`; a card it empties closes. Beside the thread
- * it goes only right or down, so the thread stays left-most.
+ * it goes beside the thread's whole unit, so the thread keeps its width.
  */
 export function moveTabBeside(
   layout: Layout,
@@ -478,12 +479,11 @@ export function moveTabBeside(
   const moving =
     source === undefined ? undefined : tools.strips[source]?.tabs.find((each) => each.id === tab)
   if (source === undefined || !moving) return layout
-  if (beside === THREAD_CARD && side === 'before') return layout
   // A card's only tab can't leave it to sit beside it.
   if (source === beside && (tools.strips[source]?.tabs.length ?? 0) < 2) return layout
   const split =
     beside === THREAD_CARD && axis === 'row'
-      ? insertAfterFirst(tools.tree)
+      ? insertBesideUnit(tools.tree, THREAD_CARD, side)
       : splitTreeCard(tools.tree, beside, axis, side)
   if (!split) return layout
   const from = tools.strips[source]
@@ -498,15 +498,33 @@ export function moveTabBeside(
   return focusCard(closed, slot, split.card)
 }
 
+/** Moves the thread card to the `side` of `beside`; it never joins a card's tabs. */
+export function moveThreadCard(
+  layout: Layout,
+  slot: Slot,
+  beside: CardId,
+  axis: Axis,
+  side: Side,
+): Layout {
+  const tools = toolsAt(layout, slot)
+  const tree = moveTreeCard(tools.tree, THREAD_CARD, beside, axis, side)
+  if (!tree) return layout
+  return focusCard(
+    arrange(layout, slot, () => ({ ...tools, tree })),
+    slot,
+    THREAD_CARD,
+  )
+}
+
 /**
  * Opens a card beside `card` with a tab to pick its tool in; focus goes there. To the thread's
- * right it comes after any cards stacked under the thread, so the thread stays left-most.
+ * right it comes after the thread's whole unit, so the thread keeps its width.
  */
 export function splitCard(layout: Layout, slot: Slot, card: CardId, axis: Axis): Layout {
   const { tree } = toolsAt(layout, slot)
   const split =
     card === THREAD_CARD && axis === 'row'
-      ? insertAfterFirst(tree)
+      ? insertBesideUnit(tree, THREAD_CARD, 'after')
       : splitTreeCard(tree, card, axis, 'after')
   if (!split) return layout
   const [id, next] = newTabId(layout)

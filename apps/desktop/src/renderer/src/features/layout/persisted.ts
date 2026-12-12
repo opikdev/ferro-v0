@@ -11,15 +11,7 @@ import {
 } from './columns'
 import { isToolKind } from './kinds'
 import { createStrip, insertTab, type Tab, type TabStrip, tabId, type ToolKind } from './tabs'
-import {
-  appendCard,
-  type CardId,
-  cardId,
-  cardIds,
-  createTree,
-  type LayoutNode,
-  rootUnits,
-} from './tree'
+import { appendCard, type CardId, cardId, cardIds, createTree, type LayoutNode } from './tree'
 
 /** What is kept between launches: not the maximized card, which always opens restored. */
 export type StoredLayout = Omit<Layout, 'maximized'>
@@ -126,7 +118,7 @@ function boundOf(ref: unknown): ThreadId | null {
   return isRecord(ref) && typeof ref.thread === 'string' ? ref.thread : null
 }
 
-/** A thread's tools: the thread card first and left-most, one tab per kind, ids unique. */
+/** A thread's tools: the thread card among them, one tab per kind, ids unique. */
 function isTools(value: unknown): value is Tools {
   if (!isRecord(value) || !isRecord(value.tree) || !isRecord(value.strips)) return false
   if (typeof value.arranged !== 'boolean' || typeof value.seen !== 'number') return false
@@ -134,17 +126,13 @@ function isTools(value: unknown): value is Tools {
   if (typeof nextId !== 'number' || !isNode(root)) return false
   const cards = cardIds(root)
   const { strips } = value
-  const toolCards = cards.slice(1)
+  const toolCards = cards.filter((card) => card !== THREAD_CARD)
   const tabs = toolCards.flatMap((card) => {
     const strip = strips[card]
     return isStrip(strip) ? strip.tabs : []
   })
-  const { first } = rootUnits(root)
-  const leftmost =
-    first.kind === 'card' || (first.axis === 'column' && first.children[0]?.kind === 'card')
   return (
-    cards[0] === THREAD_CARD &&
-    leftmost &&
+    cards.includes(THREAD_CARD) &&
     new Set(cards).size === cards.length &&
     toolCards.every((card) => isStrip(strips[card])) &&
     unique(tabs.flatMap((tab) => tab.kind ?? [])) &&

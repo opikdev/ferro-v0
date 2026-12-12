@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   createLayout,
   openThread,
+  moveThreadCard,
   showTool,
   splitCard,
   THREAD_CARD,
@@ -82,6 +83,13 @@ describe('stored layout', () => {
   it('keeps a card stacked under the thread', () => {
     const opened = showTool(openThread(createLayout(), 'a', 'focused', NOW), 0, 'changes', 'card')
     const layout = splitCard(opened, 0, THREAD_CARD, 'column')
+
+    expect(restoreLayout(migrateLayout(storedLayout(layout), STORAGE_VERSION))).toEqual(layout)
+  })
+
+  it('keeps the thread card wherever it was moved', () => {
+    const opened = showTool(openThread(createLayout(), 'a', 'focused', NOW), 0, 'changes', 'card')
+    const layout = moveThreadCard(opened, 0, cardId(1), 'row', 'after')
 
     expect(restoreLayout(migrateLayout(storedLayout(layout), STORAGE_VERSION))).toEqual(layout)
   })

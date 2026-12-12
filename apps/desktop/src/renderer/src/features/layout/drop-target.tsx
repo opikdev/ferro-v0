@@ -2,9 +2,17 @@ import { type DragEvent, type ReactNode, useState } from 'react'
 
 import { cn } from '@/lib/utils'
 
-import { cardOfTab, type Slot, THREAD_CARD, toolsAt, toolsKey } from './columns'
-import { type Dragged, draggedOver, inRightBand, type Zone, zoneAt, zoneSplit } from './drag'
-import { fitsNewCard, GAP_PX, minLength } from './room'
+import { cardOfTab, type Slot, THREAD_CARD, toolCards, toolsAt, toolsKey } from './columns'
+import {
+  type Dragged,
+  draggedOver,
+  inRightBand,
+  startDrag,
+  type Zone,
+  zoneAt,
+  zoneSplit,
+} from './drag'
+import { fitsNewCard, GAP_PX, minLength, THREAD_MIN_PX } from './room'
 import { useLayout } from './store'
 import type { CardId } from './tree'
 
@@ -39,16 +47,31 @@ function Overlay({ box, label }: { box: string; label: string }) {
   )
 }
 
-/** The zone a tab drop at the pointer would use, or none: tabs stay in their own column. */
+/** Where the thread card dropped on a tool card goes: beside it, given room, never into its tabs. */
+function threadCardZone(rect: DOMRect, zone: Zone): Zone | null {
+  if (zone === 'center') return null
+  const { axis } = zoneSplit(zone)
+  const room =
+    axis === 'row'
+      ? rect.width >= THREAD_MIN_PX + minLength('row') + GAP_PX
+      : rect.height >= 2 * minLength('column') + GAP_PX
+  return room ? zone : null
+}
+
+/** The zone a tab or thread card drop at the pointer would use, or none: both stay in their column. */
 function zoneFor(
   slot: Slot,
   card: CardId,
   dragged: Dragged,
   event: DragEvent<HTMLElement>,
 ): Zone | null {
-  if (!('tab' in dragged)) return null
+  if ('thread' in dragged) return null
   const layout = useLayout.getState()
   if (dragged.column !== toolsKey(layout.columns[slot]?.thread ?? null)) return null
+  if ('threadCard' in dragged) {
+    const rect = event.currentTarget.getBoundingClientRect()
+    return threadCardZone(rect, zoneAt(event.clientX, event.clientY, rect))
+  }
   const tools = toolsAt(layout, slot)
   const from = cardOfTab(tools, dragged.tab)
   if (from === card && (tools.strips[card]?.tabs.length ?? 0) < 2) return null
@@ -62,8 +85,8 @@ function zoneFor(
 }
 
 /**
- * A tool card's body as a place to drop its column's tabs: the middle adds a tab, and an edge
- * band splits the card there, when there's room for both.
+ * A tool card's body as a place to drop its column's tabs and thread card: the middle adds a
+ * tab, and an edge band splits the card there, when there's room for both.
  */
 export function ToolDropTarget({
   slot,
@@ -78,7 +101,7 @@ export function ToolDropTarget({
 
   const onDragOver = (event: DragEvent<HTMLDivElement>) => {
     const dragged = draggedOver(event)
-    if (!dragged || !('tab' in dragged)) return
+    if (!dragged || 'thread' in dragged) return
     const next = zoneFor(slot, card, dragged, event)
     if (next) {
       event.preventDefault()
@@ -90,14 +113,16 @@ export function ToolDropTarget({
   const onDrop = (event: DragEvent<HTMLDivElement>) => {
     const dragged = draggedOver(event)
     setZone(null)
-    if (!dragged || !('tab' in dragged) || !zone) return
+    if (!dragged || 'thread' in dragged || !zone) return
     event.preventDefault()
     const layout = useLayout.getState()
-    if (zone === 'center') layout.moveTab(slot, dragged.tab, card, Number.POSITIVE_INFINITY)
-    else {
-      const { axis, side } = zoneSplit(zone)
-      layout.moveTabBeside(slot, dragged.tab, card, axis, side)
+    if (zone === 'center') {
+      if ('tab' in dragged) layout.moveTab(slot, dragged.tab, card, Number.POSITIVE_INFINITY)
+      return
     }
+    const { axis, side } = zoneSplit(zone)
+    if ('tab' in dragged) layout.moveTabBeside(slot, dragged.tab, card, axis, side)
+    else layout.moveThreadCard(slot, card, axis, side)
   }
 
   return (
@@ -118,15 +143,17 @@ export function ToolDropTarget({
   )
 }
 
-/** Where on the thread card a tab drop opens a card: right of it, or under it, given room. */
+/** Where on the thread card a tab drop opens a card: on an edge, given room. */
 function threadZoneFor(slot: Slot, dragged: Dragged, event: DragEvent<HTMLElement>): Zone | null {
   if (!('tab' in dragged)) return null
   const layout = useLayout.getState()
   if (dragged.column !== toolsKey(layout.columns[slot]?.thread ?? null)) return null
   const rect = event.currentTarget.getBoundingClientRect()
   const zone = zoneAt(event.clientX, event.clientY, rect)
-  if (zone === 'bottom') return rect.height >= 2 * minLength('column') + GAP_PX ? zone : null
-  if (zone !== 'right') return null
+  if (zone === 'center') return null
+  if (zone === 'top' || zone === 'bottom') {
+    return rect.height >= 2 * minLength('column') + GAP_PX ? zone : null
+  }
   const tools = toolsAt(layout, slot)
   const from = cardOfTab(tools, dragged.tab)
   const kind =
@@ -134,7 +161,7 @@ function threadZoneFor(slot: Slot, dragged: Dragged, event: DragEvent<HTMLElemen
   return fitsNewCard(tools, kind?.kind ?? null, layout.widths[slot] ?? null) ? zone : null
 }
 
-/** The thread card as a place to drop its column's tabs: its right or bottom edge opens a card. */
+/** The thread card as a place to drop its column's tabs: an edge opens a card there. */
 export function ThreadDropTarget({ slot, children }: { slot: Slot; children: ReactNode }) {
   const [zone, setZone] = useState<Zone | null>(null)
 
@@ -168,6 +195,19 @@ export function ThreadDropTarget({ slot, children }: { slot: Slot; children: Rea
       {zone && zone !== 'center' && <Overlay box={ZONE_BOX[zone]} label={ZONE_LABEL[zone]} />}
     </div>
   )
+}
+
+/**
+ * Starts dragging the column's thread card, by its title; with no tool card to move beside,
+ * there's no drag.
+ */
+export function useThreadCardDrag(
+  slot: Slot,
+): ((event: DragEvent<HTMLElement>) => void) | undefined {
+  const column = useLayout((layout) => toolsKey(layout.columns[slot]?.thread ?? null))
+  const movable = useLayout((layout) => toolCards(toolsAt(layout, slot)).length > 0)
+  if (!movable) return undefined
+  return (event) => startDrag(event, { threadCard: true, column })
 }
 
 type ThreadZone = 'here' | 'beside'

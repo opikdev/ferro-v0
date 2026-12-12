@@ -1,6 +1,6 @@
 import type { Project, Thread } from '@ferro/protocol'
 import { GitBranchIcon, MoreHorizontalIcon } from '@hugeicons/core-free-icons'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
@@ -45,11 +45,14 @@ export function ThreadHeader({
   tools,
   menu,
   after,
+  onTitleDrag,
 }: {
   thread: Thread
   tools?: ReactNode
   menu?: ReactNode
   after?: ReactNode
+  /** Dragging the title moves the thread's card, where there's somewhere to move it. */
+  onTitleDrag?: ((event: DragEvent<HTMLElement>) => void) | undefined
 }) {
   const [renaming, setRenaming] = useState(false)
   const project = useThreads((state) => projectOf(state.projects, thread.project))
@@ -73,7 +76,13 @@ export function ThreadHeader({
             <h1 className="min-w-0 text-[13.5px] leading-5.5 font-medium tracking-[-0.01em]">
               <button
                 type="button"
-                title="Double-click to rename"
+                title={
+                  onTitleDrag
+                    ? 'Double-click to rename, drag to move the card'
+                    : 'Double-click to rename'
+                }
+                draggable={onTitleDrag !== undefined}
+                onDragStart={onTitleDrag}
                 onDoubleClick={() => setRenaming(true)}
                 className="block max-w-full cursor-default truncate rounded-xs text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
               >

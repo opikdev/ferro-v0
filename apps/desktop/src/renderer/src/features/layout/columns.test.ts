@@ -12,6 +12,7 @@ import {
   layOutTools,
   moveTab,
   moveTabBeside,
+  moveThreadCard,
   openNewScreen,
   openThread,
   pickTool,
@@ -117,7 +118,7 @@ describe('closing tools', () => {
     expect(none.columns[0].card).toBe(THREAD_CARD)
   })
 
-  it('puts a tab beside the thread only to its right or under it', () => {
+  it("puts a tab beside the thread's whole unit, or under the thread", () => {
     const layout = showTool(
       showTool(openThread(createLayout(), 'a'), 0, 'changes', 'card'),
       0,
@@ -126,11 +127,12 @@ describe('closing tools', () => {
     )
     const right = toolsAt(moveTabBeside(layout, 0, tabId(2), THREAD_CARD, 'row'), 0)
     const under = toolsAt(moveTabBeside(layout, 0, tabId(2), THREAD_CARD, 'column'), 0)
+    const left = toolsAt(moveTabBeside(layout, 0, tabId(2), THREAD_CARD, 'row', 'before'), 0)
 
-    expect(moveTabBeside(layout, 0, tabId(2), THREAD_CARD, 'row', 'before')).toBe(layout)
+    expect(cardIds(left.tree.root)).toEqual([2, 0, 1])
     expect(cardIds(right.tree.root)).toEqual([0, 2, 1])
     expect(right.strips[cardId(2)]?.tabs).toEqual([{ id: 2, kind: 'shell' }])
-    expect(rootUnits(under.tree.root).first).toEqual({
+    expect(rootUnits(under.tree.root)[0]).toEqual({
       kind: 'split',
       axis: 'column',
       children: [
@@ -247,5 +249,31 @@ describe('picking a tool on a card', () => {
     )
 
     expect(addPickerTab(layout, 0, cardId(1)).nextTabId).toBe(layout.nextTabId)
+  })
+})
+
+describe('moving the thread card', () => {
+  it('moves it beside a tool card, keeping its id', () => {
+    const layout = showTool(openThread(createLayout(), 'a'), 0, 'changes', 'card')
+    const right = moveThreadCard(layout, 0, cardId(1), 'row', 'after')
+    const under = moveThreadCard(layout, 0, cardId(1), 'column', 'after')
+
+    expect(cardIds(toolsAt(right, 0).tree.root)).toEqual([1, 0])
+    expect(right.columns[0].card).toBe(THREAD_CARD)
+    expect(toolsAt(under, 0).tree.root).toEqual({
+      kind: 'split',
+      axis: 'column',
+      children: [
+        { kind: 'card', id: 1 },
+        { kind: 'card', id: 0 },
+      ],
+      sizes: [0.5, 0.5],
+    })
+  })
+
+  it('stays put with nowhere to go', () => {
+    const layout = openThread(createLayout(), 'a')
+
+    expect(moveThreadCard(layout, 0, THREAD_CARD, 'row', 'after')).toBe(layout)
   })
 })

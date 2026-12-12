@@ -21,6 +21,7 @@ import {
   layOutTools,
   moveTab,
   moveTabBeside,
+  moveThreadCard,
   openNewScreen,
   openThread,
   type Placement,
@@ -122,6 +123,7 @@ interface LayoutActions {
   closeAllTools: (slot: Slot) => void
   moveTab: (slot: Slot, tab: TabId, target: CardId, index: number) => void
   moveTabBeside: (slot: Slot, tab: TabId, beside: CardId, axis: Axis, side?: Side) => void
+  moveThreadCard: (slot: Slot, beside: CardId, axis: Axis, side: Side) => void
   reopenClosed: () => void
   /** ⌘W: the focused tool tab, or the focused thread's column when there are two. */
   closeFocusedTab: () => void
@@ -445,6 +447,8 @@ export const useLayout = create<LayoutStore>()(
           update((layout) => moveTab(layout, slot, tab, target, index)),
         moveTabBeside: (slot, tab, beside, axis, side) =>
           update((layout) => moveTabBeside(layout, slot, tab, beside, axis, side)),
+        moveThreadCard: (slot, beside, axis, side) =>
+          update((layout) => moveThreadCard(layout, slot, beside, axis, side)),
         reopenClosed: () => {
           const key = keyAt(get().focused)
           const at = get().closed.findLastIndex((entry) => entry.key === key)

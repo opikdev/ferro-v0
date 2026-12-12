@@ -11,6 +11,7 @@ import { needsAction, useUpdates } from '@/features/updates/store'
 import { cn } from '@/lib/utils'
 
 import type { Slot } from './columns'
+import { useThreadCardDrag } from './drop-target'
 import { useLayout } from './store'
 
 /**
@@ -26,6 +27,7 @@ export function ColumnHeader({ slot }: { slot: Slot }) {
   const lights = useLights(slot)
   const focusSlot = useLayout((layout) => layout.focusSlot)
   const closeColumn = useLayout((layout) => layout.closeColumn)
+  const drag = useThreadCardDrag(slot)
 
   const close = (
     <IconAction
@@ -47,12 +49,20 @@ export function ColumnHeader({ slot }: { slot: Slot }) {
       )}
     >
       {stacked && <ColumnSwitcher />}
-      {!stacked && thread && <ThreadHeader thread={thread} after={close} />}
+      {!stacked && thread && <ThreadHeader thread={thread} after={close} onTitleDrag={drag} />}
       {(stacked || !thread) && (
         <>
           {!stacked && (
             <h1 className="min-w-0 truncate text-[13.5px] leading-5.5 font-medium tracking-[-0.01em]">
-              {id === null ? 'New thread' : ''}
+              <button
+                type="button"
+                draggable={drag !== undefined}
+                onDragStart={drag}
+                title={drag && 'Drag to move the card'}
+                className={cn('block max-w-full cursor-default truncate', drag && 'no-drag-region')}
+              >
+                {id === null ? 'New thread' : ''}
+              </button>
             </h1>
           )}
           <span className="min-w-3 flex-1 self-stretch" />

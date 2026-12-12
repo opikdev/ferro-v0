@@ -5,10 +5,13 @@ import type { TabId } from './tabs'
 import type { Axis, Side } from './tree'
 
 /**
- * What is being dragged: a tool tab, which stays in its column (by `toolsKey`), or a thread from
- * the sidebar.
+ * What is being dragged: a tool tab or the thread card, which stay in their column (by
+ * `toolsKey`), or a thread from the sidebar.
  */
-export type Dragged = { tab: TabId; column: string } | { thread: ThreadId }
+export type Dragged =
+  | { tab: TabId; column: string }
+  | { threadCard: true; column: string }
+  | { thread: ThreadId }
 
 /** Where on a card a drop lands: in its tabs, or in a new card on one side. */
 export type Zone = 'center' | 'left' | 'right' | 'top' | 'bottom'

@@ -1,6 +1,6 @@
 import { type Layout, type Slot, THREAD_CARD, type Tools, toolCards } from './columns'
 import { activeTab, type CardKind, type TabId, type TabStrip, type ToolKind } from './tabs'
-import { type Axis, type CardId, cardIds, type LayoutNode, rootUnits } from './tree'
+import { type Axis, type CardId, cardIds, type LayoutNode, rootUnits, unitOf } from './tree'
 
 /** The workspace's size in pixels. */
 export interface Area {
@@ -34,6 +34,9 @@ function readable(kind: ToolKind | null): number {
 export function minLength(axis: Axis): number {
   return FLOOR[axis]
 }
+
+/** The width the thread card keeps to read. */
+export const THREAD_MIN_PX = READABLE_WIDTH.thread
 
 /** The least width for two columns: two thread cards side by side. */
 export const TWO_COLUMNS_PX = 2 * READABLE_WIDTH.thread + GAP_PX
@@ -104,7 +107,7 @@ export function fitShares(
   }
 }
 
-/** How many tool units after the thread's fit in `width` pixels. */
+/** How many of the tool units fit in `width` pixels beside the thread's, in order. */
 function unitsThatFit(
   tools: Tools,
   thread: LayoutNode,
@@ -121,19 +124,22 @@ function unitsThatFit(
   return fit
 }
 
-/** Whether a new card of `kind` at the right of the column fits beside the cards there. */
+/** Whether a new card of `kind` in the column's row fits beside the cards there. */
 export function fitsNewCard(tools: Tools, kind: ToolKind | null, width: number | null): boolean {
   if (width === null) return true
-  const { first, rest } = rootUnits(tools.tree.root)
-  const used = rest.reduce((sum, unit) => sum + GAP_PX + nodeMin(tools, unit), 0)
-  return nodeMin(tools, first) + used + GAP_PX + readable(kind) <= width
+  const used = rootUnits(tools.tree.root).reduce(
+    (sum, unit) => sum + GAP_PX + nodeMin(tools, unit),
+    -GAP_PX,
+  )
+  return used + GAP_PX + readable(kind) <= width
 }
 
 /**
- * What the column at `width` pixels draws of `tools`. Tool cards fit left to right after the
- * thread's readable width; those that don't fold their tabs onto the last card that fits, and
- * with none fitting the tools wait in a sheet. `picked` is a folded tab the user chose, which
- * its host card or the sheet shows. With no width measured yet, everything shows.
+ * What the column at `width` pixels draws of `tools`. The thread's unit (the thread with any cards
+ * stacked with it) keeps its readable width; the other units fit in row order, those that don't
+ * fold their tabs onto the last one that does, and with none fitting the tools wait in a sheet.
+ * `picked` is a folded tab the user chose, which its host card or the sheet shows. With no width
+ * measured yet, everything shows.
  */
 export function columnView(
   tools: Tools,
@@ -143,20 +149,23 @@ export function columnView(
 ): ColumnView {
   const { root } = tools.tree
   const whole = { root, strips: tools.strips, folded: NONE, sheet: null }
-  const { first: thread, rest: units } = rootUnits(root)
-  if (root.kind === 'card' || units.length === 0 || width === null) return whole
-  const fit = unitsThatFit(tools, thread, units, width)
+  const units = rootUnits(root)
+  const home = unitOf(root, THREAD_CARD)
+  const thread = units[home]
+  if (root.kind === 'card' || units.length < 2 || !thread || width === null) return whole
+  const others = units.filter((_, index) => index !== home)
+  const fit = unitsThatFit(tools, thread, others, width)
 
   if (fit === 0) {
-    // Cards stacked under the thread stay; the units beside it wait in the sheet.
-    const under = cardIds(thread)
+    // Cards stacked with the thread stay; the units beside it wait in the sheet.
+    const own = cardIds(thread)
     const strips = Object.fromEntries(
-      under.flatMap((card) => {
+      own.flatMap((card) => {
         const strip = tools.strips[card]
         return strip ? [[card, strip]] : []
       }),
     )
-    const cards = toolCards(tools).filter((card) => !under.includes(card))
+    const cards = toolCards(tools).filter((card) => !own.includes(card))
     const [first, ...rest] = cards.flatMap((card) => tools.strips[card]?.tabs ?? [])
     if (!first) return { root: thread, strips, folded: NONE, sheet: null }
     const tabs: TabStrip['tabs'] = [first, ...rest]
@@ -169,20 +178,22 @@ export function columnView(
     return { root: thread, strips, folded: NONE, sheet: { tabs, active } }
   }
 
-  const visible = units.slice(0, fit)
-  const kept = root.sizes.slice(0, fit + 1)
-  const sum = kept.reduce((total, size) => total + size, 0)
+  const visible = new Set([thread, ...others.slice(0, fit)])
+  const kept = units.flatMap((unit, index) =>
+    visible.has(unit) ? [{ unit, size: root.sizes[index] ?? 0 }] : [],
+  )
+  const sum = kept.reduce((total, { size }) => total + size, 0)
   const sizes = fitShares(
-    kept.map((size) => size / sum),
-    [thread, ...visible].map((node) => nodeMin(tools, node)),
+    kept.map(({ size }) => size / sum),
+    kept.map(({ unit }) => nodeMin(tools, unit)),
     width,
   )
-  const drawn: LayoutNode = { ...root, children: [thread, ...visible], sizes }
-  const away = units
+  const drawn: LayoutNode = { ...root, children: kept.map(({ unit }) => unit), sizes }
+  const away = others
     .slice(fit)
     .flatMap(cardIds)
     .flatMap((card) => tools.strips[card]?.tabs ?? [])
-  const host = cardIds(visible.at(-1) ?? thread).at(-1)
+  const host = cardIds(others[fit - 1] ?? thread).at(-1)
   const own = host === undefined ? undefined : tools.strips[host]
   if (away.length === 0 || host === undefined || !own) return { ...whole, root: drawn }
 

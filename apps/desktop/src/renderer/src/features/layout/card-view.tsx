@@ -27,7 +27,7 @@ import { type CommandId, formatChord } from '../../../../shared/commands'
 import { ThreadBody, ToolBody } from './card-body'
 import { useLights } from './column-header'
 import { type Slot, THREAD_CARD, toolsAt } from './columns'
-import { ThreadDropTarget, ToolDropTarget } from './drop-target'
+import { ThreadDropTarget, ToolDropTarget, useThreadCardDrag } from './drop-target'
 import { canSplitHere, type LayoutStore, useLayout } from './store'
 import { TabStripView } from './tab-strip-view'
 import { activeTab, type Tab, type TabId, type TabStrip, type ToolKind } from './tabs'
@@ -92,7 +92,8 @@ export function ThreadCard({ slot, thread }: { slot: Slot; thread: ThreadId | nu
   const two = useLayout((layout) => layout.columns.length > 1)
   const focused = useLayout(isFocused(slot, THREAD_CARD))
   const info = useThread(thread)
-  const lights = useLights(slot)
+  const lights = useCornerLights(slot, THREAD_CARD)
+  const drag = useThreadCardDrag(slot)
   const actions = useCardActions(slot, THREAD_CARD)
   // Floating over the thread, they show only while the pointer is on the card.
   const buttons = <CardActions slot={slot} actions={actions} shown={focused && !two} />
@@ -105,11 +106,22 @@ export function ThreadCard({ slot, thread }: { slot: Slot; thread: ThreadId | nu
       ) : (
         <header className={cn('flex h-10 flex-none items-center gap-2 px-2 drag-region', lights)}>
           {info ? (
-            <ThreadHeader thread={info} after={buttons} />
+            <ThreadHeader thread={info} after={buttons} onTitleDrag={drag} />
           ) : (
             <>
               <h1 className="min-w-0 truncate text-[13.5px] leading-5.5 font-medium tracking-[-0.01em]">
-                {thread === null ? 'New thread' : ''}
+                <button
+                  type="button"
+                  draggable={drag !== undefined}
+                  onDragStart={drag}
+                  title={drag && 'Drag to move the card'}
+                  className={cn(
+                    'block max-w-full cursor-default truncate',
+                    drag && 'no-drag-region',
+                  )}
+                >
+                  {thread === null ? 'New thread' : ''}
+                </button>
               </h1>
               <span className="min-w-3 flex-1 self-stretch" />
               {buttons}
@@ -130,26 +142,14 @@ export function ToolCard({ slot, card }: { slot: Slot; card: CardId }) {
   const folded = useLayout((layout) => layout.views[slot]?.folded)
   const thread = useLayout((layout) => layout.columns[slot]?.thread ?? null)
   const focused = useLayout(isFocused(slot, card))
-  // Maximized alone in the window, it sits where the window's lights are.
-  const alone = useLayout(
-    (layout) =>
-      layout.columns.length === 1 &&
-      layout.maximized?.slot === slot &&
-      layout.maximized.card === card,
-  )
-  const lights = useLights(slot)
+  const lights = useCornerLights(slot, card)
   const actions = useCardActions(slot, card)
   const addPickerTab = useLayout((layout) => layout.addPickerTab)
   if (!strip || !folded) return null
 
   return (
     <CardFrame slot={slot} card={card} label="Tools">
-      <header
-        className={cn(
-          'flex h-10 flex-none items-center gap-0.5 px-1.5 drag-region',
-          alone && lights,
-        )}
-      >
+      <header className={cn('flex h-10 flex-none items-center gap-0.5 px-1.5 drag-region', lights)}>
         <TabStripView
           slot={slot}
           card={card}
@@ -174,6 +174,21 @@ export function ToolCard({ slot, card }: { slot: Slot; card: CardId }) {
       </ToolDropTarget>
     </CardFrame>
   )
+}
+
+/**
+ * Room for the window's lights, on the card at the top left of a lone column with the sidebar
+ * hidden: the maximized card, or the first card drawn.
+ */
+function useCornerLights(slot: Slot, card: CardId) {
+  const lights = useLights(slot)
+  const corner = useLayout((layout) => {
+    if (layout.columns.length > 1) return false
+    if (layout.maximized?.slot === slot) return layout.maximized.card === card
+    const root = layout.views[slot]?.root
+    return (root ? cardIds(root)[0] : THREAD_CARD) === card
+  })
+  return corner && lights
 }
 
 function isFocused(slot: Slot, card: CardId) {

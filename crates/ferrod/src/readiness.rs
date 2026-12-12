@@ -7,10 +7,12 @@ use std::process::Output;
 use std::time::Duration;
 
 use ferro_agents::CodexAccount;
-use ferro_protocol::{GitHubReadiness, GitReadiness, Provider, ProviderReadiness, SignIn};
+use ferro_protocol::{Fit, GitHubReadiness, GitReadiness, Provider, ProviderReadiness, SignIn};
 use serde::Deserialize;
 use tokio::process::Command;
 use tokio::sync::Mutex;
+
+use crate::compat::Compat;
 
 /// Long enough for a CLI that refreshes its login over the network.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(10);
@@ -49,6 +51,7 @@ pub(crate) async fn provider(
     provider: Provider,
     program: Option<&Path>,
     home: &Path,
+    compat: &Compat,
 ) -> ProviderReadiness {
     let Some(program) = program else {
         return ProviderReadiness {
@@ -57,23 +60,40 @@ pub(crate) async fn provider(
             signed_in: SignIn::No,
             plan: None,
             account: None,
+            fit: Fit::Works,
+            path: None,
         };
     };
-    let version = run(program, ["--version"], home)
-        .await
-        .filter(|output| output.status.success())
-        .and_then(|output| version_in(&String::from_utf8_lossy(&output.stdout)));
+    let version = version(program).await;
     let (signed_in, who) = {
         let _turn = SIGN_IN_CHECKS.lock().await;
         sign_in(provider, program, home).await
     };
     ProviderReadiness {
         provider,
-        version,
         signed_in,
         plan: who.plan,
         account: who.account,
+        fit: compat.fit(provider, version.as_deref()),
+        path: Some(program.to_string_lossy().into_owned()),
+        version,
     }
+}
+
+/// The version an agent CLI says it is.
+pub(crate) async fn version(program: &Path) -> Option<String> {
+    let mut command = Command::new(program);
+    command
+        .arg("--version")
+        .env("PATH", ferro_agents::user_path())
+        .stdin(std::process::Stdio::null())
+        .kill_on_drop(true);
+    let output = tokio::time::timeout(CHECK_TIMEOUT, command.output())
+        .await
+        .ok()?
+        .ok()
+        .filter(|output| output.status.success())?;
+    version_in(&String::from_utf8_lossy(&output.stdout))
 }
 
 async fn sign_in(provider: Provider, program: &Path, home: &Path) -> (SignIn, SignedIn) {

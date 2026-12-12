@@ -148,12 +148,11 @@ impl Handler for Daemon {
         Ok(self.threads.check_setup(params.project).await?)
     }
 
-    fn setup_run(&self, params: RunSetup) -> impl Future<Output = Result<Terminal, RpcError>> {
-        ready(
-            self.terminals
-                .open_setup(self.threads.user_home(), params.step, params.size)
-                .map_err(RpcError::from),
-        )
+    async fn setup_run(&self, params: RunSetup) -> Result<Terminal, RpcError> {
+        let command = self.threads.setup_command(params.step).await?;
+        Ok(self
+            .terminals
+            .open_setup(self.threads.user_home(), &command, params.size)?)
     }
 
     async fn project_committer(&self, params: ProjectRef) -> Result<Option<GitIdentity>, RpcError> {

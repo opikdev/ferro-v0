@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use ferro_protocol::{
-    Millis, Notice, RpcError, SetupStep, Terminal, TerminalId, TerminalOutput, TerminalPurpose,
+    Millis, Notice, RpcError, Terminal, TerminalId, TerminalOutput, TerminalPurpose,
     TerminalScrollback, TerminalSize, TerminalState, ThreadId,
 };
 use nix::sys::signal::{Signal, killpg};
@@ -141,22 +141,21 @@ impl Terminals {
         self.start(new, size, same)
     }
 
-    /// Runs a setup step in the user's home, in place of any setup step that came before.
+    /// Runs a setup step's `command` in the user's home, in place of the same step run before.
     pub(crate) fn open_setup(
         &self,
         home: &Path,
-        step: SetupStep,
+        command: &str,
         size: TerminalSize,
     ) -> Result<Terminal, TerminalError> {
         // Installing one agent while signing in to another is fine; the same step twice isn't.
-        let command = step.command();
         let same =
-            |session: &Session| matches!(session.program, Program::Setup(run) if run == command);
+            |session: &Session| matches!(&session.program, Program::Setup(run) if run == command);
         for earlier in self.sessions().into_iter().filter(|session| same(session)) {
             earlier.stopping.store(true, Ordering::SeqCst);
             earlier.hang_up();
         }
-        let program = Program::Setup(step.command());
+        let program = Program::Setup(command.to_owned());
         let new = NewTerminal {
             thread: None,
             cwd: home,

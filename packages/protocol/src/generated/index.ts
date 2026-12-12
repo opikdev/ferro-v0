@@ -46,6 +46,7 @@ export * from "./FileChange";
 export * from "./FileContent";
 export * from "./FileSides";
 export * from "./FileStatus";
+export * from "./Fit";
 export * from "./Gate";
 export * from "./GetChanges";
 export * from "./GetFileSides";

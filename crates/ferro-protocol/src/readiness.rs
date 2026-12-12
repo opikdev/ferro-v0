@@ -34,6 +34,22 @@ pub struct ProviderReadiness {
     pub plan: Option<String>,
     /// The signed-in account's email, when the CLI says.
     pub account: Option<String>,
+    /// Whether this version works with this Ferro; `Works` when it can't be told.
+    pub fit: Fit,
+    /// The copy Ferro runs, which may not be the first on `PATH` when that one doesn't work.
+    pub path: Option<String>,
+}
+
+/// How a CLI's version stands against Ferro's list of versions that work.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Fit {
+    Works,
+    TooOld {
+        minimum: String,
+    },
+    /// A version known not to work with Ferro.
+    Broken,
 }
 
 /// Whether a CLI is signed in. A check that fails or takes too long is `Unknown`, never `No`.
@@ -88,9 +104,24 @@ pub enum SetupStep {
     InstallGitHub,
     SignInGitHub,
     InstallGit,
+    UpdateClaude,
+    UpdateCodex,
+    UpdateAntigravity,
 }
 
 impl SetupStep {
+    /// The provider an update step updates, run as that provider's own `update` on the copy
+    /// Ferro uses, which may not be the first on `PATH`.
+    #[must_use]
+    pub fn updates(self) -> Option<Provider> {
+        match self {
+            Self::UpdateClaude => Some(Provider::Claude),
+            Self::UpdateCodex => Some(Provider::Codex),
+            Self::UpdateAntigravity => Some(Provider::Antigravity),
+            _ => None,
+        }
+    }
+
     /// What it runs, through the user's login shell.
     #[must_use]
     pub fn command(self) -> &'static str {
@@ -102,6 +133,9 @@ impl SetupStep {
             Self::InstallGitHub => "brew install gh",
             Self::SignInGitHub => "gh auth login --web --git-protocol https",
             Self::InstallGit => "xcode-select --install",
+            Self::UpdateClaude => "claude update",
+            Self::UpdateCodex => "codex update",
+            Self::UpdateAntigravity => "agy update",
         }
     }
 }

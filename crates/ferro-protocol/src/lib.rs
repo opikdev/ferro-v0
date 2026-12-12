@@ -63,8 +63,8 @@ pub use provider::{
 };
 pub use queue::{EditQueued, Queue, QueuedPrompt, QueuedRef, SendMode};
 pub use readiness::{
-    CheckSetup, GitHubReadiness, GitIdentity, GitReadiness, ProviderReadiness, Readiness, RunSetup,
-    SetCommitter, SetupStep, SignIn,
+    CheckSetup, Fit, GitHubReadiness, GitIdentity, GitReadiness, ProviderReadiness, Readiness,
+    RunSetup, SetCommitter, SetupStep, SignIn,
 };
 pub use rpc::{JsonRpcVersion, Notification, Outcome, Request, RequestId, Response, RpcError};
 pub use settings::{

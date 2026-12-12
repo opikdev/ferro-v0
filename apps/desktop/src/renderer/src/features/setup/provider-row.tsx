@@ -6,9 +6,11 @@ import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 import { ProviderLogo } from '@/features/providers/provider-logo'
 import { useTerminals } from '@/features/terminals/store'
+import { shortPath } from '@/features/terminals/terminal-parts'
 import { TerminalScreen } from '@/features/terminals/terminal-screen'
 import { cn } from '@/lib/utils'
 
+import { misfit } from './fit'
 import { checkSetup } from './readiness'
 import { cancelStep, runStep, type StepRun, useSetupRuns } from './run'
 import { type SignInHints, useSignInHints } from './sign-in-hints'
@@ -30,6 +32,19 @@ const SIGN_IN: Partial<Record<Provider, SetupStep>> = {
   codex: 'signInCodex',
 }
 
+const UPDATE: Record<Provider, SetupStep> = {
+  claude: 'updateClaude',
+  codex: 'updateCodex',
+  antigravity: 'updateAntigravity',
+}
+
+/** The step a provider needs next: getting it, then a version that works, then signing in. */
+function nextStep(provider: ProviderReadiness): SetupStep | undefined {
+  if (provider.version === null) return INSTALL[provider.provider]
+  if (provider.fit.kind !== 'works') return UPDATE[provider.provider]
+  return SIGN_IN[provider.provider]
+}
+
 /**
  * Every provider Ferro can install, and any other that's here: one that's ready first, then one
  * that only needs a sign-in. A provider Ferro can't install shows only once it's here.
@@ -42,7 +57,7 @@ export function offered(providers: readonly ProviderReadiness[]): ProviderReadin
 
 /** Ready, then installed, then not here yet. */
 function rank(provider: ProviderReadiness): number {
-  if (provider.signedIn === 'yes') return 0
+  if (provider.signedIn === 'yes' && provider.fit.kind === 'works') return 0
   return provider.version === null ? 2 : 1
 }
 
@@ -57,17 +72,17 @@ export function ProviderRow({
   project: ProjectId | null
   /** The quickest way to a ready provider gets the main button. */
   primary: boolean
-  /** Settings says which version is installed; the setup screen doesn't need to. */
+  /** Settings says which version is installed and where; the setup screen doesn't need to. */
   withVersion?: boolean
   className?: string
 }) {
-  const installed = provider.version !== null
-  const step = installed ? SIGN_IN[provider.provider] : INSTALL[provider.provider]
+  const step = nextStep(provider)
   const run = useSetupRuns((state) => (step ? state[step] : undefined))
   const [details, setDetails] = useState(false)
   const signingIn = step?.startsWith('signIn') === true && run !== undefined && !run.failed
   const hints = useSignInHints(signingIn ? run.terminal : null)
   const { status, action } = rowState(provider, step, run, project, primary)
+  const shown = withVersion && provider.version !== null && misfit(provider) === null
   // Signing in can stall on a code to paste, which only the terminal takes.
   const troubled =
     step !== undefined && run !== undefined && (run.failed || step.startsWith('signIn'))
@@ -82,7 +97,10 @@ export function ProviderRow({
           <div className="truncate text-[12px] text-muted-foreground">
             {status}
             {signingIn && <HintLinks hints={hints} />}
-            {withVersion && provider.version !== null && ` · ${provider.version}`}
+            {shown && ` · ${provider.version}`}
+            {shown && provider.path !== null && (
+              <span title={provider.path}> · {shortPath(provider.path)}</span>
+            )}
             {troubled && (
               <>
                 {' · '}
@@ -108,6 +126,29 @@ function rowState(
   project: ProjectId | null,
   primary: boolean,
 ): { status: string; action: ReactNode } {
+  const variant = primary ? 'default' : 'secondary'
+  const wrong = misfit(provider)
+  if (wrong !== null && step !== undefined) {
+    if (run?.failed) {
+      return {
+        status: "Couldn't update",
+        action: (
+          <Button variant={variant} onClick={() => void runStep(step, project)}>
+            Try again
+          </Button>
+        ),
+      }
+    }
+    if (run !== undefined) return { status: 'Updating…', action: <Working>Updating</Working> }
+    return {
+      status: wrong,
+      action: (
+        <Button variant={variant} onClick={() => void runStep(step, project)}>
+          Update
+        </Button>
+      ),
+    }
+  }
   if (provider.signedIn === 'yes') {
     const who = [provider.account, provider.plan].filter(Boolean).join(' · ')
     return { status: who === '' ? 'Signed in' : who, action: <Connected /> }
@@ -117,7 +158,6 @@ function rowState(
     return { status: 'Installed', action: <Note>Sign in from its app</Note> }
   }
   const start = () => void runStep(step, project)
-  const variant = primary ? 'default' : 'secondary'
   if (run?.failed) {
     return {
       status: installed ? "Couldn't sign in" : "Couldn't install",

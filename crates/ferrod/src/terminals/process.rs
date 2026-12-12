@@ -35,7 +35,7 @@ pub(super) enum Program {
         own: OwnCommands,
     },
     /// A setup step's command.
-    Setup(&'static str),
+    Setup(String),
 }
 
 /// What a new program hands over once: its output and the handle to wait on.
@@ -71,10 +71,10 @@ pub(super) fn spawn(
             dev
         }
         Program::Setup(setup) => {
-            command.args(["-lc", setup]);
+            command.args(["-lc", setup.as_str()]);
             // Sign-ins and installers write under the home the step runs in.
             command.env("HOME", cwd);
-            (*setup).to_owned()
+            setup.clone()
         }
     };
     command.cwd(cwd);

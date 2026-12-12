@@ -6,6 +6,7 @@ mod ansi;
 mod attachments;
 mod changes;
 mod clone;
+mod compat;
 mod connection;
 mod daemon;
 mod files;
@@ -43,6 +44,7 @@ use tokio::net::UnixListener;
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
 
+use crate::compat::Compat;
 use crate::daemon::Daemon;
 use crate::lifecycle::Activity;
 use crate::lock::InstanceLock;
@@ -52,6 +54,7 @@ use crate::store::Store;
 use crate::terminals::Terminals;
 use crate::threads::{ForgeOptions, Threads};
 
+pub use compat::COMPAT_URL;
 pub use home::Home;
 pub use logging::init_logging;
 pub use mcp::{COMMAND as TOOLS_COMMAND, serve as serve_tools};
@@ -79,6 +82,9 @@ pub struct Options {
     pub tool_program: Option<PathBuf>,
     /// Where git's identity and agent CLIs' sessions are read from instead of the user's home.
     pub user_home: Option<PathBuf>,
+    /// Where the list of agent CLI versions that work is refreshed from; without it, the list
+    /// Ferro shipped with or last fetched is used.
+    pub compat_url: Option<String>,
 }
 
 impl Default for Options {
@@ -90,6 +96,7 @@ impl Default for Options {
             pr_poll: Duration::from_secs(30),
             tool_program: None,
             user_home: None,
+            compat_url: None,
         }
     }
 }
@@ -119,10 +126,14 @@ pub async fn run(home: &Home, options: Options) -> Result<(), RunError> {
     let (notices, _) = broadcast::channel(NOTICE_BUFFER);
     let terminals = Arc::new(Terminals::new(notices.clone()));
     let speech = Arc::new(Speech::new(&home.models(), PARAKEET, notices.clone()));
+    let compat = Arc::new(Compat::load(home.compat()));
+    if let Some(url) = options.compat_url {
+        Arc::clone(&compat).keep_fresh(url);
+    }
     let threads = Threads::open(
         store,
         home,
-        Providers::new(options.providers),
+        Providers::new(options.providers, compat),
         notices,
         Arc::clone(&activity),
         Arc::clone(&terminals),

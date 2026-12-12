@@ -64,6 +64,12 @@ impl Home {
         self.root.join("worktrees")
     }
 
+    /// The last list fetched of agent CLI versions that work with Ferro.
+    #[must_use]
+    pub fn compat(&self) -> PathBuf {
+        self.root.join("compat.json")
+    }
+
     /// Files attached to messages, by thread.
     #[must_use]
     pub fn attachments(&self) -> PathBuf {

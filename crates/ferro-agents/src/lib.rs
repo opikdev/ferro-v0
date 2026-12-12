@@ -14,7 +14,7 @@ mod stderr;
 pub use acp::AcpSession;
 pub use claude::ClaudeSession;
 pub use codex::{CodexAccount, CodexSession, account as codex_account};
-pub use discovery::{find, user_path};
+pub use discovery::{find, find_all, user_path};
 pub use event::AgentEvent;
 pub use mode::Mode;
 pub use session::{

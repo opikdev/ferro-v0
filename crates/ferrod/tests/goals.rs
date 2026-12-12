@@ -77,6 +77,7 @@ fn options(dir: &Path) -> Options {
         pr_poll: POLL,
         tool_program: None,
         user_home: None,
+        compat_url: None,
     }
 }
 

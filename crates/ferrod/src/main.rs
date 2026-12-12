@@ -14,6 +14,7 @@ async fn main() -> anyhow::Result<()> {
 
     let options = Options {
         tool_program: std::env::current_exe().ok(),
+        compat_url: Some(ferrod::COMPAT_URL.to_owned()),
         ..Options::default()
     };
     match ferrod::run(&home, options).await {

@@ -219,8 +219,9 @@ const ACCOUNTS: Record<Provider, { plan: string; account: string | null }> = {
 const VERSIONS: Record<Provider, string> = {
   claude: '2.1.341',
   codex: '0.171.0',
-  antigravity: '1.0.0',
+  antigravity: '1.5.20',
 }
+const PROGRAMS: Record<Provider, string> = { claude: 'claude', codex: 'codex', antigravity: 'agy' }
 
 function providers(): ProviderReadiness[] {
   return (['claude', 'codex', 'antigravity'] as const).map((provider) => {
@@ -232,6 +233,8 @@ function providers(): ProviderReadiness[] {
       signedIn: signedIn ? 'yes' : 'no',
       plan: signedIn ? ACCOUNTS[provider].plan : null,
       account: signedIn ? ACCOUNTS[provider].account : null,
+      fit: { kind: 'works' as const },
+      path: state === null ? null : `/usr/local/bin/${PROGRAMS[provider]}`,
     }
   })
 }

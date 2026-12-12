@@ -8,8 +8,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use ferro_protocol::{
-    GitIdentity, Outcome, Project, ProjectColor, ProjectSuggestion, Provider, Readiness, SignIn,
-    Thread, ThreadState,
+    Fit, GitIdentity, Outcome, Project, ProjectColor, ProjectSuggestion, Provider, Readiness,
+    SignIn, Terminal, Thread, ThreadState,
 };
 use ferrod::Options;
 use serde_json::{Value, json};
@@ -304,7 +304,38 @@ async fn the_first_run_check_says_an_agent_is_signed_out() {
         ),
         (Some("2.1.0"), SignIn::No, None)
     );
+    assert_eq!(claude.fit, Fit::Works);
     assert!(readiness.github.is_some(), "GitHub is checked on first run");
+}
+
+#[tokio::test]
+async fn an_agent_too_old_for_ferro_says_so_and_updates_the_copy_ferro_runs() {
+    let old = SIGNED_OUT_CLAUDE.replace("2.1.0 (Claude Code)", "1.0.0 (Claude Code)");
+    let (running, user) = with_home(Some(&old)).await;
+    let mut client = Client::connect(&running.home).await;
+
+    let readiness: Readiness = client.result("setup.check", json!({})).await;
+    let claude = readiness
+        .providers
+        .into_iter()
+        .find(|each| each.provider == Provider::Claude)
+        .expect("Claude is checked");
+    let program = user.path().join("claude").to_string_lossy().into_owned();
+    assert_eq!(
+        (claude.fit, claude.path.as_deref()),
+        (
+            Fit::TooOld {
+                minimum: "2.1.0".to_owned()
+            },
+            Some(program.as_str())
+        )
+    );
+
+    let size = json!({ "cols": 80, "rows": 24 });
+    let update: Terminal = client
+        .result("setup.run", json!({ "step": "updateClaude", "size": size }))
+        .await;
+    assert_eq!(update.command, format!("'{program}' update"));
 }
 
 /// A session file of the kind each agent CLI keeps, saying it ran in `cwd`.

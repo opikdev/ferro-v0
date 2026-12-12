@@ -4,6 +4,8 @@ import { create } from 'zustand'
 
 import { useProviders } from '@/features/providers/store'
 
+import { misfit } from './fit'
+
 /** While something is in the way, how often to look again for a fix made in a terminal. */
 export const RECHECK_MS = 4000
 /** Coming back to the window looks again, at most this often. */
@@ -29,6 +31,7 @@ export const useSetup = create<SetupState>(() => ({
 /** A provider threads can run on now. */
 export function isReady(provider: ProviderReadiness): boolean {
   if (provider.version === null || provider.signedIn === 'no') return false
+  if (misfit(provider) !== null) return false
   const listed = useProviders
     .getState()
     .providers?.find((each) => each.provider === provider.provider)

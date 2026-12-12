@@ -1,5 +1,5 @@
 use std::env;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
@@ -43,8 +43,63 @@ pub fn find(binary: &str) -> Option<PathBuf> {
         .find(|candidate| is_executable(candidate))
 }
 
+/// Every copy of an executable on the user's `PATH`, in its order, each once however many
+/// links lead to it.
+#[must_use]
+pub fn find_all(binary: &str) -> Vec<PathBuf> {
+    copies_in(user_path(), binary)
+}
+
+fn copies_in(path: &OsStr, binary: &str) -> Vec<PathBuf> {
+    let mut seen = Vec::new();
+    let mut found = Vec::new();
+    for candidate in env::split_paths(path).map(|dir| dir.join(binary)) {
+        if !is_executable(&candidate) {
+            continue;
+        }
+        let real = candidate
+            .canonicalize()
+            .unwrap_or_else(|_| candidate.clone());
+        if !seen.contains(&real) {
+            seen.push(real);
+            found.push(candidate);
+        }
+    }
+    found
+}
+
 fn is_executable(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt as _;
     path.metadata()
         .is_ok_and(|meta| meta.is_file() && meta.permissions().mode() & 0o111 != 0)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::os::unix::fs::{PermissionsExt as _, symlink};
+
+    use super::*;
+
+    #[test]
+    fn finds_each_copy_once_in_path_order() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let [native, linked, npm, empty] = ["native", "linked", "npm", "empty"].map(|name| {
+            let folder = dir.path().join(name);
+            fs::create_dir(&folder).expect("a folder");
+            folder
+        });
+        for folder in [&native, &npm] {
+            let program = folder.join("claude");
+            fs::write(&program, "#!/bin/sh\n").expect("a program");
+            fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("runnable");
+        }
+        symlink(native.join("claude"), linked.join("claude")).expect("a link");
+        let path = env::join_paths([&empty, &linked, &npm, &native]).expect("a PATH");
+
+        assert_eq!(
+            copies_in(&path, "claude"),
+            [linked.join("claude"), npm.join("claude")]
+        );
+    }
 }

@@ -1,10 +1,14 @@
 use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex as SyncMutex};
 use std::time::{Duration, Instant};
 
-use ferro_protocol::{AgentCommand, Capabilities, Provider, ProviderInfo};
+use ferro_protocol::{AgentCommand, Capabilities, Fit, Provider, ProviderInfo};
 use tokio::sync::Mutex;
+
+use crate::compat::Compat;
+use crate::readiness;
 
 #[derive(Debug, thiserror::Error)]
 #[error("{} isn't installed: there's no `{}` on your PATH", .0.name(), ferro_agents::program(*.0))]
@@ -18,6 +22,9 @@ const COMMANDS_KEPT: Duration = Duration::from_secs(120);
 pub(crate) struct Providers {
     /// Where to find a CLI instead of on the user's `PATH`.
     overrides: HashMap<Provider, PathBuf>,
+    compat: Arc<Compat>,
+    /// The copy each provider runs, chosen when first needed and again on each setup check.
+    chosen: SyncMutex<HashMap<Provider, PathBuf>>,
     /// Listed once, and again when the user fixes one.
     listed: Mutex<Option<Vec<ProviderInfo>>>,
     /// Each provider's commands in a folder, and when they were listed. Held while listing, so
@@ -32,9 +39,11 @@ struct Listed {
 }
 
 impl Providers {
-    pub(crate) fn new(overrides: HashMap<Provider, PathBuf>) -> Self {
+    pub(crate) fn new(overrides: HashMap<Provider, PathBuf>, compat: Arc<Compat>) -> Self {
         Self {
             overrides,
+            compat,
+            chosen: SyncMutex::default(),
             listed: Mutex::default(),
             commands: Mutex::default(),
         }
@@ -67,15 +76,53 @@ impl Providers {
         &self,
         provider: Provider,
     ) -> io::Result<Result<PathBuf, NotInstalled>> {
+        let chosen = self
+            .chosen
+            .lock()
+            .expect("lock poisoned")
+            .get(&provider)
+            .cloned();
+        match self.overrides.get(&provider).cloned().or(chosen) {
+            Some(program) => Ok(Ok(program)),
+            None => self.choose(provider).await,
+        }
+    }
+
+    /// Picks the copy to run afresh: the first on `PATH` whose version works with Ferro, or
+    /// the first when none does. With one copy its version isn't asked.
+    pub(crate) async fn choose(
+        &self,
+        provider: Provider,
+    ) -> io::Result<Result<PathBuf, NotInstalled>> {
         if let Some(program) = self.overrides.get(&provider) {
             return Ok(Ok(program.clone()));
         }
-        let found = tokio::task::spawn_blocking(move || {
-            ferro_agents::find(ferro_agents::program(provider))
+        let copies = tokio::task::spawn_blocking(move || {
+            ferro_agents::find_all(ferro_agents::program(provider))
         })
         .await
         .map_err(io::Error::other)?;
-        Ok(found.ok_or(NotInstalled(provider)))
+        let mut picked = copies.first().cloned();
+        if copies.len() > 1 {
+            for copy in &copies {
+                let version = readiness::version(copy).await;
+                if version.is_some() && self.compat.fit(provider, version.as_deref()) == Fit::Works
+                {
+                    picked = Some(copy.clone());
+                    break;
+                }
+            }
+        }
+        let mut chosen = self.chosen.lock().expect("lock poisoned");
+        match &picked {
+            Some(program) => chosen.insert(provider, program.clone()),
+            None => chosen.remove(&provider),
+        };
+        Ok(picked.ok_or(NotInstalled(provider)))
+    }
+
+    pub(crate) fn compat(&self) -> &Compat {
+        &self.compat
     }
 
     pub(crate) async fn list(&self) -> Vec<ProviderInfo> {
@@ -91,6 +138,7 @@ impl Providers {
     /// Lists every agent again, as after one is installed or signed in.
     pub(crate) async fn relist(&self) -> Vec<ProviderInfo> {
         let mut listed = self.listed.lock().await;
+        self.chosen.lock().expect("lock poisoned").clear();
         let agents = self.describe_all().await;
         *listed = Some(agents.clone());
         agents

@@ -8,7 +8,7 @@ use ferro_agents::Untrusted;
 use ferro_protocol::{
     AgentCommand, Branch, Branches, CloneProgress, CloneProject, GitIdentity, Millis, Notice,
     Project, ProjectColor, ProjectId, ProjectRef, ProjectSetup, ProjectSuggestion, Provider,
-    ProviderInfo, Readiness, TaskId, TaskRef, ThreadState, UpdateProject, WorktreeFile,
+    ProviderInfo, Readiness, SetupStep, TaskId, TaskRef, ThreadState, UpdateProject, WorktreeFile,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -386,8 +386,10 @@ impl Threads {
         let home = &self.user_home;
         let mut providers = Vec::new();
         for provider in Provider::ALL {
-            let program = self.providers.program(provider).await?.ok();
-            providers.push(readiness::provider(provider, program.as_deref(), home).await);
+            // Afresh, as the user may have installed, updated or removed a copy since.
+            let program = self.providers.choose(provider).await?.ok();
+            let compat = self.providers.compat();
+            providers.push(readiness::provider(provider, program.as_deref(), home, compat).await);
         }
         let wants_github = match project {
             Some(id) => {
@@ -481,14 +483,26 @@ impl Threads {
             let Ok(Ok(program)) = self.providers.program(provider).await else {
                 continue;
             };
-            if let Some(email) = readiness::provider(provider, Some(&program), home)
-                .await
-                .account
+            if let Some(email) =
+                readiness::provider(provider, Some(&program), home, self.providers.compat())
+                    .await
+                    .account
             {
                 return email;
             }
         }
         format!("{}@{LOCAL_EMAIL_HOST}", readiness::short_name(home))
+    }
+
+    /// What a setup step runs. An update runs on the copy Ferro uses, by its full path, so it
+    /// updates that one rather than whichever is first on `PATH`.
+    pub(crate) async fn setup_command(&self, step: SetupStep) -> Result<String, ThreadError> {
+        let Some(provider) = step.updates() else {
+            return Ok(step.command().to_owned());
+        };
+        let program = self.providers.program(provider).await??;
+        let quoted = program.to_string_lossy().replace('\'', r"'\''");
+        Ok(format!("'{quoted}' update"))
     }
 
     /// Lists the agents again, after one was installed or signed in.

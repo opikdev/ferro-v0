@@ -7,17 +7,15 @@ import * as React from 'react'
 
 import { cn } from '@/lib/utils'
 
-// Extra: shared by the context menu, select, combobox and features that style their own rows.
 /** The prototype's `.menu`, `.mi`, `.mh`, `.msep`, `.mdesc` and `.mchk`. */
-export const ITEM =
-  "relative flex min-h-8 w-full cursor-default items-center gap-2.5 rounded-md px-2.5 text-left text-subtle-foreground outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-hover data-highlighted:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+const ITEM =
+  "relative flex min-h-8 w-full cursor-default items-center gap-2.5 rounded-md px-2.5 text-left text-subtle-foreground outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-hover data-highlighted:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg[data-icon-auto]]:size-4"
 
-// Extra: the popup look, shared with the context menu, select and combobox.
-export const MENU_POPUP =
+const MENU_POPUP =
   'max-h-(--available-height) min-w-55 overflow-x-hidden overflow-y-auto rounded-xl bg-raised p-1 text-foreground shadow-popover transition-opacity duration-(--duration-fast) outline-none data-ending-style:opacity-0 data-starting-style:opacity-0'
 
-/** Items that carry a check on the right; its room is kept so labels never run under it. */
-const CHECK_ITEM = 'pr-8'
+/** Ferro: room for the right-hand tick only on the checked row, as the old inline tick took. */
+const CHECK_ITEM = 'data-checked:pr-9'
 const INDICATOR =
   'pointer-events-none absolute right-2.5 flex size-4 items-center justify-center text-progress'
 const DESTRUCTIVE =
@@ -104,22 +102,6 @@ function DropdownMenuItem({
       className={cn(ITEM, 'group/dropdown-menu-item data-inset:pl-7', DESTRUCTIVE, className)}
       {...props}
     />
-  )
-}
-
-// Extra: an item with a line under its label that says what it does, as in the workflow menu.
-function DropdownMenuItemText({
-  title,
-  description,
-}: {
-  title: React.ReactNode
-  description: React.ReactNode
-}) {
-  return (
-    <span className="flex min-w-0 flex-1 flex-col py-1.75">
-      <span className="text-foreground">{title}</span>
-      <span className="text-[11.5px] leading-[1.4] text-muted-foreground">{description}</span>
-    </span>
   )
 }
 
@@ -253,7 +235,6 @@ export {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuItemText,
   DropdownMenuLabel,
   DropdownMenuPortal,
   DropdownMenuRadioGroup,

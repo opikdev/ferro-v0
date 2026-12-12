@@ -1,13 +1,11 @@
 'use client'
 
 import { Combobox as ComboboxPrimitive } from '@base-ui/react'
-import { ArrowDown01Icon, Cancel01Icon, Search01Icon, Tick02Icon } from '@hugeicons/core-free-icons'
+import { ArrowDown01Icon, Cancel01Icon, Tick02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import * as React from 'react'
 
-import { ClearButton } from '@/components/clear-button'
 import { Button } from '@/components/ui/button'
-import { ITEM, MENU_POPUP } from '@/components/ui/dropdown-menu'
 import {
   InputGroup,
   InputGroupAddon,
@@ -16,33 +14,7 @@ import {
 } from '@/components/ui/input-group'
 import { cn } from '@/lib/utils'
 
-// Extra: what the search field holds, so the content's search row can offer to clear it.
-const QueryContext = React.createContext<{ query: string; clear: () => void }>({
-  query: '',
-  clear: () => {},
-})
-
-// Extra: a root that owns the search text, for the search row `ComboboxContent` shows when it has a
-// `placeholder`.
-function Combobox<Value, Multiple extends boolean | undefined = false, Item = Value>({
-  onInputValueChange,
-  ...props
-}: ComboboxPrimitive.Root.Props<Value, Multiple, Item>) {
-  const [query, setQuery] = React.useState('')
-  const field = React.useMemo(() => ({ query, clear: () => setQuery('') }), [query])
-  return (
-    <QueryContext value={field}>
-      <ComboboxPrimitive.Root
-        inputValue={query}
-        onInputValueChange={(next, details) => {
-          setQuery(next)
-          onInputValueChange?.(next, details)
-        }}
-        {...props}
-      />
-    </QueryContext>
-  )
-}
+const Combobox = ComboboxPrimitive.Root
 
 function ComboboxValue({ ...props }: ComboboxPrimitive.Value.Props) {
   return <ComboboxPrimitive.Value data-slot="combobox-value" {...props} />
@@ -60,7 +32,7 @@ function ComboboxTrigger({ className, children, ...props }: ComboboxPrimitive.Tr
         icon={ArrowDown01Icon}
         size={14}
         strokeWidth={1.5}
-        className="pointer-events-none flex-none"
+        className="pointer-events-none size-3.5 flex-none"
       />
     </ComboboxPrimitive.Trigger>
   )
@@ -113,23 +85,17 @@ function ComboboxInput({
 
 function ComboboxContent({
   className,
-  children,
   side = 'bottom',
   sideOffset = 4,
   align = 'start',
   alignOffset = 0,
   anchor,
-  placeholder,
   ...props
 }: ComboboxPrimitive.Popup.Props &
   Pick<
     ComboboxPrimitive.Positioner.Props,
     'side' | 'align' | 'sideOffset' | 'alignOffset' | 'anchor'
-  > & {
-    /** Extra: shows a search row at the top, saying this while empty; without it, bring a `ComboboxInput`. */
-    placeholder?: string
-  }) {
-  const { query, clear } = React.use(QueryContext)
+  >) {
   return (
     <ComboboxPrimitive.Portal>
       <ComboboxPrimitive.Positioner
@@ -144,24 +110,12 @@ function ComboboxContent({
           data-slot="combobox-content"
           data-chips={!!anchor}
           className={cn(
-            MENU_POPUP,
+            'max-h-(--available-height) min-w-55 overflow-x-hidden overflow-y-auto rounded-xl bg-raised p-1 text-foreground shadow-popover transition-opacity duration-(--duration-fast) outline-none data-ending-style:opacity-0 data-starting-style:opacity-0',
             'group/combobox-content relative flex w-72 max-w-(--available-width) origin-(--transform-origin) flex-col overflow-y-hidden data-[chips=true]:min-w-(--anchor-width)',
             className,
           )}
           {...props}
-        >
-          {placeholder !== undefined && (
-            <div className="flex h-8 flex-none items-center gap-2 border-b border-border px-2.5 pb-1 text-muted-foreground">
-              <HugeiconsIcon icon={Search01Icon} size={14} strokeWidth={1.5} />
-              <ComboboxPrimitive.Input
-                placeholder={placeholder}
-                className="h-7 min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-faint"
-              />
-              {query !== '' && <ClearButton onClear={clear} className="-mr-1" />}
-            </div>
-          )}
-          {children}
-        </ComboboxPrimitive.Popup>
+        />
       </ComboboxPrimitive.Positioner>
     </ComboboxPrimitive.Portal>
   )
@@ -184,7 +138,10 @@ function ComboboxItem({ className, children, ...props }: ComboboxPrimitive.Item.
   return (
     <ComboboxPrimitive.Item
       data-slot="combobox-item"
-      className={cn(ITEM, 'pr-8', className)}
+      className={cn(
+        "relative flex min-h-8 w-full cursor-default items-center gap-2.5 rounded-md px-2.5 pr-8 text-left text-subtle-foreground outline-none select-none data-highlighted:bg-hover data-highlighted:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg[data-icon-auto]]:size-4",
+        className,
+      )}
       {...props}
     >
       {children}

@@ -8,7 +8,6 @@ import {
 import { HugeiconsIcon } from '@hugeicons/react'
 import * as React from 'react'
 
-import { ITEM, MENU_POPUP } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 
 const Select = SelectPrimitive.Root
@@ -94,7 +93,7 @@ function SelectContent({
           data-slot="select-content"
           data-align-trigger={alignItemWithTrigger}
           className={cn(
-            MENU_POPUP,
+            'max-h-(--available-height) min-w-55 overflow-x-hidden overflow-y-auto rounded-xl bg-raised p-1 text-foreground shadow-popover transition-opacity duration-(--duration-fast) outline-none data-ending-style:opacity-0 data-starting-style:opacity-0',
             'relative isolate w-(--anchor-width) min-w-44 origin-(--transform-origin)',
             className,
           )}
@@ -124,7 +123,7 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        ITEM,
+        "relative flex min-h-8 w-full cursor-default items-center gap-2.5 rounded-md px-2.5 text-left text-subtle-foreground outline-none select-none data-highlighted:bg-hover data-highlighted:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         'pr-8 text-[12.5px] *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2',
         className,
       )}

@@ -1,18 +1,26 @@
 import type { Project } from '@ferro/protocol'
-import { FolderAddIcon, FolderLibraryIcon, GitForkIcon } from '@hugeicons/core-free-icons'
+import {
+  FolderAddIcon,
+  FolderLibraryIcon,
+  GitForkIcon,
+  Search01Icon,
+} from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
 import { useState } from 'react'
 
+import { ClearButton } from '@/components/clear-button'
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 import {
   Combobox,
   ComboboxContent,
   ComboboxEmpty,
+  ComboboxInput,
   ComboboxItem,
   ComboboxList,
   ComboboxTrigger,
 } from '@/components/ui/combobox'
+import { InputGroupAddon } from '@/components/ui/input-group'
 import { Separator } from '@/components/ui/separator'
 import { BAR_CHIP } from '@/features/threads/bar-chip'
 import { NO_PROJECT, ownProjects } from '@/features/threads/compose-project'
@@ -38,10 +46,15 @@ function parentName(path: string): string {
  * Which project the next thread starts in: No project first, then the user's, most recently worked
  * in first, and ways to add one. `undefined` is No project.
  */
+/** The search sits as a bare row over the list, ruled off below. */
+const SEARCH_ROW =
+  'h-8 flex-none gap-2 rounded-none border-0 border-b border-border bg-transparent px-2.5 pb-1 shadow-none dark:bg-transparent has-[[data-slot=input-group-control]:focus-visible]:[&:not(:has([popover]_[data-slot=input-group-control]:focus-visible))]:border-border has-[[data-slot=input-group-control]:focus-visible]:[&:not(:has([popover]_[data-slot=input-group-control]:focus-visible))]:ring-0 *:data-[slot=input-group-control]:h-7 *:data-[slot=input-group-control]:p-0 *:data-[slot=input-group-control]:text-[13px] *:data-[slot=input-group-control]:placeholder:text-faint [&>[data-align=inline-end]:empty]:hidden'
+
 export function ProjectPicker({ project }: { project: Project | undefined }) {
   const projects = ownProjects(useThreads((state) => state.projects))
   const threads = useThreads((state) => state.threads)
   const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
   const lastWorked = (id: string) =>
     Math.max(0, ...threads.filter((each) => each.project === id).map((each) => each.createdAt))
   const ordered = projects.toSorted((a, b) => lastWorked(b.id) - lastWorked(a.id))
@@ -54,6 +67,8 @@ export function ProjectPicker({ project }: { project: Project | undefined }) {
     <Combobox
       autoHighlight
       open={open}
+      inputValue={query}
+      onInputValueChange={setQuery}
       onOpenChange={setOpen}
       items={[NO_PROJECT, ...ordered.map((each) => each.id)]}
       value={project?.id ?? NO_PROJECT}
@@ -68,7 +83,17 @@ export function ProjectPicker({ project }: { project: Project | undefined }) {
         {project ? <ProjectTile project={project} small /> : <NoProjectTile small />}
         {project?.name ?? NO_PROJECT_NAME}
       </ComboboxTrigger>
-      <ComboboxContent placeholder="Find a project…" className="w-56">
+      <ComboboxContent className="w-56">
+        <ComboboxInput showTrigger={false} placeholder="Find a project…" className={SEARCH_ROW}>
+          <InputGroupAddon align="inline-start" className="order-first p-0 text-muted-foreground">
+            <Icon icon={Search01Icon} />
+          </InputGroupAddon>
+          {query !== '' && (
+            <InputGroupAddon align="inline-end" className="-mr-1 p-0">
+              <ClearButton onClear={() => setQuery('')} />
+            </InputGroupAddon>
+          )}
+        </ComboboxInput>
         <ComboboxEmpty>No project matches.</ComboboxEmpty>
         <ComboboxList>
           {(id: string) => {
@@ -103,7 +128,7 @@ export function ProjectPicker({ project }: { project: Project | undefined }) {
             <Button
               key={way}
               variant="ghost"
-              className="h-7.5 justify-start gap-2 px-2 font-normal text-foreground"
+              className="h-8 justify-start gap-2.5 px-2.5 text-[13px] font-normal text-subtle-foreground hover:text-foreground"
               onClick={() => add(way)}
             >
               <Icon icon={icon} size="md" />

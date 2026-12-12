@@ -27,15 +27,13 @@ const buttonVariants = cva(
           'h-7.5 gap-1.5 px-3 text-[12.5px] font-medium has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5',
         xs: "h-6 gap-1 px-2 text-[12px] font-medium has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
         sm: 'h-7 gap-1 px-2.5 text-[12.5px] font-medium has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2',
+        /** Ferro: a quiet chip that opens a choice or acts inline, in regular weight. */
+        pick: 'h-7 gap-1.5 px-2 text-[12.5px] font-normal [&_svg[data-icon-auto]]:size-3.5',
         lg: 'h-9 gap-1.5 px-3.5 text-[13px] font-medium has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3',
         icon: 'size-7',
         'icon-xs': "size-5.5 [&_svg:not([class*='size-'])]:size-3",
         'icon-sm': 'size-6',
         'icon-lg': 'size-8',
-        /** Ferro only: the prototype's `.pick`, a chip in the composer that opens a choice. */
-        pick: 'h-7 gap-1.5 px-2 text-[12.5px]',
-        /** Ferro only: a bare button that sits in a line of text. */
-        inline: 'h-auto p-0',
       },
     },
     compoundVariants: [

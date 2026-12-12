@@ -1,7 +1,7 @@
-import { Slider } from '@base-ui/react/slider'
 import type { Effort } from '@ferro/protocol'
 import { useEffect, useRef } from 'react'
 
+import { Slider } from '@/components/ui/slider'
 import { cn } from '@/lib/utils'
 
 import { useSparks } from './effort-sparks'
@@ -59,48 +59,45 @@ export function EffortSlider({
           {effort ? EFFORT_NAMES[effort] : 'Default'}
         </span>
       </div>
-      <Slider.Root
+      <Slider
         value={at}
         min={0}
         max={last}
         step={1}
-        thumbAlignment="edge"
         onValueChange={(index) => {
-          const next = levels[index]
+          const next = levels[typeof index === 'number' ? index : 0]
           if (next) onChange(next)
         }}
+        controlClassName="cursor-pointer"
+        trackClassName="effort-track h-5.5 overflow-visible bg-hover data-horizontal:h-5.5"
+        rangeClassName={cn('effort-fill rounded-full', !effort && 'hidden')}
+        thumbProps={{
+          ref: thumb,
+          'aria-label': 'Effort',
+          getAriaValueText: (_, index) => EFFORT_NAMES[levels[index] ?? 'low'],
+          className: cn(
+            'effort-thumb size-5.5 cursor-grab border-0 bg-foreground ring-0 after:inset-0 hover:ring-0 focus-visible:ring-0 active:cursor-grabbing active:ring-0',
+            !effort && 'opacity-40',
+          ),
+        }}
       >
-        <Slider.Control className="flex cursor-pointer items-center">
-          <Slider.Track className="effort-track relative h-5.5 w-full rounded-full bg-hover">
-            {effort && <Slider.Indicator className="effort-fill rounded-full" />}
-            <canvas
-              ref={canvas}
-              aria-hidden
-              className="pointer-events-none absolute inset-0 size-full"
-            />
-            {levels.map((level, index) => (
-              <span
-                key={level}
-                aria-hidden
-                style={{ left: stop(index) }}
-                className={cn(
-                  'pointer-events-none absolute top-1/2 size-1 -translate-1/2 rounded-full transition-colors duration-300',
-                  effort && index < at ? 'bg-(--effort)' : 'bg-faint/60',
-                )}
-              />
-            ))}
-            <Slider.Thumb
-              ref={thumb}
-              aria-label="Effort"
-              getAriaValueText={(_, index) => EFFORT_NAMES[levels[index] ?? 'low']}
-              className={cn(
-                'effort-thumb size-5.5 cursor-grab rounded-full bg-foreground outline-none active:cursor-grabbing',
-                !effort && 'opacity-40',
-              )}
-            />
-          </Slider.Track>
-        </Slider.Control>
-      </Slider.Root>
+        <canvas
+          ref={canvas}
+          aria-hidden
+          className="pointer-events-none absolute inset-0 size-full"
+        />
+        {levels.map((level, index) => (
+          <span
+            key={level}
+            aria-hidden
+            style={{ left: stop(index) }}
+            className={cn(
+              'pointer-events-none absolute top-1/2 size-1 -translate-1/2 rounded-full transition-colors duration-300',
+              effort && index < at ? 'bg-(--effort)' : 'bg-faint/60',
+            )}
+          />
+        ))}
+      </Slider>
       <p className="mt-1.5 truncate px-0.5 text-[11.5px] text-faint">
         {effort ? EFFORT_HINTS[effort] : 'Left to the model. Pick a level to set one.'}
       </p>

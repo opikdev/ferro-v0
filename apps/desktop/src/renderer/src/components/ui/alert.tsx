@@ -60,26 +60,10 @@ function AlertDescription({ className, ...props }: React.ComponentProps<'div'>) 
   )
 }
 
-/** Ferro's alerts lay out content and actions in the grid; the content cell keeps text from overflowing. */
-function AlertContent({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div data-slot="alert-content" className={cn('min-w-0', className)} {...props} />
-}
-
-/** Ferro's row of buttons on the alert's right, centred against its text. */
-function AlertActions({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="alert-actions"
-      className={cn('flex items-center gap-1.5 self-center', className)}
-      {...props}
-    />
-  )
-}
-
 function AlertAction({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div data-slot="alert-action" className={cn('absolute top-2 right-2', className)} {...props} />
   )
 }
 
-export { Alert, AlertTitle, AlertDescription, AlertAction, AlertActions, AlertContent }
+export { Alert, AlertTitle, AlertDescription, AlertAction }

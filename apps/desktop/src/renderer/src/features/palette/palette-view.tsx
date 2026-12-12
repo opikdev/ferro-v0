@@ -2,7 +2,7 @@ import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Dialog } from '@base-ui/react/dialog'
 import type { BaseUIEvent } from '@base-ui/react/types'
 import { Search01Icon } from '@hugeicons/core-free-icons'
-import { type KeyboardEvent, type RefObject, useRef, useState } from 'react'
+import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from 'react'
 
 import { ClearButton } from '@/components/clear-button'
 import { Icon } from '@/components/icon'
@@ -13,7 +13,7 @@ import { AgentTile } from '@/features/agents/agent-tile'
 import { useRoster } from '@/features/agents/named'
 import { RuntimeLogo } from '@/features/agents/runtime-logo'
 import { useAgents } from '@/features/agents/store'
-import { canRun } from '@/features/commands/registry'
+import { canRun, registerCommand } from '@/features/commands/registry'
 import { useDaemonStatus } from '@/features/daemon/status'
 import { useFetched } from '@/features/daemon/use-fetched'
 import { FileIcon } from '@/features/files/file-icon'
@@ -28,7 +28,8 @@ import { useThread, useThreads } from '@/features/threads/store'
 import { useUpdates } from '@/features/updates/store'
 import { cn } from '@/lib/utils'
 
-import { CARD_COMMANDS } from './actions'
+import type { CommandId } from '../../../../shared/commands'
+import { CARD_COMMANDS, keysOf } from './actions'
 import { type Files, type Item, type Lead, type Notice, search } from './items'
 import { completion, modeOf, PREFIXES } from './modes'
 import { recentPicks, rememberPick } from './recent'
@@ -122,6 +123,13 @@ function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
     now,
   })
   const highlighted = useRef<Item | undefined>(undefined)
+  const shown = found.sections.flatMap((section) => section.items)
+  const order = new Map(shown.map((item, index) => [`${item.group}:${item.id}`, index]))
+  const picks = useRef(shown)
+  useEffect(() => {
+    picks.current = shown
+  })
+  const holdingMod = usePickKeys(picks)
 
   const onKeyDown = (event: BaseUIEvent<KeyboardEvent<HTMLInputElement>>) => {
     if (event.key === 'Escape') {
@@ -227,7 +235,10 @@ function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
                       {item.aside}
                     </span>
                   )}
-                  {item.keys && <Kbd>{item.keys}</Kbd>}
+                  <ItemKeys
+                    keys={item.keys}
+                    pick={holdingMod ? order.get(`${item.group}:${item.id}`) : undefined}
+                  />
                 </Autocomplete.Item>
               )}
             </Autocomplete.Collection>
@@ -236,6 +247,54 @@ function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
       </Autocomplete.List>
     </Autocomplete.Root>
   )
+}
+
+/** ⌘1 to ⌘9 run the first nine results: the keys that pick a tab, taken while the palette is open. */
+const PICK_COMMANDS: readonly CommandId[] = [
+  'tab1',
+  'tab2',
+  'tab3',
+  'tab4',
+  'tab5',
+  'tab6',
+  'tab7',
+  'tab8',
+  'lastTab',
+]
+
+/** Takes the pick keys while the palette is open; true while ⌘ is held, to show them. */
+function usePickKeys(picks: RefObject<readonly Item[]>): boolean {
+  const [holding, setHolding] = useState(false)
+  useEffect(() => {
+    const stops = PICK_COMMANDS.map((id, index) =>
+      registerCommand(id, {
+        run: () => {
+          const item = picks.current[index]
+          if (item) run(item)
+        },
+        enabled: () => picks.current[index] !== undefined,
+      }),
+    )
+    const hold = (event: KeyboardEvent | globalThis.KeyboardEvent) => setHolding(event.metaKey)
+    const letGo = () => setHolding(false)
+    window.addEventListener('keydown', hold)
+    window.addEventListener('keyup', hold)
+    window.addEventListener('blur', letGo)
+    return () => {
+      for (const stop of stops) stop()
+      window.removeEventListener('keydown', hold)
+      window.removeEventListener('keyup', hold)
+      window.removeEventListener('blur', letGo)
+    }
+  }, [picks])
+  return holding
+}
+
+/** A result's own keys, or while ⌘ is held, the one that picks it. */
+function ItemKeys({ keys, pick }: { keys: string | undefined; pick: number | undefined }) {
+  const id = pick === undefined ? undefined : PICK_COMMANDS[pick]
+  const shown = id ? keysOf(id) : keys
+  return shown ? <Kbd>{shown}</Kbd> : null
 }
 
 function LeadMark({ lead }: { lead: Lead }) {

@@ -24,7 +24,7 @@ import { Composer } from './composer'
 import { type DraftKey, rememberFirstPrompt, useDrafts } from './drafts'
 import { fileSuggest } from './file-suggest'
 import { chooseComposeAgent, closeNewThread, createThread, useThreads } from './store'
-import { FolderChip, useWorkIn } from './work-in-picker'
+import { FolderChip, useWorkIn, WorkInChip } from './work-in-picker'
 
 const DEFAULT_AGENT = { provider: 'claude', model: null, effort: null } as const
 const NEW_DRAFT: DraftKey = 'new'
@@ -159,11 +159,20 @@ export function NewThread() {
                   Plans from {project.defaultBranch}
                 </span>
               ) : (
-                <BranchChip
-                  project={project}
-                  pick={branch}
-                  onPick={(pick) => setPicked({ project: project.id, pick })}
-                />
+                <>
+                  <WorkInChip
+                    project={project}
+                    // A branch or new name picked for one place means nothing in the other.
+                    onChange={() =>
+                      setPicked({ project: project.id, pick: { from: null, name: null } })
+                    }
+                  />
+                  <BranchChip
+                    project={project}
+                    pick={branch}
+                    onPick={(pick) => setPicked({ project: project.id, pick })}
+                  />
+                </>
               ))}
           </div>
         </Composer>

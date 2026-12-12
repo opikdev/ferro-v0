@@ -31,7 +31,7 @@ import { cn } from '@/lib/utils'
 import type { CommandId } from '../../../../shared/commands'
 import { CARD_COMMANDS, keysOf } from './actions'
 import { type Files, type Item, type Lead, type Notice, search } from './items'
-import { completion, modeOf, PREFIXES } from './modes'
+import { completion, isHelp, modeOf, PREFIXES } from './modes'
 import { recentPicks, rememberPick } from './recent'
 import { setPaletteOpen, usePalette } from './store'
 
@@ -102,13 +102,14 @@ function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
   const [now] = useState(Date.now)
   const anchor = useThread(useLayout((layout) => focusedColumn(layout).thread))
   const named = useRoster(anchor?.project)
-  const { mode, prefix, words } = modeOf(query)
+  const help = isHelp(query)
+  const { mode, prefix, words } = modeOf(help ? '' : query)
   const files = useFiles(
     mode === 'files' || (mode === 'all' && words.trim().length >= FILES_FROM),
     anchor?.id,
     anchor !== undefined && anchor.kind !== 'goal',
   )
-  const found = search(query, {
+  const found = search(help ? '' : query, {
     threads,
     projects,
     updatable,
@@ -161,7 +162,11 @@ function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
       open
       mode="none"
       autoHighlight="always"
-      items={found.sections.map((section) => ({ value: section.group, items: section.items }))}
+      items={
+        help
+          ? []
+          : found.sections.map((section) => ({ value: section.group, items: section.items }))
+      }
       value={query}
       onValueChange={setQuery}
       onItemHighlighted={(item: Item | undefined) => {
@@ -181,27 +186,30 @@ function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
         <Autocomplete.Clear render={<ClearButton />} />
         <Kbd>esc</Kbd>
       </div>
-      <fieldset aria-label="Search in" className="flex gap-1.5 border-b border-border px-3 py-2">
-        {PREFIXES.map((each) => (
-          <button
-            key={each.mode}
-            type="button"
-            aria-pressed={mode === each.mode}
-            // Keeps the caret in the search, so typing carries on after a click.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => setQuery(mode === each.mode ? words : each.prefix + words)}
-            className="h-6 rounded-full px-2.25 font-mono text-[12px] text-muted-foreground hover:bg-hover hover:text-foreground aria-pressed:bg-selected aria-pressed:text-foreground"
-          >
-            {each.chip}
-          </button>
-        ))}
-      </fieldset>
-      {found.notice && <NoticeRow notice={found.notice} />}
-      {found.sections.length === 0 && query.trim() !== '' && found.notice === null && (
+      {!help && (
+        <fieldset aria-label="Search in" className="flex gap-1.5 border-b border-border px-3 py-2">
+          {PREFIXES.map((each) => (
+            <button
+              key={each.mode}
+              type="button"
+              aria-pressed={mode === each.mode}
+              // Keeps the caret in the search, so typing carries on after a click.
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => setQuery(mode === each.mode ? words : each.prefix + words)}
+              className="h-6 rounded-full px-2.25 font-mono text-[12px] text-muted-foreground hover:bg-hover hover:text-foreground aria-pressed:bg-selected aria-pressed:text-foreground"
+            >
+              {each.chip}
+            </button>
+          ))}
+        </fieldset>
+      )}
+      {help && <Help onPick={setQuery} />}
+      {!help && found.notice && <NoticeRow notice={found.notice} />}
+      {!help && found.sections.length === 0 && query.trim() !== '' && found.notice === null && (
         <div className="px-2.5 py-6 text-center">
           <p className="text-subtle-foreground">Nothing matches “{words.trim() || query}”.</p>
           <p className="mt-1 text-[12px] text-muted-foreground">
-            Try @thread, @file, @agent or &gt; for actions.
+            Try @thread, @file, @agent or &gt; for actions, or ? for help.
           </p>
         </div>
       )}
@@ -295,6 +303,47 @@ function ItemKeys({ keys, pick }: { keys: string | undefined; pick: number | und
   const id = pick === undefined ? undefined : PICK_COMMANDS[pick]
   const shown = id ? keysOf(id) : keys
   return shown ? <Kbd>{shown}</Kbd> : null
+}
+
+/** What `?` shows: the prefixes, which pick one when clicked, and the palette's keys. */
+function Help({ onPick }: { onPick: (query: string) => void }) {
+  const keys: readonly (readonly [string, string])[] = [
+    ['↵', 'Open the result'],
+    ['⌘↵', 'Open a thread beside this one'],
+    [`${keysOf('tab1') ?? '⌘1'}–9`, 'Open one of the first nine results'],
+    ['Tab', 'Finish a prefix'],
+    ['esc', 'Clear the search, then close'],
+  ]
+  return (
+    <div className="flex flex-col gap-3 p-3 text-[13px]">
+      <section aria-label="Search in">
+        <h2 className="px-1 pb-1 text-[11.5px] text-muted-foreground">Search in</h2>
+        {PREFIXES.map((each) => (
+          <button
+            key={each.mode}
+            type="button"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => onPick(each.prefix)}
+            className="flex h-8 w-full items-center gap-3 rounded-lg px-2 text-left hover:bg-hover"
+          >
+            <span className="w-20 font-mono text-[12px] text-foreground">{each.chip}</span>
+            <span className="text-subtle-foreground">{each.about}</span>
+          </button>
+        ))}
+      </section>
+      <section aria-label="Keys">
+        <h2 className="px-1 pb-1 text-[11.5px] text-muted-foreground">Keys</h2>
+        {keys.map(([key, what]) => (
+          <p key={key} className="flex h-7 items-center gap-3 px-2">
+            <span className="w-20">
+              <Kbd>{key}</Kbd>
+            </span>
+            <span className="text-subtle-foreground">{what}</span>
+          </p>
+        ))}
+      </section>
+    </div>
+  )
 }
 
 function LeadMark({ lead }: { lead: Lead }) {

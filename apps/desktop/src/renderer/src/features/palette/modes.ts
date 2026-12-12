@@ -2,12 +2,25 @@
 export type Mode = 'all' | 'threads' | 'files' | 'agents' | 'actions'
 
 /** The modes a prefix picks, in the order the chip row shows them. */
-export const PREFIXES: readonly { mode: Exclude<Mode, 'all'>; prefix: string; chip: string }[] = [
-  { mode: 'threads', prefix: '@thread ', chip: '@thread' },
-  { mode: 'files', prefix: '@file ', chip: '@file' },
-  { mode: 'agents', prefix: '@agent ', chip: '@agent' },
-  { mode: 'actions', prefix: '>', chip: '> action' },
+export const PREFIXES: readonly {
+  mode: Exclude<Mode, 'all'>
+  prefix: string
+  chip: string
+  /** What the prefix searches, for the help the palette shows on `?`. */
+  about: string
+}[] = [
+  { mode: 'threads', prefix: '@thread ', chip: '@thread', about: 'Threads, by title' },
+  { mode: 'files', prefix: '@file ', chip: '@file', about: "Files in the open thread's worktree" },
+  { mode: 'agents', prefix: '@agent ', chip: '@agent', about: 'Start a new thread with an agent' },
+  { mode: 'actions', prefix: '>', chip: '> action', about: 'Actions and their keys' },
 ]
+
+/** Typed first, it shows what the palette can do instead of searching. */
+export const HELP_PREFIX = '?'
+
+export function isHelp(query: string): boolean {
+  return query.trimStart().startsWith(HELP_PREFIX)
+}
 
 /** The mode `query` asks for and the words after its prefix. */
 export function modeOf(query: string): { mode: Mode; prefix: string; words: string } {

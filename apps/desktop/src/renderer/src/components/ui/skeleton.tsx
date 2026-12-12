@@ -1,9 +1,6 @@
-import type { ComponentProps } from 'react'
-
 import { cn } from '@/lib/utils'
 
-/** shadcn's skeleton on Ferro's tokens. */
-function Skeleton({ className, ...props }: ComponentProps<'div'>) {
+function Skeleton({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="skeleton"

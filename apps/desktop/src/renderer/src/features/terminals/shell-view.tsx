@@ -13,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { usePlaceCommand } from '@/features/layout/use-place-command'
 
@@ -46,10 +47,13 @@ export function ShellView({ thread }: { thread: Thread }) {
           {shortPath(path)}
         </span>
         {branch !== '' && (
-          <span className="inline-flex h-5 min-w-0 flex-none items-center gap-1 rounded-md bg-raised px-1.5 font-mono text-[11.5px] tracking-normal text-muted-foreground">
+          <Badge
+            variant="secondary"
+            className="h-5 min-w-0 flex-none gap-1 rounded-md bg-raised px-1.5 font-mono text-[11.5px] tracking-normal text-muted-foreground [&>svg]:size-3!"
+          >
             <Icon icon={GitBranchIcon} size="xs" />
             <span className="max-w-40 truncate">{branch}</span>
-          </span>
+          </Badge>
         )}
         <span className="flex-1" />
         {terminal && !isEnded(terminal) && (

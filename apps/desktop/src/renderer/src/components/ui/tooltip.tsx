@@ -14,7 +14,7 @@ function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
 }
 
-/** Dark and quiet like the rest of the chrome: a light tooltip would be the loudest thing on screen. */
+// Dark and quiet like the rest of the chrome: a light tooltip would be the loudest thing on screen. No arrow, for the same reason.
 function TooltipContent({
   className,
   side = 'top',
@@ -37,7 +37,7 @@ function TooltipContent({
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"
           className={cn(
-            'inline-flex w-fit max-w-xs items-center gap-2 rounded-md bg-raised px-2 py-1 text-[12px] text-foreground shadow-popover transition-opacity duration-(--duration-fast) data-ending-style:opacity-0 data-starting-style:opacity-0',
+            'inline-flex w-fit max-w-xs origin-(--transform-origin) items-center gap-2 rounded-md bg-raised px-2 py-1 text-[12px] text-foreground shadow-popover transition-opacity duration-(--duration-fast) data-ending-style:opacity-0 data-starting-style:opacity-0',
             className,
           )}
           {...props}

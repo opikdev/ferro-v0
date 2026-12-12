@@ -142,7 +142,7 @@ function showToast(thread: Thread, note: Note): void {
   const urgent = attention(note.kind)
   toast.add({
     id: toastId(thread.id),
-    type: urgent ? 'attention' : 'progress',
+    type: urgent ? 'attention' : 'success',
     title: thread.title,
     description: describe(thread, note),
     timeout: urgent ? 0 : FINISHED_MS,

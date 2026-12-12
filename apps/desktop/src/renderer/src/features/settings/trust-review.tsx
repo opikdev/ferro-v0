@@ -43,7 +43,10 @@ export function TrustReviewDialog({
   const trusted = project.trust === 'trusted'
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="top-1/2 left-1/2 flex max-h-[85vh] w-[min(640px,92vw)] -translate-1/2 flex-col gap-3 p-5">
+      <DialogContent
+        showCloseButton={false}
+        className="top-1/2 left-1/2 flex max-h-[85vh] w-[min(640px,92vw)] -translate-1/2 flex-col gap-3 p-5"
+      >
         <DialogTitle>What {project.name} runs</DialogTitle>
         <p className="text-[12.5px] text-muted-foreground">
           These run with your permissions when agents work in this project. Trust them only if you

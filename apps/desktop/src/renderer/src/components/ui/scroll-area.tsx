@@ -2,10 +2,7 @@ import { ScrollArea as ScrollAreaPrimitive } from '@base-ui/react/scroll-area'
 
 import { cn } from '@/lib/utils'
 
-/**
- * shadcn's scroll area on Ferro's tokens. With `fade`, content melts into the edge it scrolls
- * past instead of being cut by it; an edge with nothing beyond it stays sharp.
- */
+// Ferro only: `fade` melts content into the edge it scrolls past instead of cutting it; an edge with nothing beyond it stays sharp.
 function ScrollArea({
   className,
   children,
@@ -34,7 +31,7 @@ function ScrollArea({
   )
 }
 
-/** Shows only while the area is hovered or scrolling, so a still list has no chrome. */
+// Shows only while the area is hovered or scrolling, so a still list has no chrome.
 function ScrollBar({
   className,
   orientation = 'vertical',

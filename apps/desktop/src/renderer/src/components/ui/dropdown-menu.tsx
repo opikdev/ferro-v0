@@ -1,20 +1,34 @@
+'use client'
+
 import { Menu as MenuPrimitive } from '@base-ui/react/menu'
 import { ArrowRight01Icon, Tick02Icon } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
-import type { ComponentProps, ReactNode } from 'react'
+import * as React from 'react'
 
 import { cn } from '@/lib/utils'
 
-/** The prototype's `.menu`, `.mi`, `.mh`, `.msep`, `.mdesc` and `.mchk`; shared with the combobox. */
+// Extra: shared by the context menu, select, combobox and features that style their own rows.
+/** The prototype's `.menu`, `.mi`, `.mh`, `.msep`, `.mdesc` and `.mchk`. */
 export const ITEM =
   "relative flex min-h-8 w-full cursor-default items-center gap-2.5 rounded-md px-2.5 text-left text-subtle-foreground outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-hover data-highlighted:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
 
-/** Shared with the context menu, whose items are the same Base UI menu items. */
+// Extra: the popup look, shared with the context menu, select and combobox.
 export const MENU_POPUP =
   'max-h-(--available-height) min-w-55 overflow-x-hidden overflow-y-auto rounded-xl bg-raised p-1 text-foreground shadow-popover transition-opacity duration-(--duration-fast) outline-none data-ending-style:opacity-0 data-starting-style:opacity-0'
 
+/** Items that carry a check on the right; its room is kept so labels never run under it. */
+const CHECK_ITEM = 'pr-8'
+const INDICATOR =
+  'pointer-events-none absolute right-2.5 flex size-4 items-center justify-center text-progress'
+const DESTRUCTIVE =
+  'data-[variant=destructive]:text-destructive data-[variant=destructive]:data-highlighted:bg-destructive-tint data-[variant=destructive]:data-highlighted:text-destructive'
+
 function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />
+}
+
+function DropdownMenuPortal({ ...props }: MenuPrimitive.Portal.Props) {
+  return <MenuPrimitive.Portal data-slot="dropdown-menu-portal" {...props} />
 }
 
 function DropdownMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {
@@ -53,28 +67,19 @@ function DropdownMenuGroup({ ...props }: MenuPrimitive.Group.Props) {
   return <MenuPrimitive.Group data-slot="dropdown-menu-group" {...props} />
 }
 
-function DropdownMenuLabel({ className, ...props }: MenuPrimitive.GroupLabel.Props) {
+function DropdownMenuLabel({
+  className,
+  inset,
+  ...props
+}: MenuPrimitive.GroupLabel.Props & {
+  inset?: boolean
+}) {
   return (
     <MenuPrimitive.GroupLabel
       data-slot="dropdown-menu-label"
-      className={cn('px-2.5 pt-1.5 pb-0.5 text-[11.5px] text-muted-foreground', className)}
-      {...props}
-    />
-  )
-}
-
-function DropdownMenuItem({
-  className,
-  variant = 'default',
-  ...props
-}: MenuPrimitive.Item.Props & { variant?: 'default' | 'destructive' }) {
-  return (
-    <MenuPrimitive.Item
-      data-slot="dropdown-menu-item"
-      data-variant={variant}
+      data-inset={inset}
       className={cn(
-        ITEM,
-        'data-[variant=destructive]:text-destructive data-[variant=destructive]:data-highlighted:bg-destructive-tint data-[variant=destructive]:data-highlighted:text-destructive',
+        'px-2.5 pt-1.5 pb-0.5 text-[11.5px] text-muted-foreground data-inset:pl-7',
         className,
       )}
       {...props}
@@ -82,13 +87,33 @@ function DropdownMenuItem({
   )
 }
 
-/** An item with a line under its label that says what it does, as in the workflow menu. */
+function DropdownMenuItem({
+  className,
+  inset,
+  variant = 'default',
+  ...props
+}: MenuPrimitive.Item.Props & {
+  inset?: boolean
+  variant?: 'default' | 'destructive'
+}) {
+  return (
+    <MenuPrimitive.Item
+      data-slot="dropdown-menu-item"
+      data-inset={inset}
+      data-variant={variant}
+      className={cn(ITEM, 'group/dropdown-menu-item data-inset:pl-7', DESTRUCTIVE, className)}
+      {...props}
+    />
+  )
+}
+
+// Extra: an item with a line under its label that says what it does, as in the workflow menu.
 function DropdownMenuItemText({
   title,
   description,
 }: {
-  title: ReactNode
-  description: ReactNode
+  title: React.ReactNode
+  description: React.ReactNode
 }) {
   return (
     <span className="flex min-w-0 flex-1 flex-col py-1.75">
@@ -104,13 +129,21 @@ function DropdownMenuSub({ ...props }: MenuPrimitive.SubmenuRoot.Props) {
 
 function DropdownMenuSubTrigger({
   className,
+  inset,
   children,
   ...props
-}: MenuPrimitive.SubmenuTrigger.Props) {
+}: MenuPrimitive.SubmenuTrigger.Props & {
+  inset?: boolean
+}) {
   return (
     <MenuPrimitive.SubmenuTrigger
       data-slot="dropdown-menu-sub-trigger"
-      className={cn(ITEM, 'data-popup-open:bg-hover data-popup-open:text-foreground', className)}
+      data-inset={inset}
+      className={cn(
+        ITEM,
+        'data-inset:pl-7 data-popup-open:bg-hover data-popup-open:text-foreground',
+        className,
+      )}
       {...props}
     >
       {children}
@@ -125,7 +158,7 @@ function DropdownMenuSubContent({
   side = 'right',
   sideOffset = 2,
   ...props
-}: ComponentProps<typeof DropdownMenuContent>) {
+}: React.ComponentProps<typeof DropdownMenuContent>) {
   return (
     <DropdownMenuContent
       data-slot="dropdown-menu-sub-content"
@@ -138,25 +171,29 @@ function DropdownMenuSubContent({
   )
 }
 
-function Check() {
-  return <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={1.5} className="text-progress" />
-}
-
 function DropdownMenuCheckboxItem({
   className,
   children,
+  checked,
+  inset,
   ...props
-}: MenuPrimitive.CheckboxItem.Props) {
+}: MenuPrimitive.CheckboxItem.Props & {
+  inset?: boolean
+}) {
   return (
     <MenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
-      className={cn(ITEM, className)}
+      data-inset={inset}
+      className={cn(ITEM, CHECK_ITEM, 'data-inset:pl-7', className)}
+      checked={checked}
       {...props}
     >
+      <span className={INDICATOR} data-slot="dropdown-menu-checkbox-item-indicator">
+        <MenuPrimitive.CheckboxItemIndicator>
+          <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={1.5} />
+        </MenuPrimitive.CheckboxItemIndicator>
+      </span>
       {children}
-      <MenuPrimitive.CheckboxItemIndicator className="ml-auto flex">
-        <Check />
-      </MenuPrimitive.CheckboxItemIndicator>
     </MenuPrimitive.CheckboxItem>
   )
 }
@@ -165,17 +202,27 @@ function DropdownMenuRadioGroup({ ...props }: MenuPrimitive.RadioGroup.Props) {
   return <MenuPrimitive.RadioGroup data-slot="dropdown-menu-radio-group" {...props} />
 }
 
-function DropdownMenuRadioItem({ className, children, ...props }: MenuPrimitive.RadioItem.Props) {
+function DropdownMenuRadioItem({
+  className,
+  children,
+  inset,
+  ...props
+}: MenuPrimitive.RadioItem.Props & {
+  inset?: boolean
+}) {
   return (
     <MenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
-      className={cn(ITEM, className)}
+      data-inset={inset}
+      className={cn(ITEM, CHECK_ITEM, 'data-inset:pl-7', className)}
       {...props}
     >
+      <span className={INDICATOR} data-slot="dropdown-menu-radio-item-indicator">
+        <MenuPrimitive.RadioItemIndicator>
+          <HugeiconsIcon icon={Tick02Icon} size={16} strokeWidth={1.5} />
+        </MenuPrimitive.RadioItemIndicator>
+      </span>
       {children}
-      <MenuPrimitive.RadioItemIndicator className="ml-auto flex">
-        <Check />
-      </MenuPrimitive.RadioItemIndicator>
     </MenuPrimitive.RadioItem>
   )
 }
@@ -190,7 +237,7 @@ function DropdownMenuSeparator({ className, ...props }: MenuPrimitive.Separator.
   )
 }
 
-function DropdownMenuShortcut({ className, ...props }: ComponentProps<'span'>) {
+function DropdownMenuShortcut({ className, ...props }: React.ComponentProps<'span'>) {
   return (
     <span
       data-slot="dropdown-menu-shortcut"
@@ -208,6 +255,7 @@ export {
   DropdownMenuItem,
   DropdownMenuItemText,
   DropdownMenuLabel,
+  DropdownMenuPortal,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,

@@ -11,6 +11,7 @@ function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
 }
 
+// anchor, collisionAvoidance and the max height are Ferro additions: pickers anchor to another element and must scroll inside the screen.
 function PopoverContent({
   className,
   align = 'center',

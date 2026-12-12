@@ -203,7 +203,10 @@ function Editor({
   }
 
   return (
-    <DialogContent className="top-1/2 left-1/2 flex max-h-[85vh] w-[min(560px,92vw)] -translate-1/2 flex-col gap-3.5 overflow-auto p-5">
+    <DialogContent
+      showCloseButton={false}
+      className="top-1/2 left-1/2 flex max-h-[85vh] w-[min(560px,92vw)] -translate-1/2 flex-col gap-3.5 overflow-auto p-5"
+    >
       <DialogTitle>{editing ? `Edit ${initial.name}` : 'New agent'}</DialogTitle>
       <div className="flex flex-col gap-1">
         <label htmlFor={`${id}-name`} className={LABEL}>

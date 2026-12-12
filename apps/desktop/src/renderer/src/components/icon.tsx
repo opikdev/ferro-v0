@@ -9,6 +9,8 @@ import { cn } from '@/lib/utils'
 import { type CommandId, formatChord, toAriaKeys } from '../../../shared/commands'
 
 const ICON_PX = { xs: 12, sm: 14, md: 16, lg: 18 } as const
+// The kit sizes any svg without a size-* class to 16px, so each size also names its class.
+const ICON_CLASS = { xs: 'size-3', sm: 'size-3.5', md: 'size-4', lg: 'size-4.5' } as const
 export type IconSize = keyof typeof ICON_PX
 
 interface IconProps {
@@ -24,7 +26,9 @@ export function Icon({ icon, size = 'sm', className }: IconProps) {
       icon={icon}
       size={ICON_PX[size]}
       strokeWidth={1.5}
-      className={cn('flex-none', className)}
+      // Kit parts that size their icons (menu items, trace steps) still size this one.
+      data-icon-auto={className?.includes('size-') ? undefined : ''}
+      className={cn('flex-none', ICON_CLASS[size], className)}
     />
   )
 }

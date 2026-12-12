@@ -36,7 +36,10 @@ export function WhatsNewDialog() {
 
   return (
     <Dialog open={shown !== null} onOpenChange={(open) => !open && close()}>
-      <DialogContent className="top-1/2 left-1/2 flex max-h-[70vh] w-120 -translate-1/2 flex-col gap-3 p-5">
+      <DialogContent
+        showCloseButton={false}
+        className="top-1/2 left-1/2 flex max-h-[70vh] w-120 -translate-1/2 flex-col gap-3 p-5"
+      >
         <DialogTitle>What's new in {shown?.version}</DialogTitle>
         <p className="min-h-0 flex-1 overflow-y-auto text-[13px] leading-relaxed whitespace-pre-wrap text-subtle-foreground">
           {shown?.notes}

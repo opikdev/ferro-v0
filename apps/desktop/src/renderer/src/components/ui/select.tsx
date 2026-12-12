@@ -46,7 +46,7 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        'flex h-7.5 w-fit items-center justify-between gap-1.5 rounded-[7px] bg-raised pr-1.5 pl-2.5 text-[12.5px] whitespace-nowrap text-subtle-foreground transition-colors outline-none select-none hover:bg-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-popup-open:bg-hover data-popup-open:text-foreground *:data-[slot=select-value]:line-clamp-1 [&_svg]:pointer-events-none [&_svg]:shrink-0',
+        'flex w-fit items-center justify-between gap-1.5 rounded-[7px] bg-raised pr-1.5 pl-2.5 text-[12.5px] whitespace-nowrap text-subtle-foreground transition-colors outline-none select-none hover:bg-hover hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-popup-open:bg-hover data-popup-open:text-foreground data-[size=default]:h-7.5 data-[size=sm]:h-7 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0',
         className,
       )}
       {...props}
@@ -95,7 +95,7 @@ function SelectContent({
           data-align-trigger={alignItemWithTrigger}
           className={cn(
             MENU_POPUP,
-            'w-(--anchor-width) min-w-44 origin-(--transform-origin)',
+            'relative isolate w-(--anchor-width) min-w-44 origin-(--transform-origin)',
             className,
           )}
           {...props}
@@ -123,7 +123,11 @@ function SelectItem({ className, children, ...props }: SelectPrimitive.Item.Prop
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
-      className={cn(ITEM, 'pr-8 text-[12.5px]', className)}
+      className={cn(
+        ITEM,
+        'pr-8 text-[12.5px] *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2',
+        className,
+      )}
       {...props}
     >
       <SelectPrimitive.ItemText className="flex flex-1 shrink-0 gap-2 whitespace-nowrap">
@@ -163,7 +167,7 @@ function SelectScrollUpButton({
     <SelectPrimitive.ScrollUpArrow
       data-slot="select-scroll-up-button"
       className={cn(
-        "top-0 z-10 flex w-full cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4",
+        "top-0 z-10 flex w-full cursor-default items-center justify-center bg-raised py-1 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}
@@ -181,7 +185,7 @@ function SelectScrollDownButton({
     <SelectPrimitive.ScrollDownArrow
       data-slot="select-scroll-down-button"
       className={cn(
-        "bottom-0 z-10 flex w-full cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4",
+        "bottom-0 z-10 flex w-full cursor-default items-center justify-center bg-raised py-1 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}

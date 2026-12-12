@@ -65,7 +65,17 @@
     {
       "files": ["apps/desktop/src/renderer/src/components/ui/**"],
       "rules": {
-        "react/no-array-index-key": "off"
+        "react/no-array-index-key": "off",
+        "jsx-a11y/prefer-tag-over-role": "off",
+        "jsx-a11y/no-noninteractive-element-interactions": "off",
+        "jsx-a11y/click-events-have-key-events": "off",
+        "jsx-a11y/label-has-associated-control": "off",
+        "eslint/no-underscore-dangle": "off",
+        "eslint/no-shadow": "off",
+        "react/jsx-no-constructed-context-values": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/restrict-template-expressions": "off",
+        "typescript/no-unnecessary-type-assertion": "off"
       }
     },
     {

@@ -10,7 +10,7 @@ function CollapsibleTrigger({ ...props }: CollapsiblePrimitive.Trigger.Props) {
   return <CollapsiblePrimitive.Trigger data-slot="collapsible-trigger" {...props} />
 }
 
-/** Opens with an ease-out and closes faster with an ease-in, so folding feels quick. */
+// Opens with an ease-out and closes faster with an ease-in, so folding feels quick.
 function CollapsibleContent({ className, ...props }: CollapsiblePrimitive.Panel.Props) {
   return (
     <CollapsiblePrimitive.Panel

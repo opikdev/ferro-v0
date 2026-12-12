@@ -33,7 +33,8 @@ export function AddProjectDialog() {
         <DialogContent
           // Clone and New start with typing; the folder tab has no field, so it keeps the default.
           initialFocus={() => document.querySelector<HTMLElement>(FIRST_FIELD) ?? true}
-          className="top-[18%] left-1/2 w-[min(480px,calc(100vw-32px))] -translate-x-1/2 p-5"
+          showCloseButton={false}
+          className="top-[18%] left-1/2 block w-[min(480px,calc(100vw-32px))] -translate-x-1/2 translate-y-0 p-5"
         >
           <DialogTitle className="mb-3.5">Add a project</DialogTitle>
           {adding && (
@@ -281,7 +282,7 @@ function CloneToasts({ open }: { open: boolean }) {
       else
         toast.add({
           id,
-          type: 'progress',
+          type: 'loading',
           title,
           description: each.source,
           timeout: 0,

@@ -1,14 +1,13 @@
-import type { ComponentProps } from 'react'
+import { cva, type VariantProps } from 'class-variance-authority'
 
 import { cn } from '@/lib/utils'
 
-/** What a place shows when it has nothing, or failed: what happened, then the way on. */
-function Empty({ className, ...props }: ComponentProps<'div'>) {
+function Empty({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="empty"
       className={cn(
-        'flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-3 p-5 text-center text-balance',
+        'flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-3 rounded-xl border-dashed p-5 text-center text-balance',
         className,
       )}
       {...props}
@@ -16,7 +15,7 @@ function Empty({ className, ...props }: ComponentProps<'div'>) {
   )
 }
 
-function EmptyHeader({ className, ...props }: ComponentProps<'div'>) {
+function EmptyHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="empty-header"
@@ -26,12 +25,46 @@ function EmptyHeader({ className, ...props }: ComponentProps<'div'>) {
   )
 }
 
-function EmptyMedia({ className, ...props }: ComponentProps<'div'>) {
+const emptyMediaVariants = cva(
+  'mb-2 flex shrink-0 items-center justify-center [&_svg]:pointer-events-none [&_svg]:shrink-0',
+  {
+    variants: {
+      variant: {
+        default: 'bg-transparent',
+        icon: "size-8 rounded-lg bg-hover text-subtle-foreground [&_svg:not([class*='size-'])]:size-4",
+      },
+    },
+    defaultVariants: {
+      variant: 'default',
+    },
+  },
+)
+
+function EmptyMedia({
+  className,
+  variant = 'default',
+  ...props
+}: React.ComponentProps<'div'> & VariantProps<typeof emptyMediaVariants>) {
   return (
     <div
-      data-slot="empty-media"
+      data-slot="empty-icon"
+      data-variant={variant}
+      className={cn(emptyMediaVariants({ variant, className }))}
+      {...props}
+    />
+  )
+}
+
+function EmptyTitle({ className, ...props }: React.ComponentProps<'div'>) {
+  return <div data-slot="empty-title" className={cn('text-foreground', className)} {...props} />
+}
+
+function EmptyDescription({ className, ...props }: React.ComponentProps<'p'>) {
+  return (
+    <div
+      data-slot="empty-description"
       className={cn(
-        'mb-1.5 grid size-8 place-items-center rounded-lg bg-hover text-subtle-foreground [&_svg]:size-4',
+        'text-[12.5px] break-words text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary',
         className,
       )}
       {...props}
@@ -39,28 +72,17 @@ function EmptyMedia({ className, ...props }: ComponentProps<'div'>) {
   )
 }
 
-function EmptyTitle({ className, ...props }: ComponentProps<'div'>) {
-  return <div data-slot="empty-title" className={cn('text-foreground', className)} {...props} />
-}
-
-function EmptyDescription({ className, ...props }: ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="empty-description"
-      className={cn('text-[12.5px] break-words text-muted-foreground', className)}
-      {...props}
-    />
-  )
-}
-
-function EmptyContent({ className, ...props }: ComponentProps<'div'>) {
+function EmptyContent({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="empty-content"
-      className={cn('flex flex-wrap items-center justify-center gap-1.5', className)}
+      className={cn(
+        'flex w-full max-w-sm min-w-0 flex-wrap items-center justify-center gap-1.5 text-balance',
+        className,
+      )}
       {...props}
     />
   )
 }
 
-export { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle }
+export { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent, EmptyMedia }

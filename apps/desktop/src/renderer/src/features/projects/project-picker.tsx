@@ -1,10 +1,5 @@
 import type { Project } from '@ferro/protocol'
-import {
-  ArrowDown01Icon,
-  FolderAddIcon,
-  FolderLibraryIcon,
-  GitForkIcon,
-} from '@hugeicons/core-free-icons'
+import { FolderAddIcon, FolderLibraryIcon, GitForkIcon } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
 import { useState } from 'react'
 
@@ -72,7 +67,6 @@ export function ProjectPicker({ project }: { project: Project | undefined }) {
       <ComboboxTrigger aria-label="Project" className={BAR_CHIP}>
         {project ? <ProjectTile project={project} small /> : <NoProjectTile small />}
         {project?.name ?? NO_PROJECT_NAME}
-        <Icon icon={ArrowDown01Icon} />
       </ComboboxTrigger>
       <ComboboxContent placeholder="Find a project…" className="w-56">
         <ComboboxEmpty>No project matches.</ComboboxEmpty>

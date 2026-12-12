@@ -141,9 +141,7 @@ export function NewThread() {
           placeholder={
             effective === 'goal'
               ? 'Describe the goal…'
-              : plain
-                ? 'Describe the work… @ for files, / for commands'
-                : 'Describe the work… @ for files, / for workflows and commands'
+              : 'Ask anything, @ to add files, / for commands'
           }
           blocked={blocked}
           onSend={start}

@@ -106,6 +106,18 @@ describe('stored layout', () => {
     expect(restoreLayout(old).tools).toEqual({})
   })
 
+  it('never keeps the new-thread screen beside a thread', () => {
+    const stored = storedLayout(openThread(createLayout(), 'a', 'focused', NOW))
+    const shared = {
+      ...stored,
+      columns: [{ thread: null, card: 0 }, ...stored.columns],
+      focused: 1,
+    }
+
+    expect(restoreLayout(shared).columns).toEqual([{ thread: 'a', card: 0 }])
+    expect(restoreLayout(shared).focused).toBe(0)
+  })
+
   it('starts fresh from anything malformed', () => {
     const fresh = createLayout()
     const stored = storedLayout(fresh)

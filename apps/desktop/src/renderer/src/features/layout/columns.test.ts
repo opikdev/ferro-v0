@@ -18,6 +18,7 @@ import {
   pickTool,
   pruneTools,
   releaseThreads,
+  restoreColumns,
   showTool,
   splitCard,
   THREAD_CARD,
@@ -62,13 +63,18 @@ describe('openThread', () => {
 })
 
 describe('the new-thread screen', () => {
-  it('becomes the thread it starts, in its own column', () => {
-    const two = openNewScreen(openThread(openThread(createLayout(), 'a'), 'b', 'beside'))
-    const bound = bindNewScreen(two, 'c', NOW)
+  it('takes the whole window, and becomes the thread it starts', () => {
+    const two = openThread(openThread(createLayout(), 'a'), 'b', 'beside')
+    const screen = openNewScreen(two)
+    const bound = bindNewScreen(screen, 'c', NOW)
 
-    expect(threads(two)).toEqual(['a', null])
-    expect(threads(bound)).toEqual(['a', 'c'])
-    expect(bound.focused).toBe(1)
+    expect(threads(screen)).toEqual([null])
+    expect(threads(bound)).toEqual(['c'])
+    expect(threads(restoreColumns(screen, two.columns, two.focused))).toEqual(['a', 'b'])
+  })
+
+  it('opens nothing beside it: a thread takes its place', () => {
+    expect(threads(openThread(createLayout(), 'a', 'beside'))).toEqual(['a'])
   })
 })
 

@@ -224,7 +224,9 @@ export function ColumnDropTarget({ slot, children }: { slot: Slot; children: Rea
     if (!dragged || !('thread' in dragged)) return null
     const layout = useLayout.getState()
     if (layout.columns[slot]?.thread === dragged.thread) return null
-    const besideRoom = layout.columns.length === 1 && layout.fitsBeside()
+    // Nothing opens beside the new-thread screen; a thread dropped there takes its place.
+    const besideRoom =
+      layout.columns.length === 1 && layout.columns[0].thread !== null && layout.fitsBeside()
     const rect = event.currentTarget.getBoundingClientRect()
     return besideRoom && inRightBand(event.clientX, rect) ? 'beside' : 'here'
   }

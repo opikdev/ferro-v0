@@ -28,6 +28,7 @@ import {
   type Placement,
   pruneTools,
   releaseThreads,
+  restoreColumns,
   resizeColumns,
   resizeSplit,
   selectTab,
@@ -86,7 +87,7 @@ interface LayoutView {
   /** The column whose tools show in a sheet over its thread. */
   sheet: string | null
   /** Where the user was before the new-thread screen took the column, to go back on Esc. */
-  returnTo: ThreadId | null
+  returnTo: Pick<Layout, 'columns' | 'focused'> | null
   /** Derived: each column's width as it lays out, whether it shows, and what it draws. */
   widths: readonly (number | null)[]
   shown: readonly boolean[]
@@ -361,26 +362,25 @@ export const useLayout = create<LayoutStore>()(
         },
         fitsBeside: () => fitsTwoColumns(get().area),
         newScreen: () => {
+          const { columns, focused } = get()
           const from = focusedColumn(get()).thread
-          update(openNewScreen, from === null ? {} : { returnTo: from })
+          update(openNewScreen, from === null ? {} : { returnTo: { columns, focused } })
         },
         bindNewScreen: (thread) =>
           update((layout) => bindNewScreen(layout, thread), { returnTo: null }),
         closeNewScreen: () => {
           const layout = get()
           if (focusedColumn(layout).thread !== null) return
-          if (layout.columns.length > 1) {
-            update((current) => closeColumn(current, current.focused))
-            return
-          }
           const back = get().returnTo
-          if (back !== null) update((current) => openThread(current, back), { returnTo: null })
+          if (back !== null)
+            update((current) => restoreColumns(current, back.columns, back.focused), {
+              returnTo: null,
+            })
         },
         closeColumn: (slot) => update((layout) => closeColumn(layout, slot)),
         releaseThreads: (threads) => {
-          const back = get().returnTo
           update((layout) => releaseThreads(layout, threads), {
-            returnTo: back !== null && threads.includes(back) ? null : back,
+            returnTo: keptColumns(get().returnTo, threads),
             closed: get().closed.filter((entry) => !threads.includes(entry.key)),
           })
         },
@@ -554,6 +554,22 @@ function cardAndTab(
  * Whether `card` can split along `axis`: the thread card only to its right, and a new card at
  * the side must keep its room beside the thread. A split down shares the card's own width.
  */
+/** The columns to go back to, less the threads let go of; none when nothing is left. */
+function keptColumns(
+  back: Pick<Layout, 'columns' | 'focused'> | null,
+  threads: readonly ThreadId[],
+): Pick<Layout, 'columns' | 'focused'> | null {
+  if (back === null) return null
+  const [first, second] = back.columns.filter(
+    (column) => column.thread === null || !threads.includes(column.thread),
+  )
+  if (!first) return null
+  return {
+    columns: second ? [first, second] : [first],
+    focused: second ? back.focused : 0,
+  }
+}
+
 /** Whether `card` can split along `axis` now; the new-thread screen has no tool cards to open. */
 export function canSplitHere(state: LayoutStore, slot: Slot, card: CardId, axis: Axis): boolean {
   if (state.columns[slot]?.thread === null) return false

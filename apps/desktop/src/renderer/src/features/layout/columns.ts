@@ -209,8 +209,10 @@ export function openThread(
   if (shown !== undefined) return focusSlot(layout, shown)
   const column: Column = { thread, card: THREAD_CARD }
   const left = touch(layout, now)
+  // Nothing opens beside the new-thread screen: the thread takes its place.
+  const replace = where === 'focused' || columnAt(left, left.focused)?.thread === null
   let next: Layout
-  if (where === 'focused') next = setColumn(left, left.focused, column)
+  if (replace) next = setColumn(left, left.focused, column)
   else if (left.columns.length === 1)
     next = { ...withColumns(left, [...left.columns, column]), focused: 1 }
   else {
@@ -225,16 +227,25 @@ export function focusSlot(layout: Layout, slot: Slot): Layout {
   return { ...layout, focused: slot, maximized: null }
 }
 
-/** Opens the new-thread screen: the one already open, else in the focused column. */
+/** Opens the new-thread screen, which always takes the whole width: it never shares the window. */
 export function openNewScreen(layout: Layout, now = Date.now()): Layout {
-  const shown = slotOf(layout, null)
-  if (shown !== undefined) return { ...focusSlot(layout, shown), newView: 'compose' }
-  const left = touch(layout, now)
   return {
-    ...setColumn(left, left.focused, { thread: null, card: THREAD_CARD }),
+    ...withColumns(touch(layout, now), [{ thread: null, card: THREAD_CARD }]),
+    focused: 0,
     maximized: null,
     newView: 'compose',
   }
+}
+
+/** Puts back the columns the new-thread screen took over. */
+export function restoreColumns(
+  layout: Layout,
+  columns: Layout['columns'],
+  focused: Slot,
+  now = Date.now(),
+): Layout {
+  const next = withColumns(touch(layout, now), columns)
+  return { ...next, focused: next.columns[focused] ? focused : 0, maximized: null }
 }
 
 /** Switches the new-thread screen between the composer and the Board. */

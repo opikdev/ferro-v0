@@ -111,9 +111,11 @@ export function restoreLayout(stored: unknown): Layout {
     const there = kept !== undefined && cardIds(kept.tree.root).includes(card)
     return [{ thread, card: there ? card : THREAD_CARD }]
   })
-  const [first, second] = columns
-  if (!first || columns.length > 2 || (second && second.thread === first.thread))
-    return createLayout()
+  if (columns.length > 2) return createLayout()
+  // The new-thread screen never shares the window: beside a thread, it goes.
+  const [first, second] =
+    columns.length === 2 ? columns.filter((column) => column.thread !== null) : columns
+  if (!first || (second && second.thread === first.thread)) return createLayout()
   return {
     columns: second ? [first, second] : [first],
     focused: focused === 1 && second ? 1 : 0,

@@ -17,6 +17,8 @@ import type { IconSvgElement } from '@hugeicons/react'
 import type { ReactNode, Ref } from 'react'
 
 import { Icon } from '@/components/icon'
+import { Progress } from '@/components/ui/progress'
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useThreads } from '@/features/threads/store'
 import { UpdatePill } from '@/features/updates/update-pill'
@@ -41,22 +43,20 @@ export const PAGES: readonly { page: SettingsPage; label: string; icon: IconSvgE
 export function SettingsNav() {
   const current = useSettings((state) => state.page)
   return (
-    <div className="flex flex-col gap-px">
-      <NavRow icon={ArrowLeft01Icon} onClick={closeSettings}>
-        Settings
-      </NavRow>
-      <div className="h-2" />
-      {PAGES.map(({ page, label, icon }) => (
-        <NavRow
-          key={page}
-          icon={icon}
-          selected={page === current}
-          onClick={() => openSettings(page)}
-        >
-          {label}
+    <SidebarMenu className="gap-px">
+      <SidebarMenuItem className="mb-2.25">
+        <NavRow icon={ArrowLeft01Icon} onClick={closeSettings}>
+          Settings
         </NavRow>
+      </SidebarMenuItem>
+      {PAGES.map(({ page, label, icon }) => (
+        <SidebarMenuItem key={page}>
+          <NavRow icon={icon} selected={page === current} onClick={() => openSettings(page)}>
+            {label}
+          </NavRow>
+        </SidebarMenuItem>
       ))}
-    </div>
+    </SidebarMenu>
   )
 }
 
@@ -74,13 +74,17 @@ export function SidebarFoot({
 }) {
   return (
     <div className={cn('flex flex-none flex-col justify-end p-1.5', className)}>
-      <div ref={contentRef} className="flex flex-col gap-px">
-        <UpdatePill />
-        <TrustReview />
-        <SpendMeter />
-        <NavRow icon={Settings01Icon} onClick={() => openSettings()}>
-          Settings
-        </NavRow>
+      <div ref={contentRef}>
+        <SidebarMenu className="gap-px">
+          <UpdatePill />
+          <TrustReview />
+          <SpendMeter />
+          <SidebarMenuItem>
+            <NavRow icon={Settings01Icon} onClick={() => openSettings()}>
+              Settings
+            </NavRow>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </div>
     </div>
   )
@@ -91,9 +95,11 @@ function TrustReview() {
   const project = useThreads((state) => state.projects.find((each) => each.trust === 'review'))
   if (!project) return null
   return (
-    <NavRow icon={Alert02Icon} tone="attention" onClick={() => showProject(project.id)}>
-      <span className="truncate">Review {project.name}'s setup</span>
-    </NavRow>
+    <SidebarMenuItem>
+      <NavRow icon={Alert02Icon} tone="attention" onClick={() => showProject(project.id)}>
+        <span className="truncate">Review {project.name}'s setup</span>
+      </NavRow>
+    </SidebarMenuItem>
   )
 }
 
@@ -108,46 +114,50 @@ function SpendMeter() {
   const warn = budget !== null && spent / budget >= warnAt
   const over = budget !== null && spent > budget
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <button
-            type="button"
-            aria-label={
-              over
-                ? `${dollars(spent - budget)} over budget today`
-                : `${dollars(spent)} spent today`
-            }
-            onClick={() => openSettings('budgets')}
-            className={cn(
-              'flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12px] hover:bg-hover',
-              warn ? 'text-attention' : 'text-muted-foreground',
-            )}
-          />
-        }
-      >
-        <Icon icon={Coins01Icon} />
-        <span className="tabular-nums">
-          {over ? `${dollars(spent - budget)} over` : `${dollars(spent)} today`}
-        </span>
-        {budget !== null && (
-          <>
-            <span className="h-1 flex-1 overflow-hidden rounded-xs bg-raised">
-              <span
-                className={cn('block h-full', warn ? 'bg-attention' : 'bg-subtle-foreground')}
-                style={{ width: `${share * 100}%` }}
+    <SidebarMenuItem>
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <SidebarMenuButton
+              aria-label={
+                over
+                  ? `${dollars(spent - budget)} over budget today`
+                  : `${dollars(spent)} spent today`
+              }
+              onClick={() => openSettings('budgets')}
+              className={cn(
+                'h-auto py-1.5 text-[12px]',
+                warn ? 'text-attention' : 'text-muted-foreground',
+              )}
+            />
+          }
+        >
+          <Icon icon={Coins01Icon} />
+          <span className="tabular-nums">
+            {over ? `${dollars(spent - budget)} over` : `${dollars(spent)} today`}
+          </span>
+          {budget !== null && (
+            <>
+              <Progress
+                value={share * 100}
+                className={cn(
+                  'flex-1 flex-nowrap gap-0 [&_[data-slot=progress-track]]:rounded-xs [&_[data-slot=progress-track]]:bg-raised',
+                  warn
+                    ? '[&_[data-slot=progress-indicator]]:bg-attention'
+                    : '[&_[data-slot=progress-indicator]]:bg-subtle-foreground',
+                )}
               />
-            </span>
-            <span className="tabular-nums">{dollars(budget)}</span>
-          </>
-        )}
-      </TooltipTrigger>
-      <TooltipContent>
-        {budget === null
-          ? `${dollars(spent)} today at API prices. Set a daily budget in Settings.`
-          : `${dollars(spent)} of the ${dollars(budget)} daily budget today`}
-      </TooltipContent>
-    </Tooltip>
+              <span className="tabular-nums">{dollars(budget)}</span>
+            </>
+          )}
+        </TooltipTrigger>
+        <TooltipContent>
+          {budget === null
+            ? `${dollars(spent)} today at API prices. Set a daily budget in Settings.`
+            : `${dollars(spent)} of the ${dollars(budget)} daily budget today`}
+        </TooltipContent>
+      </Tooltip>
+    </SidebarMenuItem>
   )
 }
 
@@ -165,15 +175,11 @@ function NavRow({
   children: ReactNode
 }) {
   return (
-    <button
-      type="button"
+    <SidebarMenuButton
+      isActive={selected}
       aria-current={selected ? 'page' : undefined}
       onClick={onClick}
-      className={cn(
-        'flex h-7.5 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-hover',
-        tone === 'attention' ? 'text-attention' : 'text-foreground',
-        selected && 'bg-selected hover:bg-selected',
-      )}
+      className={cn('h-7.5', tone === 'attention' && 'text-attention')}
     >
       <Icon
         icon={icon}
@@ -181,6 +187,6 @@ function NavRow({
         className={tone === 'attention' ? 'text-attention' : 'text-subtle-foreground'}
       />
       {children}
-    </button>
+    </SidebarMenuButton>
   )
 }

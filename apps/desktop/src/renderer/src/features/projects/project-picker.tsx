@@ -4,6 +4,7 @@ import type { IconSvgElement } from '@hugeicons/react'
 import { useState } from 'react'
 
 import { Icon } from '@/components/icon'
+import { Button } from '@/components/ui/button'
 import {
   Combobox,
   ComboboxContent,
@@ -12,12 +13,11 @@ import {
   ComboboxList,
   ComboboxTrigger,
 } from '@/components/ui/combobox'
-import { ITEM } from '@/components/ui/dropdown-menu'
+import { Separator } from '@/components/ui/separator'
 import { BAR_CHIP } from '@/features/threads/bar-chip'
 import { NO_PROJECT, ownProjects } from '@/features/threads/compose-project'
 import { NoProjectTile, ProjectTile } from '@/features/threads/project-tile'
 import { chooseComposeProject, useThreads } from '@/features/threads/store'
-import { cn } from '@/lib/utils'
 
 import { type AddWay, chooseAndAdd, openAddProject } from './store'
 
@@ -97,17 +97,18 @@ export function ProjectPicker({ project }: { project: Project | undefined }) {
             )
           }}
         </ComboboxList>
-        <div className="mt-1 flex flex-col border-t border-border p-0 pt-1">
+        <Separator className="mt-1" />
+        <div className="flex flex-col pt-1">
           {ADD_WAYS.map(({ way, label, icon }) => (
-            <button
+            <Button
               key={way}
-              type="button"
-              className={cn(ITEM, 'hover:bg-hover hover:text-foreground')}
+              variant="ghost"
+              className="h-7.5 justify-start gap-2 px-2 font-normal text-foreground"
               onClick={() => add(way)}
             >
               <Icon icon={icon} size="md" />
               {label}
-            </button>
+            </Button>
           ))}
         </div>
       </ComboboxContent>

@@ -2,13 +2,7 @@ import { Alert02Icon } from '@hugeicons/core-free-icons'
 import { useState } from 'react'
 
 import { Icon } from '@/components/icon'
-import {
-  Alert,
-  AlertActions,
-  AlertContent,
-  AlertDescription,
-  AlertTitle,
-} from '@/components/ui/alert'
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 
 import { useDaemonStatus } from './status'
@@ -29,17 +23,17 @@ export function DaemonNotice() {
   if (status.state !== 'unavailable') return null
 
   return (
-    <Alert className="z-alert mb-1.5">
+    <Alert className="z-alert mb-1.5 has-data-[slot=alert-action]:pr-2.5">
       <Icon icon={Alert02Icon} size="md" className="text-attention" />
-      <AlertContent>
+      <div className="min-w-0">
         <AlertTitle>Ferro can’t reach its background service</AlertTitle>
         <AlertDescription>
           {details
             ? status.reason
             : 'It tries again every few seconds. Your threads keep their place.'}
         </AlertDescription>
-      </AlertContent>
-      <AlertActions>
+      </div>
+      <AlertAction className="static flex items-center gap-1.5 self-center">
         {details ? (
           <Button variant="ghost" onClick={() => void window.ferro.copyText(status.reason)}>
             Copy details
@@ -52,7 +46,7 @@ export function DaemonNotice() {
         <Button variant="secondary" onClick={retry}>
           Try again
         </Button>
-      </AlertActions>
+      </AlertAction>
     </Alert>
   )
 }

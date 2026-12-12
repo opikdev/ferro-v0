@@ -11,11 +11,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
+import { Field, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { removeProject, updateProject } from '@/features/projects/store'
 import { ProjectTile, TILE_COLOR_NAMES, TILE_COLORS } from '@/features/threads/project-tile'
 import { useThreads } from '@/features/threads/store'
-import { cn } from '@/lib/utils'
 
 const COLORS: readonly ProjectColor[] = [
   'sky',
@@ -56,44 +60,61 @@ function TilePicker({ project }: { project: Project }) {
         </span>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-56 p-3">
-        <fieldset>
-          <legend className="mb-2 text-[12px] text-muted-foreground">Colour</legend>
-          <div className="grid grid-cols-8 gap-1.5">
+        <FieldSet className="gap-0">
+          <FieldLegend
+            variant="label"
+            className="mb-2 text-[12px] font-normal text-muted-foreground"
+          >
+            Colour
+          </FieldLegend>
+          <ToggleGroup
+            aria-label="Colour"
+            value={project.color ? [project.color] : []}
+            onValueChange={(pressed) => {
+              const color = COLORS.find((each) => pressed.includes(each))
+              // Pressing the chosen colour again would leave none.
+              if (color) void updateProject(project.id, { color })
+            }}
+            spacing={1.5}
+            className="grid grid-cols-8 bg-transparent p-0"
+          >
             {COLORS.map((color) => (
-              <button
-                key={color}
-                type="button"
-                aria-pressed={project.color === color}
-                aria-label={TILE_COLOR_NAMES[color]}
-                title={TILE_COLOR_NAMES[color]}
-                onClick={() => void updateProject(project.id, { color })}
-                className={cn(
-                  'size-5 rounded-full outline-offset-2',
-                  project.color === color && 'outline-2 outline-foreground',
-                )}
-                style={{ background: TILE_COLORS[color] }}
-              />
+              <Tooltip key={color}>
+                <TooltipTrigger
+                  render={
+                    <ToggleGroupItem
+                      value={color}
+                      aria-label={TILE_COLOR_NAMES[color]}
+                      style={{ background: TILE_COLORS[color] }}
+                      className="size-5 min-w-0 rounded-full p-0 outline-offset-2 hover:bg-transparent data-pressed:outline-2 data-pressed:outline-foreground"
+                    />
+                  }
+                />
+                <TooltipContent>{TILE_COLOR_NAMES[color]}</TooltipContent>
+              </Tooltip>
             ))}
-          </div>
-        </fieldset>
-        <label className="mt-3 mb-1.5 block text-[12px] text-muted-foreground" htmlFor="letters">
-          Letters
-        </label>
-        <input
-          id="letters"
-          key={project.letters}
-          defaultValue={project.letters}
-          maxLength={MAX_LETTERS}
-          onBlur={(event) => {
-            const letters = event.target.value.trim()
-            if (letters !== '' && letters !== project.letters)
-              void updateProject(project.id, { letters })
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') event.currentTarget.blur()
-          }}
-          className="h-7.5 w-16 rounded-md bg-card px-2.5 text-[12.5px] outline-none"
-        />
+          </ToggleGroup>
+        </FieldSet>
+        <Field className="mt-3 gap-1.5">
+          <FieldLabel htmlFor="letters" className="text-[12px] font-normal text-muted-foreground">
+            Letters
+          </FieldLabel>
+          <Input
+            id="letters"
+            key={project.letters}
+            defaultValue={project.letters}
+            maxLength={MAX_LETTERS}
+            onBlur={(event) => {
+              const letters = event.target.value.trim()
+              if (letters !== '' && letters !== project.letters)
+                void updateProject(project.id, { letters })
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') event.currentTarget.blur()
+            }}
+            className="w-16 bg-card text-[12.5px]"
+          />
+        </Field>
       </PopoverContent>
     </Popover>
   )
@@ -109,7 +130,7 @@ function ProjectName({ project }: { project: Project }) {
   }
   if (draft !== null) {
     return (
-      <input
+      <Input
         aria-label="Project name"
         // oxlint-disable-next-line jsx-a11y/no-autofocus -- opened by the user to type in
         autoFocus
@@ -120,22 +141,28 @@ function ProjectName({ project }: { project: Project }) {
           if (event.key === 'Enter') save()
           if (event.key === 'Escape') setDraft(null)
         }}
-        className="h-8 min-w-0 flex-1 rounded-md bg-card px-2 text-[16px] font-medium outline-none"
+        className="h-8 min-w-0 flex-1 bg-card px-2 text-[16px] font-medium"
       />
     )
   }
   return (
-    <button
-      type="button"
-      title="Double-click or press F2 to rename"
-      onDoubleClick={() => setDraft(project.name)}
-      onKeyDown={(event) => {
-        if (event.key === 'F2') setDraft(project.name)
-      }}
-      className="truncate rounded-md px-2 py-1 text-left text-[16px] font-medium hover:bg-hover"
-    >
-      {project.name}
-    </button>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            onDoubleClick={() => setDraft(project.name)}
+            onKeyDown={(event) => {
+              if (event.key === 'F2') setDraft(project.name)
+            }}
+            className="h-auto justify-start rounded-md px-2 py-1 text-left text-[16px] font-medium text-foreground"
+          />
+        }
+      >
+        <span className="truncate">{project.name}</span>
+      </TooltipTrigger>
+      <TooltipContent>Double-click or press F2 to rename</TooltipContent>
+    </Tooltip>
   )
 }
 

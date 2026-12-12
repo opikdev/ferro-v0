@@ -4,6 +4,7 @@ import { type KeyboardEvent, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { useFetched } from '@/features/daemon/use-fetched'
 import { PROJECT_FILE } from '@/features/line/project-file'
 import { attempt } from '@/features/threads/store'
@@ -270,12 +271,11 @@ function NewCheck({
       onCancel()
     }
   }
-  const field =
-    'h-7.5 rounded-md bg-card px-2.5 text-[12px] outline-none placeholder:text-faint focus-visible:ring-1 focus-visible:ring-ring'
+  const field = 'bg-card text-[12px]'
   return (
     <Row
       title={
-        <input
+        <Input
           aria-label="New check name"
           // oxlint-disable-next-line jsx-a11y/no-autofocus -- opened by the user to type in
           autoFocus
@@ -288,7 +288,7 @@ function NewCheck({
       }
       detail={error && <span className="text-destructive">{error}</span>}
     >
-      <input
+      <Input
         aria-label="New check command"
         value={run}
         placeholder="pnpm test"

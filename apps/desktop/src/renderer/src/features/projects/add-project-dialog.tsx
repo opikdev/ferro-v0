@@ -3,11 +3,13 @@ import { useEffect, useId, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Progress } from '@/components/ui/progress'
 import { toast } from '@/components/ui/toast'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { InstallGitButton, useGitInstalled } from '@/features/setup/steps'
-import { cn } from '@/lib/utils'
 
 import { ADD_WAYS } from './add-ways'
 import {
@@ -23,6 +25,7 @@ import {
 } from './store'
 
 const FIRST_FIELD = '[data-slot=dialog-content] input'
+const LABEL = 'text-[12px] leading-normal font-normal text-muted-foreground'
 
 /** Adding a project three ways: a folder on this Mac, a repository to clone, or a new one. */
 export function AddProjectDialog() {
@@ -36,7 +39,9 @@ export function AddProjectDialog() {
           showCloseButton={false}
           className="top-[18%] left-1/2 block w-[min(480px,calc(100vw-32px))] -translate-x-1/2 translate-y-0 p-5"
         >
-          <DialogTitle className="mb-3.5">Add a project</DialogTitle>
+          <DialogHeader className="mb-3.5">
+            <DialogTitle>Add a project</DialogTitle>
+          </DialogHeader>
           {adding && (
             <>
               <WayPicker way={adding} />
@@ -55,26 +60,28 @@ export function AddProjectDialog() {
 /** The three ways, as cards like the first run's, the chosen one lit. */
 function WayPicker({ way }: { way: AddWay }) {
   return (
-    <fieldset aria-label="How" className="mb-4 grid grid-cols-3 gap-1.5">
+    <ToggleGroup
+      aria-label="How"
+      value={[way]}
+      onValueChange={(next) => {
+        const chosen = ADD_WAYS.find((each) => each.way === next[0])
+        if (chosen) openAddProject(chosen.way)
+      }}
+      spacing={1.5}
+      className="mb-4 grid w-full grid-cols-3 bg-transparent p-0"
+    >
       {ADD_WAYS.map((each) => (
-        <button
+        <ToggleGroupItem
           key={each.way}
-          type="button"
-          aria-pressed={each.way === way}
-          onClick={() => openAddProject(each.way)}
-          className={cn(
-            'flex flex-col items-center gap-1 rounded-xl px-2.5 py-3 ring-1 transition-colors duration-(--duration-fast)',
-            each.way === way
-              ? 'bg-selected text-foreground ring-transparent'
-              : 'text-subtle-foreground ring-border hover:bg-hover hover:text-foreground',
-          )}
+          value={each.way}
+          className="h-auto flex-col gap-1 rounded-xl px-2.5 py-3 text-[13px] font-normal text-subtle-foreground ring-1 ring-border data-pressed:ring-transparent"
         >
           <Icon icon={each.icon} size="md" />
           <span className="font-medium">{each.label}</span>
           <span className="text-[11.5px] text-faint">{each.detail}</span>
-        </button>
+        </ToggleGroupItem>
       ))}
-    </fieldset>
+    </ToggleGroup>
   )
 }
 
@@ -135,7 +142,10 @@ function CloneFields() {
         if (source.trim() !== '') void clone()
       }}
     >
-      <Field id={sourceId} label="Repository">
+      <Field className="gap-1.5">
+        <FieldLabel className={LABEL} htmlFor={sourceId}>
+          Repository
+        </FieldLabel>
         <Input
           id={sourceId}
           value={source}
@@ -145,7 +155,10 @@ function CloneFields() {
           spellCheck={false}
         />
       </Field>
-      <Field id={parentId} label="Clone into">
+      <Field className="gap-1.5">
+        <FieldLabel className={LABEL} htmlFor={parentId}>
+          Clone into
+        </FieldLabel>
         <div className="flex gap-2">
           <Input
             id={parentId}
@@ -171,12 +184,10 @@ function CloneFields() {
                 ? `${each.progress.stage}… ${each.progress.percent ?? 0}%`
                 : `Cloning ${each.source}…`}
             </div>
-            <div className="mt-1 h-1 overflow-hidden rounded-full bg-hover">
-              <div
-                className="h-full bg-progress transition-[width] duration-200 ease-out"
-                style={{ width: `${each.progress?.percent ?? 0}%` }}
-              />
-            </div>
+            <Progress
+              value={each.progress?.percent ?? 0}
+              className="mt-1 gap-0 [&_[data-slot=progress-indicator]]:bg-progress [&_[data-slot=progress-indicator]]:duration-200 [&_[data-slot=progress-track]]:bg-hover"
+            />
           </div>
           <Button size="pick" variant="ghost" onClick={() => cancelClone(id)}>
             Cancel
@@ -216,7 +227,10 @@ function NewForm() {
         if (name.trim() !== '') void create()
       }}
     >
-      <Field id={nameId} label="Name">
+      <Field className="gap-1.5">
+        <FieldLabel className={LABEL} htmlFor={nameId}>
+          Name
+        </FieldLabel>
         <Input
           id={nameId}
           value={name}
@@ -226,7 +240,10 @@ function NewForm() {
           spellCheck={false}
         />
       </Field>
-      <Field id={parentId} label="In">
+      <Field className="gap-1.5">
+        <FieldLabel className={LABEL} htmlFor={parentId}>
+          In
+        </FieldLabel>
         <div className="flex gap-2">
           <Input
             id={parentId}
@@ -255,17 +272,6 @@ function NewForm() {
         )}
       </div>
     </form>
-  )
-}
-
-function Field({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[12px] text-muted-foreground">
-        {label}
-      </label>
-      {children}
-    </div>
   )
 }
 

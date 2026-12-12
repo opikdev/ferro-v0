@@ -4,7 +4,17 @@ import { Copy01Icon } from '@hugeicons/core-free-icons'
 import { Icon } from '@/components/icon'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { FieldLegend, FieldSet } from '@/components/ui/field'
+import { Item, ItemActions, ItemContent, ItemGroup, ItemTitle } from '@/components/ui/item'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { useFetched } from '@/features/daemon/use-fetched'
 import { attempt } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
@@ -47,31 +57,35 @@ export function TrustReviewDialog({
         showCloseButton={false}
         className="top-1/2 left-1/2 flex max-h-[85vh] w-[min(640px,92vw)] -translate-1/2 flex-col gap-3 p-5"
       >
-        <DialogTitle>What {project.name} runs</DialogTitle>
-        <p className="text-[12.5px] text-muted-foreground">
-          These run with your permissions when agents work in this project. Trust them only if you
-          know what they do.
-        </p>
-        <div className="-mx-1 flex min-h-0 flex-col gap-4 overflow-auto px-1">
-          {review.state === 'loading' && <p className="text-muted-foreground">Reading…</p>}
-          {review.state === 'failed' && <p className="text-destructive">{review.message}</p>}
-          {review.state === 'ready' && groups.length === 0 && (
-            <p className="text-muted-foreground">It runs nothing of its own.</p>
-          )}
-          {groups.map((group) => (
-            <section key={group.title}>
-              <h4 className="mb-1.5 text-[12.5px] font-medium text-muted-foreground">
-                {group.title}
-              </h4>
-              <ul className="flex flex-col gap-px overflow-hidden rounded-xl">
-                {group.items.map((item) => (
-                  <ReviewItem key={`${item.key}:${item.status}`} item={item} />
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
-        <div className="flex justify-end gap-2 pt-1">
+        <DialogHeader className="gap-3">
+          <DialogTitle>What {project.name} runs</DialogTitle>
+          <DialogDescription className="text-[12.5px]">
+            These run with your permissions when agents work in this project. Trust them only if you
+            know what they do.
+          </DialogDescription>
+        </DialogHeader>
+        <ScrollArea className="-mx-1 min-h-0 flex-1 px-1">
+          <div className="flex flex-col gap-4">
+            {review.state === 'loading' && <p className="text-muted-foreground">Reading…</p>}
+            {review.state === 'failed' && <p className="text-destructive">{review.message}</p>}
+            {review.state === 'ready' && groups.length === 0 && (
+              <p className="text-muted-foreground">It runs nothing of its own.</p>
+            )}
+            {groups.map((group) => (
+              <FieldSet key={group.title} className="gap-0">
+                <FieldLegend variant="label" className="mb-1.5 text-muted-foreground">
+                  {group.title}
+                </FieldLegend>
+                <ItemGroup className="gap-px overflow-hidden rounded-xl">
+                  {group.items.map((item) => (
+                    <ReviewItem key={`${item.key}:${item.status}`} item={item} />
+                  ))}
+                </ItemGroup>
+              </FieldSet>
+            ))}
+          </div>
+        </ScrollArea>
+        <DialogFooter className="pt-1">
           {trusted ? (
             <>
               <Button variant="ghost" onClick={() => onOpenChange(false)}>
@@ -94,7 +108,7 @@ export function TrustReviewDialog({
               </Button>
             </>
           )}
-        </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )
@@ -104,14 +118,19 @@ function ReviewItem({ item }: { item: SetupItem }) {
   const status = STATUS[item.status]
   const removed = item.status === 'removed'
   return (
-    <li className="bg-card px-3.5 py-2.5">
-      <div className="flex items-center gap-2">
-        <span
-          className={cn('min-w-0 flex-1 truncate', removed && 'text-muted-foreground line-through')}
+    <Item className="gap-y-0 rounded-none border-0 bg-card px-3.5 py-2.5">
+      <ItemContent className={cn('min-w-0 flex-row items-center gap-2')}>
+        <ItemTitle
+          className={cn(
+            'line-clamp-none block min-w-0 flex-1 truncate text-[13px] font-normal',
+            removed && 'text-muted-foreground line-through',
+          )}
         >
           {item.name}
-        </span>
+        </ItemTitle>
         <span className="truncate font-mono text-[11.5px] text-faint">{item.source}</span>
+      </ItemContent>
+      <ItemActions className="gap-2">
         <Badge tone={status.tone}>{status.label}</Badge>
         {!removed && (
           <Button
@@ -123,22 +142,22 @@ function ReviewItem({ item }: { item: SetupItem }) {
             <Icon icon={Copy01Icon} />
           </Button>
         )}
-      </div>
+      </ItemActions>
       {item.before !== null && (
-        <pre className="mt-1.5 max-h-40 overflow-auto font-mono text-[11.5px] leading-[1.5] break-words whitespace-pre-wrap text-destructive">
+        <pre className="mt-1.5 max-h-40 basis-full overflow-auto font-mono text-[11.5px] leading-[1.5] break-words whitespace-pre-wrap text-destructive">
           − {item.before}
         </pre>
       )}
       {!removed && item.text !== item.name && (
         <pre
           className={cn(
-            'mt-1.5 max-h-40 overflow-auto font-mono text-[11.5px] leading-[1.5] break-words whitespace-pre-wrap',
+            'mt-1.5 max-h-40 basis-full overflow-auto font-mono text-[11.5px] leading-[1.5] break-words whitespace-pre-wrap',
             item.before === null ? 'text-subtle-foreground' : 'text-progress',
           )}
         >
           {item.before === null ? item.text : `+ ${item.text}`}
         </pre>
       )}
-    </li>
+    </Item>
   )
 }

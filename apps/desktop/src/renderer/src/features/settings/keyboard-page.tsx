@@ -3,6 +3,7 @@ import { type KeyboardEvent, useState } from 'react'
 
 import { Icon, IconAction } from '@/components/icon'
 import { Button } from '@/components/ui/button'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Kbd, KbdGroup } from '@/components/ui/kbd'
 import { useKeyOverrides, useKeymap } from '@/features/commands/use-keymap'
 import { attempt } from '@/features/threads/store'
@@ -40,20 +41,18 @@ export function KeyboardPage() {
   return (
     <Page title="Keyboard" lead="Click a shortcut and press new keys. Esc cancels, ⌫ removes it.">
       <div className="mb-6 flex items-center gap-2">
-        <label className="relative flex-1">
-          <Icon
-            icon={Search01Icon}
-            size="sm"
-            className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground"
-          />
-          <input
+        <InputGroup className="flex-1 rounded-md border-0 bg-raised focus-within:ring-1 focus-within:ring-ring">
+          <InputGroupAddon className="pl-2.5">
+            <Icon icon={Search01Icon} size="sm" />
+          </InputGroupAddon>
+          <InputGroupInput
             aria-label="Filter shortcuts"
             value={query}
             placeholder="Filter by name or keys"
             onChange={(event) => setQuery(event.target.value)}
-            className="h-8 w-full rounded-md bg-raised pr-2.5 pl-8 text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+            className="pr-2.5 pl-2!"
           />
-        </label>
+        </InputGroup>
         {changed && (
           <Button variant="secondary" onClick={() => save({})}>
             Reset all
@@ -152,8 +151,8 @@ function KeyRow({
           onClick={() => save(rebind(id, COMMANDS[id].keys))}
         />
       )}
-      <button
-        type="button"
+      <Button
+        variant="ghost"
         data-key-recorder
         aria-label={
           recording ? `Press new keys for ${labelOf(id)}` : `Change keys for ${labelOf(id)}`
@@ -164,7 +163,7 @@ function KeyRow({
           if (recording) stop()
         }}
         className={cn(
-          'flex h-7 min-w-24 items-center justify-end rounded-md px-1.5 outline-none hover:bg-hover focus-visible:ring-1 focus-visible:ring-ring',
+          'h-7 min-w-24 justify-end px-1.5 font-normal text-foreground outline-none focus-visible:ring-1 focus-visible:ring-ring',
           recording && 'bg-hover ring-1 ring-ring',
         )}
       >
@@ -177,7 +176,7 @@ function KeyRow({
           </KbdGroup>
         )}
         {!recording && keys.length === 0 && <span className="text-[12px] text-faint">None</span>}
-      </button>
+      </Button>
     </Row>
   )
 }

@@ -1,8 +1,19 @@
-import { CheckmarkCircle02Icon, Loading03Icon } from '@hugeicons/core-free-icons'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { CheckmarkCircle02Icon } from '@hugeicons/core-free-icons'
+import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
+import { Field as FieldRoot, FieldError, FieldLegend, FieldSet } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from '@/components/ui/item'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Select,
   SelectContent,
@@ -10,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Spinner } from '@/components/ui/spinner'
 import { useDaemonStatus } from '@/features/daemon/status'
 import { cn } from '@/lib/utils'
 
@@ -29,13 +41,15 @@ export function Page({
   children: ReactNode
 }) {
   return (
-    <div className="h-full overflow-auto px-[clamp(20px,4vw,48px)] pt-6.5 pb-10">
-      <div className="mx-auto w-full max-w-[720px]">
-        <h2 className="mb-1 text-[20px] font-medium tracking-[-0.02em]">{title}</h2>
-        {lead ? <p className="mb-5 text-subtle-foreground">{lead}</p> : <div className="h-4" />}
-        {children}
+    <ScrollArea className="h-full">
+      <div className="px-[clamp(20px,4vw,48px)] pt-6.5 pb-10">
+        <div className="mx-auto w-full max-w-[720px]">
+          <h2 className="mb-1 text-[20px] font-medium tracking-[-0.02em]">{title}</h2>
+          {lead ? <p className="mb-5 text-subtle-foreground">{lead}</p> : <div className="h-4" />}
+          {children}
+        </div>
       </div>
-    </div>
+    </ScrollArea>
   )
 }
 
@@ -53,14 +67,16 @@ export function Section({
   children: ReactNode
 }) {
   return (
-    <section className="mb-6">
+    <FieldSet className="mb-6 gap-0">
       <div className="mb-2 flex min-h-6 items-center justify-between gap-3">
-        <h4 className="text-[12.5px] font-medium text-muted-foreground">{title}</h4>
+        <FieldLegend variant="label" className="mb-0 text-muted-foreground">
+          {title}
+        </FieldLegend>
         {action}
       </div>
-      <div className="flex flex-col gap-px overflow-hidden rounded-xl">{children}</div>
+      <ItemGroup className="gap-px overflow-hidden rounded-xl">{children}</ItemGroup>
       {detail && <p className="mt-2 text-[12px] text-muted-foreground">{detail}</p>}
-    </section>
+    </FieldSet>
   )
 }
 
@@ -74,12 +90,15 @@ export function Row({
   detail,
   children,
   className,
+  render,
 }: {
   id?: string | undefined
   title: ReactNode
   detail?: ReactNode
   children?: ReactNode
   className?: string
+  /** The whole row as something else, such as a button that opens it. */
+  render?: ReactElement
 }) {
   const flash = useSettings((state) =>
     id !== undefined && state.flash?.row === id ? state.flash.at : null,
@@ -89,23 +108,28 @@ export function Row({
     if (flash !== null) ref.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [flash])
   return (
-    <div
+    <Item
       ref={ref}
+      render={render}
       data-setting={id}
       // A new key restarts the flash each time the row is found again.
       key={flash ?? undefined}
       className={cn(
-        'flex min-h-13 items-center gap-3.5 bg-raised px-3.5 py-3',
+        'min-h-13 flex-nowrap gap-3.5 rounded-none border-0 bg-raised px-3.5 py-3 text-[13px]',
         flash !== null && 'animate-row-flash',
         className,
       )}
     >
-      <div className="min-w-0 flex-1">
-        <div className="text-foreground">{title}</div>
-        {detail && <div className="text-[12px] text-muted-foreground">{detail}</div>}
-      </div>
-      {children}
-    </div>
+      <ItemContent className="min-w-0 gap-0">
+        <ItemTitle className="line-clamp-none text-[13px] font-normal text-foreground">
+          {title}
+        </ItemTitle>
+        {detail && (
+          <ItemDescription className="line-clamp-none text-[12px]">{detail}</ItemDescription>
+        )}
+      </ItemContent>
+      {children && <ItemActions className="gap-3.5">{children}</ItemActions>}
+    </Item>
   )
 }
 
@@ -129,7 +153,7 @@ export function Waiting({ failed }: { failed?: string }) {
   return (
     <Section title="Loading">
       <Row title={<span className="text-muted-foreground">Loading…</span>}>
-        <Icon icon={Loading03Icon} className="animate-spin text-faint motion-reduce:animate-none" />
+        <Spinner className="text-faint motion-reduce:animate-none" />
       </Row>
     </Section>
   )
@@ -191,7 +215,7 @@ export function Field({
     }
   }
   return (
-    <span className="flex flex-col items-end gap-1">
+    <FieldRoot className="w-auto items-end gap-1 *:w-auto">
       <span className="flex items-center gap-2">
         {saved !== 0 && (
           <output className="flex items-center gap-1 text-[12px] text-primary">
@@ -202,7 +226,7 @@ export function Field({
         {unit?.before && (
           <span className="font-mono text-[12px] text-muted-foreground">{unit.before}</span>
         )}
-        <input
+        <Input
           aria-label={label}
           aria-invalid={error !== null}
           value={draft ?? value}
@@ -222,7 +246,7 @@ export function Field({
             }
           }}
           className={cn(
-            'h-7.5 rounded-md bg-card px-2.5 text-[12px] text-subtle-foreground outline-none placeholder:text-faint focus-visible:ring-1 focus-visible:ring-ring',
+            'w-auto border-0 bg-card px-2.5 py-0 text-[12px] text-subtle-foreground placeholder:text-faint focus-visible:ring-1 focus-visible:ring-ring',
             mono && 'font-mono',
             error !== null && 'ring-1 ring-destructive focus-visible:ring-destructive',
             className,
@@ -233,11 +257,9 @@ export function Field({
         )}
       </span>
       {error !== null && (
-        <span role="alert" className="max-w-80 text-right text-[12px] text-destructive">
-          {error}
-        </span>
+        <FieldError className="max-w-80 text-right text-[12px]">{error}</FieldError>
       )}
-    </span>
+    </FieldRoot>
   )
 }
 

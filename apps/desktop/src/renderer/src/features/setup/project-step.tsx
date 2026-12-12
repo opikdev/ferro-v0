@@ -1,17 +1,26 @@
-import { Checkbox } from '@base-ui/react/checkbox'
 import type { ProjectSuggestion } from '@ferro/protocol'
-import { Loading03Icon, Tick02Icon } from '@hugeicons/core-free-icons'
 import { useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+  ItemDescription,
+} from '@/components/ui/item'
+import { Spinner } from '@/components/ui/spinner'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useFetched } from '@/features/daemon/use-fetched'
 import { ADD_WAYS } from '@/features/projects/add-ways'
 import { type AddWay, addFolders, chooseAndAdd, openAddProject } from '@/features/projects/store'
 import { shortPath } from '@/features/terminals/terminal-parts'
 import { ago } from '@/features/threads/ago'
 import { useNow } from '@/features/threads/now'
-import { cn } from '@/lib/utils'
 
 import { preTicked, sessionsLabel } from './suggested'
 
@@ -44,7 +53,7 @@ export function ProjectStep({
     return (
       <>
         <p className="mt-6 flex items-center justify-center gap-2 text-[12.5px] text-faint">
-          <Icon icon={Loading03Icon} className="animate-spin motion-reduce:animate-none" />
+          <Spinner className="motion-reduce:animate-none" />
           Looking for folders you’ve worked in…
         </p>
         {onStart && <StartRow onStart={onStart} />}
@@ -54,20 +63,31 @@ export function ProjectStep({
   if (suggestions.length === 0) {
     return (
       <>
-        <div className="mt-6 grid grid-cols-3 gap-1.5">
+        <ItemGroup className="mt-6 grid grid-cols-3 gap-1.5">
           {ADD_WAYS.map((each) => (
-            <button
+            <Item
               key={each.way}
-              type="button"
-              onClick={() => add(each.way)}
-              className="flex flex-col items-center gap-1.5 rounded-xl bg-raised px-2.5 py-3.5 text-subtle-foreground hover:bg-hover hover:text-foreground"
+              render={
+                <button
+                  type="button"
+                  aria-label={`${each.label}: ${each.detail}`}
+                  onClick={() => add(each.way)}
+                />
+              }
+              className="cursor-default flex-col gap-1.5 rounded-xl border-0 bg-raised px-2.5 py-3.5 text-subtle-foreground hover:bg-hover hover:text-foreground"
             >
-              <Icon icon={each.icon} size="md" />
-              <span className="font-medium text-foreground">{each.label}</span>
-              <span className="text-[11.5px] text-faint">{each.detail}</span>
-            </button>
+              <ItemMedia>
+                <Icon icon={each.icon} size="md" />
+              </ItemMedia>
+              <ItemContent className="items-center gap-1.5">
+                <ItemTitle className="text-[12.5px] text-foreground">{each.label}</ItemTitle>
+                <ItemDescription className="text-center text-[11.5px] text-faint">
+                  {each.detail}
+                </ItemDescription>
+              </ItemContent>
+            </Item>
           ))}
-        </div>
+        </ItemGroup>
         <DropHint />
         {onStart && <StartRow onStart={onStart} />}
       </>
@@ -93,7 +113,7 @@ export function ProjectStep({
         <span className="font-medium text-subtle-foreground">Projects</span>
         <span>optional · folders you worked in lately</span>
       </div>
-      <div className="rounded-xl bg-raised p-1">
+      <ItemGroup className="gap-0 rounded-xl bg-raised p-1">
         {shown.map((each) => (
           <SuggestionRow
             key={each.path}
@@ -103,15 +123,15 @@ export function ProjectStep({
           />
         ))}
         {!all && suggestions.length > FIRST_ROWS && (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
             onClick={() => setAll(true)}
-            className="w-full rounded-lg px-2.5 py-1.5 text-left text-muted-foreground hover:bg-hover hover:text-foreground"
+            className="h-auto w-full justify-start rounded-lg px-2.5 py-1.5 text-left font-normal text-muted-foreground"
           >
             Show all {suggestions.length}
-          </button>
+          </Button>
         )}
-      </div>
+      </ItemGroup>
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5">
         <div className="flex flex-wrap gap-0.5">
           {ADD_WAYS.map((each) => (
@@ -154,32 +174,30 @@ function SuggestionRow({
 }) {
   const now = useNow()
   return (
-    <Checkbox.Root
-      checked={ticked}
-      onCheckedChange={onTick}
-      title={suggestion.path}
-      className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-hover"
-    >
-      <span
-        className={cn(
-          'grid size-4 flex-none place-items-center rounded-[4.5px] ring-[1.5px] ring-faint ring-inset',
-          ticked && 'bg-primary ring-0',
-        )}
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Item
+            size="xs"
+            // oxlint-disable-next-line jsx-a11y/label-has-associated-control -- the row's text names the checkbox
+            render={<label />}
+            className="cursor-default flex-nowrap gap-2.5 rounded-lg border-0 px-2.5 py-2 text-left hover:bg-hover"
+          />
+        }
       >
-        <Checkbox.Indicator>
-          <Icon icon={Tick02Icon} size="sm" className="text-primary-foreground" />
-        </Checkbox.Indicator>
-      </span>
-      <span className="flex min-w-0 flex-1 items-baseline gap-2">
-        <span className="flex-none text-foreground">{suggestion.name}</span>
-        <span className="truncate font-mono text-[11.5px] text-faint">
-          {shortPath(suggestion.path)}
-        </span>
-      </span>
-      <span className="flex-none text-[11.5px] text-faint">
-        {sessionsLabel(suggestion.sessions)} · {ago(suggestion.lastUsed, now)}
-      </span>
-    </Checkbox.Root>
+        <Checkbox checked={ticked} onCheckedChange={onTick} />
+        <ItemContent className="min-w-0 flex-row items-baseline gap-2">
+          <span className="flex-none text-foreground">{suggestion.name}</span>
+          <span className="truncate font-mono text-[11.5px] text-faint">
+            {shortPath(suggestion.path)}
+          </span>
+        </ItemContent>
+        <ItemActions className="text-[11.5px] text-faint">
+          {sessionsLabel(suggestion.sessions)} · {ago(suggestion.lastUsed, now)}
+        </ItemActions>
+      </TooltipTrigger>
+      <TooltipContent>{suggestion.path}</TooltipContent>
+    </Tooltip>
   )
 }
 

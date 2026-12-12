@@ -1,30 +1,29 @@
-import { Autocomplete } from '@base-ui/react/autocomplete'
 import type { Agent, ProviderInfo } from '@ferro/protocol'
-import {
-  ArrowDown01Icon,
-  Search01Icon,
-  StarIcon,
-  Tick02Icon,
-  UserIcon,
-} from '@hugeicons/core-free-icons'
+import { ArrowDown01Icon, StarIcon, Tick02Icon, UserIcon } from '@hugeicons/core-free-icons'
 import { type KeyboardEvent, useRef, useState } from 'react'
 
+import { ClearButton } from '@/components/clear-button'
 import { Icon } from '@/components/icon'
-import { buttonVariants } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Separator } from '@/components/ui/separator'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { AgentTile } from '@/features/agents/agent-tile'
 import { cn } from '@/lib/utils'
 
 import { EffortFixed, EffortSlider } from './effort-slider'
 import { EFFORT_NAMES, PROVIDER_NAMES } from './names'
-import {
-  type PickerRow,
-  type PickerSection,
-  type PickerTab,
-  pickerSections,
-  pickerTabs,
-} from './picker-sections'
+import { type PickerRow, type PickerTab, pickerSections, pickerTabs } from './picker-sections'
 import { ProviderLogo } from './provider-logo'
 import { type ModelChoice, effortFor, toggleStar, usable, useProviders } from './store'
 
@@ -41,8 +40,7 @@ interface DefaultChoice {
   onChoose: () => void
 }
 
-const ROW =
-  'flex min-h-11 w-full cursor-default items-center gap-2.5 rounded-md px-2 py-1 text-left data-highlighted:bg-hover'
+const ROW = 'min-h-11 w-full gap-2.5 px-2 py-1 text-left'
 
 /**
  * The composer's one chip for which agent and model run the thread, and how hard it thinks. Its
@@ -141,7 +139,7 @@ export function ModelPicker({
     >
       <PopoverTrigger
         aria-label="Model and effort"
-        className={cn(buttonVariants({ variant: 'ghost', size: 'pick' }), 'max-w-65')}
+        render={<Button variant="ghost" size="sm" className="max-w-65 gap-1.5 px-2 font-normal" />}
       >
         {chosenAgent && (
           <>
@@ -172,55 +170,60 @@ export function ModelPicker({
       >
         <div className="flex min-h-0 flex-1">
           {tabs.length > 0 && (
-            <nav
+            <Tabs
+              orientation="vertical"
+              // While searching, no provider is the one in view.
+              value={query === '' ? shownTab : null}
+              onValueChange={(next: PickerTab) => {
+                setTab(next)
+                setQuery('')
+              }}
               aria-label="Providers"
-              className="flex w-12 flex-none flex-col gap-0.5 overflow-y-auto border-r border-border p-1.5"
+              className="w-12 flex-none gap-0 overflow-y-auto border-r border-border"
             >
-              {tabs.map((each, index) => (
-                <RailTab
-                  key={each}
-                  tab={each}
-                  active={query === '' && each === shownTab}
-                  inUse={each === home}
-                  divided={index > 0 && tabs[index - 1] === 'agents' && each !== 'agents'}
-                  onPick={() => {
-                    setTab(each)
+              <TabsList className="h-auto w-full gap-0.5 rounded-none bg-transparent p-1.5">
+                {tabs.map((each, index) => (
+                  <RailTab
+                    key={each}
+                    tab={each}
+                    inUse={each === home}
+                    divided={index > 0 && tabs[index - 1] === 'agents' && each !== 'agents'}
+                  />
+                ))}
+              </TabsList>
+            </Tabs>
+          )}
+          <Command
+            shouldFilter={false}
+            loop
+            className="min-w-0 flex-1 rounded-none! bg-transparent p-0"
+          >
+            <CommandInput
+              ref={search}
+              aria-label={agentList.length > 0 ? 'Search models and agents' : 'Search models'}
+              placeholder={agentList.length > 0 ? 'Search models and agents' : 'Search models'}
+              value={query}
+              onValueChange={setQuery}
+              onKeyDown={onKeyDown}
+              spellCheck={false}
+            >
+              {query !== '' && (
+                <ClearButton
+                  onClear={() => {
                     setQuery('')
+                    search.current?.focus()
                   }}
                 />
-              ))}
-            </nav>
-          )}
-          <Autocomplete.Root
-            inline
-            open
-            mode="none"
-            autoHighlight="always"
-            items={sections}
-            value={query}
-            onValueChange={setQuery}
-            itemToStringValue={rowText}
-          >
-            <div className="flex min-w-0 flex-1 flex-col">
-              <div className="flex h-9.5 flex-none items-center gap-2 border-b border-border px-3 text-faint">
-                <Icon icon={Search01Icon} />
-                <Autocomplete.Input
-                  ref={search}
-                  aria-label={agentList.length > 0 ? 'Search models and agents' : 'Search models'}
-                  placeholder={agentList.length > 0 ? 'Search models and agents' : 'Search models'}
-                  onKeyDown={onKeyDown}
-                  spellCheck={false}
-                  className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-faint"
-                />
-              </div>
-              {sections.length === 0 && (
-                <p className="px-4 py-6 text-center text-faint">Nothing matches “{query}”.</p>
               )}
-              <Autocomplete.List className="min-h-0 flex-1 overflow-y-auto p-1 empty:hidden">
-                {(section: PickerSection) => (
-                  <Autocomplete.Group key={section.value} items={section.items}>
-                    {section.label !== null && (
-                      <Autocomplete.GroupLabel className="flex items-center justify-between gap-1.5 px-2 pt-2 pb-0.75 text-[11.5px] text-faint">
+            </CommandInput>
+            <CommandList className="max-h-none min-h-0 flex-1 p-1">
+              <CommandEmpty>Nothing matches “{query}”.</CommandEmpty>
+              {sections.map((section) => (
+                <CommandGroup
+                  key={section.value}
+                  heading={
+                    section.label === null ? undefined : (
+                      <>
                         <span className="flex items-center gap-1.5">
                           {query !== '' && section.provider && (
                             <ProviderLogo provider={section.provider} className="size-3" />
@@ -234,28 +237,28 @@ export function ModelPicker({
                               : `${section.items.length} models`}
                           </span>
                         )}
-                      </Autocomplete.GroupLabel>
-                    )}
-                    <Autocomplete.Collection>
-                      {(row: PickerRow) => (
-                        <Row
-                          key={rowKey(row)}
-                          row={row}
-                          choice={choice}
-                          agentChosen={agents?.chosen ?? null}
-                          defaultChosen={fallback?.chosen ?? false}
-                          showLogo={
-                            query !== '' || (row.kind === 'model' && row.starredAt !== undefined)
-                          }
-                          onPick={() => pick(row)}
-                        />
-                      )}
-                    </Autocomplete.Collection>
-                  </Autocomplete.Group>
-                )}
-              </Autocomplete.List>
-            </div>
-          </Autocomplete.Root>
+                      </>
+                    )
+                  }
+                  className="p-0 **:[[cmdk-group-heading]]:flex **:[[cmdk-group-heading]]:items-center **:[[cmdk-group-heading]]:justify-between **:[[cmdk-group-heading]]:gap-1.5 **:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:pt-2 **:[[cmdk-group-heading]]:pb-0.75 **:[[cmdk-group-heading]]:text-[11.5px] **:[[cmdk-group-heading]]:font-normal **:[[cmdk-group-heading]]:text-faint"
+                >
+                  {section.items.map((row) => (
+                    <Row
+                      key={rowKey(row)}
+                      row={row}
+                      choice={choice}
+                      agentChosen={agents?.chosen ?? null}
+                      defaultChosen={fallback?.chosen ?? false}
+                      showLogo={
+                        query !== '' || (row.kind === 'model' && row.starredAt !== undefined)
+                      }
+                      onPick={() => pick(row)}
+                    />
+                  ))}
+                </CommandGroup>
+              ))}
+            </CommandList>
+          </Command>
         </div>
         {levels.length > 0 ? (
           <EffortSlider
@@ -272,37 +275,20 @@ export function ModelPicker({
 }
 
 /** A tab on the rail: a logo, its name on hover, and a dot on the one in use. */
-function RailTab({
-  tab,
-  active,
-  inUse,
-  divided,
-  onPick,
-}: {
-  tab: PickerTab
-  active: boolean
-  inUse: boolean
-  divided: boolean
-  onPick: () => void
-}) {
+function RailTab({ tab, inUse, divided }: { tab: PickerTab; inUse: boolean; divided: boolean }) {
   const name = tab === 'starred' ? 'Starred' : tab === 'agents' ? 'Agents' : PROVIDER_NAMES[tab]
   return (
     <>
-      {divided && <span aria-hidden className="mx-0.5 my-1 h-px flex-none bg-border" />}
+      {divided && <Separator className="mx-0.5 my-1 w-auto flex-none" />}
       <Tooltip>
         <TooltipTrigger
           render={
-            <button
-              type="button"
+            <TabsTrigger
+              value={tab}
               aria-label={name}
-              aria-pressed={active}
               // Keeps the caret in the search, so typing carries on after a click.
               onMouseDown={(event) => event.preventDefault()}
-              onClick={onPick}
-              className={cn(
-                'relative grid h-8.5 w-9 flex-none place-items-center rounded-lg text-muted-foreground hover:bg-hover hover:text-foreground',
-                active && 'bg-selected text-foreground',
-              )}
+              className="relative h-8.5 w-9 flex-none justify-center rounded-lg border-0 px-0 text-muted-foreground group-data-vertical/tabs:justify-center hover:bg-hover data-active:bg-selected data-active:shadow-none dark:data-active:bg-selected"
             />
           }
         >
@@ -343,16 +329,25 @@ function Row({
 }) {
   if (row.kind === 'default') {
     return (
-      <Autocomplete.Item value={row} onClick={onPick} className={cn(ROW, 'min-h-9')}>
+      <CommandItem
+        value={rowKey(row)}
+        onSelect={onPick}
+        data-checked={defaultChosen}
+        className={cn(ROW, 'min-h-9')}
+      >
         <span className="flex-1 text-foreground">Your default</span>
-        {defaultChosen && <Icon icon={Tick02Icon} className="text-primary" />}
-      </Autocomplete.Item>
+      </CommandItem>
     )
   }
   if (row.kind === 'agent') {
     const { agent } = row
     return (
-      <Autocomplete.Item value={row} onClick={onPick} className={ROW}>
+      <CommandItem
+        value={rowKey(row)}
+        onSelect={onPick}
+        data-checked={(agent?.name ?? null) === agentChosen}
+        className={ROW}
+      >
         {agent ? (
           <AgentTile agent={agent} small />
         ) : (
@@ -366,10 +361,7 @@ function Row({
             {agent ? agent.description : 'Just the model you pick'}
           </span>
         </span>
-        {(agent?.name ?? null) === agentChosen && (
-          <Icon icon={Tick02Icon} className="text-primary" />
-        )}
-      </Autocomplete.Item>
+      </CommandItem>
     )
   }
   return (
@@ -406,12 +398,7 @@ function ModelRow({
   const chosen = !defaultChosen && inUse && (!pair || starredAt === choice.effort)
   const detail = pair ? PROVIDER_NAMES[provider.provider] : model.description
   return (
-    <Autocomplete.Item
-      value={row}
-      onClick={onPick}
-      title={model.description ? `${model.name}: ${model.description}` : model.name}
-      className={cn(ROW, 'group/row')}
-    >
+    <CommandItem value={rowKey(row)} onSelect={onPick} className={cn(ROW, 'group/row')}>
       {showLogo && <ProviderLogo provider={provider.provider} />}
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5 text-foreground">
@@ -419,13 +406,13 @@ function ModelRow({
           {pair && starredAt && <Tag>{EFFORT_NAMES[starredAt]}</Tag>}
           {!pair && provider.models[0]?.id === model.id && <Tag>default</Tag>}
         </span>
-        {detail && <span className="block truncate text-[11.5px] text-faint">{detail}</span>}
+        {detail && <Detail text={detail} />}
       </span>
-      {chosen && <Icon icon={Tick02Icon} className="text-primary" />}
-      <button
-        type="button"
+      {chosen && <Icon icon={Tick02Icon} className="text-progress!" />}
+      <Button
+        variant="ghost"
+        size="icon-xs"
         aria-label={isStarred ? `Unstar ${model.name}` : `Star ${model.name} with its effort`}
-        title={isStarred ? 'Unstar' : 'Star with its effort'}
         onMouseDown={(event) => event.preventDefault()}
         onClick={(event) => {
           // Starring isn't picking.
@@ -437,35 +424,47 @@ function ModelRow({
           })
         }}
         className={cn(
-          'grid size-5.5 flex-none place-items-center rounded-md hover:bg-selected',
+          'flex-none hover:bg-selected',
           isStarred
             ? 'text-attention'
-            : 'text-faint opacity-0 group-hover/row:opacity-100 group-data-highlighted/row:opacity-100 hover:text-foreground',
+            : 'opacity-0 group-hover/row:opacity-100 group-data-selected/command-item:opacity-100 hover:text-foreground',
         )}
       >
         <Icon icon={StarIcon} />
-      </button>
-    </Autocomplete.Item>
+      </Button>
+    </CommandItem>
+  )
+}
+
+/** A model's line, in full in a tooltip only when the row cuts it short. */
+function Detail({ text }: { text: string }) {
+  const [cut, setCut] = useState(false)
+  return (
+    <Tooltip disabled={!cut}>
+      <TooltipTrigger
+        delay={600}
+        render={
+          <span
+            onPointerEnter={(event) =>
+              setCut(event.currentTarget.scrollWidth > event.currentTarget.clientWidth)
+            }
+            className="block truncate text-[11.5px] text-faint"
+          />
+        }
+      >
+        {text}
+      </TooltipTrigger>
+      <TooltipContent side="bottom" className="max-w-80">
+        {text}
+      </TooltipContent>
+    </Tooltip>
   )
 }
 
 function Tag({ children }: { children: string }) {
   return (
-    <span className="flex-none rounded-xs bg-hover px-1.25 text-[10.5px] text-subtle-foreground">
-      {children}
-    </span>
+    <Badge className="h-auto flex-none rounded-xs bg-hover px-1.25 text-[10.5px]">{children}</Badge>
   )
-}
-
-function rowText(row: PickerRow): string {
-  switch (row.kind) {
-    case 'model':
-      return row.model.name
-    case 'agent':
-      return row.agent?.name ?? 'No agent'
-    case 'default':
-      return 'Your default'
-  }
 }
 
 function rowKey(row: PickerRow): string {

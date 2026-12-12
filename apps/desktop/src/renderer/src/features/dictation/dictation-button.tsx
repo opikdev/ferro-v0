@@ -1,8 +1,10 @@
 import type { SpeechModel } from '@ferro/protocol'
-import { Loading03Icon, Mic01Icon } from '@hugeicons/core-free-icons'
+import { Mic01Icon } from '@hugeicons/core-free-icons'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
+import { Progress } from '@/components/ui/progress'
+import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useKeys } from '@/features/commands/use-keymap'
 import { cn } from '@/lib/utils'
@@ -42,7 +44,7 @@ export function DictationButton({
             />
           }
         >
-          <Icon icon={Mic01Icon} size="md" />
+          <Icon icon={Mic01Icon} />
         </TooltipTrigger>
         <TooltipContent className="max-w-64">
           {model.state === 'failed'
@@ -73,13 +75,9 @@ export function DictationButton({
           }
         >
           {phase === 'starting' || phase === 'finishing' ? (
-            <Icon
-              icon={Loading03Icon}
-              size="md"
-              className="animate-spin motion-reduce:animate-none"
-            />
+            <Spinner className="size-3.5 motion-reduce:animate-none" />
           ) : (
-            <Icon icon={Mic01Icon} size="md" />
+            <Icon icon={Mic01Icon} />
           )}
         </TooltipTrigger>
         <TooltipContent>
@@ -114,9 +112,7 @@ function Downloading({ model }: { model: Extract<SpeechModel, { state: 'download
   return (
     <Tooltip>
       <TooltipTrigger render={<span className="grid size-7.5 place-items-center text-primary" />}>
-        <progress value={done} max={1} className="sr-only">
-          Getting the speech model
-        </progress>
+        <Progress value={done} max={1} aria-label="Getting the speech model" className="sr-only" />
         <svg aria-hidden viewBox="0 0 18 18" className="size-4.5 -rotate-90">
           <circle
             cx="9"

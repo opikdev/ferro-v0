@@ -6,12 +6,23 @@ import type {
   Terminal,
   TerminalId,
 } from '@ferro/protocol'
-import { CheckmarkCircle02Icon, Loading03Icon } from '@hugeicons/core-free-icons'
+import { CheckmarkCircle02Icon } from '@hugeicons/core-free-icons'
 import { type ReactNode, useId, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
+import { Field, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
+} from '@/components/ui/item'
+import { Spinner } from '@/components/ui/spinner'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ProviderLogo } from '@/features/providers/provider-logo'
 import { useTerminals } from '@/features/terminals/store'
 import { shortPath } from '@/features/terminals/terminal-parts'
@@ -103,40 +114,48 @@ export function ProviderRow({
   // Signing in can stall on a code to paste, which only the terminal takes.
   const troubled = run !== undefined && (run.failed || step.startsWith('signIn'))
   return (
-    <li className={cn('rounded-lg bg-raised px-3 py-2.5', className)}>
-      <div className="flex items-center gap-3">
-        <span className="grid size-9 flex-none place-items-center rounded-md bg-muted">
-          <ProviderLogo provider={provider.provider} className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div>{ACCOUNT_NAMES[provider.provider]}</div>
-          <div className="truncate text-[12px] text-muted-foreground">
-            {status}
-            {signingIn && <HintLinks hints={hints} />}
-            {shown && ` · ${CLI_NAMES[provider.provider]} ${provider.version}`}
-            {shown && provider.path !== null && (
-              <span title={provider.path}>
+    <Item className={cn('gap-3 rounded-lg border-0 bg-raised', className)}>
+      <ItemMedia className="size-9 rounded-md bg-muted">
+        <ProviderLogo provider={provider.provider} className="size-5" />
+      </ItemMedia>
+      <ItemContent className="min-w-0 gap-0">
+        <ItemTitle className="text-[13px] font-normal">
+          {ACCOUNT_NAMES[provider.provider]}
+        </ItemTitle>
+        <ItemDescription className="line-clamp-none truncate text-[12px]">
+          {status}
+          {signingIn && <HintLinks hints={hints} />}
+          {shown && ` · ${CLI_NAMES[provider.provider]} ${provider.version}`}
+          {shown && provider.path !== null && (
+            <Tooltip>
+              <TooltipTrigger render={<span />}>
                 {' · '}
                 {shortPath(provider.path)}
-              </span>
-            )}
-            {troubled && (
-              <>
-                {' · '}
-                <Button size="inline" variant="link" onClick={() => setDetails(!details)}>
-                  {details ? 'Hide details' : run.failed ? 'Details' : 'Trouble?'}
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
-        {action}
-      </div>
+              </TooltipTrigger>
+              <TooltipContent>{provider.path}</TooltipContent>
+            </Tooltip>
+          )}
+          {troubled && (
+            <>
+              {' · '}
+              <Button
+                size="xs"
+                className="h-auto p-0 font-normal"
+                variant="link"
+                onClick={() => setDetails(!details)}
+              >
+                {details ? 'Hide details' : run.failed ? 'Details' : 'Trouble?'}
+              </Button>
+            </>
+          )}
+        </ItemDescription>
+      </ItemContent>
+      <ItemActions>{action}</ItemActions>
       {signingIn && PASTES_CODE.has(provider.provider) && run.terminal !== null && (
         <CodeField terminal={run.terminal} />
       )}
       {troubled && details && <StepTerminal run={run} />}
-    </li>
+    </Item>
   )
 }
 
@@ -251,7 +270,8 @@ function HintLinks({ hints }: { hints: SignInHints }) {
         <>
           {' · '}
           <Button
-            size="inline"
+            size="xs"
+            className="h-auto p-0 font-normal"
             variant="link"
             onClick={() => void window.ferro.copyText(code).then(() => setCopied(true))}
           >
@@ -276,7 +296,7 @@ export function Connected() {
 export function Working({ children }: { children: ReactNode }) {
   return (
     <span className="inline-flex items-center gap-2 text-[12.5px] text-subtle-foreground">
-      <Icon icon={Loading03Icon} className="animate-spin motion-reduce:animate-none" />
+      <Spinner className="motion-reduce:animate-none" />
       <span className="shimmer motion-reduce:shimmer-none">{children}</span>
     </span>
   )
@@ -298,24 +318,26 @@ function CodeField({ terminal }: { terminal: TerminalId }) {
   }
   return (
     <form
-      className="mt-2 flex gap-2 pl-12"
+      className="flex basis-full gap-2 pl-12"
       onSubmit={(event) => {
         event.preventDefault()
         if (code.trim() !== '' && !sent) send()
       }}
     >
-      <label htmlFor={id} className="sr-only">
-        Code from the sign-in page
-      </label>
-      <Input
-        id={id}
-        value={code}
-        onChange={(event) => setCode(event.target.value)}
-        placeholder="Paste the code from the page"
-        autoComplete="off"
-        spellCheck={false}
-        disabled={sent}
-      />
+      <Field className="flex-1">
+        <FieldLabel htmlFor={id} className="sr-only">
+          Code from the sign-in page
+        </FieldLabel>
+        <Input
+          id={id}
+          value={code}
+          onChange={(event) => setCode(event.target.value)}
+          placeholder="Paste the code from the page"
+          autoComplete="off"
+          spellCheck={false}
+          disabled={sent}
+        />
+      </Field>
       {sent ? (
         <Working>Checking</Working>
       ) : (
@@ -334,7 +356,7 @@ function StepTerminal({ run }: { run: StepRun }) {
   )
   if (!terminal) return null
   return (
-    <div className="mt-2 flex h-32 flex-col overflow-hidden rounded-lg bg-background pt-2">
+    <div className="flex h-32 basis-full flex-col overflow-hidden rounded-lg bg-background pt-2">
       <TerminalScreen terminal={terminal} />
     </div>
   )

@@ -4,8 +4,14 @@ import { useId, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Badge } from '@/components/ui/badge'
-import { Button, buttonVariants } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,8 +19,11 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Textarea } from '@/components/ui/textarea'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { AgentTile } from '@/features/agents/agent-tile'
 import {
   AGENT_COLOR_NAMES,
@@ -28,7 +37,6 @@ import { resolve, useProviders } from '@/features/providers/store'
 import { ownProjects } from '@/features/threads/compose-project'
 import { ProjectTile } from '@/features/threads/project-tile'
 import { useThreads } from '@/features/threads/store'
-import { cn } from '@/lib/utils'
 
 import { Page, Row, Section, Waiting } from './parts'
 
@@ -123,33 +131,36 @@ export function AgentsPage() {
           ) : (
             <>
               {agents.map((agent) => (
-                <button
+                <Row
                   key={`${agent.scope}/${agent.project ?? ''}/${agent.name}`}
-                  type="button"
-                  aria-label={`Edit ${agent.name}`}
-                  onClick={() => setDraft(draftOf(agent))}
+                  render={
+                    <button
+                      type="button"
+                      aria-label={`Edit ${agent.name}`}
+                      onClick={() => setDraft(draftOf(agent))}
+                    />
+                  }
                   className="text-left outline-none hover:brightness-110 focus-visible:ring-2 focus-visible:ring-ring/50"
+                  title={
+                    <span className="flex items-center gap-2">
+                      <AgentTile agent={agent} />
+                      {agent.name}
+                    </span>
+                  }
+                  detail={agent.description || 'No note on when to use it'}
                 >
-                  <Row
-                    title={
-                      <span className="flex items-center gap-2">
-                        <AgentTile agent={agent} />
-                        {agent.name}
-                      </span>
-                    }
-                    detail={agent.description || 'No note on when to use it'}
-                  >
-                    {!agent.usable && (
-                      <Badge
-                        tone="attention"
-                        title="Trust the project's setup in Projects to use it"
-                      >
+                  {!agent.usable && (
+                    <Tooltip>
+                      <TooltipTrigger render={<Badge tone="attention" />}>
                         Not trusted
-                      </Badge>
-                    )}
-                    <Badge>{whereOf(agent, projects)}</Badge>
-                  </Row>
-                </button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        Trust the project's setup in Projects to use it
+                      </TooltipContent>
+                    </Tooltip>
+                  )}
+                  <Badge>{whereOf(agent, projects)}</Badge>
+                </Row>
               ))}
               <Row
                 id="agents"
@@ -176,7 +187,7 @@ function whereOf(agent: Pick<Agent, 'scope' | 'project'>, projects: readonly Pro
   return projects.find((each) => each.id === agent.project)?.name ?? 'A project'
 }
 
-const LABEL = 'text-[12px] text-muted-foreground'
+const LABEL = 'text-[12px] font-normal text-muted-foreground'
 
 function Editor({
   initial,
@@ -207,11 +218,13 @@ function Editor({
       showCloseButton={false}
       className="top-1/2 left-1/2 flex max-h-[85vh] w-[min(560px,92vw)] -translate-1/2 flex-col gap-3.5 overflow-auto p-5"
     >
-      <DialogTitle>{editing ? `Edit ${initial.name}` : 'New agent'}</DialogTitle>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${id}-name`} className={LABEL}>
+      <DialogHeader>
+        <DialogTitle>{editing ? `Edit ${initial.name}` : 'New agent'}</DialogTitle>
+      </DialogHeader>
+      <Field className="gap-1">
+        <FieldLabel htmlFor={`${id}-name`} className={LABEL}>
           Name
-        </label>
+        </FieldLabel>
         <Input
           id={`${id}-name`}
           value={draft.name}
@@ -219,11 +232,11 @@ function Editor({
           placeholder="Copywriter"
           onChange={(event) => change({ name: event.target.value })}
         />
-      </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${id}-use`} className={LABEL}>
+      </Field>
+      <Field className="gap-1">
+        <FieldLabel htmlFor={`${id}-use`} className={LABEL}>
           When to use it
-        </label>
+        </FieldLabel>
         <Input
           id={`${id}-use`}
           value={draft.description}
@@ -231,23 +244,26 @@ function Editor({
           placeholder="Product and UI copy, plain words"
           onChange={(event) => change({ description: event.target.value })}
         />
-        <span className="text-[11.5px] text-faint">
+        <FieldDescription className="text-[11.5px] text-faint">
           Shown in menus, and how the Planner knows when to suggest it.
-        </span>
-      </div>
-      <label className="flex flex-col gap-1">
-        <span className={LABEL}>Instructions</span>
-        <textarea
+        </FieldDescription>
+      </Field>
+      <Field className="gap-1">
+        <FieldLabel htmlFor={`${id}-instructions`} className={LABEL}>
+          Instructions
+        </FieldLabel>
+        <Textarea
+          id={`${id}-instructions`}
           value={draft.instructions}
           rows={9}
           placeholder="What it should always do, and what to check before it finishes."
           onChange={(event) => change({ instructions: event.target.value })}
-          className="min-h-32 resize-y rounded-md border border-input bg-transparent px-2.5 py-2 leading-5 text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-ring"
+          className="field-sizing-fixed min-h-32 resize-y rounded-md bg-transparent px-2.5 py-2 text-[13px] leading-5 md:text-[13px] dark:bg-transparent"
         />
-        <span className="text-[11.5px] text-faint">
+        <FieldDescription className="text-[11.5px] text-faint">
           Added to what its agent is told, from its next session.
-        </span>
-      </label>
+        </FieldDescription>
+      </Field>
       <div className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-x-3 gap-y-2">
         <span className={LABEL}>Runs on</span>
         <div>
@@ -291,7 +307,7 @@ function Editor({
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label="For"
-              className={cn(buttonVariants({ variant: 'ghost', size: 'pick' }), 'w-fit')}
+              render={<Button variant="ghost" size="pick" className="w-fit" />}
             >
               {draft.scope === 'personal' ? 'Every project (yours)' : whereOf(draft, projects)}
               <Icon icon={ArrowDown01Icon} />
@@ -320,7 +336,7 @@ function Editor({
           </DropdownMenu>
         )}
       </div>
-      <footer className="mt-1 flex items-center gap-2">
+      <DialogFooter className="mt-1 items-center sm:justify-end">
         {editing &&
           (deleting ? (
             <>
@@ -335,11 +351,10 @@ function Editor({
               </Button>
             </>
           ) : (
-            <Button variant="ghost" onClick={() => setDeleting(true)}>
+            <Button variant="ghost" onClick={() => setDeleting(true)} className="sm:mr-auto">
               Delete
             </Button>
           ))}
-        <span className="flex-1" />
         {!deleting && (
           <>
             <Button variant="ghost" onClick={onDone}>
@@ -350,7 +365,7 @@ function Editor({
             )}
           </>
         )}
-      </footer>
+      </DialogFooter>
     </DialogContent>
   )
 }

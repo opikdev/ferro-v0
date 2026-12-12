@@ -4,6 +4,8 @@ import type { ReactNode } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
+import { CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia } from '@/components/ui/item'
 
 import { ProviderRow, offered, Working } from './provider-row'
 import { isReady, setGitHubLater, useReadinessChecks, useSetup } from './readiness'
@@ -38,7 +40,7 @@ export function ProviderSection({ project }: { project: ProjectId | null }) {
         <span className="font-medium text-subtle-foreground">AI accounts</span>
         <span>{anyReady ? 'add more any time' : 'one is enough'}</span>
       </div>
-      <ul className="flex flex-col gap-1">
+      <ItemGroup className="gap-1">
         {shown.map((provider) => (
           <ProviderRow
             key={provider.provider}
@@ -47,7 +49,7 @@ export function ProviderSection({ project }: { project: ProjectId | null }) {
             primary={provider === firstToDo}
           />
         ))}
-      </ul>
+      </ItemGroup>
       {github?.signedIn === 'yes' && github.account !== null && (
         <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-muted-foreground">
           <Icon icon={CheckmarkCircle02Icon} size="sm" className="text-progress" />
@@ -61,11 +63,16 @@ export function ProviderSection({ project }: { project: ProjectId | null }) {
 /** A step that's done: a tick, what's in place, and who or what it is. */
 export function DoneLine({ children, detail }: { children: ReactNode; detail: string | null }) {
   return (
-    <p className="mt-5.5 flex items-center gap-2 rounded-xl bg-raised px-3 py-2.5 text-left text-[12.5px] text-subtle-foreground">
-      <Icon icon={CheckmarkCircle02Icon} className="flex-none text-progress" />
-      <span className="min-w-0 flex-1 truncate">{children}</span>
-      {detail && <span className="flex-none text-faint">{detail}</span>}
-    </p>
+    <Item
+      size="xs"
+      className="mt-5.5 flex-nowrap rounded-xl border-0 bg-raised px-3 py-2.5 text-left text-subtle-foreground"
+    >
+      <ItemMedia>
+        <Icon icon={CheckmarkCircle02Icon} className="text-progress" />
+      </ItemMedia>
+      <ItemContent className="min-w-0 truncate">{children}</ItemContent>
+      {detail && <ItemActions className="text-faint">{detail}</ItemActions>}
+    </Item>
   )
 }
 
@@ -139,12 +146,14 @@ export function StepBody({
 }) {
   return (
     <>
-      <h3 className="text-[15px] font-medium">{title}</h3>
-      <p className="mt-0.5 text-[12.5px] text-muted-foreground">{detail}</p>
+      <CardHeader className="gap-0.5 px-0">
+        <CardTitle className="text-[15px]">{title}</CardTitle>
+        <CardDescription>{detail}</CardDescription>
+      </CardHeader>
       {children && (
-        <div data-slot="step-actions" className="mt-3 flex flex-wrap items-center gap-2">
+        <CardContent data-slot="step-actions" className="flex flex-wrap items-center gap-2 px-0">
           {children}
-        </div>
+        </CardContent>
       )}
     </>
   )

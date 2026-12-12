@@ -1,6 +1,12 @@
 import type { Settings } from '@ferro/protocol'
+import { Bar, BarChart, XAxis, YAxis } from 'recharts'
 
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import {
+  type ChartConfig,
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from '@/components/ui/chart'
 import { useFetched } from '@/features/daemon/use-fetched'
 import { ProjectTile } from '@/features/threads/project-tile'
 import { useThreads } from '@/features/threads/store'
@@ -11,6 +17,17 @@ import { type ProjectWeek, weekByProject } from './spend-history'
 import { saveSettings, useSettings } from './store'
 
 const NOT_AN_AMOUNT = 'Type an amount in dollars, such as 25, or leave it empty for no limit.'
+const SPEND_CHART: ChartConfig = { spend: { label: 'Spent', color: 'var(--primary)' } }
+/** The tooltip's heading: the bar's day. */
+function dayLabel(date: unknown): string {
+  return typeof date === 'string' ? WEEKDAY.format(new Date(`${date}T12:00`)) : ''
+}
+
+/** The tooltip's line: what the bar's day cost, not its floored height. */
+function spendText(_value: unknown, _name: unknown, item: { payload?: { micros?: number } }) {
+  return <span>{dollars(item.payload?.micros ?? 0)}</span>
+}
+
 const WEEKDAY = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric' })
 
 /** Empty means no limit; anything else has to be an amount. */
@@ -133,26 +150,44 @@ function Week({ days, weeks }: { days: readonly string[]; weeks: readonly Projec
               </span>
             }
           >
-            <span aria-hidden className="flex h-6 items-end gap-0.5">
-              {each.days.map((micros, day) => (
-                <Tooltip key={days[day]}>
-                  <TooltipTrigger
-                    render={
-                      <span
-                        className="w-1.5 rounded-xs bg-primary"
-                        style={{
-                          height: `${Math.max(micros > 0 ? 12 : 4, (micros / highest) * 100)}%`,
-                          opacity: micros > 0 ? 1 : 0.25,
-                        }}
-                      />
-                    }
-                  />
-                  <TooltipContent>
-                    {WEEKDAY.format(new Date(`${days[day]}T12:00`))} · {dollars(micros)}
-                  </TooltipContent>
-                </Tooltip>
-              ))}
-            </span>
+            <ChartContainer
+              aria-hidden
+              config={SPEND_CHART}
+              className="-mr-px aspect-auto h-6 w-14 flex-none justify-end"
+            >
+              <BarChart
+                data={each.days.map((micros, day) => ({
+                  date: days[day],
+                  micros,
+                  // A floor so a day with spend still shows, and an empty one a faint line.
+                  height: Math.max(highest * (micros > 0 ? 0.12 : 0.04), micros),
+                  fillOpacity: micros > 0 ? 1 : 0.25,
+                }))}
+                margin={{ top: 0, right: 0, bottom: 0, left: 0 }}
+                // Half the 2px gap on each side of a 6px bar; -mr-px keeps the last bar flush right.
+                barCategoryGap={1}
+              >
+                <ChartTooltip
+                  cursor={false}
+                  content={
+                    <ChartTooltipContent
+                      hideIndicator
+                      labelFormatter={dayLabel}
+                      formatter={spendText}
+                    />
+                  }
+                />
+                <Bar
+                  dataKey="height"
+                  fill="var(--color-spend)"
+                  radius={2}
+                  isAnimationActive={false}
+                />
+                <XAxis dataKey="date" hide />
+                {/* One scale for every project, so their weeks compare. */}
+                <YAxis hide domain={[0, highest]} />
+              </BarChart>
+            </ChartContainer>
             <span className="w-16 text-right font-mono text-[12px] tabular-nums">
               {dollars(each.total)}
             </span>

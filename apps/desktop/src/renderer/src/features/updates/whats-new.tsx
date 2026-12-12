@@ -1,7 +1,14 @@
 import { create } from 'zustand'
 
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { toast } from '@/components/ui/toast'
 
 import type { WhatsNew } from '../../../../shared/api'
@@ -40,13 +47,19 @@ export function WhatsNewDialog() {
         showCloseButton={false}
         className="top-1/2 left-1/2 flex max-h-[70vh] w-120 -translate-1/2 flex-col gap-3 p-5"
       >
-        <DialogTitle>What's new in {shown?.version}</DialogTitle>
-        <p className="min-h-0 flex-1 overflow-y-auto text-[13px] leading-relaxed whitespace-pre-wrap text-subtle-foreground">
-          {shown?.notes}
-        </p>
-        <Button variant="secondary" className="self-end" onClick={close}>
-          Close
-        </Button>
+        <DialogHeader>
+          <DialogTitle>What's new in {shown?.version}</DialogTitle>
+        </DialogHeader>
+        <ScrollArea className="min-h-0 flex-1">
+          <p className="text-[13px] leading-relaxed whitespace-pre-wrap text-subtle-foreground">
+            {shown?.notes}
+          </p>
+        </ScrollArea>
+        <DialogFooter>
+          <Button variant="secondary" onClick={close}>
+            Close
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

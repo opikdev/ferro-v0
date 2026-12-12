@@ -1,7 +1,7 @@
 import type { Access } from '@ferro/protocol'
 import { useEffect } from 'react'
 
-import { Segmented } from '@/components/ui/segmented'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ProviderRow, offered } from '@/features/setup/provider-row'
 import { checkSetup, isReady, useSetup } from '@/features/setup/readiness'
 
@@ -52,18 +52,16 @@ export function ProvidersPage() {
       lead="Ferro drives the coding tools you already use and pay for. Nothing is billed through Ferro."
     >
       <Section title="Connected tools">
-        <ul className="flex flex-col gap-px">
-          {shown.map((provider) => (
-            <ProviderRow
-              key={provider.provider}
-              provider={provider}
-              project={null}
-              primary={!ready && provider === firstToDo}
-              withVersion
-              className="rounded-none px-3.5 py-3"
-            />
-          ))}
-        </ul>
+        {shown.map((provider) => (
+          <ProviderRow
+            key={provider.provider}
+            provider={provider}
+            project={null}
+            primary={!ready && provider === firstToDo}
+            withVersion
+            className="rounded-none px-3.5 py-3"
+          />
+        ))}
       </Section>
       <Section title="Access">
         <Row
@@ -71,24 +69,41 @@ export function ProvidersPage() {
           title="How much agents do without asking"
           detail={`${access.detail} Applies to agents started from now on.`}
         >
-          <Segmented
-            label="Access"
-            value={access.value}
-            options={ACCESS}
-            onChange={(value) => saveSettingsNow({ access: value })}
-          />
+          <ToggleGroup
+            aria-label="Access"
+            value={[access.value]}
+            onValueChange={(pressed) => {
+              // Pressing the chosen segment again would leave none chosen.
+              const next = ACCESS.find((option) => pressed.includes(option.value))
+              if (next) saveSettingsNow({ access: next.value })
+            }}
+          >
+            {ACCESS.map((option) => (
+              <ToggleGroupItem key={option.value} value={option.value}>
+                {option.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
         </Row>
         <Row
           id="tasks-at-once"
           title="Tasks at once, per project"
           detail="How many tasks agents work on together. Each gets its own worktree."
         >
-          <Segmented
-            label="Tasks at once"
-            value={String(settings.tasksAtOnce)}
-            options={TASKS_AT_ONCE.map((count) => ({ value: String(count), label: String(count) }))}
-            onChange={(value) => saveSettingsNow({ tasksAtOnce: Number(value) })}
-          />
+          <ToggleGroup
+            aria-label="Tasks at once"
+            value={[String(settings.tasksAtOnce)]}
+            onValueChange={(pressed) => {
+              const next = TASKS_AT_ONCE.find((count) => pressed.includes(String(count)))
+              if (next !== undefined) saveSettingsNow({ tasksAtOnce: next })
+            }}
+          >
+            {TASKS_AT_ONCE.map((count) => (
+              <ToggleGroupItem key={count} value={String(count)}>
+                {count}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
         </Row>
       </Section>
     </Page>

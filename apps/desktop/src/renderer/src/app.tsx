@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 
 import { ErrorBoundary } from '@/components/error-boundary'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { Toaster } from '@/components/ui/toast'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
@@ -56,18 +57,19 @@ function Workbench({ settingsPage }: { settingsPage: SettingsPage | null }) {
       <div className="flex h-full flex-col">
         <div className="h-10 flex-none drag-region" />
         <DaemonNotice />
-        <main
-          aria-label="Setup"
-          className="flex min-h-0 flex-1 flex-col items-center justify-center-safe overflow-auto p-6"
-        >
-          <ErrorBoundary what="Setup">
-            <SetupScreen
-              step={firstRun.step}
-              needsProject={firstRun.needsProject}
-              project={composeProject}
-              onDone={leaveFirstRun}
-            />
-          </ErrorBoundary>
+        <main aria-label="Setup" className="flex min-h-0 flex-1 flex-col">
+          <ScrollArea fade className="flex-1">
+            <div className="flex min-h-full flex-col items-center justify-center-safe p-6">
+              <ErrorBoundary what="Setup">
+                <SetupScreen
+                  step={firstRun.step}
+                  needsProject={firstRun.needsProject}
+                  project={composeProject}
+                  onDone={leaveFirstRun}
+                />
+              </ErrorBoundary>
+            </div>
+          </ScrollArea>
         </main>
         <PaletteView />
       </div>

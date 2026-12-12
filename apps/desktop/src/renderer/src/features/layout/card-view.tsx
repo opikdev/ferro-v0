@@ -27,7 +27,7 @@ import { type CommandId, formatChord } from '../../../../shared/commands'
 import { ThreadBody, ToolBody } from './card-body'
 import { useLights } from './column-header'
 import { type Slot, THREAD_CARD, toolsAt } from './columns'
-import { ToolDropTarget } from './drop-target'
+import { ThreadDropTarget, ToolDropTarget } from './drop-target'
 import { canSplitHere, type LayoutStore, useLayout } from './store'
 import { TabStripView } from './tab-strip-view'
 import { activeTab, type Tab, type TabId, type TabStrip, type ToolKind } from './tabs'
@@ -117,7 +117,9 @@ export function ThreadCard({ slot, thread }: { slot: Slot; thread: ThreadId | nu
           )}
         </header>
       )}
-      <ThreadBody slot={slot} thread={thread} />
+      <ThreadDropTarget slot={slot}>
+        <ThreadBody slot={slot} thread={thread} />
+      </ThreadDropTarget>
     </CardFrame>
   )
 }

@@ -421,6 +421,15 @@ export function closeAllTools(layout: Layout, slot: Slot): Layout {
   return { ...setColumn(next, slot, { ...column, card: THREAD_CARD }), maximized }
 }
 
+/** A tool landing on a card takes the place of the tab there waiting to pick one. */
+function fillPicker(strip: TabStrip, landed: Tab): TabStrip {
+  if (landed.kind === null) return strip
+  const [first, ...rest] = strip.tabs.filter((tab) => tab.kind !== null || tab.id === landed.id)
+  if (!first) return strip
+  const tabs: TabStrip['tabs'] = [first, ...rest]
+  return { tabs, active: tabs.findIndex((tab) => tab.id === landed.id) }
+}
+
 /** Moves a tab to slot `index` of tool card `target` in the same column. */
 export function moveTab(
   layout: Layout,
@@ -443,7 +452,7 @@ export function moveTab(
     return focusCard(moved, slot, target)
   }
   const left = closeStripTab(from, tab)
-  const strips = { ...tools.strips, [target]: insertTab(to, moving, index) }
+  const strips = { ...tools.strips, [target]: fillPicker(insertTab(to, moving, index), moving) }
   const moved = arrange(layout, slot, () => ({
     ...tools,
     strips: left ? { ...strips, [source]: left } : strips,
@@ -452,7 +461,10 @@ export function moveTab(
   return focusCard(closed, slot, target)
 }
 
-/** Moves a tab into a new tool card beside `beside`; a card it empties closes. */
+/**
+ * Moves a tab into a new tool card beside `beside`; a card it empties closes. Beside the thread
+ * it goes only right or down, so the thread stays left-most.
+ */
 export function moveTabBeside(
   layout: Layout,
   slot: Slot,
@@ -465,10 +477,14 @@ export function moveTabBeside(
   const source = cardOfTab(tools, tab)
   const moving =
     source === undefined ? undefined : tools.strips[source]?.tabs.find((each) => each.id === tab)
-  if (source === undefined || !moving || beside === THREAD_CARD) return layout
+  if (source === undefined || !moving) return layout
+  if (beside === THREAD_CARD && side === 'before') return layout
   // A card's only tab can't leave it to sit beside it.
   if (source === beside && (tools.strips[source]?.tabs.length ?? 0) < 2) return layout
-  const split = splitTreeCard(tools.tree, beside, axis, side)
+  const split =
+    beside === THREAD_CARD && axis === 'row'
+      ? insertAfterFirst(tools.tree)
+      : splitTreeCard(tools.tree, beside, axis, side)
   if (!split) return layout
   const from = tools.strips[source]
   const left = from && closeStripTab(from, tab)

@@ -10,6 +10,7 @@ import {
   findKind,
   type Layout,
   layOutTools,
+  moveTab,
   moveTabBeside,
   openNewScreen,
   openThread,
@@ -24,7 +25,7 @@ import {
   toolsAt,
 } from './columns'
 import { tabId } from './tabs'
-import { cardId } from './tree'
+import { cardId, cardIds, rootUnits } from './tree'
 
 const NOW = 1_000_000
 
@@ -116,19 +117,39 @@ describe('closing tools', () => {
     expect(none.columns[0].card).toBe(THREAD_CARD)
   })
 
-  it('never puts a tab beside the thread card', () => {
+  it('puts a tab beside the thread only to its right or under it', () => {
     const layout = showTool(
       showTool(openThread(createLayout(), 'a'), 0, 'changes', 'card'),
       0,
       'shell',
       'tab',
     )
+    const right = toolsAt(moveTabBeside(layout, 0, tabId(2), THREAD_CARD, 'row'), 0)
+    const under = toolsAt(moveTabBeside(layout, 0, tabId(2), THREAD_CARD, 'column'), 0)
 
-    expect(moveTabBeside(layout, 0, tabId(2), THREAD_CARD, 'row')).toBe(layout)
-    expect(toolCards(toolsAt(moveTabBeside(layout, 0, tabId(2), cardId(1), 'row'), 0))).toEqual([
-      cardId(1),
-      cardId(2),
-    ])
+    expect(moveTabBeside(layout, 0, tabId(2), THREAD_CARD, 'row', 'before')).toBe(layout)
+    expect(cardIds(right.tree.root)).toEqual([0, 2, 1])
+    expect(right.strips[cardId(2)]?.tabs).toEqual([{ id: 2, kind: 'shell' }])
+    expect(rootUnits(under.tree.root).first).toEqual({
+      kind: 'split',
+      axis: 'column',
+      children: [
+        { kind: 'card', id: 0 },
+        { kind: 'card', id: 2 },
+      ],
+      sizes: [0.5, 0.5],
+    })
+  })
+
+  it('fills the tab waiting to pick a tool with the one dropped there', () => {
+    const layout = showTool(openThread(createLayout(), 'a'), 0, 'changes', 'card')
+    const waiting = splitCard(layout, 0, cardId(1), 'row')
+    const moved = moveTab(waiting, 0, tabId(1), cardId(2), 1)
+
+    expect(toolsAt(moved, 0).strips[cardId(2)]).toEqual({
+      tabs: [{ id: 1, kind: 'changes' }],
+      active: 0,
+    })
   })
 })
 

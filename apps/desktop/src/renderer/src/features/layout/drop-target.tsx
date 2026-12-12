@@ -2,9 +2,9 @@ import { type DragEvent, type ReactNode, useState } from 'react'
 
 import { cn } from '@/lib/utils'
 
-import { cardOfTab, type Slot, toolsAt, toolsKey } from './columns'
+import { cardOfTab, type Slot, THREAD_CARD, toolsAt, toolsKey } from './columns'
 import { type Dragged, draggedOver, inRightBand, type Zone, zoneAt, zoneSplit } from './drag'
-import { GAP_PX, minLength } from './room'
+import { fitsNewCard, GAP_PX, minLength } from './room'
 import { useLayout } from './store'
 import type { CardId } from './tree'
 
@@ -114,6 +114,58 @@ export function ToolDropTarget({
       {zone && (
         <Overlay box={ZONE_BOX[zone]} label={zone === 'center' ? 'Move here' : ZONE_LABEL[zone]} />
       )}
+    </div>
+  )
+}
+
+/** Where on the thread card a tab drop opens a card: right of it, or under it, given room. */
+function threadZoneFor(slot: Slot, dragged: Dragged, event: DragEvent<HTMLElement>): Zone | null {
+  if (!('tab' in dragged)) return null
+  const layout = useLayout.getState()
+  if (dragged.column !== toolsKey(layout.columns[slot]?.thread ?? null)) return null
+  const rect = event.currentTarget.getBoundingClientRect()
+  const zone = zoneAt(event.clientX, event.clientY, rect)
+  if (zone === 'bottom') return rect.height >= 2 * minLength('column') + GAP_PX ? zone : null
+  if (zone !== 'right') return null
+  const tools = toolsAt(layout, slot)
+  const from = cardOfTab(tools, dragged.tab)
+  const kind =
+    from === undefined ? null : tools.strips[from]?.tabs.find((tab) => tab.id === dragged.tab)
+  return fitsNewCard(tools, kind?.kind ?? null, layout.widths[slot] ?? null) ? zone : null
+}
+
+/** The thread card as a place to drop its column's tabs: its right or bottom edge opens a card. */
+export function ThreadDropTarget({ slot, children }: { slot: Slot; children: ReactNode }) {
+  const [zone, setZone] = useState<Zone | null>(null)
+
+  return (
+    <div
+      className="relative flex min-h-0 flex-1 flex-col"
+      onDragOver={(event) => {
+        const dragged = draggedOver(event)
+        if (!dragged || !('tab' in dragged)) return
+        const next = threadZoneFor(slot, dragged, event)
+        if (next) {
+          event.preventDefault()
+          event.dataTransfer.dropEffect = 'move'
+        }
+        setZone(next)
+      }}
+      onDragLeave={(event) => {
+        const to = event.relatedTarget
+        if (!(to instanceof Node && event.currentTarget.contains(to))) setZone(null)
+      }}
+      onDrop={(event) => {
+        const dragged = draggedOver(event)
+        setZone(null)
+        if (!dragged || !('tab' in dragged) || !zone || zone === 'center') return
+        event.preventDefault()
+        const { axis, side } = zoneSplit(zone)
+        useLayout.getState().moveTabBeside(slot, dragged.tab, THREAD_CARD, axis, side)
+      }}
+    >
+      {children}
+      {zone && zone !== 'center' && <Overlay box={ZONE_BOX[zone]} label={ZONE_LABEL[zone]} />}
     </div>
   )
 }

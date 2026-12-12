@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Millis, ProjectId};
+use crate::{Millis, ProjectId, ThreadId};
 
 /// A git repository or plain folder the user added; tasks branch off it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -232,6 +232,26 @@ pub struct Branch {
     pub remote: bool,
     /// The project's checkout is on it.
     pub current: bool,
+    /// When its newest commit was made.
+    pub committed_at: Millis,
+    /// Commits it has that the default branch lacks; `None` where git can't count them.
+    pub ahead: Option<u32>,
+    /// Commits the default branch has that it lacks.
+    pub behind: Option<u32>,
+    /// Commits its copy on the remote has that it lacks, as of the last fetch; `None` when
+    /// there are none, or there's no copy there.
+    pub behind_remote: Option<u32>,
+    /// The open thread working on it.
+    pub thread: Option<ThreadId>,
+}
+
+/// A project's branches, and when Ferro last heard from the remote.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct Branches {
+    pub branches: Vec<Branch>,
+    /// `None` when the project has never fetched.
+    pub fetched_at: Option<Millis>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]

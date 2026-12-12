@@ -136,6 +136,8 @@ pub(crate) enum ThreadError {
     Forge(#[from] ForgeError),
     #[error(transparent)]
     Review(#[from] ReviewError),
+    #[error(transparent)]
+    BranchName(#[from] git::BranchNameError),
     #[error("“{0}” is already working in the checkout; archive it, or use a new worktree")]
     CheckoutTaken(String),
     #[error("the checkout has uncommitted changes; commit or stash them before switching to {0}")]
@@ -429,6 +431,7 @@ impl Threads {
             kind,
             work_in,
             from,
+            branch_name,
             attachments,
             agent,
         }: CreateThread,
@@ -454,6 +457,7 @@ impl Threads {
                     &project,
                     id,
                     from.as_deref().unwrap_or(default),
+                    branch_name.as_deref(),
                     Start::Local,
                 )
                 .await?,
@@ -672,19 +676,27 @@ impl Threads {
         })
     }
 
-    /// Makes a thread's worktree on a branch of its own, from the branch `from`.
+    /// Makes a thread's worktree on a branch of its own, `name` or one Ferro names, from the
+    /// branch `from`.
     async fn new_worktree(
         &self,
         project: &StoredProject,
         id: ThreadId,
         from: &str,
+        name: Option<&str>,
         start: Start,
     ) -> Result<Worktree, ThreadError> {
         let short = &id.to_string()[..SHORT_ID_CHARS];
+        let branch = match name {
+            Some(name) => {
+                git::new_branch_ok(&project.path, name).await?;
+                name.to_owned()
+            }
+            None => format!("{BRANCH_PREFIX}{short}"),
+        };
         let folder = self.worktrees.join(&project.name);
         tokio::fs::create_dir_all(&folder).await?;
         let path = folder.join(short);
-        let branch = format!("{BRANCH_PREFIX}{short}");
         let start_at = match start {
             Start::Local => from.to_owned(),
             Start::Fresh => git::freshest(&project.path, from).await,

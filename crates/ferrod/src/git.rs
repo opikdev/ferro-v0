@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use ferro_protocol::{Branch, GitIdentity};
+use ferro_protocol::{Branch, GitIdentity, Millis};
 use tokio::io::AsyncWriteExt as _;
 use tokio::process::Command;
 
@@ -63,53 +63,142 @@ pub(crate) async fn default_branch(repo: &Path) -> Result<String, GitError> {
 }
 
 /// Local branches, newest first, then the remote's that no local branch shares a name with.
-pub(crate) async fn branches(repo: &Path) -> Result<Vec<Branch>, GitError> {
-    let refs = git(
-        repo,
-        [
-            "for-each-ref",
-            "--sort=-committerdate",
-            // `*` before the branch the checkout is on.
-            "--format=%(HEAD)%(refname)",
-            "refs/heads",
-            "refs/remotes/origin",
-        ],
-    )
-    .await?;
+/// Each is counted against `default`, where git is new enough to (2.41).
+pub(crate) async fn branches(repo: &Path, default: &str) -> Result<Vec<Branch>, GitError> {
+    let counted = format!("{BRANCH_FORMAT}%00%(ahead-behind:{default})");
+    let refs = match list_refs(repo, &counted).await {
+        Ok(refs) => refs,
+        Err(_) => list_refs(repo, BRANCH_FORMAT).await?,
+    };
     let mut local = Vec::new();
-    let mut current = None;
     let mut remote = Vec::new();
     for line in refs.lines() {
-        let name = line.trim_start_matches(['*', ' ']);
-        if let Some(branch) = name.strip_prefix("refs/heads/") {
-            if line.starts_with('*') {
-                current = Some(branch.to_owned());
-            }
-            local.push(branch.to_owned());
-        } else if let Some(branch) = name.strip_prefix("refs/remotes/")
-            && branch != REMOTE_HEAD
+        let mut fields = line.split('\0');
+        let (Some(head), Some(refname), Some(date), Some(track)) =
+            (fields.next(), fields.next(), fields.next(), fields.next())
+        else {
+            continue;
+        };
+        let (ahead, behind) = fields.next().map_or((None, None), ahead_behind);
+        let committed_at = Millis(date.parse::<i64>().unwrap_or(0).saturating_mul(1000));
+        let branch = |name: &str, remote: bool| Branch {
+            name: name.to_owned(),
+            remote,
+            current: head == "*",
+            committed_at,
+            ahead,
+            behind,
+            behind_remote: behind_remote(track),
+            thread: None,
+        };
+        if let Some(name) = refname.strip_prefix("refs/heads/") {
+            local.push(branch(name, false));
+        } else if let Some(name) = refname.strip_prefix("refs/remotes/")
+            && name != REMOTE_HEAD
         {
-            remote.push(branch.to_owned());
+            remote.push(branch(name, true));
         }
     }
     remote.retain(|branch| {
         branch
+            .name
             .strip_prefix(REMOTE_PREFIX)
-            .is_none_or(|bare| !local.iter().any(|each| each == bare))
+            .is_none_or(|bare| !local.iter().any(|each| each.name == bare))
     });
-    Ok(local
-        .into_iter()
-        .map(|name| Branch {
-            current: current.as_ref() == Some(&name),
-            name,
-            remote: false,
-        })
-        .chain(remote.into_iter().map(|name| Branch {
-            name,
-            remote: true,
-            current: false,
-        }))
-        .collect())
+    local.extend(remote);
+    Ok(local)
+}
+
+/// `*` for the checkout's branch, the ref, its commit time and how it stands with its upstream.
+const BRANCH_FORMAT: &str =
+    "%(HEAD)%00%(refname)%00%(committerdate:unix)%00%(upstream:track,nobracket)";
+
+async fn list_refs(repo: &Path, format: &str) -> Result<String, GitError> {
+    git(
+        repo,
+        [
+            "for-each-ref",
+            "--sort=-committerdate",
+            &format!("--format={format}"),
+            "refs/heads",
+            "refs/remotes/origin",
+        ],
+    )
+    .await
+}
+
+/// `3 1` as git's `ahead-behind` prints it.
+fn ahead_behind(field: &str) -> (Option<u32>, Option<u32>) {
+    let mut counts = field.split(' ').map(|count| count.parse::<u32>().ok());
+    (counts.next().flatten(), counts.next().flatten())
+}
+
+/// How far behind its upstream `track` says a branch is: `behind 3` or `ahead 1, behind 3`.
+fn behind_remote(track: &str) -> Option<u32> {
+    track
+        .split(", ")
+        .find_map(|part| part.strip_prefix("behind "))
+        .and_then(|count| count.parse().ok())
+}
+
+/// When the project last fetched, from the time git wrote `FETCH_HEAD`.
+pub(crate) async fn fetched_at(repo: &Path) -> Option<Millis> {
+    let common = git(repo, ["rev-parse", "--git-common-dir"]).await.ok()?;
+    let modified = tokio::fs::metadata(repo.join(common).join("FETCH_HEAD"))
+        .await
+        .ok()?
+        .modified()
+        .ok()?;
+    Some(Millis::from(modified))
+}
+
+/// Brings the remote's branches up to date, dropping ones it deleted. Nothing to do without one.
+pub(crate) async fn fetch(repo: &Path) -> Result<(), GitError> {
+    if origin(repo).await.is_none() {
+        return Ok(());
+    }
+    run(
+        repo,
+        ["fetch", "--prune", "--quiet", "origin"],
+        [("GIT_TERMINAL_PROMPT", "0")],
+    )
+    .await
+    .map(drop)
+}
+
+/// Whether `name` can be a new branch: a name git allows, and not one taken yet.
+pub(crate) async fn new_branch_ok(repo: &Path, name: &str) -> Result<(), BranchNameError> {
+    if git(repo, ["check-ref-format", "--branch", name])
+        .await
+        .is_err()
+    {
+        return Err(BranchNameError::Invalid(name.to_owned()));
+    }
+    let taken = git(
+        repo,
+        [
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("refs/heads/{name}"),
+        ],
+    )
+    .await
+    .is_ok();
+    if taken {
+        return Err(BranchNameError::Taken(name.to_owned()));
+    }
+    Ok(())
+}
+
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum BranchNameError {
+    #[error("“{0}” can't be a branch name")]
+    Invalid(String),
+    #[error(
+        "a branch named “{0}” already exists; pick it to start from it, or choose another name"
+    )]
+    Taken(String),
 }
 
 /// The branch the checkout is on.

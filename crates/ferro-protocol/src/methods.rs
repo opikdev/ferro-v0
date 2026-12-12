@@ -4,7 +4,7 @@ use crate::daemon::VersionInfo;
 use crate::typescript::Binding;
 use crate::{
     AddAttachment, AddProject, Agent, AgentCommand, AgentRef, AnswerRequest, Attachment, BoardFile,
-    BoardSearch, BoardTask, Branch, BranchCommit, CheckSetup, CloneProject, CloneRef,
+    BoardSearch, BoardTask, BranchCommit, Branches, CheckSetup, CloneProject, CloneRef,
     CreateProject, CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued, EditTask,
     FileChange, FileContent, FileSides, GetChanges, GetFileSides, GitIdentity, GoalRef,
     InterruptTurn, Issue, LineAction, ListCommands, ListFiles, ListTerminals, LocateProject,
@@ -65,7 +65,8 @@ methods! {
     /// What the project configures that runs code, as its default branch has it.
     project_setup: "project.setup" (ProjectRef) -> ProjectSetup;
     /// The branches a new thread can start from, local ones first, newest first within each.
-    project_branches: "project.branches" (ProjectRef) -> Vec<Branch>;
+    project_branches: "project.branches" (ProjectRef) -> Branches;
+    project_fetch: "project.fetch" (ProjectRef) -> Branches;
     project_set_trust: "project.setTrust" (SetTrust) -> Project;
     /// The files in the project's own folder, ignored ones left out, for a new thread to name.
     project_files: "project.files" (ProjectRef) -> Vec<WorktreeFile>;
@@ -644,7 +645,11 @@ mod tests {
         fn project_branches(
             &self,
             _: ProjectRef,
-        ) -> impl Future<Output = Result<Vec<Branch>, RpcError>> {
+        ) -> impl Future<Output = Result<Branches, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn project_fetch(&self, _: ProjectRef) -> impl Future<Output = Result<Branches, RpcError>> {
             ready(Err(unused()))
         }
 

@@ -31,6 +31,9 @@ pub struct CreateThread {
     /// The branch a task's worktree starts from, and its change goes back into, or the branch
     /// the checkout switches to. `None` for the default branch, or the checkout's own.
     pub from: Option<String>,
+    /// The new worktree's branch; Ferro names one when `None`.
+    #[serde(default)]
+    pub branch_name: Option<String>,
     /// Files added with `attachment.add` that go with the first message.
     #[serde(default)]
     pub attachments: Vec<AttachmentId>,

@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use ferro_protocol::{
     AddAttachment, AddProject, Agent, AgentCommand, AgentRef, AnswerRequest, Attachment, BoardFile,
-    BoardSearch, BoardTask, Branch, BranchCommit, CheckSetup, CloneProject, CloneRef,
+    BoardSearch, BoardTask, BranchCommit, Branches, CheckSetup, CloneProject, CloneRef,
     CreateProject, CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued, EditTask,
     FileChange, FileContent, FileSides, GetChanges, GetFileSides, GitIdentity, GoalRef, Handler,
     InterruptTurn, Issue, LineAction, ListCommands, ListFiles, ListTerminals, LocateProject,
@@ -86,8 +86,12 @@ impl Handler for Daemon {
         Ok(self.threads.project_setup(params.project).await?)
     }
 
-    async fn project_branches(&self, params: ProjectRef) -> Result<Vec<Branch>, RpcError> {
+    async fn project_branches(&self, params: ProjectRef) -> Result<Branches, RpcError> {
         Ok(self.threads.project_branches(params.project).await?)
+    }
+
+    async fn project_fetch(&self, params: ProjectRef) -> Result<Branches, RpcError> {
+        Ok(self.threads.project_fetch(params.project).await?)
     }
 
     async fn project_commands(&self, params: ListCommands) -> Result<Vec<AgentCommand>, RpcError> {

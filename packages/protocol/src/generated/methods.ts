@@ -9,8 +9,8 @@ import type { Attachment } from "./Attachment";
 import type { BoardFile } from "./BoardFile";
 import type { BoardSearch } from "./BoardSearch";
 import type { BoardTask } from "./BoardTask";
-import type { Branch } from "./Branch";
 import type { BranchCommit } from "./BranchCommit";
+import type { Branches } from "./Branches";
 import type { CheckSetup } from "./CheckSetup";
 import type { CloneProject } from "./CloneProject";
 import type { CloneRef } from "./CloneRef";
@@ -80,7 +80,7 @@ import type { VersionInfo } from "./VersionInfo";
 import type { WorktreeFile } from "./WorktreeFile";
 import type { WriteTerminal } from "./WriteTerminal";
 
-export const PROTOCOL_VERSION = 27;
+export const PROTOCOL_VERSION = 28;
 
 export interface Methods {
   "daemon.version": { params: null; result: VersionInfo };
@@ -88,7 +88,8 @@ export interface Methods {
   "project.add": { params: AddProject; result: Project };
   "project.list": { params: null; result: Array<Project> };
   "project.setup": { params: ProjectRef; result: ProjectSetup };
-  "project.branches": { params: ProjectRef; result: Array<Branch> };
+  "project.branches": { params: ProjectRef; result: Branches };
+  "project.fetch": { params: ProjectRef; result: Branches };
   "project.setTrust": { params: SetTrust; result: Project };
   "project.files": { params: ProjectRef; result: Array<WorktreeFile> };
   "project.commands": { params: ListCommands; result: Array<AgentCommand> };

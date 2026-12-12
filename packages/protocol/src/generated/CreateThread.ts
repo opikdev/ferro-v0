@@ -22,6 +22,10 @@ workflow: Workflow | null, kind: ThreadKind, workIn: WorkIn,
  */
 from: string | null, 
 /**
+ * The new worktree's branch; Ferro names one when `None`.
+ */
+branchName: string | null, 
+/**
  * Files added with `attachment.add` that go with the first message.
  */
 attachments: Array<AttachmentId>, 

@@ -2,6 +2,8 @@ import type {
   AgentCommand,
   Ask,
   Attachment,
+  Branch,
+  Branches,
   Effort,
   Line,
   Notice,
@@ -435,12 +437,37 @@ add(
   thread('Prototype voice input', 12 * DAY, { archivedAt: now - 10 * DAY, project: 'p-otto' }),
 )
 
-const SAMPLE_BRANCHES = [
-  { name: 'main', remote: false, current: true },
-  { name: 'release/2.4', remote: false, current: false },
-  { name: 'feat/search', remote: false, current: false },
-  { name: 'origin/fix/login-redirect', remote: true, current: false },
-]
+/** A sample branch as git would list it, counted against `main`. */
+const sampleBranch = (name: string, age: number, more: Partial<Branch> = {}): Branch => ({
+  name,
+  remote: name.startsWith('origin/'),
+  current: false,
+  committedAt: now - age,
+  ahead: 0,
+  behind: 0,
+  behindRemote: null,
+  thread: null,
+  ...more,
+})
+
+/** The sample project's branches: `main` a little behind origin, so its warning shows. */
+const sampleBranches = (fetchedAt: number): Branches => ({
+  branches: [
+    sampleBranch('main', 12 * MINUTE, { current: true, behindRemote: 3 }),
+    sampleBranch('feat/billing-export', 2 * HOUR, { ahead: 4, behind: 1 }),
+    sampleBranch('fix/session-timeout', 26 * HOUR, { ahead: 2, behind: 6 }),
+    ...threads
+      .filter((each) => each.archivedAt === null && each.state !== 'idle')
+      .slice(0, 3)
+      .map((each) =>
+        sampleBranch(each.worktree.branch, now - each.updatedAt, { ahead: 2, thread: each.id }),
+      ),
+    sampleBranch('release/2.4', 4 * DAY, { behind: 22 }),
+    sampleBranch('origin/feat/ai-search', 6 * DAY, { ahead: 12, behind: 30 }),
+    sampleBranch('origin/hotfix/csp', 14 * DAY, { ahead: 1, behind: 55 }),
+  ],
+  fetchedAt,
+})
 
 const SAMPLE_COMMANDS: AgentCommand[] = [
   { name: 'review', description: 'Review a pull request', hint: '[pr]', text: '/review' },
@@ -563,7 +590,9 @@ export function callSample(method: string, params: unknown): unknown {
       return sampleEvents(find(params), now).filter((event) => event.seq > after)
     }
     case 'project.branches':
-      return SAMPLE_BRANCHES
+      return sampleBranches(now - 5 * MINUTE)
+    case 'project.fetch':
+      return sampleBranches(Date.now())
     case 'attachment.add': {
       const name = String(field(params, 'name'))
       const id = crypto.randomUUID()

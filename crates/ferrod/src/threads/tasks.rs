@@ -570,7 +570,7 @@ impl Threads {
         }
         let id = ThreadId::new();
         let worktree = self
-            .new_worktree(&project, id, &target, Start::Fresh)
+            .new_worktree(&project, id, &target, None, Start::Fresh)
             .await?;
         let now = Millis::now();
         let thread = Thread {

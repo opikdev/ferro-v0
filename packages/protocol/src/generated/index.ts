@@ -18,6 +18,7 @@ export * from "./BoardSearch";
 export * from "./BoardTask";
 export * from "./Branch";
 export * from "./BranchCommit";
+export * from "./Branches";
 export * from "./BudgetWarned";
 export * from "./Capabilities";
 export * from "./ChangeScope";

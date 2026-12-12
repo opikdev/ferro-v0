@@ -3,7 +3,7 @@ mod common;
 use std::path::Path;
 
 use ferro_protocol::{
-    Ask, Branch, BranchCommit, EventBody, FileChange, FileSides, Project, Provider, RevertUndo,
+    Ask, BranchCommit, Branches, EventBody, FileChange, FileSides, Project, Provider, RevertUndo,
     Thread, ThreadEvent, ThreadState, TurnId,
 };
 use ferrod::Options;
@@ -191,17 +191,63 @@ async fn a_task_starts_from_the_branch_picked_and_goes_back_into_it() {
     );
     assert_eq!(thread.worktree.target, "release");
     settled(&mut client, &thread, ThreadState::Idle).await;
-    let branches: Vec<Branch> = client
+    let listed: Branches = client
         .result("project.branches", json!({ "project": project.id }))
         .await;
-    let names: Vec<(&str, bool)> = branches
+    // Commits in the same second tie, so only the default's place is fixed.
+    let mut names: Vec<(&str, bool, bool)> = listed
+        .branches
         .iter()
-        .map(|branch| (branch.name.as_str(), branch.current))
+        .map(|branch| {
+            (
+                branch.name.as_str(),
+                branch.current,
+                branch.thread == Some(thread.id),
+            )
+        })
         .collect();
+    names[1..].sort_unstable();
     assert_eq!(
         names,
-        [("main", true), ("release", false)],
-        "default first, threads' own left out"
+        [
+            ("main", true, false),
+            (thread.worktree.branch.as_str(), false, true),
+            ("release", false, false)
+        ],
+        "default first, an open thread's own marked as its"
+    );
+
+    let on_login: Thread = client
+        .result(
+            "thread.create",
+            json!({ "project": project.id, "prompt": "Name it", "provider": "claude", "model": null, "effort": null, "workflow": null, "kind": "task", "workIn": "worktree", "from": null, "branchName": "fix/login" }),
+        )
+        .await;
+    assert_eq!(on_login.worktree.branch, "fix/login");
+    settled(&mut client, &on_login, ThreadState::Idle).await;
+    let listed: Branches = client
+        .result("project.branches", json!({ "project": project.id }))
+        .await;
+    let login = listed
+        .branches
+        .iter()
+        .find(|branch| branch.name == "fix/login")
+        .expect("the named branch is listed");
+    assert_eq!(login.thread, Some(on_login.id), "marked as its thread's");
+    assert_eq!((login.ahead, login.behind), (Some(0), Some(0)));
+    let taken = client
+        .call(
+            "thread.create",
+            json!({ "project": project.id, "prompt": "Again", "provider": "claude", "model": null, "effort": null, "workflow": null, "kind": "task", "workIn": "worktree", "from": null, "branchName": "fix/login" }),
+        )
+        .await;
+    let ferro_protocol::Outcome::Error(refused) = taken.outcome else {
+        panic!("a taken name is refused");
+    };
+    assert!(
+        refused.message.contains("pick it to start from it"),
+        "says why: {}",
+        refused.message
     );
 
     std::fs::write(project.path.join("notes.md"), "new\n").expect("a new file");
@@ -392,10 +438,10 @@ async fn a_folder_outside_git_is_a_project_whose_threads_work_in_it() {
         .result("project.files", json!({ "project": project.id }))
         .await;
     assert_eq!(in_folder, listed, "a plain folder is its own worktree");
-    let branches: Vec<Branch> = client
+    let listed: Branches = client
         .result("project.branches", json!({ "project": project.id }))
         .await;
-    assert_eq!(branches, []);
+    assert_eq!(listed.branches, []);
     let diff = client
         .call(
             "changes.get",

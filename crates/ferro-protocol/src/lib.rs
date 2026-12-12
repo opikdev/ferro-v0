@@ -49,9 +49,9 @@ pub use params::{
     RenameThread, RewindTurn, SendTurn, SetModel, ThreadEvents, ThreadRef,
 };
 pub use project::{
-    AgentFile, Branch, CloneProgress, CloneProject, CloneRef, CommandKind, CreateProject, Hook,
-    LocateProject, McpServer, Project, ProjectColor, ProjectCommand, ProjectSetup, SetTrust, Trust,
-    UpdateProject,
+    AgentFile, Branch, Branches, CloneProgress, CloneProject, CloneRef, CommandKind, CreateProject,
+    Hook, LocateProject, McpServer, Project, ProjectColor, ProjectCommand, ProjectSetup, SetTrust,
+    Trust, UpdateProject,
 };
 pub use project_config::{
     CheckCommand, DEFAULT_FIX_ROUNDS, MAX_FIX_ROUNDS, ProjectConfig, ProjectConfigView,

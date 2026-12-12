@@ -18,13 +18,14 @@ import { blockerOf, useSetup } from '@/features/setup/readiness'
 import { SetupScreen } from '@/features/setup/setup-screen'
 import { useSteps } from '@/features/setup/steps'
 
-import { BranchPicker } from './branch-picker'
+import { BranchChip } from './branch-chip'
+import type { BranchPick } from './branch-sections'
 import { commandSuggest, useCommands } from './command-suggest'
 import { Composer } from './composer'
 import { type DraftKey, rememberFirstPrompt, useDrafts } from './drafts'
 import { fileSuggest } from './file-suggest'
 import { chooseComposeAgent, closeNewThread, createThread, useThreads } from './store'
-import { FolderChip, useWorkIn, WorkInPicker } from './work-in-picker'
+import { FolderChip, useWorkIn } from './work-in-picker'
 
 const DEFAULT_AGENT = { provider: 'claude', model: null, effort: null } as const
 const NEW_DRAFT: DraftKey = 'new'
@@ -41,8 +42,9 @@ export function NewThread() {
   const approach = useLineChoice((state) => state.approach)
   const chosen = useThreads((state) => state.composeProject)
   const firstPrompts = useDrafts((state) => state.firstPrompts)
-  // A branch picked in one project means nothing in the next.
-  const [picked, setPicked] = useState<{ project: string; branch: string } | null>(null)
+  // A branch picked in one project means nothing in the next, and each thread starts from the
+  // default again.
+  const [picked, setPicked] = useState<{ project: string; pick: BranchPick } | null>(null)
   const project =
     projects.find((each) => each.id === chosen) ??
     projects.find((each) => each.id === lastUsed) ??
@@ -56,7 +58,8 @@ export function NewThread() {
     ? "Locate the project's folder first"
     : blockerOf(readiness, project !== undefined)
 
-  const from = project && picked?.project === project.id ? picked.branch : null
+  const branch: BranchPick =
+    project && picked?.project === project.id ? picked.pick : { from: null, name: null }
   const roster = useRoster(project?.id)
   const agentPick = useThreads((state) => state.composeAgent)
   // A goal is split by the Planner, which no agent replaces.
@@ -90,7 +93,7 @@ export function NewThread() {
     const inFolder = project.defaultBranch === null
     const how = inFolder ? null : approach
     // Before the providers are listed, the default provider's defaults stand in.
-    return createThread(
+    const started = await createThread(
       project.id,
       prompt,
       {
@@ -98,11 +101,14 @@ export function NewThread() {
         kind: how === 'goal' ? 'goal' : 'task',
         workflow: how === 'goal' ? null : how,
         workIn: inFolder ? 'checkout' : workIn,
-        from: inFolder ? null : from,
+        from: inFolder ? null : branch.from,
+        branchName: inFolder || workIn === 'checkout' ? null : branch.name,
         agent: agent?.name ?? null,
       },
       attachments,
     )
+    if (started) setPicked(null)
+    return started
   }
 
   if (settingUp) {
@@ -179,15 +185,11 @@ export function NewThread() {
                   Plans from {project.defaultBranch}
                 </span>
               ) : (
-                <>
-                  <WorkInPicker project={project} />
-                  <BranchPicker
-                    project={project}
-                    workIn={workIn}
-                    branch={from}
-                    onPick={(branch) => setPicked({ project: project.id, branch })}
-                  />
-                </>
+                <BranchChip
+                  project={project}
+                  pick={branch}
+                  onPick={(pick) => setPicked({ project: project.id, pick })}
+                />
               ))}
           </div>
         </Composer>

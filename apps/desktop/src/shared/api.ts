@@ -147,6 +147,7 @@ export const WINDOW_METHODS = [
   'issue.list',
   'project.setup',
   'project.branches',
+  'project.fetch',
   'project.files',
   'project.commands',
   'attachment.add',

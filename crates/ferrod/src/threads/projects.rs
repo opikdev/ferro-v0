@@ -4,9 +4,9 @@ use std::path::{Path, PathBuf};
 
 use ferro_agents::Untrusted;
 use ferro_protocol::{
-    AgentCommand, Branch, CloneProgress, CloneProject, GitIdentity, Millis, Notice, Project,
-    ProjectColor, ProjectId, ProjectRef, ProjectSetup, Provider, ProviderInfo, Readiness, TaskId,
-    TaskRef, ThreadState, UpdateProject, WorktreeFile,
+    AgentCommand, Branch, Branches, CloneProgress, CloneProject, GitIdentity, Millis, Notice,
+    Project, ProjectColor, ProjectId, ProjectRef, ProjectSetup, Provider, ProviderInfo, Readiness,
+    TaskId, TaskRef, ThreadState, UpdateProject, WorktreeFile,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -461,16 +461,37 @@ impl Threads {
     }
 
     /// The branches a new thread can start from: the default first, then the rest as git lists
-    /// them. Threads' own branches aren't among them.
-    pub(crate) async fn project_branches(&self, id: ProjectId) -> Result<Vec<Branch>, ThreadError> {
+    /// them, each with the open thread working on it. Ferro's branches for threads that have
+    /// closed aren't among them.
+    pub(crate) async fn project_branches(&self, id: ProjectId) -> Result<Branches, ThreadError> {
         let project = self.store.project(id)?.ok_or(ThreadError::NoProject(id))?;
         let Some(default_branch) = &project.default_branch else {
-            return Ok(Vec::new());
+            return Ok(Branches {
+                branches: Vec::new(),
+                fetched_at: None,
+            });
         };
-        let mut branches: Vec<Branch> = git::branches(&project.path)
+        let open: Vec<_> = self
+            .store
+            .threads()?
+            .into_iter()
+            .filter(|thread| {
+                thread.project == id
+                    && thread.archived_at.is_none()
+                    && thread.worktree.path != project.path
+            })
+            .collect();
+        let mut branches: Vec<Branch> = git::branches(&project.path, default_branch)
             .await?
             .into_iter()
-            .filter(|branch| !git::local_name(&branch.name).starts_with(BRANCH_PREFIX))
+            .filter_map(|mut branch| {
+                let local = git::local_name(&branch.name);
+                branch.thread = open
+                    .iter()
+                    .find(|thread| !branch.remote && thread.worktree.branch == local)
+                    .map(|thread| thread.id);
+                (branch.thread.is_some() || !local.starts_with(BRANCH_PREFIX)).then_some(branch)
+            })
             .collect();
         if let Some(at) = branches
             .iter()
@@ -479,7 +500,19 @@ impl Threads {
             let default = branches.remove(at);
             branches.insert(0, default);
         }
-        Ok(branches)
+        Ok(Branches {
+            branches,
+            fetched_at: git::fetched_at(&project.path).await,
+        })
+    }
+
+    /// Fetches from the remote, then lists the branches again.
+    pub(crate) async fn project_fetch(&self, id: ProjectId) -> Result<Branches, ThreadError> {
+        let project = self.store.project(id)?.ok_or(ThreadError::NoProject(id))?;
+        if project.default_branch.is_some() {
+            git::fetch(&project.path).await?;
+        }
+        self.project_branches(id).await
     }
 
     pub(crate) async fn project_setup(&self, id: ProjectId) -> Result<ProjectSetup, ThreadError> {

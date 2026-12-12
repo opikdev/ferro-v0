@@ -3,8 +3,6 @@ import { useEffect, useState } from 'react'
 
 /** Chromium's code for a load the page itself cancelled, such as a quick second navigation. */
 const ABORTED = -3
-/** Chromium's code for a load Ferro refused because the address isn't local. */
-export const BLOCKED = -20
 
 export interface PageState {
   /** The page's web contents id, once the page is ready; main checks it is this window's. */

@@ -39,7 +39,6 @@ export const IpcChannel = {
   editors: 'shell:editors',
   openInEditor: 'shell:open-in-editor',
   openPath: 'shell:open-path',
-  previewBlocked: 'preview:blocked',
   previewZoom: 'preview:zoom',
   previewDevtools: 'preview:devtools',
   previewCapture: 'preview:capture',
@@ -228,8 +227,6 @@ export interface FerroApi {
   /** Calls `onChange` soon after anything under the folder changes, until the returned stop. */
   watchFolder(path: string, onChange: () => void): () => void
   preview: {
-    /** Called when a Preview page tried to leave for an address that isn't local. */
-    onBlocked(listener: (blocked: PreviewBlocked) => void): () => void
     /** Called when a Preview page was zoomed from the View menu or its keys. */
     onZoom(listener: (zoom: PreviewZoom) => void): () => void
     /** Docks the page's developer tools into `panel`, another preview page; null closes them. */
@@ -243,9 +240,4 @@ export interface FerroApi {
 export interface PreviewZoom {
   guest: number
   factor: number
-}
-
-export interface PreviewBlocked {
-  guest: number
-  url: string
 }

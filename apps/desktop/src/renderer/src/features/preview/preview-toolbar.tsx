@@ -30,7 +30,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useLayout } from '@/features/layout/store'
 
 import { formatChord } from '../../../../shared/commands'
-import type { Address } from '../../../../shared/preview'
 import { AddressField, type AddressFieldHandle } from './address-field'
 import { DEVICES, RESPONSIVE } from './devices'
 import type { PageState } from './use-page'
@@ -41,7 +40,7 @@ export interface PageActions {
   reload: () => void
   stop: () => void
   hardReload: () => void
-  go: (address: NonNullable<Address>) => void
+  go: (address: string) => void
   focusPage: () => void
   openInBrowser: () => void
   copyAddress: () => void
@@ -54,6 +53,7 @@ export interface PageActions {
 /** Preview's chrome: history, reload, the address, the server it shows, the screen, more. */
 export function PreviewToolbar({
   page,
+  blank,
   server,
   device,
   onDevice,
@@ -63,7 +63,9 @@ export function PreviewToolbar({
   address,
 }: {
   page: PageState
-  server: Terminal
+  /** No page is open yet. */
+  blank: boolean
+  server: Terminal | null
   device: string
   onDevice: (device: string) => void
   flash: boolean
@@ -92,12 +94,14 @@ export function PreviewToolbar({
       {page.loading ? (
         <IconAction icon={Cancel01Icon} label="Stop loading" onClick={actions.stop} />
       ) : (
-        <IconAction
-          icon={ArrowReloadHorizontalIcon}
-          label="Reload"
-          command="refresh"
-          onClick={actions.reload}
-        />
+        !blank && (
+          <IconAction
+            icon={ArrowReloadHorizontalIcon}
+            label="Reload"
+            command="refresh"
+            onClick={actions.reload}
+          />
+        )
       )}
       <AddressField
         url={page.url}
@@ -107,9 +111,9 @@ export function PreviewToolbar({
         handle={address}
       />
       {zoom !== null && <ZoomChip zoom={zoom} onReset={actions.resetZoom} />}
-      <ServerChip server={server} />
+      {server && <ServerChip server={server} />}
       <DeviceMenu device={device} onDevice={onDevice} />
-      <span className="hidden @min-[480px]:contents">
+      <span className={blank ? 'hidden' : 'hidden @min-[480px]:contents'}>
         <IconAction
           icon={LinkSquare02Icon}
           label="Open in default browser"

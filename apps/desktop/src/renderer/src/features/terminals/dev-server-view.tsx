@@ -1,6 +1,7 @@
 import type { Terminal, TerminalState, Thread } from '@ferro/protocol'
 import {
-  BrowserIcon,
+  Globe02Icon,
+  LinkSquare02Icon,
   PlayIcon,
   Refresh01Icon,
   ServerStack01Icon,
@@ -115,7 +116,7 @@ export function DevServerView({ thread }: { thread: Thread }) {
         <span className="flex-1" />
         {running && first && (
           <IconAction
-            icon={BrowserIcon}
+            icon={Globe02Icon}
             label="Open in Browser"
             onClick={() => useLayout.getState().show('preview')}
           />
@@ -240,7 +241,7 @@ function MoreAddresses({ urls }: { urls: readonly string[] }) {
               {url}
             </span>
             <IconAction
-              icon={BrowserIcon}
+              icon={LinkSquare02Icon}
               label="Open in default browser"
               onClick={() => window.open(url)}
             />

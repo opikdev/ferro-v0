@@ -10,7 +10,7 @@ import {
 
 import { IpcChannel } from '../shared/api'
 import { shortcutFor } from '../shared/chords'
-import { isLocalAddress, PREVIEW_PARTITION } from '../shared/preview'
+import { isWebAddress, PREVIEW_PARTITION } from '../shared/preview'
 import { openExternally } from './external'
 
 const MAC = process.platform === 'darwin'
@@ -36,25 +36,18 @@ export function allowWebview(preferences: WebPreferences, params: Record<string,
   return true
 }
 
-/** Keeps a Preview page to local addresses and gives the window back its keys. */
+/** Keeps a Browser page on web pages and gives the window back its keys. */
 export function guardPreview(guest: WebContents, host: WebContents): void {
-  const blocked = (url: string) => host.send(IpcChannel.previewBlocked, { guest: guest.id, url })
-
-  // A link to another site stays put: the card offers it to the browser instead.
+  // A link to anything but a web page, such as `file:` or an app's own scheme, goes nowhere.
   guest.on('will-navigate', (event, url) => {
-    if (isLocalAddress(url)) return
-    event.preventDefault()
-    blocked(url)
+    if (!isWebAddress(url)) event.preventDefault()
   })
   guest.on('will-redirect', (event, url) => {
-    if (event.isMainFrame && !isLocalAddress(url)) {
-      event.preventDefault()
-      blocked(url)
-    }
+    if (event.isMainFrame && !isWebAddress(url)) event.preventDefault()
   })
+  // A popup opens in the card in place of the page, as there is one page per card.
   guest.setWindowOpenHandler(({ url }) => {
-    if (isLocalAddress(url)) void guest.loadURL(url)
-    else openExternally(url)
+    if (isWebAddress(url)) void guest.loadURL(url)
     return { action: 'deny' }
   })
   // The page has the keys while it's focused; the app's ⌘ shortcuts still belong to the window.
@@ -117,7 +110,7 @@ function prepare(partition: string): void {
   if (prepared.has(partition)) return
   prepared.add(partition)
   const site = session.fromPartition(partition)
-  // A dev app has no need for the camera, location or notifications, and Ferro won't grant them.
+  // No page gets the camera, location or notifications: Ferro grants none of them.
   site.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
   site.setPermissionCheckHandler(() => false)
   // Navigations the page didn't start, such as typed addresses, are checked here too. The page's
@@ -126,7 +119,7 @@ function prepare(partition: string): void {
     callback({
       cancel:
         details.resourceType === 'mainFrame' &&
-        !isLocalAddress(details.url) &&
+        !isWebAddress(details.url) &&
         !details.url.startsWith('devtools://'),
     }),
   )

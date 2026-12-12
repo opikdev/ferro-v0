@@ -6,7 +6,6 @@ import {
   type FerroApi,
   IpcChannel,
   type Outcome,
-  type PreviewBlocked,
   type PreviewZoom,
   type UpdateStatus,
 } from '../shared/api'
@@ -118,11 +117,6 @@ const api: FerroApi = {
   openPath: (path) => ipcRenderer.invoke(IpcChannel.openPath, path),
   watchFolder,
   preview: {
-    onBlocked(listener) {
-      const forward = (_event: IpcRendererEvent, blocked: PreviewBlocked) => listener(blocked)
-      ipcRenderer.on(IpcChannel.previewBlocked, forward)
-      return () => ipcRenderer.off(IpcChannel.previewBlocked, forward)
-    },
     onZoom(listener) {
       const forward = (_event: IpcRendererEvent, zoom: PreviewZoom) => listener(zoom)
       ipcRenderer.on(IpcChannel.previewZoom, forward)

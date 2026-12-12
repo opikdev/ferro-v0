@@ -4,7 +4,7 @@ import { type Ref, useImperativeHandle, useRef, useState } from 'react'
 import { Icon } from '@/components/icon'
 import { cn } from '@/lib/utils'
 
-import { type Address, readAddress, shownAddress } from '../../../../shared/preview'
+import { readAddress, shownAddress } from '../../../../shared/preview'
 
 export interface AddressFieldHandle {
   /** Focuses the field with its text selected, as ⌘L does in a browser. */
@@ -13,7 +13,7 @@ export interface AddressFieldHandle {
 
 /**
  * The page's address, as `localhost:5173/login`. Click or ⌘L to type another: a path stays on
- * the server, and a site elsewhere is offered to the browser.
+ * the same site, and a bare host gets its scheme.
  */
 export function AddressField({
   url,
@@ -25,7 +25,7 @@ export function AddressField({
   url: string | null
   /** Set when the server moved to another port and the page followed it. */
   flash: boolean
-  onGo: (address: NonNullable<Address>) => void
+  onGo: (address: string) => void
   /** Hands focus back to the page, as Esc does. */
   onLeave: () => void
   handle?: Ref<AddressFieldHandle>
@@ -50,6 +50,7 @@ export function AddressField({
       <input
         ref={field}
         aria-label="Address"
+        placeholder="Type an address"
         spellCheck={false}
         value={typed ?? (url === null ? '' : shownAddress(url))}
         onFocus={(event) => {

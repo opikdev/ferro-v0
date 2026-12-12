@@ -15,14 +15,13 @@ import { usePlaceCommand } from '@/features/layout/use-place-command'
 import { showInfo } from '@/features/notices/show'
 import { Quiet } from '@/features/terminals/terminal-parts'
 
-import type { Address } from '../../../../shared/preview'
-import { previewPartition, shownAddress } from '../../../../shared/preview'
+import { BLANK_PAGE, previewPartition, shownAddress } from '../../../../shared/preview'
 import type { AddressFieldHandle } from './address-field'
 import { DEVICES, fitDevice, RESPONSIVE } from './devices'
 import { PageFind } from './page-find'
 import { type PageActions, PreviewToolbar } from './preview-toolbar'
 import { screenshotToMessage } from './screenshot'
-import { BLOCKED, usePage } from './use-page'
+import { usePage } from './use-page'
 
 /** How long the address field glows after the page followed its server to a new port. */
 const FLASH_MS = 600
@@ -40,17 +39,21 @@ const PANEL_MIN = '120px'
 const DEVICE_LABEL_HEIGHT = 28
 
 /**
- * The page a thread's dev server serves, in a `<webview>` the main process keeps to local
- * addresses (`main/preview.ts`). It follows the server to a new port and keeps its history.
+ * A web page in a `<webview>` the main process keeps sandboxed (`main/preview.ts`). It starts
+ * on the thread's dev server when there is one, follows it to a new port and keeps its history;
+ * any other site can be typed in. Until a page is open it shows `empty`.
  */
 export function Browser({
   thread,
   server,
   url,
+  empty,
 }: {
   thread: Thread
-  server: Terminal
-  url: string
+  server: Terminal | null
+  /** The dev server's address, once it has printed one. */
+  url: string | null
+  empty: ReactNode
 }) {
   const root = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLElement>(null)
@@ -58,12 +61,11 @@ export function Browser({
   const [page, setPage] = useState<WebviewTag | null>(null)
   const state = usePage(page)
   // The first address only: later ones go through loadURL, so a render never reloads the page.
-  const [firstUrl] = useState(url)
+  const [firstUrl] = useState(url ?? BLANK_PAGE)
   const [device, setDevice] = useState(RESPONSIVE)
   const [rotated, setRotated] = useState(false)
   const [room, setRoom] = useState({ width: 0, height: 0 })
   const [finding, setFinding] = useState(false)
-  const [elsewhere, setElsewhere] = useState<string | null>(null)
   const [flash, setFlash] = useState(false)
   const attach = useCallback(
     (element: HTMLElement | null) => setPage(isWebview(element) ? element : null),
@@ -96,14 +98,6 @@ export function Browser({
     return () => observer.disconnect()
   }, [])
 
-  useEffect(
-    () =>
-      window.ferro.preview.onBlocked((blocked) => {
-        if (blocked.guest === state.guest) setElsewhere(blocked.url)
-      }),
-    [state.guest],
-  )
-
   const chosen = DEVICES.find((each) => each.id === device)
   const fitted = chosen
     ? fitDevice(chosen, rotated, { width: room.width, height: room.height - DEVICE_LABEL_HEIGHT })
@@ -126,32 +120,44 @@ export function Browser({
   const zoomed =
     zoomedFrom?.scale === scale ? Math.round((zoomedFrom.factor / scale) * 100) : FULL_SIZE
 
-  // When the server comes back on another port, the page follows it, keeping its path.
-  const followServer = useEffectEvent((before: string) => {
-    const shown = URL.parse(state.url ?? '')
-    const old = URL.parse(before)
-    if (!page || !ready || !shown || !old || shown.origin !== old.origin) return
+  const blank = state.url === null || state.url === BLANK_PAGE
+  const serverOrigin = url === null ? null : (URL.parse(url)?.origin ?? null)
+  const onServer = (href: string) => URL.parse(href)?.origin === serverOrigin
+
+  // A blank page opens the server once it has an address; a page on the server follows it to
+  // another port, keeping its path.
+  const followServer = useEffectEvent((before: string | null) => {
+    if (!page || url === null) return
     setRetries(0)
+    if (blank) {
+      void page.loadURL(url)
+      return
+    }
+    const shown = URL.parse(state.url ?? '')
+    const old = URL.parse(before ?? '')
+    if (!shown || !old || shown.origin !== old.origin) return
     void page.loadURL(new URL(`${shown.pathname}${shown.search}${shown.hash}`, url).toString())
     setFlash(true)
     setTimeout(() => setFlash(false), FLASH_MS)
   })
   const lastServer = useRef(url)
   useEffect(() => {
+    if (!ready) return
     const before = lastServer.current
     lastServer.current = url
     if (before !== url) followServer(before)
-  }, [url])
+  }, [url, ready])
 
   const failed = state.failure?.code
+  const failedOnServer = state.failure !== null && onServer(state.failure.url)
   useEffect(() => {
-    if (failed !== REFUSED || retries >= RETRIES) return undefined
+    if (failed !== REFUSED || !failedOnServer || retries >= RETRIES) return undefined
     const retry = setTimeout(() => {
       setRetries((count) => count + 1)
       page?.reload()
     }, RETRY_MS)
     return () => clearTimeout(retry)
-  }, [failed, retries, page])
+  }, [failed, failedOnServer, retries, page])
 
   const actions: PageActions = {
     back: () => page?.goBack(),
@@ -162,16 +168,17 @@ export function Browser({
     },
     stop: () => page?.stop(),
     hardReload: () => page?.reloadIgnoringCache(),
-    go: (to: NonNullable<Address>) => {
-      if ('show' in to) {
-        setElsewhere(null)
-        setRetries(0)
-        void page?.loadURL(to.show)
-      } else setElsewhere(to.elsewhere)
+    go: (to: string) => {
+      setRetries(0)
+      void page?.loadURL(to)
     },
     focusPage: () => page?.focus(),
-    openInBrowser: () => window.open(state.url ?? url),
-    copyAddress: () => void window.ferro.copyText(state.url ?? url),
+    openInBrowser: () => {
+      if (!blank && state.url !== null) window.open(state.url)
+    },
+    copyAddress: () => {
+      if (!blank && state.url !== null) void window.ferro.copyText(state.url)
+    },
     screenshot: () => {
       if (state.guest !== null) void screenshotToMessage(thread.id, state.guest)
     },
@@ -203,19 +210,15 @@ export function Browser({
     () => ready,
   )
 
-  const blocked = elsewhere ?? (state.failure?.code === BLOCKED ? state.failure.url : null)
-  const unreachable =
-    state.failure &&
-    state.failure.code !== BLOCKED &&
-    (state.failure.code !== REFUSED || retries >= RETRIES)
-      ? state.failure
-      : null
+  const starting = state.failure?.code === REFUSED && failedOnServer && retries < RETRIES
+  const unreachable = state.failure && !starting ? state.failure : null
 
   return (
     <div ref={root} role="tabpanel" className="flex min-h-0 flex-1 flex-col">
       <div className="relative mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-background ring-1 ring-border">
         <PreviewToolbar
           page={state}
+          blank={blank}
           server={server}
           device={device}
           onDevice={setDevice}
@@ -229,12 +232,11 @@ export function Browser({
             <span className="absolute inset-y-0 left-0 w-1/4 animate-page-load bg-progress motion-reduce:w-full motion-reduce:animate-none motion-reduce:opacity-40" />
           )}
         </div>
-        {blocked !== null && <ElsewhereNotice url={blocked} onDismiss={() => setElsewhere(null)} />}
         <ResizablePanelGroup orientation="vertical" className="min-h-0 flex-1">
           <ResizablePanel id="page" minSize={PANEL_MIN} className="flex min-h-0 flex-col">
             <section
               ref={stage}
-              aria-label={`Browser showing ${shownAddress(state.url ?? url)}`}
+              aria-label={blank ? 'Browser' : `Browser showing ${shownAddress(state.url ?? '')}`}
               className="relative flex min-h-0 flex-1 flex-col items-center justify-center"
             >
               {chosen && fitted && (
@@ -269,21 +271,28 @@ export function Browser({
                   <Quiet
                     icon={WifiDisconnected02Icon}
                     title={`Couldn’t reach ${URL.parse(unreachable.url)?.host ?? unreachable.url}`}
-                    hint="The server may have stopped or moved to another port."
+                    hint={
+                      failedOnServer
+                        ? 'The server may have stopped or moved to another port.'
+                        : 'Check the address and your connection.'
+                    }
                   >
                     <Button variant="secondary" onClick={actions.reload}>
                       Reload
                     </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={() => useLayout.getState().show('devServer')}
-                    >
-                      Show the dev server
-                    </Button>
+                    {failedOnServer && (
+                      <Button
+                        variant="secondary"
+                        onClick={() => useLayout.getState().show('devServer')}
+                      >
+                        Show the dev server
+                      </Button>
+                    )}
                   </Quiet>
                 </Overlay>
               )}
-              {state.failure?.code === REFUSED && !unreachable && (
+              {blank && !state.failure && !state.gone && <Overlay>{empty}</Overlay>}
+              {starting && state.failure && (
                 <Overlay>
                   <Quiet
                     icon={WifiDisconnected02Icon}
@@ -378,29 +387,6 @@ const POPUPS: Record<string, string> = { allowpopups: '' }
 /** Covers the page with a message, keeping the page under it for a reload. */
 function Overlay({ children }: { children: ReactNode }) {
   return <div className="absolute inset-0 z-10 flex bg-card">{children}</div>
-}
-
-/** The page tried to leave for a site elsewhere; the browser can have it. */
-function ElsewhereNotice({ url, onDismiss }: { url: string; onDismiss: () => void }) {
-  const host = URL.parse(url)?.host ?? url
-  return (
-    <output className="flex flex-none items-center gap-2 bg-raised py-1 pr-1 pl-3 text-[12.5px] text-subtle-foreground">
-      <span className="min-w-0 flex-1">Browser only opens local addresses.</span>
-      <Button
-        variant="ghost"
-        size="pick"
-        onClick={() => {
-          window.open(url)
-          onDismiss()
-        }}
-      >
-        Open {host} in default browser
-      </Button>
-      <Button variant="ghost" size="pick" onClick={onDismiss}>
-        Dismiss
-      </Button>
-    </output>
-  )
 }
 
 function isWebview(element: HTMLElement | null): element is WebviewTag {

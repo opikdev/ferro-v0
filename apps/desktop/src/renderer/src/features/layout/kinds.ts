@@ -1,9 +1,9 @@
 import type { Project, Thread } from '@ferro/protocol'
 import {
-  BrowserIcon,
   CommandLineIcon,
   FileDiffIcon,
   FolderTreeIcon,
+  Globe02Icon,
   KanbanIcon,
   PlusSignIcon,
   ServerStack01Icon,
@@ -92,9 +92,9 @@ export const KIND_INFO: Readonly<Record<ToolKind, KindInfo>> = {
   },
   preview: {
     label: 'Browser',
-    icon: BrowserIcon,
-    purpose: "See the thread's app",
-    empty: { title: 'Nothing to show yet', hint: "Shows the thread's dev server." },
+    icon: Globe02Icon,
+    purpose: "See the thread's app, or any site",
+    empty: { title: 'Nothing to show yet', hint: "Opens the thread's dev server, or any site." },
   },
 }
 

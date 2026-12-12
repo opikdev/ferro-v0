@@ -9,8 +9,8 @@ import { persist } from 'zustand/middleware'
 export interface LineComment {
   id: string
   path: string
-  /** The line's number on the side it was left on. */
-  line: number
+  /** The line's number on the side it was left on; none for a comment on the whole file. */
+  line?: number
   /** The last line of a range; a single line has none. */
   endLine?: number
   side: 'old' | 'new'
@@ -19,10 +19,15 @@ export interface LineComment {
   text: string
 }
 
-/** `src/calc.py:5` or `src/calc.py:5-9`. */
+/** `src/calc.py:5`, `src/calc.py:5-9`, or `src/calc.py` for the whole file. */
 export function where(comment: Pick<LineComment, 'path' | 'line' | 'endLine'>): string {
+  if (comment.line === undefined) return comment.path
   const end = comment.endLine !== undefined && comment.endLine !== comment.line
   return `${comment.path}:${comment.line}${end ? `-${comment.endLine}` : ''}`
+}
+
+export function isFileComment(comment: LineComment): boolean {
+  return comment.line === undefined
 }
 
 export function isReference(comment: LineComment): boolean {
@@ -106,10 +111,11 @@ export function withComments(prompt: string, comments: readonly LineComment[]): 
     prompt.trim(),
     notes.length > 0 &&
       `${intro}\n\n${notes
-        .map(
-          (comment) =>
-            `${where(comment)}${comment.side === 'old' ? ' (removed line)' : ''}\n` +
-            `> ${comment.code.trim()}\n${comment.text.trim()}`,
+        .map((comment) =>
+          isFileComment(comment)
+            ? `${where(comment)} (the whole file)\n${comment.text.trim()}`
+            : `${where(comment)}${comment.side === 'old' ? ' (removed line)' : ''}\n` +
+              `> ${comment.code.trim()}\n${comment.text.trim()}`,
         )
         .join('\n\n')}`,
     references.length > 0 &&

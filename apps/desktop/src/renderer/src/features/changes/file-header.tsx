@@ -3,6 +3,7 @@ import {
   ArrowDown01Icon,
   ArrowRight01Icon,
   CheckmarkSquare02Icon,
+  Comment01Icon,
   MoreHorizontalIcon,
   SquareIcon,
 } from '@hugeicons/core-free-icons'
@@ -17,11 +18,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { FileIcon } from '@/features/files/file-icon'
 import { FileMenuItems, useCloseThen } from '@/features/files/file-menu-items'
 import { revealFile } from '@/features/files/store'
 import { cn } from '@/lib/utils'
 
+import { CommentCard, CommentForm } from './comment-card'
+import { addComment, type LineComment } from './comments'
 import { fileNote, hasLines, isGenerated } from './patches'
 
 export type ReviewState = 'unviewed' | 'viewed' | 'changedSince'
@@ -42,6 +46,8 @@ interface FileHeaderProps {
   onViewed: (viewed: boolean) => void
   /** Puts the file back as the last commit has it; absent where that can't apply. */
   onRevert: (() => void) | undefined
+  /** The comments on the whole file. */
+  comments: readonly LineComment[]
 }
 
 /** A file's sticky header in the diff: fold, path, what happened to it, viewed and its menu. */
@@ -53,6 +59,7 @@ export function FileHeader({
   onFold,
   onViewed,
   onRevert,
+  comments,
 }: FileHeaderProps) {
   const foldable = hasLines(file)
   const status = STATUS[file.status]
@@ -105,6 +112,7 @@ export function FileHeader({
           <span className="text-destructive">−{file.removed}</span>
         </span>
       )}
+      <FileComments thread={thread} file={file} comments={comments} />
       <Button
         variant="ghost"
         aria-pressed={viewed}
@@ -186,5 +194,62 @@ function FileMenu({
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+/** Comments on the whole file: a count in the header, written and read in a popover. */
+function FileComments({
+  thread,
+  file,
+  comments,
+}: {
+  thread: Thread
+  file: FileChange
+  comments: readonly LineComment[]
+}) {
+  const [open, setOpen] = useState(false)
+  const [writing, setWriting] = useState(false)
+  const show = (next: boolean) => {
+    setOpen(next)
+    setWriting(next && comments.length === 0)
+  }
+
+  return (
+    <Popover open={open} onOpenChange={show}>
+      <PopoverTrigger
+        aria-label={
+          comments.length === 0
+            ? `Comment on ${file.path}`
+            : `${comments.length} comment${comments.length === 1 ? '' : 's'} on ${file.path}`
+        }
+        className={cn(
+          'flex h-6.5 flex-none items-center gap-1 rounded-md px-1.5 text-[12px] hover:bg-hover hover:text-foreground aria-expanded:text-foreground',
+          comments.length === 0 ? 'text-faint' : 'text-foreground',
+        )}
+      >
+        <Icon icon={Comment01Icon} />
+        {comments.length > 0 && comments.length}
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-96 gap-0 p-1">
+        {comments.map((comment) => (
+          <CommentCard key={comment.id} thread={thread.id} comment={comment} className="mx-0" />
+        ))}
+        {writing ? (
+          <CommentForm
+            className="mx-0 max-w-none"
+            onCancel={() => (comments.length === 0 ? show(false) : setWriting(false))}
+            onSave={(text) => {
+              addComment(thread.id, { path: file.path, side: 'new', code: '', text })
+              setWriting(false)
+              setOpen(false)
+            }}
+          />
+        ) : (
+          <Button variant="ghost" className="justify-start" onClick={() => setWriting(true)}>
+            Comment on the whole file
+          </Button>
+        )}
+      </PopoverContent>
+    </Popover>
   )
 }

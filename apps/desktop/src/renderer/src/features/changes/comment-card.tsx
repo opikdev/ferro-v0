@@ -6,6 +6,7 @@ import { Icon, IconAction } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { toast } from '@/components/ui/toast'
+import { cn } from '@/lib/utils'
 
 import {
   type LineComment,
@@ -18,12 +19,21 @@ import {
 const UNDO_REMOVE_MS = 5000
 
 /** A comment waiting to go to the agent, under the lines it is about. */
-export function CommentCard({ thread, comment }: { thread: ThreadId; comment: LineComment }) {
+export function CommentCard({
+  thread,
+  comment,
+  className,
+}: {
+  thread: ThreadId
+  comment: LineComment
+  className?: string | undefined
+}) {
   const [editing, setEditing] = useState(false)
   if (editing)
     return (
       <CommentForm
         initial={comment.text}
+        className={className}
         onCancel={() => setEditing(false)}
         onSave={(text) => {
           updateComment(thread, comment.id, text)
@@ -34,7 +44,10 @@ export function CommentCard({ thread, comment }: { thread: ThreadId; comment: Li
   return (
     <div
       onDoubleClick={() => setEditing(true)}
-      className="group/comment mx-3 my-1.5 max-w-160 rounded-lg bg-raised px-2.5 py-2 font-sans text-[12.5px] leading-normal tracking-normal whitespace-pre-wrap text-foreground"
+      className={cn(
+        'group/comment mx-3 my-1.5 max-w-160 rounded-lg bg-raised px-2.5 py-2 font-sans text-[12.5px] leading-normal tracking-normal whitespace-pre-wrap text-foreground',
+        className,
+      )}
     >
       <div className="mb-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
         <Icon icon={UserIcon} />
@@ -80,10 +93,12 @@ function removeWithUndo(thread: ThreadId, comment: LineComment): void {
 /** Writes a comment: ⌘↵ saves it, Esc lets it go. */
 export function CommentForm({
   initial = '',
+  className,
   onSave,
   onCancel,
 }: {
   initial?: string
+  className?: string | undefined
   onSave: (text: string) => void
   onCancel: () => void
 }) {
@@ -108,7 +123,12 @@ export function CommentForm({
   }
 
   return (
-    <div className="mx-3 my-1.5 max-w-160 rounded-lg bg-raised p-2 font-sans text-[12.5px] tracking-normal">
+    <div
+      className={cn(
+        'mx-3 my-1.5 max-w-160 rounded-lg bg-raised p-2 font-sans text-[12.5px] tracking-normal',
+        className,
+      )}
+    >
       <textarea
         ref={input}
         value={text}

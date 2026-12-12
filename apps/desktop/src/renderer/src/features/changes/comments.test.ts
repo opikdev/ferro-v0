@@ -35,4 +35,11 @@ describe('withComments', () => {
         '\n\nThe code I mean:\n\nsrc/calc.py:3-4\n```\na\nb\n```',
     )
   })
+
+  it('sends a comment on the whole file with its path alone', () => {
+    const { line: _line, ...onFile } = { ...COMMENT, code: '', text: 'Split this file.' }
+    expect(withComments('', [onFile])).toBe(
+      'Please address my review comments:\n\nsrc/calc.py (the whole file)\nSplit this file.',
+    )
+  })
 })

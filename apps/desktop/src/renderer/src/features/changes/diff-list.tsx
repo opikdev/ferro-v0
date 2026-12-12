@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button'
 import { revealFile } from '@/features/files/store'
 
 import { CommentCard, CommentForm } from './comment-card'
-import { addComment, type LineComment } from './comments'
+import { addComment, isFileComment, type LineComment } from './comments'
 import { DiffSurface, HEADER_HEIGHT } from './diff-surface'
 import { FileHeader, type ReviewState } from './file-header'
 import {
@@ -111,7 +111,7 @@ export function DiffList({
     const isFolded = folded(file)
     const notes: { side: 'old' | 'new'; line: number; note: Note }[] = []
     for (const comment of comments) {
-      if (comment.path !== file.path) continue
+      if (comment.path !== file.path || comment.line === undefined) continue
       notes.push({
         side: comment.side,
         line: comment.endLine ?? comment.line,
@@ -148,6 +148,9 @@ export function DiffList({
           reviews.get(file.path),
           revealed,
           revertable,
+          ...comments
+            .filter((comment) => comment.path === file.path && isFileComment(comment))
+            .map((comment) => `${comment.id}:${comment.text}`),
           ...annotations.flatMap((each) =>
             each.metadata.map((note) =>
               note.kind === 'comment' ? `${note.comment.id}:${note.comment.text}` : note.kind,
@@ -336,6 +339,9 @@ export function DiffList({
             onFold={(next) => onFold(file.path, next)}
             onViewed={(viewed) => onViewed(file.path, viewed)}
             onRevert={revertable ? () => onRevert(file.path, null) : undefined}
+            comments={comments.filter(
+              (comment) => comment.path === file.path && isFileComment(comment),
+            )}
           />
         )
       }}

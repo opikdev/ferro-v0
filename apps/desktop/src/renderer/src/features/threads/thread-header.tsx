@@ -73,7 +73,7 @@ export function ThreadHeader({
           {renaming ? (
             <TitleField thread={thread} onDone={() => setRenaming(false)} />
           ) : (
-            <h1 className="min-w-0 text-[13.5px] leading-5.5 font-medium tracking-[-0.01em]">
+            <h1 className="min-w-0 flex-1 text-[13.5px] leading-5.5 font-medium tracking-[-0.01em]">
               <button
                 type="button"
                 title={
@@ -93,14 +93,17 @@ export function ThreadHeader({
         </div>
         <StateChip thread={thread} />
         {thread.agent && <NamedAgentChip thread={thread} name={thread.agent} />}
+      </div>
+      {/* The gap is the window's to drag. */}
+      <span className="min-w-3 flex-1 self-stretch" />
+      {/* Where the work happens, apart from what the thread is. */}
+      <div className="flex min-w-0 shrink-[2] items-center no-drag-region">
         {thread.kind === 'goal' ? (
           <GoalChip goal={thread} />
         ) : (
           project?.defaultBranch !== null && <BranchChip thread={thread} />
         )}
       </div>
-      {/* The gap is the window's to drag. */}
-      <span className="min-w-3 flex-1 self-stretch" />
       <div className="flex flex-none items-center gap-0.5 no-drag-region">
         {tools}
         {/* Like the card's own buttons, it shows while the pointer is over the card. */}
@@ -138,10 +141,10 @@ const CRUMB_CLASS =
 /** Where the thread sits: its project, which starts a new thread there, and its goal, if any. */
 function Crumbs({ project, goal }: { project: Project | undefined; goal: Thread | undefined }) {
   return (
-    <nav aria-label="Where this thread is" className="max-w-1/2 min-w-0 shrink-0">
+    <nav aria-label="Where this thread is" className="flex-none">
       <ol className="flex min-w-0 items-center gap-1.5 text-[13px]">
         {project && (
-          <li className="flex min-w-0 shrink-0 items-center">
+          <li className="flex max-w-36 min-w-0 items-center">
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -166,7 +169,7 @@ function Crumbs({ project, goal }: { project: Project | undefined; goal: Thread 
           </li>
         )}
         {goal && (
-          <li className="flex min-w-0 items-center">
+          <li className="flex max-w-44 min-w-0 items-center">
             <button type="button" onClick={() => openThread(goal.id)} className={CRUMB_CLASS}>
               <span className="truncate">{goal.title}</span>
             </button>
@@ -261,7 +264,7 @@ function BranchChip({ thread }: { thread: Thread }) {
             type="button"
             aria-label={`Copy branch name ${thread.worktree.branch}`}
             onClick={() => copy(thread.worktree.branch)}
-            className="inline-flex h-6 max-w-[35%] items-center gap-1.5 rounded-full bg-raised px-2.25 font-mono text-[12px] tracking-normal text-subtle-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="inline-flex h-6 max-w-64 min-w-0 items-center gap-1.5 rounded-full bg-raised px-2.25 font-mono text-[12px] tracking-normal text-subtle-foreground outline-none hover:bg-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
           />
         }
       >

@@ -5,10 +5,11 @@ import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Segmented } from '@/components/ui/segmented'
 import { toast } from '@/components/ui/toast'
 import { InstallGitButton, useGitInstalled } from '@/features/setup/steps'
+import { cn } from '@/lib/utils'
 
+import { ADD_WAYS } from './add-ways'
 import {
   type AddWay,
   cancelClone,
@@ -20,12 +21,6 @@ import {
   openAddProject,
   useProjects,
 } from './store'
-
-const WAYS: { value: AddWay; label: string }[] = [
-  { value: 'folder', label: 'Open folder' },
-  { value: 'clone', label: 'Clone' },
-  { value: 'new', label: 'New' },
-]
 
 const FIRST_FIELD = '[data-slot=dialog-content] input'
 
@@ -43,13 +38,7 @@ export function AddProjectDialog() {
           <DialogTitle className="mb-3.5">Add a project</DialogTitle>
           {adding && (
             <>
-              <Segmented
-                label="How"
-                value={adding}
-                options={WAYS}
-                onChange={openAddProject}
-                className="mb-4"
-              />
+              <WayPicker way={adding} />
               {adding === 'folder' && <OpenFolder />}
               {adding === 'clone' && <CloneForm />}
               {adding === 'new' && <NewForm />}
@@ -59,6 +48,32 @@ export function AddProjectDialog() {
       </Dialog>
       <CloneToasts open={adding !== null} />
     </>
+  )
+}
+
+/** The three ways, as cards like the first run's, the chosen one lit. */
+function WayPicker({ way }: { way: AddWay }) {
+  return (
+    <fieldset aria-label="How" className="mb-4 grid grid-cols-3 gap-1.5">
+      {ADD_WAYS.map((each) => (
+        <button
+          key={each.way}
+          type="button"
+          aria-pressed={each.way === way}
+          onClick={() => openAddProject(each.way)}
+          className={cn(
+            'flex flex-col items-center gap-1 rounded-xl px-2.5 py-3 ring-1 transition-colors duration-(--duration-fast)',
+            each.way === way
+              ? 'bg-selected text-foreground ring-transparent'
+              : 'text-subtle-foreground ring-border hover:bg-hover hover:text-foreground',
+          )}
+        >
+          <Icon icon={each.icon} size="md" />
+          <span className="font-medium">{each.label}</span>
+          <span className="text-[11.5px] text-faint">{each.detail}</span>
+        </button>
+      ))}
+    </fieldset>
   )
 }
 

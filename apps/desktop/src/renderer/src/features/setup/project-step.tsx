@@ -1,18 +1,12 @@
 import { Checkbox } from '@base-ui/react/checkbox'
 import type { ProjectSuggestion } from '@ferro/protocol'
-import {
-  FolderAddIcon,
-  FolderLibraryIcon,
-  GitForkIcon,
-  Loading03Icon,
-  Tick02Icon,
-} from '@hugeicons/core-free-icons'
-import type { IconSvgElement } from '@hugeicons/react'
+import { Loading03Icon, Tick02Icon } from '@hugeicons/core-free-icons'
 import { useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 import { useFetched } from '@/features/daemon/use-fetched'
+import { ADD_WAYS } from '@/features/projects/add-ways'
 import { type AddWay, addFolders, chooseAndAdd, openAddProject } from '@/features/projects/store'
 import { shortPath } from '@/features/terminals/terminal-parts'
 import { ago } from '@/features/threads/ago'
@@ -23,12 +17,6 @@ import { preTicked, sessionsLabel } from './suggested'
 
 /** Rows shown before "Show all". */
 const FIRST_ROWS = 4
-
-const WAYS: readonly { way: AddWay; label: string; detail: string; icon: IconSvgElement }[] = [
-  { way: 'folder', label: 'Open folder', detail: 'One on this Mac', icon: FolderAddIcon },
-  { way: 'clone', label: 'Clone', detail: 'URL or owner/repo', icon: GitForkIcon },
-  { way: 'new', label: 'New project', detail: 'Empty, with git', icon: FolderLibraryIcon },
-]
 
 function add(way: AddWay): void {
   if (way === 'folder') void chooseAndAdd()
@@ -67,7 +55,7 @@ export function ProjectStep({
     return (
       <>
         <div className="mt-6 grid grid-cols-3 gap-1.5">
-          {WAYS.map((each) => (
+          {ADD_WAYS.map((each) => (
             <button
               key={each.way}
               type="button"
@@ -126,7 +114,7 @@ export function ProjectStep({
       </div>
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5">
         <div className="flex flex-wrap gap-0.5">
-          {WAYS.map((each) => (
+          {ADD_WAYS.map((each) => (
             <Button key={each.way} variant="ghost" onClick={() => add(each.way)}>
               <Icon icon={each.icon} />
               {each.way === 'new' ? 'New…' : `${each.label}…`}

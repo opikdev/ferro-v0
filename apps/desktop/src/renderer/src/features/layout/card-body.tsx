@@ -29,6 +29,7 @@ import { KIND_INFO, WORKTREE_KINDS } from './kinds'
 import { PlaceContext } from './place'
 import { useLayout } from './store'
 import type { Tab, TabId, ToolKind } from './tabs'
+import { ToolPicker } from './tool-picker'
 import type { CardId } from './tree'
 
 /** Gives what's inside the column, card and tab it's drawn in. */
@@ -77,7 +78,9 @@ export function ToolBody({
   const thread = useThread(id)
   const loaded = useThreads((state) => state.loaded)
   let body: ReactNode
-  if (id === null) body = tab.kind === 'board' ? <BoardView scope={null} /> : null
+  if (tab.kind === null)
+    body = <ToolPicker slot={slot} card={card} tab={tab} thread={thread ?? null} />
+  else if (id === null) body = tab.kind === 'board' ? <BoardView scope={null} /> : null
   else if (!thread) body = loaded ? <EmptyCard kind={tab.kind} /> : <Loading />
   else
     body = (

@@ -25,6 +25,11 @@ const READABLE_WIDTH: Readonly<Record<CardKind, number>> = {
 /** The least any card may be dragged down to. */
 const FLOOR: Readonly<Record<Axis, number>> = { row: 280, column: 160 }
 
+/** The width a tab needs to read well; one still picking its tool needs only a card's least. */
+function readable(kind: ToolKind | null): number {
+  return kind === null ? FLOOR.row : READABLE_WIDTH[kind]
+}
+
 /** The smallest a card may be dragged to along `axis`. */
 export function minLength(axis: Axis): number {
   return FLOOR[axis]
@@ -58,7 +63,7 @@ const NONE: ReadonlySet<TabId> = new Set()
 function cardMin(tools: Tools, card: CardId): number {
   if (card === THREAD_CARD) return READABLE_WIDTH.thread
   const tabs = tools.strips[card]?.tabs ?? []
-  return tabs.reduce((most, tab) => Math.max(most, READABLE_WIDTH[tab.kind]), FLOOR.row)
+  return tabs.reduce((most, tab) => Math.max(most, readable(tab.kind)), FLOOR.row)
 }
 
 /** The least width `node` needs: side by side its cards add up, stacked the widest counts. */
@@ -112,12 +117,12 @@ function unitsThatFit(tools: Tools, units: readonly LayoutNode[], width: number)
 }
 
 /** Whether a new card of `kind` at the right of the column fits beside the cards there. */
-export function fitsNewCard(tools: Tools, kind: ToolKind, width: number | null): boolean {
+export function fitsNewCard(tools: Tools, kind: ToolKind | null, width: number | null): boolean {
   if (width === null) return true
   const { root } = tools.tree
   const units = root.kind === 'split' ? root.children.slice(1) : []
   const used = units.reduce((sum, unit) => sum + GAP_PX + nodeMin(tools, unit), 0)
-  return READABLE_WIDTH.thread + used + GAP_PX + READABLE_WIDTH[kind] <= width
+  return READABLE_WIDTH.thread + used + GAP_PX + readable(kind) <= width
 }
 
 /**

@@ -8,7 +8,8 @@ export const tabId = (id: number) => id as TabId
 
 export interface Tab {
   readonly id: TabId
-  readonly kind: ToolKind
+  /** `null` while the user is still picking which tool it shows. */
+  readonly kind: ToolKind | null
 }
 
 /** One card's tabs: there is always at least one, and exactly one is active. */

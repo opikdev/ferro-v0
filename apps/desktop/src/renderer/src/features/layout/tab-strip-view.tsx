@@ -3,6 +3,7 @@ import {
   type CSSProperties,
   type DragEvent,
   type KeyboardEvent,
+  type ReactNode,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -22,7 +23,7 @@ import { cn } from '@/lib/utils'
 
 import { type Slot, toolsKey } from './columns'
 import { draggedOver, startDrag } from './drag'
-import { KIND_INFO } from './kinds'
+import { tabInfo } from './kinds'
 import { useLayout } from './store'
 import { TabMenuItems } from './tab-menu'
 import { activeTab, type Tab, type TabId, type TabStrip } from './tabs'
@@ -47,13 +48,15 @@ interface TabStripViewProps {
   folded: ReadonlySet<TabId>
   /** Idle labels step back in cards the user isn't in. */
   focused: boolean
+  /** Sits right after the tabs, such as the button for another. */
+  after?: ReactNode
 }
 
 /**
  * A tool card's tabs. When they don't fit they scroll, and a list of them all shows at the end.
  * Drag a tab to reorder it, or onto another tool card of the column to move it there.
  */
-export function TabStripView({ slot, card, strip, folded, focused }: TabStripViewProps) {
+export function TabStripView({ slot, card, strip, folded, focused, after }: TabStripViewProps) {
   const moveTab = useLayout((layout) => layout.moveTab)
   const selectTab = useLayout((layout) => layout.selectTab)
   const column = useLayout((layout) => toolsKey(layout.columns[slot]?.thread ?? null))
@@ -173,6 +176,7 @@ export function TabStripView({ slot, card, strip, folded, focused }: TabStripVie
         ))}
         {dropIndex === strip.tabs.length && <InsertLine />}
       </div>
+      {after}
       {(fade.start || fade.end) && (
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -184,8 +188,8 @@ export function TabStripView({ slot, card, strip, folded, focused }: TabStripVie
           <DropdownMenuContent align="end">
             {strip.tabs.map((tab) => (
               <DropdownMenuItem key={tab.id} onClick={() => selectTab(slot, card, tab.id)}>
-                <Icon icon={KIND_INFO[tab.kind].icon} />
-                <span className="min-w-0 flex-1 truncate">{KIND_INFO[tab.kind].label}</span>
+                <Icon icon={tabInfo(tab.kind).icon} />
+                <span className="min-w-0 flex-1 truncate">{tabInfo(tab.kind).label}</span>
                 {tab.id === active && (
                   <span className="size-1.5 flex-none rounded-full bg-foreground">
                     <span className="sr-only">Showing</span>
@@ -233,7 +237,7 @@ function TabButton({
   const selectTab = useLayout((layout) => layout.selectTab)
   const closeTab = useLayout((layout) => layout.closeTab)
   const [menuOpen, setMenuOpen] = useState(false)
-  const info = KIND_INFO[tab.kind]
+  const info = tabInfo(tab.kind)
   const idle = dim ? 'text-faint' : 'text-muted-foreground'
 
   return (

@@ -10,7 +10,7 @@ import { useKeys } from '@/features/commands/use-keymap'
 
 import { type CommandId, formatChord } from '../../../../shared/commands'
 import { cardOfTab, type Slot, toolCards, toolsAt, toolsKey } from './columns'
-import { KIND_INFO } from './kinds'
+import { tabInfo } from './kinds'
 import { useLayout } from './store'
 import { activeTab, type Tab } from './tabs'
 import type { CardId } from './tree'
@@ -85,7 +85,7 @@ export function TabMenuItems({ slot, tab, onDone }: TabMenuItemsProps) {
                   key={other}
                   onClick={run(() => layout.moveTab(slot, tab.id, other, Number.POSITIVE_INFINITY))}
                 >
-                  {shown ? KIND_INFO[shown.kind].label : 'Card'}
+                  {shown ? tabInfo(shown.kind).label : 'Card'}
                 </DropdownMenuItem>
               )
             })}

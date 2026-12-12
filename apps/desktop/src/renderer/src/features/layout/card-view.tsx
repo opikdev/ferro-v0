@@ -6,6 +6,7 @@ import {
   LayoutTwoColumnIcon,
   LayoutTwoRowIcon,
   MoreHorizontalIcon,
+  PlusSignIcon,
 } from '@hugeicons/core-free-icons'
 import type { ReactNode } from 'react'
 
@@ -18,19 +19,22 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useKeymap } from '@/features/commands/use-keymap'
+import { useThread } from '@/features/threads/store'
+import { ThreadHeader } from '@/features/threads/thread-header'
 import { cn } from '@/lib/utils'
 
 import { type CommandId, formatChord } from '../../../../shared/commands'
 import { ThreadBody, ToolBody } from './card-body'
+import { useLights } from './column-header'
 import { type Slot, THREAD_CARD, toolsAt } from './columns'
 import { ToolDropTarget } from './drop-target'
-import { type LayoutStore, useLayout } from './store'
+import { canSplitHere, type LayoutStore, useLayout } from './store'
 import { TabStripView } from './tab-strip-view'
 import { activeTab, type Tab, type TabId, type TabStrip, type ToolKind } from './tabs'
 import { type CardId, cardIds } from './tree'
 
 /** Kinds that hold a page or a terminal: only the latest few stay loaded in the background. */
-const HEAVY: ReadonlySet<ToolKind> = new Set(['preview', 'shell', 'devServer'])
+const HEAVY: ReadonlySet<ToolKind | null> = new Set(['preview', 'shell', 'devServer'])
 const HEAVY_KEPT = 6
 
 /** Whether more than one card is on screen, so the focused one needs a ring to say so. */
@@ -80,36 +84,98 @@ export function CardFrame({
   )
 }
 
-/** The column's thread, or the new-thread composer: no tabs, and it never closes. */
+/**
+ * The column's thread, or the new-thread composer: no tabs, and it never closes. Alone in the
+ * window it says whose column this is; with two columns their headers do, and it keeps its actions.
+ */
 export function ThreadCard({ slot, thread }: { slot: Slot; thread: ThreadId | null }) {
+  const two = useLayout((layout) => layout.columns.length > 1)
+  const focused = useLayout(isFocused(slot, THREAD_CARD))
+  const info = useThread(thread)
+  const lights = useLights(slot)
+  const actions = useCardActions(slot, THREAD_CARD)
+  // Floating over the thread, they show only while the pointer is on the card.
+  const buttons = <CardActions slot={slot} actions={actions} shown={focused && !two} />
+
   return (
     <CardFrame slot={slot} card={THREAD_CARD} label={thread === null ? 'New thread' : 'Thread'}>
+      {two ? (
+        // The column's header says whose thread this is; the card's own actions float over it.
+        <div className="absolute top-1.5 right-1.5 z-10 rounded-lg bg-card/90">{buttons}</div>
+      ) : (
+        <header className={cn('flex h-10 flex-none items-center gap-2 px-2 drag-region', lights)}>
+          {info ? (
+            <ThreadHeader thread={info} after={buttons} />
+          ) : (
+            <>
+              <h1 className="min-w-0 truncate text-[13.5px] leading-5.5 font-medium tracking-[-0.01em]">
+                {thread === null ? 'New thread' : ''}
+              </h1>
+              <span className="min-w-3 flex-1 self-stretch" />
+              {buttons}
+            </>
+          )}
+        </header>
+      )}
       <ThreadBody slot={slot} thread={thread} />
     </CardFrame>
   )
 }
 
-/** A tool card: its tabs, and what the active one shows. */
+/** A tool card: its tabs, a + for another, and what the active one shows. */
 export function ToolCard({ slot, card }: { slot: Slot; card: CardId }) {
   const strip = useLayout((layout) => layout.views[slot]?.strips[card])
   const folded = useLayout((layout) => layout.views[slot]?.folded)
   const thread = useLayout((layout) => layout.columns[slot]?.thread ?? null)
-  const focused = useLayout(
-    (layout) => layout.focused === slot && layout.columns[slot]?.card === card,
+  const focused = useLayout(isFocused(slot, card))
+  // Maximized alone in the window, it sits where the window's lights are.
+  const alone = useLayout(
+    (layout) =>
+      layout.columns.length === 1 &&
+      layout.maximized?.slot === slot &&
+      layout.maximized.card === card,
   )
+  const lights = useLights(slot)
+  const actions = useCardActions(slot, card)
+  const addPickerTab = useLayout((layout) => layout.addPickerTab)
   if (!strip || !folded) return null
 
   return (
     <CardFrame slot={slot} card={card} label="Tools">
-      <header className="flex h-10 flex-none items-center gap-0.5 px-1.5">
-        <TabStripView slot={slot} card={card} strip={strip} folded={folded} focused={focused} />
-        <CardActions slot={slot} card={card} shown={focused} />
+      <header
+        className={cn(
+          'flex h-10 flex-none items-center gap-0.5 px-1.5 drag-region',
+          alone && lights,
+        )}
+      >
+        <TabStripView
+          slot={slot}
+          card={card}
+          strip={strip}
+          folded={folded}
+          focused={focused}
+          after={
+            !strip.tabs.some((tab) => tab.kind === null) && (
+              <IconAction
+                icon={PlusSignIcon}
+                label="New tab"
+                onClick={() => addPickerTab(slot, card)}
+                className="size-7 flex-none text-faint no-drag-region hover:text-foreground"
+              />
+            )
+          }
+        />
+        <CardActions slot={slot} actions={actions} shown={focused} />
       </header>
       <ToolDropTarget slot={slot} card={card}>
         <CardTabs slot={slot} card={card} strip={strip} thread={thread} />
       </ToolDropTarget>
     </CardFrame>
   )
+}
+
+function isFocused(slot: Slot, card: CardId) {
+  return (layout: LayoutStore) => layout.focused === slot && layout.columns[slot]?.card === card
 }
 
 interface Action {
@@ -120,55 +186,71 @@ interface Action {
 }
 
 /**
- * Split, maximize and close. They show while the card is the one the user is in, or the pointer
- * is over it; a narrow card folds them into one menu so its tabs keep their room.
+ * What a card can do now: split right or down into a card to pick a tool in, maximize, close.
+ * The thread card splits only to its right and never closes; a split needs room beside the thread.
  */
-function CardActions({ slot, card, shown }: { slot: Slot; card: CardId; shown: boolean }) {
-  const keysOf = useKeymap()
-  // Splitting moves the active tab beside, so a card needs a second tab of its own.
-  const splits = useLayout((layout) => (toolsAt(layout, slot).strips[card]?.tabs.length ?? 0) > 1)
+function useCardActions(slot: Slot, card: CardId): Action[] {
+  const right = useLayout((layout) => canSplitHere(layout, slot, card, 'row'))
+  const down = useLayout((layout) => canSplitHere(layout, slot, card, 'column'))
   const maximized = useLayout(
     (layout) => layout.maximized?.slot === slot && layout.maximized.card === card,
   )
-  const moveTabBeside = useLayout((layout) => layout.moveTabBeside)
+  // Maximizing means something only with another card on screen to hide.
+  const others = useLayout(manyCards)
+  const splitCard = useLayout((layout) => layout.splitCard)
   const close = useLayout((layout) => layout.closeCard)
   const toggleMaximized = useLayout((layout) => layout.toggleMaximized)
-  const splitBeside = (axis: 'row' | 'column') => {
-    const strip = toolsAt(useLayout.getState(), slot).strips[card]
-    if (strip) moveTabBeside(slot, activeTab(strip).id, card, axis)
-  }
 
-  const actions: Action[] = [
-    splits && {
+  return [
+    right && {
       label: 'Split right',
       icon: LayoutTwoColumnIcon,
       command: 'splitRight' as const,
-      run: () => splitBeside('row'),
+      run: () => splitCard(slot, card, 'row'),
     },
-    splits && {
+    down && {
       label: 'Split down',
       icon: LayoutTwoRowIcon,
       command: 'splitDown' as const,
-      run: () => splitBeside('column'),
+      run: () => splitCard(slot, card, 'column'),
     },
-    {
+    (others || maximized) && {
       label: maximized ? 'Restore' : 'Maximize',
       icon: maximized ? CollapseIcon : ExpandIcon,
       command: 'maximizeCard' as const,
       run: () => toggleMaximized(slot, card),
     },
-    {
+    card !== THREAD_CARD && {
       label: 'Close card',
       icon: Cancel01Icon,
       command: 'closeCard' as const,
       run: () => close(slot, card),
     },
   ].filter((action) => action !== false)
+}
+
+/**
+ * The card's actions. They show while the card is the one the user is in, or the pointer is over
+ * it; a narrow card folds them into one menu so its tabs keep their room.
+ */
+function CardActions({
+  slot,
+  actions,
+  shown,
+}: {
+  slot: Slot
+  actions: readonly Action[]
+  shown: boolean
+}) {
+  const keysOf = useKeymap()
+  const focusSlot = useLayout((layout) => layout.focusSlot)
+  if (actions.length === 0) return null
 
   return (
     <div
+      onPointerDownCapture={() => focusSlot(slot)}
       className={cn(
-        'flex flex-none gap-px transition-opacity duration-120 group-hover/card:opacity-100 group-has-focus-visible/card:opacity-100 has-aria-expanded:opacity-100',
+        'flex flex-none gap-px transition-opacity duration-120 no-drag-region group-hover/card:opacity-100 group-has-focus-visible/card:opacity-100 has-aria-expanded:opacity-100',
         shown ? 'opacity-100' : 'opacity-0',
       )}
     >

@@ -5,20 +5,12 @@ import { useSettings } from '@/features/settings/store'
 import { useThreads } from '@/features/threads/store'
 
 import type { CommandId } from '../../../../shared/commands'
-import { SHOW_COMMAND } from './column-header'
-import {
-  canSplitFocused,
-  focusedColumn,
-  type Slot,
-  THREAD_CARD,
-  toolCards,
-  toolsAt,
-} from './columns'
-import { kindApplies, TOOL_KINDS } from './kinds'
+import { focusedColumn, type Slot, THREAD_CARD, toolCards, toolsAt } from './columns'
+import { kindApplies, SHOW_COMMAND, TOOL_KINDS } from './kinds'
 import type { Rect } from './rects'
 import { layoutFrames } from './rects'
 import { type Direction, nearest } from './spatial'
-import { type LayoutStore, shownTab, useLayout } from './store'
+import { canSplitHere, type LayoutStore, shownTab, useLayout } from './store'
 import { activeTab, type TabStrip } from './tabs'
 import { type CardId, cardId } from './tree'
 
@@ -161,7 +153,7 @@ function applies(kind: (typeof TOOL_KINDS)[number]): boolean {
 /** The keys that arrange columns, cards and tabs; each acts where the user is. */
 export function registerLayoutCommands(): () => void {
   const stops = [
-    command('newTab', () => layout().setToolMenu(layout().focused)),
+    command('newTab', () => layout().show(null)),
     command(
       'closeCard',
       () => {
@@ -199,15 +191,18 @@ export function registerLayoutCommands(): () => void {
         () => applies(kind),
       ),
     ),
-    command(
-      'splitRight',
-      () => layout().splitFocused('row'),
-      () => canSplitFocused(layout()),
-    ),
-    command(
-      'splitDown',
-      () => layout().splitFocused('column'),
-      () => canSplitFocused(layout()),
+    ...(['row', 'column'] as const).map((axis) =>
+      command(
+        axis === 'row' ? 'splitRight' : 'splitDown',
+        () => {
+          const state = layout()
+          state.splitCard(state.focused, focusedColumn(state).card, axis)
+        },
+        () => {
+          const state = layout()
+          return canSplitHere(state, state.focused, focusedColumn(state).card, axis)
+        },
+      ),
     ),
     command(
       'maximizeCard',

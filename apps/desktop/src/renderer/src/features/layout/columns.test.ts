@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  addPickerTab,
   bindNewScreen,
   closeAllTools,
   closeColumn,
@@ -12,9 +13,11 @@ import {
   moveTabBeside,
   openNewScreen,
   openThread,
+  pickTool,
   pruneTools,
   releaseThreads,
   showTool,
+  splitCard,
   THREAD_CARD,
   TOOLS_KEPT_MS,
   toolCards,
@@ -166,5 +169,47 @@ describe('letting threads go', () => {
 
     expect(Object.keys(pruned.tools).toSorted()).toEqual(['kept', 'shown'])
     expect(closeColumn(pruned, 0)).toBe(pruned)
+  })
+})
+
+describe('picking a tool on a card', () => {
+  it('splits the thread card only to its right, into a card that asks for its tool', () => {
+    const layout = openThread(createLayout(), 'a')
+    const split = splitCard(layout, 0, THREAD_CARD, 'row')
+    const tools = toolsAt(split, 0)
+
+    expect(splitCard(layout, 0, THREAD_CARD, 'column')).toBe(layout)
+    expect(toolCards(tools)).toEqual([cardId(1)])
+    expect(tools.strips[cardId(1)]?.tabs.map((tab) => tab.kind)).toEqual([null])
+    expect(split.columns[0].card).toBe(cardId(1))
+  })
+
+  it('puts the picked tool in the tab, or brings up the one already open', () => {
+    const layout = showTool(openThread(createLayout(), 'a'), 0, 'changes', 'card')
+    const added = addPickerTab(layout, 0, cardId(1))
+    const picked = pickTool(added, 0, tabId(2), 'shell')
+    const again = pickTool(addPickerTab(picked, 0, cardId(1)), 0, tabId(3), 'changes')
+
+    expect(toolsAt(picked, 0).strips[cardId(1)]?.tabs.map((tab) => tab.kind)).toEqual([
+      'changes',
+      'shell',
+    ])
+    expect(toolsAt(again, 0).strips[cardId(1)]).toEqual({
+      tabs: [
+        { id: 1, kind: 'changes' },
+        { id: 2, kind: 'shell' },
+      ],
+      active: 0,
+    })
+  })
+
+  it('keeps one picker tab per card', () => {
+    const layout = addPickerTab(
+      showTool(openThread(createLayout(), 'a'), 0, 'changes', 'card'),
+      0,
+      cardId(1),
+    )
+
+    expect(addPickerTab(layout, 0, cardId(1)).nextTabId).toBe(layout.nextTabId)
   })
 })

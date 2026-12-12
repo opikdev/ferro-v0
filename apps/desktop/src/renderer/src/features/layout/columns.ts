@@ -1,7 +1,6 @@
 import type { ThreadId } from '@ferro/protocol'
 
 import {
-  activeTab,
   closeTab as closeStripTab,
   createStrip,
   insertTab,
@@ -127,7 +126,10 @@ export function toolTabs(tools: Tools): { card: CardId; tab: Tab }[] {
   )
 }
 
-export function findKind(tools: Tools, kind: ToolKind): { card: CardId; tab: Tab } | undefined {
+export function findKind(
+  tools: Tools,
+  kind: ToolKind | null,
+): { card: CardId; tab: Tab } | undefined {
   return toolTabs(tools).find(({ tab }) => tab.kind === kind)
 }
 
@@ -301,12 +303,12 @@ export type ToolPlace = 'card' | 'tab'
  * Shows a tool of `kind` in the column at `slot`: its tab brought forward when it's open, else a
  * new card at the right of the column (`'card'`), or a new tab in the focused tool card, else the
  * right-most one (`'tab'`). Focus goes to its card. `auto` opens it only if the user hasn't
- * arranged this column's tools.
+ * arranged this column's tools. A `null` kind is a tab to pick the tool in.
  */
 export function showTool(
   layout: Layout,
   slot: Slot,
-  kind: ToolKind,
+  kind: ToolKind | null,
   place: ToolPlace,
   auto = false,
 ): Layout {
@@ -479,20 +481,62 @@ export function moveTabBeside(
   return focusCard(closed, slot, split.card)
 }
 
-/** Whether the focused tool card can split: it has a second tab to move beside it. */
-export function canSplitFocused(layout: Layout): boolean {
-  const column = focusedColumn(layout)
-  if (column.card === THREAD_CARD) return false
-  return (toolsAt(layout, layout.focused).strips[column.card]?.tabs.length ?? 0) > 1
+/** Whether `card` can split along `axis`: the thread card only to its right. */
+export function canSplitCard(card: CardId, axis: Axis): boolean {
+  return card !== THREAD_CARD || axis === 'row'
 }
 
-/** Splits the focused tool card: its active tab moves into a new card beside it. */
-export function splitFocused(layout: Layout, axis: Axis): Layout {
-  if (!canSplitFocused(layout)) return layout
-  const column = focusedColumn(layout)
-  const strip = toolsAt(layout, layout.focused).strips[column.card]
+/** Opens a card beside `card` with a tab to pick its tool in; focus goes there. */
+export function splitCard(layout: Layout, slot: Slot, card: CardId, axis: Axis): Layout {
+  if (!canSplitCard(card, axis)) return layout
+  const split = splitTreeCard(toolsAt(layout, slot).tree, card, axis, 'after')
+  if (!split) return layout
+  const [id, next] = newTabId(layout)
+  const opened = arrange(next, slot, (tools) => ({
+    ...tools,
+    tree: split.tree,
+    strips: { ...tools.strips, [split.card]: createStrip({ id, kind: null }) },
+  }))
+  return focusCard(opened, slot, split.card)
+}
+
+/** Adds a tab to pick a tool in to `card`, after its active one; one already there comes forward. */
+export function addPickerTab(layout: Layout, slot: Slot, card: CardId): Layout {
+  const strip = toolsAt(layout, slot).strips[card]
   if (!strip) return layout
-  return moveTabBeside(layout, layout.focused, activeTab(strip).id, column.card, axis)
+  const waiting = strip.tabs.find((tab) => tab.kind === null)
+  if (waiting) return selectTab(layout, slot, card, waiting.id)
+  const [id, next] = newTabId(layout)
+  const added = arrange(next, slot, (tools) => ({
+    ...tools,
+    strips: { ...tools.strips, [card]: insertTab(strip, { id, kind: null }) },
+  }))
+  return focusCard(added, slot, card)
+}
+
+/**
+ * The user picked `kind` for the picker tab `tab`. A tool open elsewhere in the column comes
+ * forward instead, and the picker tab goes, since a column has one of each.
+ */
+export function pickTool(layout: Layout, slot: Slot, tab: TabId, kind: ToolKind): Layout {
+  const tools = toolsAt(layout, slot)
+  const card = cardOfTab(tools, tab)
+  const strip = card === undefined ? undefined : tools.strips[card]
+  if (card === undefined || !strip) return layout
+  const open = findKind(tools, kind)
+  if (open) {
+    const closed = closeTab(layout, slot, card, tab)
+    const host = cardOfTab(toolsAt(closed, slot), open.tab.id)
+    return host === undefined ? closed : selectTab(closed, slot, host, open.tab.id)
+  }
+  const tabs = strip.tabs.map((each) => (each.id === tab ? { id: tab, kind } : each))
+  const [first, ...rest] = tabs
+  if (!first) return layout
+  const picked = arrange(layout, slot, () => ({
+    ...tools,
+    strips: { ...tools.strips, [card]: { ...strip, tabs: [first, ...rest] } },
+  }))
+  return focusCard(picked, slot, card)
 }
 
 export function resizeSplit(

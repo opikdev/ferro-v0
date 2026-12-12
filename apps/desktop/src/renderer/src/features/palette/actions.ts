@@ -32,8 +32,7 @@ import {
 import type { IconSvgElement } from '@hugeicons/react'
 
 import { runCommand } from '@/features/commands/registry'
-import { SHOW_COMMAND } from '@/features/layout/column-header'
-import { KIND_INFO, kindApplies, TOOL_KINDS } from '@/features/layout/kinds'
+import { KIND_INFO, kindApplies, SHOW_COMMAND, TOOL_KINDS } from '@/features/layout/kinds'
 import { PRESET_IDS, PRESETS } from '@/features/layout/presets'
 import { useLayout } from '@/features/layout/store'
 import { merge, ship } from '@/features/line/store'

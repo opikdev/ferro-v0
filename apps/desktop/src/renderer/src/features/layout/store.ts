@@ -31,7 +31,10 @@ import {
   selectTab,
   showTool,
   type Slot,
-  splitFocused,
+  addPickerTab,
+  canSplitCard,
+  pickTool,
+  splitCard,
   THREAD_CARD,
   toggleMaximized,
   toolCards,
@@ -80,8 +83,6 @@ interface LayoutView {
   picked: Readonly<Partial<Record<string, TabId>>>
   /** The column whose tools show in a sheet over its thread. */
   sheet: string | null
-  /** The column whose Open tool menu is open, from ⌘T. */
-  toolMenu: Slot | null
   /** Where the user was before the new-thread screen took the column, to go back on Esc. */
   returnTo: ThreadId | null
   /** Derived: each column's width as it lays out, whether it shows, and what it draws. */
@@ -108,7 +109,12 @@ interface LayoutActions {
   /** Lets go of tools kept for threads that are gone or long unseen. */
   pruneTools: (exists: (thread: ThreadId) => boolean) => void
   /** Brings a tool of `kind` up in the focused column, or `slot`; `auto` respects the user's arrangement. */
-  show: (kind: ToolKind, options?: { slot?: Slot; auto?: boolean }) => void
+  show: (kind: ToolKind | null, options?: { slot?: Slot; auto?: boolean }) => void
+  /** Opens a card beside `card` to pick a tool in. */
+  splitCard: (slot: Slot, card: CardId, axis: Axis) => void
+  /** Adds a tab to `card` to pick a tool in. */
+  addPickerTab: (slot: Slot, card: CardId) => void
+  pickTool: (slot: Slot, tab: TabId, kind: ToolKind) => void
   selectTab: (slot: Slot, card: CardId, tab: TabId) => void
   closeTab: (slot: Slot, tab: TabId) => void
   closeOthers: (slot: Slot, card: CardId, tab: TabId) => void
@@ -117,7 +123,6 @@ interface LayoutActions {
   closeAllTools: (slot: Slot) => void
   moveTab: (slot: Slot, tab: TabId, target: CardId, index: number) => void
   moveTabBeside: (slot: Slot, tab: TabId, beside: CardId, axis: Axis, side?: Side) => void
-  splitFocused: (axis: Axis) => void
   reopenClosed: () => void
   /** ⌘W: the focused tool tab, or the focused thread's column when there are two. */
   closeFocusedTab: () => void
@@ -136,7 +141,6 @@ interface LayoutActions {
   toggleMaximized: (slot: Slot, card: CardId) => void
   applyPreset: (preset: Preset) => void
   setSheet: (slot: Slot, open: boolean) => void
-  setToolMenu: (slot: Slot | null) => void
 }
 
 export type LayoutStore = Layout & LayoutView & LayoutActions
@@ -263,8 +267,28 @@ export const useLayout = create<LayoutStore>()(
         })
       }
 
-      const remember = (key: string, kind: ToolKind) =>
+      const remember = (key: string, kind: ToolKind | null) => {
+        if (kind === null) return
         set(({ closed }) => ({ closed: [...closed, { key, kind }].slice(-CLOSED_KEPT) }))
+      }
+
+      // Brings `tab` into sight: out of room beside the thread it shows in the sheet; folded, on
+      // the card hosting it.
+      const reveal = (slot: Slot, tab: TabId) => {
+        const view = get().views[slot]
+        if (!view) return
+        const key = keyAt(slot)
+        const picked = { ...get().picked, [key]: tab }
+        if (view.sheet) {
+          commit({ picked, sheet: key })
+          return
+        }
+        const host = Object.entries(view.strips).find(([, strip]) =>
+          strip?.tabs.some((each) => each.id === tab),
+        )?.[0]
+        if (view.folded.has(tab) && host !== undefined)
+          commit({ picked, ...focusCard(get(), slot, cardId(Number(host))) })
+      }
 
       const keyAt = (slot: Slot) => toolsKey(columnAt(get(), slot)?.thread ?? null)
 
@@ -309,7 +333,6 @@ export const useLayout = create<LayoutStore>()(
         recent: [],
         picked: {},
         sheet: null,
-        toolMenu: null,
         returnTo: null,
         widths: [null],
         shown: [true],
@@ -367,21 +390,23 @@ export const useLayout = create<LayoutStore>()(
           const place = fitsNewCard(tools, kind, widthAt(slot)) ? 'card' : 'tab'
           update((layout) => showTool(layout, slot, kind, place, auto))
           if (auto) return
-          const view = get().views[slot]
           const shown = cardAndTab(get(), slot, kind)
-          if (!view || !shown) return
-          const key = keyAt(slot)
-          const picked = { ...get().picked, [key]: shown.tab }
-          // Out of room beside the thread, it shows in the sheet; folded, on the card hosting it.
-          if (view.sheet) {
-            commit({ picked, sheet: key })
-            return
-          }
-          const host = Object.entries(view.strips).find(([, strip]) =>
-            strip?.tabs.some((tab) => tab.id === shown.tab),
-          )?.[0]
-          if (view.folded.has(shown.tab) && host !== undefined)
-            commit({ picked, ...focusCard(get(), slot, cardId(Number(host))) })
+          if (shown) reveal(slot, shown.tab)
+        },
+        splitCard: (slot, card, axis) => {
+          update((layout) => splitCard(layout, slot, card, axis))
+          const shown = cardAndTab(get(), slot, null)
+          if (shown) reveal(slot, shown.tab)
+        },
+        addPickerTab: (slot, card) => {
+          update((layout) => addPickerTab(layout, slot, card))
+          const shown = cardAndTab(get(), slot, null)
+          if (shown) reveal(slot, shown.tab)
+        },
+        pickTool: (slot, tab, kind) => {
+          update((layout) => pickTool(layout, slot, tab, kind))
+          const shown = cardAndTab(get(), slot, kind)
+          if (shown) reveal(slot, shown.tab)
         },
         selectTab: (slot, card, tab) => {
           const layout = get()
@@ -421,7 +446,6 @@ export const useLayout = create<LayoutStore>()(
           update((layout) => moveTab(layout, slot, tab, target, index)),
         moveTabBeside: (slot, tab, beside, axis, side) =>
           update((layout) => moveTabBeside(layout, slot, tab, beside, axis, side)),
-        splitFocused: (axis) => update((layout) => splitFocused(layout, axis)),
         reopenClosed: () => {
           const key = keyAt(get().focused)
           const at = get().closed.findLastIndex((entry) => entry.key === key)
@@ -465,7 +489,6 @@ export const useLayout = create<LayoutStore>()(
         toggleMaximized: (slot, card) => update((layout) => toggleMaximized(layout, slot, card)),
         applyPreset: (preset) =>
           update((layout) => layOutTools(layout, layout.focused, PRESETS[preset].kinds)),
-        setToolMenu: (toolMenu) => set({ toolMenu }),
         setSheet: (slot, open) => {
           const key = keyAt(slot)
           if (open) commit({ sheet: key, ...focusSlot(get(), slot) })
@@ -510,7 +533,7 @@ function addedCard(before: Layout, after: Layout): { key: string; card: CardId }
 function cardAndTab(
   layout: Layout,
   slot: Slot,
-  kind: ToolKind,
+  kind: ToolKind | null,
 ): { card: CardId; tab: TabId } | undefined {
   const tools = toolsAt(layout, slot)
   for (const card of toolCards(tools)) {
@@ -518,6 +541,15 @@ function cardAndTab(
     if (tab) return { card, tab: tab.id }
   }
   return undefined
+}
+
+/**
+ * Whether `card` can split along `axis`: the thread card only to its right, and a new card at
+ * the side must keep its room beside the thread. A split down shares the card's own width.
+ */
+export function canSplitHere(state: LayoutStore, slot: Slot, card: CardId, axis: Axis): boolean {
+  if (!canSplitCard(card, axis)) return false
+  return axis === 'column' || fitsNewCard(toolsAt(state, slot), null, state.widths[slot] ?? null)
 }
 
 /** The thread the sidebar marks as the one the user is in; none on the new-thread screen. */

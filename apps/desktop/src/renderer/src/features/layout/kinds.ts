@@ -5,10 +5,12 @@ import {
   FileDiffIcon,
   FolderTreeIcon,
   KanbanIcon,
+  PlusSignIcon,
   ServerStack01Icon,
 } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
 
+import type { CommandId } from '../../../../shared/commands'
 import type { ToolKind } from './tabs'
 
 interface KindInfo {
@@ -94,4 +96,26 @@ export const KIND_INFO: Readonly<Record<ToolKind, KindInfo>> = {
     purpose: "See the thread's app",
     empty: { title: 'Nothing to show yet', hint: "Shows the thread's dev server." },
   },
+}
+
+/** A tab still picking its tool. */
+const PICKER_INFO = {
+  label: 'New tab',
+  icon: PlusSignIcon,
+  purpose: 'Pick a tool for this tab',
+} as const
+
+/** How a tab names itself: its tool, or a new tab while the user picks one. */
+export function tabInfo(kind: ToolKind | null): Pick<KindInfo, 'label' | 'icon' | 'purpose'> {
+  return kind === null ? PICKER_INFO : KIND_INFO[kind]
+}
+
+/** The command that shows each tool, so menus and tooltips give its keys. */
+export const SHOW_COMMAND: Readonly<Record<ToolKind, CommandId>> = {
+  changes: 'showChanges',
+  files: 'showFiles',
+  shell: 'showShell',
+  devServer: 'showDevServer',
+  preview: 'showPreview',
+  board: 'showBoard',
 }

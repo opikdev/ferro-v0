@@ -14,7 +14,7 @@ const EASE =
   'transition-[left,width,opacity] duration-200 ease-out-quint motion-reduce:transition-none'
 
 /**
- * One or two thread columns side by side, each a header over its thread and tool cards. A column
+ * One or two thread columns side by side; with two, each has a header over its cards. A column
  * that doesn't show (no room for two, or a card maximized) stays mounted out of sight.
  */
 export function Workspace() {
@@ -23,6 +23,8 @@ export function Workspace() {
   )
   const shown = useLayout(useShallow((layout) => [...layout.shown]))
   const split = useLayout((layout) => layout.split)
+  // One column needs no header of its own: its thread card says whose it is.
+  const two = keys.length > 1
   const resizing = useLayout((layout) => layout.resizing)
   const setArea = useLayout((layout) => layout.setArea)
   const ref = useRef<HTMLElement>(null)
@@ -66,7 +68,7 @@ export function Workspace() {
             )}
             style={boxes[index]}
           >
-            <ColumnHeader slot={slot} />
+            {two && <ColumnHeader slot={slot} />}
             <ColumnBody slot={slot} />
           </div>
         )

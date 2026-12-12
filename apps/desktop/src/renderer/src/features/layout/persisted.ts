@@ -138,9 +138,13 @@ function isTools(value: unknown): value is Tools {
     leftmost &&
     new Set(cards).size === cards.length &&
     toolCards.every((card) => isStrip(strips[card])) &&
-    new Set(tabs.map((tab) => tab.kind)).size === tabs.length &&
+    unique(tabs.flatMap((tab) => tab.kind ?? [])) &&
     new Set(tabs.map((tab) => tab.id)).size === tabs.length
   )
+}
+
+function unique(values: readonly unknown[]): boolean {
+  return new Set(values).size === values.length
 }
 
 function isNode(value: unknown): value is LayoutNode {
@@ -169,7 +173,11 @@ function isStrip(value: unknown): value is TabStrip {
 }
 
 function isTab(value: unknown): value is Tab {
-  return isRecord(value) && typeof value.id === 'number' && isToolKind(value.kind)
+  return (
+    isRecord(value) &&
+    typeof value.id === 'number' &&
+    (value.kind === null || isToolKind(value.kind))
+  )
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

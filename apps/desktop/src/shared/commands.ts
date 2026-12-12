@@ -5,7 +5,7 @@
 export const COMMANDS = {
   newThread: { label: 'New thread', keys: ['mod+n'] },
   addProject: { label: 'Add project…', keys: [] },
-  newTab: { label: 'Open tool…', keys: ['mod+t'] },
+  newTab: { label: 'New tab', keys: ['mod+t'] },
   closeTab: { label: 'Close tab', keys: ['mod+w'] },
   closeCard: { label: 'Close card', keys: ['mod+shift+w'] },
   closeAllTools: { label: 'Close all tools', keys: ['alt+mod+w'] },

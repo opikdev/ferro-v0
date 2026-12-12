@@ -98,8 +98,7 @@ export function setGitHubLater(): void {
 
 /** What stops the first thread, if anything, as Send says it. */
 export function blockerOf(readiness: Readiness | null, hasProject: boolean): string | null {
-  if (readiness && !readiness.git.installed) return 'Install git first'
-  if (readiness && !readiness.providers.some(isReady)) return 'Set up a provider first'
+  if (readiness && !readiness.providers.some(isReady)) return 'Connect an AI account first'
   if (!hasProject) return 'Add a project first'
   return null
 }

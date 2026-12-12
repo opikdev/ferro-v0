@@ -13,6 +13,7 @@ use tokio::process::Command;
 use tokio::sync::Mutex;
 
 use crate::compat::Compat;
+use crate::git;
 
 /// Long enough for a CLI that refreshes its login over the network.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(10);
@@ -182,10 +183,10 @@ fn version_in(text: &str) -> Option<String> {
 }
 
 /// Whether git is there.
-pub(crate) async fn git(home: &Path) -> GitReadiness {
-    let installed = run(Path::new("git"), ["--version"], home)
+pub(crate) async fn git() -> GitReadiness {
+    let installed = tokio::task::spawn_blocking(git::installed)
         .await
-        .is_some_and(|output| output.status.success());
+        .unwrap_or_default();
     GitReadiness { installed }
 }
 

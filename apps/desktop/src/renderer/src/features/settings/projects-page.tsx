@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { locateProject, openAddProject, startGit } from '@/features/projects/store'
+import { InstallGitButton, useGitInstalled } from '@/features/setup/steps'
 import { ProjectTile } from '@/features/threads/project-tile'
 import { attempt, useThreads } from '@/features/threads/store'
 
@@ -70,16 +71,7 @@ export function ProjectsPage() {
           </Row>
         )}
         {project.defaultBranch === null ? (
-          <Row
-            title="Not a git repository"
-            detail="Threads work in the folder itself, one at a time. With git, each gets its own worktree."
-          >
-            {!project.missing && (
-              <Button variant="secondary" onClick={() => void startGit(project.id)}>
-                Start git here
-              </Button>
-            )}
-          </Row>
+          <PlainFolderRow project={project} />
         ) : (
           <>
             <Row title="Default branch" detail="New worktrees start from it">
@@ -198,5 +190,29 @@ function TrustSection({ project }: { project: Project }) {
       )}
       <TrustReviewDialog project={project} open={reviewing} onOpenChange={setReviewing} />
     </Section>
+  )
+}
+
+/** A project outside git, which can start it here once git is installed. */
+function PlainFolderRow({ project }: { project: Project }) {
+  const git = useGitInstalled()
+  return (
+    <Row
+      title="Not a git repository"
+      detail={
+        git
+          ? 'Threads work in the folder itself, one at a time. With git, each gets its own worktree.'
+          : "Threads work in the folder itself, one at a time. Git gives each its own copy; it comes with Apple's developer tools."
+      }
+    >
+      {!project.missing &&
+        (git ? (
+          <Button variant="secondary" onClick={() => void startGit(project.id)}>
+            Start git here
+          </Button>
+        ) : (
+          <InstallGitButton />
+        ))}
+    </Row>
   )
 }

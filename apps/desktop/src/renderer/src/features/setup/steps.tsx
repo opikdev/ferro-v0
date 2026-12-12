@@ -5,50 +5,38 @@ import type { ReactNode } from 'react'
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 
-import { CLI_NAMES, ProviderRow, Connected, offered, Working } from './provider-row'
-import { isReady, setGitHubLater, useSetup } from './readiness'
+import { ProviderRow, offered, Working } from './provider-row'
+import { isReady, setGitHubLater, useReadinessChecks, useSetup } from './readiness'
 import { cancelStep, runStep, useSetupRuns } from './run'
 
 /** What stands between the user and the first thread, in the order it's fixed. */
-export type Step = 'git' | 'provider'
+export type Step = 'provider'
 
 /** What's still in the way, in order; `null` until the first check answers. */
 export function useSteps(): Step[] | null {
   const readiness = useSetup((state) => state.readiness)
   if (readiness === null) return null
   const steps: Step[] = []
-  if (!readiness.git.installed) steps.push('git')
   if (!readiness.providers.some(isReady)) steps.push('provider')
   return steps
 }
 
 /**
- * The providers: one line once one is connected, else each with where it's at and the one thing
- * to do next.
+ * The AI accounts, each with where it's at and the one thing to do next. Connected ones stay in
+ * the list, so another can be added on the way.
  */
 export function ProviderSection({ project }: { project: ProjectId | null }) {
   const providers = useSetup((state) => state.readiness?.providers) ?? []
   const github = useSetup((state) => state.readiness?.github ?? null)
   const shown = offered(providers)
-  const ready = shown.filter(isReady)
-  const [first] = ready
-  if (first) {
-    const names = ready.map((provider) => CLI_NAMES[provider.provider])
-    const who = [first.account, first.plan].filter(Boolean).join(' · ')
-    return (
-      <DoneLine detail={ready.length === 1 ? who : null}>
-        {names.length === 1
-          ? `${names[0]} is connected`
-          : `${names.slice(0, -1).join(', ')} and ${names.at(-1)} are connected`}
-      </DoneLine>
-    )
-  }
-  const firstToDo = shown.find((provider) => provider.signedIn !== 'yes')
+  const anyReady = shown.some(isReady)
+  // Once one works, picking a project is the main thing left.
+  const firstToDo = anyReady ? undefined : shown.find((provider) => provider.signedIn !== 'yes')
   return (
     <section aria-label="Providers" className="mt-5.5 text-left">
       <div className="flex items-baseline gap-2 px-1 pb-1.5 text-[12px] text-faint">
-        <span className="font-medium text-subtle-foreground">Providers</span>
-        <span>one is enough</span>
+        <span className="font-medium text-subtle-foreground">AI accounts</span>
+        <span>{anyReady ? 'add more any time' : 'one is enough'}</span>
       </div>
       <ul className="flex flex-col gap-1">
         {shown.map((provider) => (
@@ -81,25 +69,24 @@ export function DoneLine({ children, detail }: { children: ReactNode; detail: st
   )
 }
 
-/** Apple's developer tools, which bring git; macOS asks in a window of its own. */
-export function GitStep({ project }: { project: ProjectId | null }) {
-  const installed = useSetup((state) => state.readiness?.git.installed ?? false)
+/**
+ * Whether git is here, checking every few seconds while it isn't: Apple's developer tools,
+ * which bring it, install in a window of their own after the step has ended.
+ */
+export function useGitInstalled(): boolean {
+  const installed = useSetup((state) => state.readiness?.git.installed ?? true)
+  useReadinessChecks(null, !installed)
+  return installed
+}
+
+/** Installs Apple's developer tools, for whatever needs git. */
+export function InstallGitButton() {
   const run = useSetupRuns((state) => state.installGit)
+  if (run !== undefined && !run.failed) return <Working>Installing</Working>
   return (
-    <StepBody
-      title="Install developer tools"
-      detail="Agents need git, which comes with Apple's developer tools. A window from Apple asks to install them."
-    >
-      {installed ? (
-        <Connected />
-      ) : run !== undefined && !run.failed ? (
-        <Working>Installing</Working>
-      ) : (
-        <Button onClick={() => void runStep('installGit', project)}>
-          {run?.failed ? 'Try again' : 'Install'}
-        </Button>
-      )}
-    </StepBody>
+    <Button variant="secondary" onClick={() => void runStep('installGit', null)}>
+      {run?.failed ? 'Try again' : 'Install git'}
+    </Button>
   )
 }
 

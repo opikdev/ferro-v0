@@ -2,7 +2,7 @@ use std::ffi::OsStr;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use ferro_protocol::{Branch, GitIdentity, Millis};
 use tokio::io::AsyncWriteExt as _;
@@ -23,6 +23,11 @@ const SNAPSHOT_AUTHOR: [(&str, &str); 4] = [
 const NO_ENV: [(&str, &str); 0] = [];
 
 static NEXT_SCRATCH: AtomicU64 = AtomicU64::new(0);
+/// Once git is found it stays; until then each ask looks again, as it may have just arrived.
+static INSTALLED: AtomicBool = AtomicBool::new(false);
+/// Apple's stand-in for git until the developer tools are installed.
+const APPLE_STUB: &str = "/usr/bin/git";
+const XCODE_SELECT: &str = "/usr/bin/xcode-select";
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum GitError {
@@ -30,6 +35,49 @@ pub(crate) enum GitError {
     Spawn(#[from] std::io::Error),
     #[error("{0}")]
     Failed(String),
+    #[error("git isn't installed yet; it comes with Apple's developer tools")]
+    Missing,
+}
+
+/// Whether git can run. Apple's `/usr/bin/git` is a stub until the developer tools are
+/// installed, and running it opens macOS's install prompt, so it's never run to find out.
+pub(crate) fn installed() -> bool {
+    if INSTALLED.load(Ordering::Relaxed) {
+        return true;
+    }
+    let found = can_run(ferro_agents::find("git").as_deref(), developer_tools);
+    if found {
+        INSTALLED.store(true, Ordering::Relaxed);
+    }
+    found
+}
+
+/// Whether the `git` found runs git, asking about the developer tools only for Apple's stub.
+fn can_run(found: Option<&Path>, developer_tools: impl FnOnce() -> bool) -> bool {
+    match found {
+        None => false,
+        Some(git) if git == Path::new(APPLE_STUB) => developer_tools(),
+        Some(_) => true,
+    }
+}
+
+/// Whether a developer directory is chosen; asking doesn't prompt.
+fn developer_tools() -> bool {
+    std::process::Command::new(XCODE_SELECT)
+        .arg("-p")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+/// A `git` to run, once git is here.
+fn command() -> Result<Command, GitError> {
+    if installed() {
+        Ok(Command::new("git"))
+    } else {
+        Err(GitError::Missing)
+    }
 }
 
 /// The top folder of the repository holding `path`.
@@ -458,7 +506,7 @@ pub(crate) async fn checkout_paths(dir: &Path, rev: &str, paths: &[&str]) -> Res
 
 /// Takes `patch` back out of the worktree, leaving the index alone.
 pub(crate) async fn apply_reverse(dir: &Path, patch: &str) -> Result<(), GitError> {
-    let mut child = Command::new("git")
+    let mut child = command()?
         .arg("-C")
         .arg(dir)
         .args(["apply", "--reverse", "--whitespace=nowarn", "-"])
@@ -700,7 +748,7 @@ pub(crate) async fn freshest(repo: &Path, branch: &str) -> String {
 
 /// Whether `commit` is `of` or comes before it; false for a commit this repository lacks.
 pub(crate) async fn is_ancestor(dir: &Path, commit: &str, of: &str) -> Result<bool, GitError> {
-    Ok(Command::new("git")
+    Ok(command()?
         .arg("-C")
         .arg(dir)
         .args(["merge-base", "--is-ancestor", commit, of])
@@ -794,7 +842,7 @@ where
     K: AsRef<OsStr>,
     V: AsRef<OsStr>,
 {
-    let output = Command::new("git")
+    let output = command()?
         .arg("-C")
         .arg(dir)
         .args(args)
@@ -808,5 +856,20 @@ where
         Err(GitError::Failed(
             String::from_utf8_lossy(&output.stderr).trim().to_owned(),
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn apples_stub_counts_as_git_only_with_the_developer_tools() {
+        let stub = Some(Path::new(APPLE_STUB));
+        assert!(!can_run(None, || true));
+        assert!(!can_run(stub, || false));
+        assert!(can_run(stub, || true));
+        let homebrew = Some(Path::new("/opt/homebrew/bin/git"));
+        assert!(can_run(homebrew, || panic!("a real git needs no asking")));
     }
 }

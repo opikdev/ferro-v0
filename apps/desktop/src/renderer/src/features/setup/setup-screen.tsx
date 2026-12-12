@@ -6,15 +6,15 @@ import { useThreads } from '@/features/threads/store'
 import { ProjectStep } from './project-step'
 import { isReady, useSetup } from './readiness'
 import { SetupMark } from './setup-mark'
-import { DoneLine, GitStep, ProviderSection, type Step } from './steps'
+import { DoneLine, ProviderSection, type Step } from './steps'
 
 /** How long "All set" shows before the composer takes over. */
 const SETTLE_MS = 900
 
 /**
- * What's in the way of the first thread, in place of the composer: developer tools if git is
- * missing, then a provider and a project, side by side so a slow install doesn't hold up
- * picking projects. Only what Ferro can't work out itself is asked; once nothing is in the way it
+ * What's in the way of the first thread: an AI account and a project, side by side so a slow
+ * install doesn't hold up picking projects. Git isn't asked for; a project that wants it offers
+ * it. Only what Ferro can't work out itself is asked; once nothing is in the way it
  * moves on by itself.
  */
 export function SetupScreen({
@@ -23,7 +23,7 @@ export function SetupScreen({
   project,
   onDone,
 }: {
-  /** `null` once git and a provider are in place. */
+  /** `null` once an AI account is connected. */
   step: Step | null
   needsProject: boolean
   project: ProjectId | null
@@ -46,28 +46,18 @@ export function SetupScreen({
   return (
     <div className="flex w-full max-w-[460px] flex-col text-center [&_[data-slot=step-actions]]:justify-center">
       <SetupMark connected={connected} />
-      {step === 'git' ? (
-        <div className="[&_h3]:text-[22px] [&_h3]:font-medium [&_h3]:tracking-[-0.02em] [&_h3+p]:mt-1.5 [&_h3+p]:text-[14px] [&_h3+p]:text-balance">
-          <GitStep project={project} />
-        </div>
-      ) : (
-        <>
-          <h2 className="text-[22px] font-medium tracking-[-0.02em]">{title}</h2>
-          {detail && (
-            <p className="mt-1.5 text-[14px] text-balance text-muted-foreground">{detail}</p>
-          )}
-          <div aria-live="polite">
-            <ProviderSection project={project} />
-            {needsProject ? (
-              <ProjectStep />
-            ) : (
-              askedProject && (
-                <DoneLine detail={null}>{addedLine(projects.map((each) => each.name))}</DoneLine>
-              )
-            )}
-          </div>
-        </>
-      )}
+      <h2 className="text-[22px] font-medium tracking-[-0.02em]">{title}</h2>
+      {detail && <p className="mt-1.5 text-[14px] text-balance text-muted-foreground">{detail}</p>}
+      <div aria-live="polite">
+        <ProviderSection project={project} />
+        {needsProject ? (
+          <ProjectStep />
+        ) : (
+          askedProject && (
+            <DoneLine detail={null}>{addedLine(projects.map((each) => each.name))}</DoneLine>
+          )
+        )}
+      </div>
     </div>
   )
 }
@@ -75,12 +65,15 @@ export function SetupScreen({
 function heading(step: Step | null, needsProject: boolean): { title: string; detail: string } {
   if (step === 'provider' && needsProject) {
     return {
-      title: 'Two things before your first thread',
-      detail: 'A provider to do the work, and a project for it to work in.',
+      title: 'Two things before you start',
+      detail: 'An AI account to do the work, and a project for it to work in.',
     }
   }
   if (step === 'provider') {
-    return { title: 'Connect a provider', detail: 'Its agents do the work you ask for.' }
+    return {
+      title: 'Connect an AI account',
+      detail: 'Sign in with one you already use. Its agents do the work you ask for.',
+    }
   }
   if (needsProject) {
     return {

@@ -303,7 +303,7 @@ impl Threads {
         Ok(project)
     }
 
-    /// Makes `parent/name` with an empty repository, and adds it.
+    /// Makes `parent/name` with an empty repository, or as a plain folder without git, and adds it.
     pub(crate) async fn create_project(
         &self,
         name: &str,
@@ -321,6 +321,10 @@ impl Threads {
             return Err(ThreadError::FolderExists(name.to_owned()));
         }
         tokio::fs::create_dir(&folder).await?;
+        // Without git it's a plain folder, which can start git later.
+        if !git::installed() {
+            return self.add_project(&folder).await;
+        }
         let committer = self.committer_for(&folder).await;
         if let Err(error) =
             git::init_with_commit(&folder, &self.user_home, committer.as_ref()).await
@@ -415,7 +419,7 @@ impl Threads {
         };
         Ok(Readiness {
             providers,
-            git: readiness::git(home).await,
+            git: readiness::git().await,
             github,
         })
     }

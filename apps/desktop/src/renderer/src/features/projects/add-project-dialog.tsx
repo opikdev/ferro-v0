@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Segmented } from '@/components/ui/segmented'
 import { toast } from '@/components/ui/toast'
+import { InstallGitButton, useGitInstalled } from '@/features/setup/steps'
 
 import {
   type AddWay,
@@ -84,6 +85,22 @@ function OpenFolder() {
 }
 
 function CloneForm() {
+  const git = useGitInstalled()
+  if (!git) {
+    return (
+      <div className="flex items-center gap-3">
+        <p className="flex-1 text-[12.5px] text-muted-foreground">
+          Cloning needs git, which comes with Apple's developer tools. Apple asks in a window of its
+          own.
+        </p>
+        <InstallGitButton />
+      </div>
+    )
+  }
+  return <CloneFields />
+}
+
+function CloneFields() {
   const clones = useProjects((state) => state.clones)
   const running = Object.entries(clones)
   const [source, setSource] = useState('')

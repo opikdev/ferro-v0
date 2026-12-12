@@ -11,12 +11,19 @@ import { TerminalScreen } from '@/features/terminals/terminal-screen'
 import { cn } from '@/lib/utils'
 
 import { misfit } from './fit'
-import { checkSetup } from './readiness'
+import { checkSetup, useSetup } from './readiness'
 import { cancelStep, runStep, type StepRun, useSetupRuns } from './run'
 import { type SignInHints, useSignInHints } from './sign-in-hints'
 
-/** The tool's own name: the user has to know what to install or sign in to. */
-export const CLI_NAMES: Record<Provider, string> = {
+/** The account people sign in with, which is what they know, not the tool behind it. */
+export const ACCOUNT_NAMES: Record<Provider, string> = {
+  claude: 'Claude',
+  codex: 'ChatGPT',
+  antigravity: 'Gemini',
+}
+
+/** The tool itself, which Settings names beside its version. */
+const CLI_NAMES: Record<Provider, string> = {
   claude: 'Claude Code',
   codex: 'Codex',
   antigravity: 'Antigravity',
@@ -37,6 +44,14 @@ const UPDATE: Record<Provider, SetupStep> = {
   claude: 'updateClaude',
   codex: 'updateCodex',
   antigravity: 'updateAntigravity',
+}
+
+/** Signs in once installing is done, unless the shared login already has it signed in. */
+function signInAfterInstall(id: Provider, project: ProjectId | null): void {
+  const now = useSetup.getState().readiness?.providers.find((each) => each.provider === id)
+  const step = SIGN_IN[id]
+  if (now?.version == null || now.signedIn === 'yes' || step === undefined) return
+  void runStep(step, project)
 }
 
 /** The step a provider needs next: getting it, then a version that works, then signing in. */
@@ -77,8 +92,8 @@ export function ProviderRow({
   const [details, setDetails] = useState(false)
   const signingIn = step?.startsWith('signIn') === true && run !== undefined && !run.failed
   const hints = useSignInHints(signingIn ? run.terminal : null)
-  const { status, action } = rowState(provider, step, run, project, primary)
-  const shown = withVersion && provider.version !== null && misfit(provider) === null
+  const { status, action } = rowState(provider, step, run, project, primary, withVersion)
+  const shown = withVersion && provider.version !== null
   // Signing in can stall on a code to paste, which only the terminal takes.
   const troubled =
     step !== undefined && run !== undefined && (run.failed || step.startsWith('signIn'))
@@ -89,11 +104,11 @@ export function ProviderRow({
           <ProviderLogo provider={provider.provider} className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <div>{CLI_NAMES[provider.provider]}</div>
+          <div>{ACCOUNT_NAMES[provider.provider]}</div>
           <div className="truncate text-[12px] text-muted-foreground">
             {status}
             {signingIn && <HintLinks hints={hints} />}
-            {shown && ` · ${provider.version}`}
+            {shown && ` · ${CLI_NAMES[provider.provider]} ${provider.version}`}
             {shown && provider.path !== null && (
               <span title={provider.path}>
                 {' · '}
@@ -124,6 +139,8 @@ function rowState(
   run: StepRun | undefined,
   project: ProjectId | null,
   primary: boolean,
+  /** Settings names the version and why it won't do; setup just says it needs an update. */
+  detailed: boolean,
 ): { status: string; action: ReactNode } {
   const variant = primary ? 'default' : 'secondary'
   const wrong = misfit(provider)
@@ -140,7 +157,7 @@ function rowState(
     }
     if (run !== undefined) return { status: 'Updating…', action: <Working>Updating</Working> }
     return {
-      status: wrong,
+      status: detailed ? wrong : 'Needs an update',
       action: (
         <Button variant={variant} onClick={() => void runStep(step, project)}>
           Update
@@ -156,10 +173,12 @@ function rowState(
   if (step === undefined) {
     return { status: 'Installed', action: <Note>Sign in from its app</Note> }
   }
-  const start = () => void runStep(step, project)
+  // Connecting installs Ferro's copy, then signs in by itself.
+  const then = installed ? undefined : () => signInAfterInstall(provider.provider, project)
+  const start = () => void runStep(step, project, then)
   if (run?.failed) {
     return {
-      status: installed ? "Couldn't sign in" : "Couldn't install",
+      status: installed ? "Couldn't sign in" : "Couldn't set up",
       action: (
         <Button variant={variant} onClick={start}>
           Try again
@@ -168,7 +187,7 @@ function rowState(
     }
   }
   if (run !== undefined && !installed) {
-    return { status: 'Installing…', action: <Working>Installing</Working> }
+    return { status: 'Setting up…', action: <Working>Setting up</Working> }
   }
   if (run !== undefined) {
     return {
@@ -191,10 +210,10 @@ function rowState(
     }
   }
   return {
-    status: installed ? 'Not signed in' : 'Not installed',
+    status: installed ? 'Not signed in' : 'Not connected',
     action: (
       <Button variant={variant} onClick={start}>
-        {installed ? 'Sign in' : 'Install'}
+        {installed ? 'Sign in' : 'Connect'}
       </Button>
     ),
   }

@@ -22,10 +22,14 @@ function setRun(step: SetupStep, run: StepRun | undefined): void {
 }
 
 /**
- * Runs `step` in a terminal of its own. When it ends well, Ferro checks again and the step is
- * forgotten; when it fails, its terminal stays for the details.
+ * Runs `step` in a terminal of its own. When it ends well, Ferro checks again, the step is
+ * forgotten and `then` runs; when it fails, its terminal stays for the details.
  */
-export async function runStep(step: SetupStep, project: ProjectId | null): Promise<void> {
+export async function runStep(
+  step: SetupStep,
+  project: ProjectId | null,
+  then?: () => void,
+): Promise<void> {
   setRun(step, { terminal: null, failed: false })
   try {
     const terminal = await window.ferro.request('setup.run', { step, size: STEP_SIZE })
@@ -42,7 +46,10 @@ export async function runStep(step: SetupStep, project: ProjectId | null): Promi
         return
       }
       // Kept until the check answers, so the row doesn't flash back to its button.
-      void checkSetup(project).finally(() => setRun(step, undefined))
+      void checkSetup(project).finally(() => {
+        setRun(step, undefined)
+        then?.()
+      })
     })
   } catch (error) {
     setRun(step, { terminal: null, failed: true })

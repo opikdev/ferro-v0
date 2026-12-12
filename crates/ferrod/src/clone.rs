@@ -7,6 +7,8 @@ use tokio::io::AsyncReadExt as _;
 use tokio::process::Command;
 use tokio_util::sync::CancellationToken;
 
+use crate::git;
+
 /// The highest number tried after a taken folder name, as in `app-2`.
 const MAX_SUFFIX: u32 = 99;
 
@@ -20,6 +22,8 @@ pub(crate) enum CloneError {
     NoGh,
     #[error("couldn't clone: {0}")]
     Failed(String),
+    #[error("cloning needs git, which comes with Apple's developer tools")]
+    NoGit,
     #[error("the clone was cancelled")]
     Cancelled,
     #[error("cloning: {0}")]
@@ -103,6 +107,9 @@ pub(crate) async fn clone(
     cancel: &CancellationToken,
     mut progress: impl FnMut(Step),
 ) -> Result<(), CloneError> {
+    if !git::installed() {
+        return Err(CloneError::NoGit);
+    }
     let mut command = match source {
         Source::Url(url) => {
             let mut git = Command::new("git");

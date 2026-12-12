@@ -7,6 +7,7 @@ import {
   IpcChannel,
   type Outcome,
   type PreviewBlocked,
+  type PreviewZoom,
   type UpdateStatus,
 } from '../shared/api'
 import { type CommandId, isCommandId } from '../shared/commands'
@@ -96,6 +97,11 @@ const api: FerroApi = {
       const forward = (_event: IpcRendererEvent, blocked: PreviewBlocked) => listener(blocked)
       ipcRenderer.on(IpcChannel.previewBlocked, forward)
       return () => ipcRenderer.off(IpcChannel.previewBlocked, forward)
+    },
+    onZoom(listener) {
+      const forward = (_event: IpcRendererEvent, zoom: PreviewZoom) => listener(zoom)
+      ipcRenderer.on(IpcChannel.previewZoom, forward)
+      return () => ipcRenderer.off(IpcChannel.previewZoom, forward)
     },
     devtools: (guest, panel) => ipcRenderer.invoke(IpcChannel.previewDevtools, guest, panel),
     capture: (guest) => ipcRenderer.invoke(IpcChannel.previewCapture, guest),

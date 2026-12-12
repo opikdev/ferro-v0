@@ -4,6 +4,7 @@ import { IpcChannel } from '../shared/api'
 import { COMMANDS, type CommandId, toAccelerator } from '../shared/commands'
 import { keysOf } from '../shared/keymap'
 import { canUpdate } from './updates'
+import { zoomItems } from './zoom'
 
 /** Words macOS menus keep in lower case. */
 const MINOR_WORDS = new Set([
@@ -115,9 +116,7 @@ export function menuTemplate({ dev, updates }: MenuBuild): MenuItemConstructorOp
         commandItem('refresh'),
         commandItem('toggleWrap'),
         separator,
-        { role: 'resetZoom' },
-        { role: 'zoomIn' },
-        { role: 'zoomOut' },
+        ...zoomItems(),
         separator,
         { role: 'togglefullscreen' },
         ...(dev

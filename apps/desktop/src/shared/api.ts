@@ -40,6 +40,7 @@ export const IpcChannel = {
   openInEditor: 'shell:open-in-editor',
   openPath: 'shell:open-path',
   previewBlocked: 'preview:blocked',
+  previewZoom: 'preview:zoom',
   previewDevtools: 'preview:devtools',
   previewCapture: 'preview:capture',
   previewClearData: 'preview:clear-data',
@@ -224,12 +225,19 @@ export interface FerroApi {
   preview: {
     /** Called when a Preview page tried to leave for an address that isn't local. */
     onBlocked(listener: (blocked: PreviewBlocked) => void): () => void
+    /** Called when a Preview page was zoomed from the View menu or its keys. */
+    onZoom(listener: (zoom: PreviewZoom) => void): () => void
     /** Docks the page's developer tools into `panel`, another preview page; null closes them. */
     devtools(guest: number, panel: number | null): Promise<void>
     /** The page as a base64 PNG. */
     capture(guest: number): Promise<string>
     clearSiteData(partition: string): Promise<void>
   }
+}
+
+export interface PreviewZoom {
+  guest: number
+  factor: number
 }
 
 export interface PreviewBlocked {

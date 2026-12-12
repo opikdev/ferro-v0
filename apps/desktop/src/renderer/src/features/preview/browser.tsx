@@ -26,6 +26,8 @@ import { BLOCKED, usePage } from './use-page'
 
 /** How long the address field glows after the page followed its server to a new port. */
 const FLASH_MS = 600
+/** The page at the size the card gave it, in percent. */
+const FULL_SIZE = 100
 /** A server may print its address a moment before it listens, so a refused page is tried again. */
 const RETRIES = 5
 const RETRY_MS = 1000
@@ -111,6 +113,18 @@ export function Browser({
     // The page lays out at the device's width; zooming out shows all of it in a smaller card.
     if (page && ready) page.setZoomFactor(scale)
   }, [page, ready, scale])
+  // What ⌘+ and ⌘− made of the page, at the fit it was zoomed from; a new fit starts it afresh.
+  const [zoomedFrom, setZoomedFrom] = useState<{ factor: number; scale: number } | null>(null)
+  const onZoom = useEffectEvent((factor: number) => setZoomedFrom({ factor, scale }))
+  useEffect(
+    () =>
+      window.ferro.preview.onZoom((zoomed) => {
+        if (zoomed.guest === state.guest) onZoom(zoomed.factor)
+      }),
+    [state.guest],
+  )
+  const zoomed =
+    zoomedFrom?.scale === scale ? Math.round((zoomedFrom.factor / scale) * 100) : FULL_SIZE
 
   // When the server comes back on another port, the page follows it, keeping its path.
   const followServer = useEffectEvent((before: string) => {
@@ -161,6 +175,10 @@ export function Browser({
     screenshot: () => {
       if (state.guest !== null) void screenshotToMessage(thread.id, state.guest)
     },
+    resetZoom: () => {
+      page?.setZoomFactor(scale)
+      setZoomedFrom(null)
+    },
     devtools: () => {
       if (devtools !== null) closeDevtools()
       else setDevtools((opened) => (opened ?? 0) + 1)
@@ -202,6 +220,7 @@ export function Browser({
           device={device}
           onDevice={setDevice}
           flash={flash}
+          zoom={zoomed === FULL_SIZE ? null : zoomed}
           actions={actions}
           address={address}
         />

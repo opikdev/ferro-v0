@@ -9,6 +9,8 @@ import {
   MoreHorizontalIcon,
   PlayCircleIcon,
   SmartPhone01Icon,
+  ZoomInAreaIcon,
+  ZoomOutAreaIcon,
 } from '@hugeicons/core-free-icons'
 import type { ReactNode, Ref } from 'react'
 
@@ -44,6 +46,7 @@ export interface PageActions {
   openInBrowser: () => void
   copyAddress: () => void
   screenshot: () => void
+  resetZoom: () => void
   devtools: () => void
   clearSiteData: () => void
 }
@@ -55,6 +58,7 @@ export function PreviewToolbar({
   device,
   onDevice,
   flash,
+  zoom,
   actions,
   address,
 }: {
@@ -63,6 +67,8 @@ export function PreviewToolbar({
   device: string
   onDevice: (device: string) => void
   flash: boolean
+  /** The page's zoom in percent, when it isn't the size the card gave it. */
+  zoom: number | null
   actions: PageActions
   address: Ref<AddressFieldHandle>
 }) {
@@ -100,6 +106,7 @@ export function PreviewToolbar({
         onLeave={actions.focusPage}
         handle={address}
       />
+      {zoom !== null && <ZoomChip zoom={zoom} onReset={actions.resetZoom} />}
       <ServerChip server={server} />
       <DeviceMenu device={device} onDevice={onDevice} />
       <span className="hidden @min-[480px]:contents">
@@ -111,6 +118,29 @@ export function PreviewToolbar({
       </span>
       <MoreMenu actions={actions} />
     </div>
+  )
+}
+
+/** The page is zoomed in or out; a click puts it back. */
+function ZoomChip({ zoom, onReset }: { zoom: number; onReset: () => void }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="pick"
+            aria-label={`Zoomed to ${zoom}%, reset`}
+            onClick={onReset}
+            className="flex-none text-foreground tabular-nums"
+          />
+        }
+      >
+        <Icon icon={zoom > 100 ? ZoomInAreaIcon : ZoomOutAreaIcon} size="sm" />
+        {zoom}%
+      </TooltipTrigger>
+      <TooltipContent>Reset zoom</TooltipContent>
+    </Tooltip>
   )
 }
 

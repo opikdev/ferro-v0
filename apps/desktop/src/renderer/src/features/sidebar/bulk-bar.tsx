@@ -7,6 +7,7 @@ import {
 } from '@hugeicons/core-free-icons'
 
 import { IconAction } from '@/components/icon'
+import { ButtonGroup } from '@/components/ui/button-group'
 import { useEscape } from '@/features/commands/escape'
 import { useTasks } from '@/features/tasks/store'
 import { useThreads } from '@/features/threads/store'
@@ -30,10 +31,10 @@ export function BulkBar() {
   const ids = chosen.map((thread) => thread.id)
 
   return (
-    <div
+    <ButtonGroup
       role="toolbar"
       aria-label="Selected threads"
-      className="flex flex-none items-center gap-px rounded-lg bg-raised py-1 pr-1 pl-3 shadow-popover"
+      className="w-auto flex-none items-center gap-px rounded-lg bg-raised py-1 pr-1 pl-3 shadow-popover *:data-slot:rounded-md!"
     >
       <span className="mr-auto text-[12px] text-subtle-foreground tabular-nums">
         {chosen.length} selected
@@ -51,6 +52,6 @@ export function BulkBar() {
       {allRunning && <IconAction icon={StopIcon} label="Stop" onClick={() => stop(ids)} />}
       <IconAction icon={Delete02Icon} label="Delete…" onClick={() => askDelete(ids)} />
       <IconAction icon={Cancel01Icon} label="Clear selection" onClick={clearSelection} />
-    </div>
+    </ButtonGroup>
   )
 }

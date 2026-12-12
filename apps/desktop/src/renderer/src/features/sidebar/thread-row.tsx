@@ -2,7 +2,6 @@ import type { Project, Thread } from '@ferro/protocol'
 import {
   Archive02Icon,
   CheckListIcon,
-  Loading03Icon,
   Message01Icon,
   MoreHorizontalIcon,
   Pin02Icon,
@@ -27,6 +26,7 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
 } from '@/components/ui/sidebar'
+import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { startDrag } from '@/features/layout/drag'
 import { useBesideThread, useSelectedThread } from '@/features/layout/store'
@@ -218,8 +218,13 @@ function Row({ thread, group, tabStop }: RowProps) {
           {body}
         </ContextMenuTrigger>
         <ContextMenuContent>
-          <OpenItems thread={thread} onDone={() => setMenuOpen(false)} />
-          <ThreadMenuItems thread={thread} group={group} onDone={() => setMenuOpen(false)} />
+          <OpenItems thread={thread} menu="context" onDone={() => setMenuOpen(false)} />
+          <ThreadMenuItems
+            thread={thread}
+            group={group}
+            menu="context"
+            onDone={() => setMenuOpen(false)}
+          />
         </ContextMenuContent>
       </ContextMenu>
       <RowActions thread={thread} group={group} />
@@ -266,8 +271,7 @@ function StatusMark({ thread, unread }: StatusMarkProps) {
   if (thread.state === 'running') {
     return (
       <span className={cn('flex', hide)}>
-        <Icon icon={Loading03Icon} size="xs" className="animate-spin text-subtle-foreground" />
-        <span className="sr-only">Running</span>
+        <Spinner aria-label="Running" className="size-3 text-subtle-foreground" />
       </span>
     )
   }

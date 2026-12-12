@@ -55,7 +55,12 @@ export function ArchivedList() {
         <p className="flex items-center gap-1 px-2 pb-1 text-[12px] text-faint">
           Archived
           <span aria-hidden>·</span>
-          <Button variant="link" size="inline" onClick={() => showView('active')}>
+          <Button
+            variant="link"
+            size="xs"
+            className="h-auto p-0 font-normal"
+            onClick={() => showView('active')}
+          >
             Back to threads
           </Button>
         </p>

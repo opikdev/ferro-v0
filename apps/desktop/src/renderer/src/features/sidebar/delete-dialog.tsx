@@ -11,6 +11,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldLabel,
+  FieldTitle,
+} from '@/components/ui/field'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useThreads } from '@/features/threads/store'
 
@@ -125,10 +132,14 @@ function DeleteBody({ threads }: { threads: readonly Thread[] }) {
 /** One answer for the goal's tasks; 1 and 2 pick them from the keyboard. */
 function Choice({ value, title, detail }: { value: GoalTasks; title: string; detail: string }) {
   return (
-    <label className="grid cursor-pointer grid-cols-[16px_1fr] items-start gap-x-2.5 rounded-lg px-2.5 py-2 hover:bg-hover has-data-checked:bg-hover">
-      <RadioGroupItem value={value} className="mt-0.5" />
-      <span className="text-foreground">{title}</span>
-      <span className="col-start-2 text-[12px] text-muted-foreground">{detail}</span>
-    </label>
+    <FieldLabel className="cursor-pointer has-data-checked:border-transparent has-data-checked:bg-hover has-[>[data-slot=field]]:border-transparent has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:bg-hover *:data-[slot=field]:px-2.5 *:data-[slot=field]:py-2 dark:has-data-checked:border-transparent dark:has-data-checked:bg-hover">
+      <Field orientation="horizontal" className="gap-2.5">
+        <RadioGroupItem value={value} className="mt-0.5" />
+        <FieldContent>
+          <FieldTitle className="text-[13px] font-normal text-foreground">{title}</FieldTitle>
+          <FieldDescription className="text-[12px]">{detail}</FieldDescription>
+        </FieldContent>
+      </Field>
+    </FieldLabel>
   )
 }

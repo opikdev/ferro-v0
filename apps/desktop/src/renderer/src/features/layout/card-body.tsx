@@ -126,13 +126,15 @@ function EmptyCard({ kind, hint }: { kind: ToolKind; hint?: string }) {
   const { icon, empty } = KIND_INFO[kind]
 
   return (
-    <div role="tabpanel" className="grid flex-1 place-items-center p-5 text-center">
-      <div className="flex max-w-60 flex-col items-center gap-1">
-        <Icon icon={icon} className="mb-1.5 text-muted-foreground" />
-        <p className="text-subtle-foreground">{empty.title}</p>
-        <p className="text-muted-foreground">{hint ?? empty.hint}</p>
-      </div>
-    </div>
+    <Empty role="tabpanel" className="rounded-none text-wrap">
+      <EmptyHeader className="max-w-60">
+        <EmptyMedia className="text-muted-foreground">
+          <Icon icon={icon} />
+        </EmptyMedia>
+        <EmptyTitle className="text-subtle-foreground">{empty.title}</EmptyTitle>
+        <EmptyDescription className="text-[13px]">{hint ?? empty.hint}</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
   )
 }
 
@@ -155,8 +157,8 @@ function GoneThread({ slot }: { slot: Slot }) {
   return (
     <Empty>
       <EmptyHeader>
-        <EmptyMedia>
-          <Icon icon={Message01Icon} />
+        <EmptyMedia variant="icon">
+          <Icon icon={Message01Icon} size="md" />
         </EmptyMedia>
         <EmptyTitle>This thread is gone</EmptyTitle>
         <EmptyDescription>It was deleted or archived.</EmptyDescription>

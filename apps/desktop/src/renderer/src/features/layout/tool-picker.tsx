@@ -3,6 +3,9 @@ import { type KeyboardEvent, useEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 
 import { Icon } from '@/components/icon'
+import { Item } from '@/components/ui/item'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useThreads } from '@/features/threads/store'
 
 import { type Slot, toolsAt, toolTabs } from './columns'
@@ -59,43 +62,50 @@ export function ToolPicker({
   }
 
   return (
-    <div role="tabpanel" className="grid flex-1 place-items-center overflow-auto p-5">
-      <div>
-        <h2 id={`picker-${tab.id}`} className="mb-3 text-center text-xs text-muted-foreground">
-          Open in this card
-        </h2>
-        <div
-          ref={list}
-          role="toolbar"
-          tabIndex={-1}
-          aria-labelledby={`picker-${tab.id}`}
-          onKeyDown={onKeyDown}
-          className="flex max-w-[calc(3*96px+2*8px)] flex-wrap justify-center gap-2"
-        >
-          {kinds.map((kind, index) => {
-            const info = KIND_INFO[kind]
-            const elsewhere = open.includes(kind)
-            return (
-              <button
-                key={kind}
-                type="button"
-                title={`${elsewhere ? `${info.label} is open: go to it` : info.purpose} (${index + 1})`}
-                onClick={() => choose(kind)}
-                className="relative flex h-20 w-24 flex-col items-center justify-center gap-2 rounded-[10px] bg-raised text-[12.5px] text-subtle-foreground hover:bg-hover hover:text-foreground focus-visible:bg-hover focus-visible:text-foreground focus-visible:outline-none"
-              >
-                <Icon icon={info.icon} />
-                {info.label}
-                {elsewhere && (
-                  <span
-                    aria-hidden
-                    className="absolute top-2 right-2 size-1.5 rounded-full bg-current"
-                  />
-                )}
-              </button>
-            )
-          })}
+    <ScrollArea role="tabpanel" className="flex-1">
+      <div className="grid min-h-full place-items-center p-5">
+        <div>
+          <h2 id={`picker-${tab.id}`} className="mb-3 text-center text-xs text-muted-foreground">
+            Open in this card
+          </h2>
+          <div
+            ref={list}
+            role="toolbar"
+            tabIndex={-1}
+            aria-labelledby={`picker-${tab.id}`}
+            onKeyDown={onKeyDown}
+            className="flex max-w-[calc(3*96px+2*8px)] flex-wrap justify-center gap-2"
+          >
+            {kinds.map((kind, index) => {
+              const info = KIND_INFO[kind]
+              const elsewhere = open.includes(kind)
+              return (
+                <Tooltip key={kind}>
+                  <Item
+                    render={
+                      <TooltipTrigger render={<button type="button" aria-label={info.label} />} />
+                    }
+                    onClick={() => choose(kind)}
+                    className="relative h-20 w-24 flex-col flex-nowrap justify-center gap-2 rounded-[10px] bg-raised px-0 py-0 text-subtle-foreground hover:bg-hover hover:text-foreground focus-visible:border-transparent focus-visible:bg-hover focus-visible:text-foreground focus-visible:ring-0 focus-visible:outline-none"
+                  >
+                    <Icon icon={info.icon} />
+                    {info.label}
+                    {elsewhere && (
+                      <span
+                        aria-hidden
+                        className="absolute top-2 right-2 size-1.5 rounded-full bg-current"
+                      />
+                    )}
+                  </Item>
+                  <TooltipContent>
+                    {`${elsewhere ? `${info.label} is open: go to it` : info.purpose} (${index + 1})`}
+                  </TooltipContent>
+                </Tooltip>
+              )
+            })}
+          </div>
         </div>
       </div>
-    </div>
+    </ScrollArea>
   )
 }

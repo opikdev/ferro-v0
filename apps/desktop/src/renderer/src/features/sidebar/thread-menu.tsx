@@ -1,11 +1,6 @@
 import type { Thread } from '@ferro/protocol'
 import { useEffect, useState } from 'react'
 
-import {
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-} from '@/components/ui/dropdown-menu'
 import { piecesOf } from '@/features/tasks/progress'
 import { approveGoal, useTasks } from '@/features/tasks/store'
 import { isUnread, stopGoal } from '@/features/threads/manage'
@@ -14,6 +9,7 @@ import { useInPlainFolder, useThreads } from '@/features/threads/store'
 import { EDITORS } from '../../../../shared/api'
 import { askDelete, archive, setUnread, startRename, stop, toggleGoal, togglePin } from './act'
 import { useEditors } from './editors'
+import { MENU_PARTS, type MenuKind } from './menu-parts'
 import type { Group } from './order'
 
 /** How long a copy item says "Copied" before the menu closes. */
@@ -30,13 +26,17 @@ export function ThreadMenuItems({
   group,
   onDone,
   onRename,
+  menu = 'dropdown',
 }: {
   thread: Thread
   group: Group
   onDone: () => void
   /** Where the rename happens; the sidebar row by default. */
   onRename?: (() => void) | undefined
+  /** The kind of menu it is drawn in. */
+  menu?: MenuKind
 }) {
+  const { Item, Separator, Shortcut } = MENU_PARTS[menu]
   const editors = useEditors()
   const [copied, setCopied] = useState<Copyable | null>(null)
   useEffect(() => {
@@ -61,81 +61,70 @@ export function ThreadMenuItems({
 
   return (
     <>
-      <DropdownMenuItem onClick={onRename ?? (() => startRename(thread.id))}>
+      <Item onClick={onRename ?? (() => startRename(thread.id))}>
         Rename
-        <DropdownMenuShortcut>F2</DropdownMenuShortcut>
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={() => togglePin([thread])}>
+        <Shortcut>F2</Shortcut>
+      </Item>
+      <Item onClick={() => togglePin([thread])}>
         {thread.pinnedAt === null ? 'Pin' : 'Unpin'}
-        <DropdownMenuShortcut>P</DropdownMenuShortcut>
-      </DropdownMenuItem>
+        <Shortcut>P</Shortcut>
+      </Item>
       {group === 'done' && (
-        <DropdownMenuItem onClick={() => setUnread([thread.id], !unread)}>
+        <Item onClick={() => setUnread([thread.id], !unread)}>
           {unread ? 'Mark as read' : 'Mark as unread'}
-          <DropdownMenuShortcut>U</DropdownMenuShortcut>
-        </DropdownMenuItem>
+          <Shortcut>U</Shortcut>
+        </Item>
       )}
       {goal && (
-        <DropdownMenuItem onClick={() => toggleGoal(thread.id, group)}>
+        <Item onClick={() => toggleGoal(thread.id, group)}>
           Show or hide tasks
-          <DropdownMenuShortcut>←→</DropdownMenuShortcut>
-        </DropdownMenuItem>
+          <Shortcut>←→</Shortcut>
+        </Item>
       )}
-      {(ownCheckout || pr) && <DropdownMenuSeparator />}
+      {(ownCheckout || pr) && <Separator />}
       {ownCheckout && (
         <>
           {!plain && (
-            <DropdownMenuItem
-              closeOnClick={false}
-              onClick={() => copy('branch', thread.worktree.branch)}
-            >
+            <Item closeOnClick={false} onClick={() => copy('branch', thread.worktree.branch)}>
               {copied === 'branch' ? 'Copied' : 'Copy branch name'}
-            </DropdownMenuItem>
+            </Item>
           )}
-          <DropdownMenuItem closeOnClick={false} onClick={() => copy('path', thread.worktree.path)}>
+          <Item closeOnClick={false} onClick={() => copy('path', thread.worktree.path)}>
             {copied === 'path' ? 'Copied' : plain ? 'Copy folder path' : 'Copy worktree path'}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => void window.ferro.revealPath(thread.worktree.path)}>
+          </Item>
+          <Item onClick={() => void window.ferro.revealPath(thread.worktree.path)}>
             Reveal in Finder
-          </DropdownMenuItem>
+          </Item>
           {editors.map((editor) => (
-            <DropdownMenuItem
+            <Item
               key={editor}
               onClick={() => void window.ferro.openInEditor(editor, thread.worktree.path)}
             >
               Open in {EDITORS[editor].name}
-            </DropdownMenuItem>
+            </Item>
           ))}
         </>
       )}
-      {pr && (
-        <DropdownMenuItem onClick={() => window.open(pr.url)}>Open pull request</DropdownMenuItem>
-      )}
-      <DropdownMenuSeparator />
-      {drafts && (
-        <DropdownMenuItem onClick={() => approveGoal(thread.id)}>
-          Approve all drafts
-        </DropdownMenuItem>
-      )}
+      {pr && <Item onClick={() => window.open(pr.url)}>Open pull request</Item>}
+      <Separator />
+      {drafts && <Item onClick={() => approveGoal(thread.id)}>Approve all drafts</Item>}
       {thread.state === 'running' && (
-        <DropdownMenuItem onClick={() => stop([thread.id])}>
+        <Item onClick={() => stop([thread.id])}>
           Stop
-          <DropdownMenuShortcut>⌘.</DropdownMenuShortcut>
-        </DropdownMenuItem>
+          <Shortcut>⌘.</Shortcut>
+        </Item>
       )}
-      {tasksRunning && (
-        <DropdownMenuItem onClick={() => stopGoal(thread.id)}>Stop all tasks</DropdownMenuItem>
-      )}
+      {tasksRunning && <Item onClick={() => stopGoal(thread.id)}>Stop all tasks</Item>}
       {group === 'done' && (
-        <DropdownMenuItem onClick={() => void archive([thread.id])}>
+        <Item onClick={() => void archive([thread.id])}>
           Archive
-          <DropdownMenuShortcut>E</DropdownMenuShortcut>
-        </DropdownMenuItem>
+          <Shortcut>E</Shortcut>
+        </Item>
       )}
-      <DropdownMenuItem variant="destructive" onClick={() => askDelete([thread.id])}>
+      <Item variant="destructive" onClick={() => askDelete([thread.id])}>
         Delete…
-        <DropdownMenuShortcut>⌘⌫</DropdownMenuShortcut>
-      </DropdownMenuItem>
+        <Shortcut>⌘⌫</Shortcut>
+      </Item>
     </>
   )
 }

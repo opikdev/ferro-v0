@@ -1,11 +1,11 @@
 import {
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-} from '@/components/ui/dropdown-menu'
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+} from '@/components/ui/context-menu'
 import { useKeys } from '@/features/commands/use-keymap'
 
 import { type CommandId, formatChord } from '../../../../shared/commands'
@@ -17,7 +17,7 @@ import type { CardId } from './tree'
 
 function Keys({ command }: { command: CommandId }) {
   const [keys] = useKeys(command)
-  return keys ? <DropdownMenuShortcut>{formatChord(keys)}</DropdownMenuShortcut> : null
+  return keys ? <ContextMenuShortcut>{formatChord(keys)}</ContextMenuShortcut> : null
 }
 
 interface TabMenuItemsProps {
@@ -48,57 +48,57 @@ export function TabMenuItems({ slot, tab, onDone }: TabMenuItemsProps) {
 
   return (
     <>
-      <DropdownMenuItem onClick={run(() => layout.closeTab(slot, tab.id))}>
+      <ContextMenuItem onClick={run(() => layout.closeTab(slot, tab.id))}>
         Close
         <Keys command="closeTab" />
-      </DropdownMenuItem>
+      </ContextMenuItem>
       {own && several && (
-        <DropdownMenuItem onClick={run(() => layout.closeOthers(slot, owner, tab.id))}>
+        <ContextMenuItem onClick={run(() => layout.closeOthers(slot, owner, tab.id))}>
           Close others
-        </DropdownMenuItem>
+        </ContextMenuItem>
       )}
       {own && at >= 0 && at < tabs.length - 1 && (
-        <DropdownMenuItem onClick={run(() => layout.closeAfter(slot, owner, tab.id))}>
+        <ContextMenuItem onClick={run(() => layout.closeAfter(slot, owner, tab.id))}>
           Close to the right
-        </DropdownMenuItem>
+        </ContextMenuItem>
       )}
-      {own && (several || others.length > 0) && <DropdownMenuSeparator />}
+      {own && (several || others.length > 0) && <ContextMenuSeparator />}
       {own && several && (
-        <DropdownMenuItem onClick={run(() => layout.moveTabBeside(slot, tab.id, owner, 'row'))}>
+        <ContextMenuItem onClick={run(() => layout.moveTabBeside(slot, tab.id, owner, 'row'))}>
           Split right
-        </DropdownMenuItem>
+        </ContextMenuItem>
       )}
       {own && several && (
-        <DropdownMenuItem onClick={run(() => layout.moveTabBeside(slot, tab.id, owner, 'column'))}>
+        <ContextMenuItem onClick={run(() => layout.moveTabBeside(slot, tab.id, owner, 'column'))}>
           Split down
-        </DropdownMenuItem>
+        </ContextMenuItem>
       )}
       {others.length > 0 && (
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>Move to card</DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
+        <ContextMenuSub>
+          <ContextMenuSubTrigger>Move to card</ContextMenuSubTrigger>
+          <ContextMenuSubContent>
             {others.map((other) => {
               const strip = tools.strips[other]
               const shown = strip && activeTab(strip)
               return (
-                <DropdownMenuItem
+                <ContextMenuItem
                   key={other}
                   onClick={run(() => layout.moveTab(slot, tab.id, other, Number.POSITIVE_INFINITY))}
                 >
                   {shown ? tabInfo(shown.kind).label : 'Card'}
-                </DropdownMenuItem>
+                </ContextMenuItem>
               )
             })}
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
+          </ContextMenuSubContent>
+        </ContextMenuSub>
       )}
       {reopens && (
         <>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={run(layout.reopenClosed)}>
+          <ContextMenuSeparator />
+          <ContextMenuItem onClick={run(layout.reopenClosed)}>
             Reopen closed tab
             <Keys command="reopenTab" />
-          </DropdownMenuItem>
+          </ContextMenuItem>
         </>
       )}
     </>

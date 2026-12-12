@@ -6,6 +6,14 @@ import {
 } from '@hugeicons/core-free-icons'
 
 import { IconAction } from '@/components/icon'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
 import { SidebarHeader } from '@/components/ui/sidebar'
 import { useEscape } from '@/features/commands/escape'
 import { runCommand } from '@/features/commands/registry'
@@ -24,6 +32,8 @@ import { toggleSidebar, useSidebarShown, useSidebarUi } from './store'
 import { ThreadList } from './thread-list'
 
 const SIDEBAR_WIDTH = 'w-[244px]'
+/** Marks the toggle, so a press on it isn't taken for a press outside the narrow sidebar. */
+const TOGGLE_ATTRIBUTE = 'data-sidebar-toggle'
 
 /**
  * Slides away to the left; its content keeps its width so nothing reflows as it goes. In a narrow
@@ -38,24 +48,29 @@ export function Sidebar() {
   if (narrow) {
     return (
       <>
-        {overlayOpen && (
-          <button
-            type="button"
-            aria-label="Close the sidebar"
-            tabIndex={-1}
-            onClick={() => useSidebarUi.setState({ overlayOpen: false })}
-            className="fixed inset-0 z-dialog cursor-default"
-          />
-        )}
-        <div
-          inert={!overlayOpen}
-          className={cn(
-            'fixed top-1.5 bottom-1.5 left-1.5 z-dialog flex w-[260px] rounded-xl bg-background shadow-dialog transition-[translate,opacity] duration-(--duration-expand) ease-out-quint motion-reduce:transition-none',
-            overlayOpen ? 'translate-x-0' : 'pointer-events-none -translate-x-[110%] opacity-0',
-          )}
+        {/* Not modal: the toggle above it stays clickable, and closes it. */}
+        <Sheet
+          open={overlayOpen}
+          modal={false}
+          onOpenChange={(next, details) => {
+            // A press on the toggle is the toggle's own to handle, or it would reopen the sheet.
+            const pressed = details.event.target
+            if (pressed instanceof Element && pressed.closest(`[${TOGGLE_ATTRIBUTE}]`)) return
+            useSidebarUi.setState({ overlayOpen: next })
+          }}
         >
-          <SidebarPanel />
-        </div>
+          <SheetContent
+            side="left"
+            showCloseButton={false}
+            className="gap-0 rounded-xl bg-background p-0 data-[side=left]:inset-y-1.5 data-[side=left]:left-1.5 data-[side=left]:h-auto data-[side=left]:w-[260px] data-[side=left]:sm:max-w-none"
+          >
+            <SheetHeader className="sr-only">
+              <SheetTitle>Sidebar</SheetTitle>
+              <SheetDescription>Your threads and their filters.</SheetDescription>
+            </SheetHeader>
+            <SidebarPanel />
+          </SheetContent>
+        </Sheet>
         <DeleteDialog />
       </>
     )
@@ -104,10 +119,12 @@ function SidebarPanel() {
         {view === 'archived' ? <ArchivedList /> : <ThreadList />}
       </div>
       {settingsOpen && (
-        <div className="flex min-h-0 flex-1 flex-col justify-between overflow-auto p-2">
-          <SettingsNav />
-          <UpdatePill />
-        </div>
+        <ScrollArea className="flex-1">
+          <div className="flex min-h-full flex-col justify-between p-2">
+            <SettingsNav />
+            <UpdatePill />
+          </div>
+        </ScrollArea>
       )}
       {/* The thread list holds its own nav, so it can grow into space the groups leave. */}
       {!settingsOpen && view === 'archived' && <BulkBar />}
@@ -157,6 +174,7 @@ export function SidebarToggle() {
   return (
     <div
       // Above the narrow overlay too, so the toggle that opened it also closes it.
+      {...{ [TOGGLE_ATTRIBUTE]: '' }}
       className={cn(
         'fixed flex gap-0.5 no-drag-region',
         narrow && overlayOpen ? 'z-popover' : 'z-toggle',

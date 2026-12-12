@@ -163,7 +163,7 @@ export function FilterNote() {
     <p className="flex flex-none items-center gap-1 px-4 pb-1 text-[12px] text-faint">
       <span className="truncate">{parts.join(' · ')}</span>
       <span aria-hidden>·</span>
-      <Button variant="link" size="inline" onClick={clearFilter}>
+      <Button variant="link" size="xs" className="h-auto p-0 font-normal" onClick={clearFilter}>
         Clear
       </Button>
     </p>

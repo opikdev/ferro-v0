@@ -1,12 +1,19 @@
-import { Autocomplete } from '@base-ui/react/autocomplete'
-import { Dialog } from '@base-ui/react/dialog'
-import type { BaseUIEvent } from '@base-ui/react/types'
-import { Search01Icon } from '@hugeicons/core-free-icons'
 import { type KeyboardEvent, type RefObject, useEffect, useRef, useState } from 'react'
 
 import { ClearButton } from '@/components/clear-button'
 import { Icon } from '@/components/icon'
+import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import {
+  Command,
+  CommandDialog,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandShortcut,
+} from '@/components/ui/command'
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { Kbd } from '@/components/ui/kbd'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AgentTile } from '@/features/agents/agent-tile'
@@ -43,21 +50,22 @@ const FILES_FROM = 2
 /** Finds a thread, file, agent, action or setting by name; opened with ⌘K, ⌘⇧P or ⌘P. */
 export function PaletteView() {
   const open = usePalette((state) => state.open)
-  const input = useRef<HTMLInputElement>(null)
   return (
-    <Dialog.Root open={open} onOpenChange={setPaletteOpen}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-dialog bg-black/45 transition-opacity duration-120 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none" />
-        <Dialog.Popup
-          aria-label="Command palette"
-          initialFocus={input}
-          className="fixed top-[12vh] left-1/2 z-dialog w-[min(600px,92vw)] -translate-x-1/2 overflow-hidden rounded-3xl bg-raised shadow-[0_20px_60px_rgba(0,0,0,0.5),inset_0_0_0_1px_var(--border)] transition-[opacity,scale,translate] duration-120 ease-out outline-none data-ending-style:opacity-0 data-starting-style:-translate-y-1 data-starting-style:scale-98 data-starting-style:opacity-0 motion-reduce:transition-none"
-        >
-          <Palette input={input} />
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <CommandDialog
+      open={open}
+      onOpenChange={setPaletteOpen}
+      title="Command palette"
+      description="Search threads, files, agents and actions"
+      className="top-[12vh] w-[min(600px,92vw)] max-w-none rounded-3xl! sm:max-w-none"
+    >
+      <Palette />
+    </CommandDialog>
   )
+}
+
+/** What a result is called to the list: its group and id, which is unique across the list. */
+function keyOf(item: Item): string {
+  return `${item.group}:${item.id}`
 }
 
 function run(item: Item, alt = false): void {
@@ -81,7 +89,7 @@ function useFiles(wanted: boolean, thread: string | undefined, worktree: boolean
 }
 
 // Mounted only while open, so each opening starts from what it was opened with.
-function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
+function Palette() {
   const threads = useThreads((state) => state.threads)
   const projects = useThreads((state) => state.projects)
   const tasks = useTasks((state) => state.tasks)
@@ -123,19 +131,19 @@ function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
     recent,
     now,
   })
-  const highlighted = useRef<Item | undefined>(undefined)
+  const highlighted = useRef('')
+  // A click with ⌘ held opens the result beside; cmdk's own click handler can't see the key.
+  const clickedWithMod = useRef(false)
   const shown = found.sections.flatMap((section) => section.items)
-  const order = new Map(shown.map((item, index) => [`${item.group}:${item.id}`, index]))
+  const order = new Map(shown.map((item, index) => [keyOf(item), index]))
   const picks = useRef(shown)
   useEffect(() => {
     picks.current = shown
   })
   const holdingMod = usePickKeys(picks)
 
-  const onKeyDown = (event: BaseUIEvent<KeyboardEvent<HTMLInputElement>>) => {
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Escape') {
-      // The list is always open inline, so it would otherwise keep Escape for itself.
-      event.preventBaseUIHandler()
       if (query === '') {
         setPaletteOpen(false)
       } else {
@@ -149,83 +157,88 @@ function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
     } else if (event.key === 'Backspace' && prefix !== '' && words === '') {
       event.preventDefault()
       setQuery('')
-    } else if (event.key === 'Enter' && event.metaKey && highlighted.current?.alt) {
-      event.preventDefault()
-      event.preventBaseUIHandler()
-      run(highlighted.current, true)
+    } else if (event.key === 'Enter' && event.metaKey) {
+      const item = picks.current.find((each) => keyOf(each) === highlighted.current)
+      if (item?.alt) {
+        // Stops cmdk's own Enter, which would run the plain action as well.
+        event.preventDefault()
+        run(item, true)
+      }
     }
   }
 
   return (
-    <Autocomplete.Root
-      inline
-      open
-      mode="none"
-      autoHighlight="always"
-      items={
-        help
-          ? []
-          : found.sections.map((section) => ({ value: section.group, items: section.items }))
-      }
-      value={query}
-      onValueChange={setQuery}
-      onItemHighlighted={(item: Item | undefined) => {
-        highlighted.current = item
+    <Command
+      shouldFilter={false}
+      label="Command palette"
+      onValueChange={(key) => {
+        highlighted.current = key
       }}
-      itemToStringValue={(item: Item) => item.label}
+      className="rounded-none! bg-transparent p-0 *:data-[slot=command-input-wrapper]:h-12.5 *:data-[slot=command-input-wrapper]:gap-2.5 *:data-[slot=command-input-wrapper]:px-3.5 *:data-[slot=command-input-wrapper]:text-muted-foreground *:data-[slot=command-input-wrapper]:*:[svg]:size-4"
     >
-      <div className="flex h-12.5 items-center gap-2.5 border-b border-border px-3.5 text-muted-foreground">
-        <Icon icon={Search01Icon} size="md" />
-        <Autocomplete.Input
-          ref={input}
-          aria-label="Search threads, files, agents and actions"
-          placeholder="Search threads, files, actions…"
-          onKeyDown={onKeyDown}
-          className="min-w-0 flex-1 bg-transparent text-[15px] text-foreground outline-none placeholder:text-faint"
-        />
-        <Autocomplete.Clear render={<ClearButton />} />
+      <CommandInput
+        aria-label="Search threads, files, agents and actions"
+        placeholder="Search threads, files, actions…"
+        value={query}
+        onValueChange={setQuery}
+        onKeyDown={onKeyDown}
+        className="text-[15px]"
+      >
+        {query !== '' && <ClearButton onClear={() => setQuery('')} />}
         <Kbd>esc</Kbd>
-      </div>
+      </CommandInput>
       {!help && (
         <fieldset aria-label="Search in" className="flex gap-1.5 border-b border-border px-3 py-2">
           {PREFIXES.map((each) => (
-            <button
+            <Button
               key={each.mode}
-              type="button"
+              variant="ghost"
+              size="xs"
               aria-pressed={mode === each.mode}
               // Keeps the caret in the search, so typing carries on after a click.
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => setQuery(mode === each.mode ? words : each.prefix + words)}
-              className="h-6 rounded-full px-2.25 font-mono text-[12px] text-muted-foreground hover:bg-hover hover:text-foreground aria-pressed:bg-selected aria-pressed:text-foreground"
+              className="rounded-full px-2.25 font-mono text-muted-foreground aria-pressed:bg-selected aria-pressed:text-foreground"
             >
               {each.chip}
-            </button>
+            </Button>
           ))}
         </fieldset>
       )}
       {help && <Help onPick={setQuery} />}
       {!help && found.notice && <NoticeRow notice={found.notice} />}
       {!help && found.sections.length === 0 && query.trim() !== '' && found.notice === null && (
-        <div className="px-2.5 py-6 text-center">
-          <p className="text-subtle-foreground">Nothing matches “{words.trim() || query}”.</p>
-          <p className="mt-1 text-[12px] text-muted-foreground">
-            Try @thread, @file, @agent or &gt; for actions, or ? for help.
-          </p>
-        </div>
+        <Empty className="flex-none py-6">
+          <EmptyHeader className="max-w-none">
+            <EmptyTitle className="text-subtle-foreground">
+              Nothing matches “{words.trim() || query}”.
+            </EmptyTitle>
+            <EmptyDescription>
+              Try @thread, @file, @agent or &gt; for actions, or ? for help.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       )}
-      <Autocomplete.List className="max-h-[52vh] overflow-auto p-1.5 empty:hidden">
-        {(group: { value: string; items: Item[] }) => (
-          <Autocomplete.Group key={group.value} items={group.items}>
-            <Autocomplete.GroupLabel className="px-2.5 pt-2 pb-1 text-[11.5px] text-muted-foreground">
-              {group.value}
-            </Autocomplete.GroupLabel>
-            <Autocomplete.Collection>
-              {(item: Item) => (
-                <Autocomplete.Item
-                  key={`${item.group}:${item.id}`}
-                  value={item}
-                  onClick={(event) => run(item, event.metaKey)}
-                  className="flex h-9 cursor-default items-center gap-2.5 rounded-lg px-2.5 text-subtle-foreground data-highlighted:bg-hover data-highlighted:text-foreground"
+      {!help && found.sections.length > 0 && (
+        <CommandList className="max-h-[52vh] p-1.5">
+          {found.sections.map((section) => (
+            <CommandGroup
+              key={section.group}
+              heading={section.group}
+              className="p-0 **:[[cmdk-group-heading]]:px-2.5 **:[[cmdk-group-heading]]:pt-2 **:[[cmdk-group-heading]]:pb-1 **:[[cmdk-group-heading]]:text-[11.5px] **:[[cmdk-group-heading]]:font-normal"
+            >
+              {section.items.map((item) => (
+                <CommandItem
+                  key={keyOf(item)}
+                  value={keyOf(item)}
+                  onClickCapture={(event) => {
+                    clickedWithMod.current = event.metaKey
+                  }}
+                  onSelect={() => {
+                    run(item, clickedWithMod.current)
+                    clickedWithMod.current = false
+                  }}
+                  className="h-9 gap-2.5 rounded-lg [&>svg:last-child]:hidden"
                 >
                   <LeadMark lead={item.lead} />
                   <span className="flex min-w-0 flex-1 items-center gap-2">
@@ -245,15 +258,15 @@ function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
                   )}
                   <ItemKeys
                     keys={item.keys}
-                    pick={holdingMod ? order.get(`${item.group}:${item.id}`) : undefined}
+                    pick={holdingMod ? order.get(keyOf(item)) : undefined}
                   />
-                </Autocomplete.Item>
-              )}
-            </Autocomplete.Collection>
-          </Autocomplete.Group>
-        )}
-      </Autocomplete.List>
-    </Autocomplete.Root>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ))}
+        </CommandList>
+      )}
+    </Command>
   )
 }
 
@@ -302,7 +315,11 @@ function usePickKeys(picks: RefObject<readonly Item[]>): boolean {
 function ItemKeys({ keys, pick }: { keys: string | undefined; pick: number | undefined }) {
   const id = pick === undefined ? undefined : PICK_COMMANDS[pick]
   const shown = id ? keysOf(id) : keys
-  return shown ? <Kbd>{shown}</Kbd> : null
+  return shown ? (
+    <CommandShortcut className="tracking-normal">
+      <Kbd>{shown}</Kbd>
+    </CommandShortcut>
+  ) : null
 }
 
 /** What `?` shows: the prefixes, which pick one when clicked, and the palette's keys. */
@@ -319,16 +336,18 @@ function Help({ onPick }: { onPick: (query: string) => void }) {
       <section aria-label="Search in">
         <h2 className="px-1 pb-1 text-[11.5px] text-muted-foreground">Search in</h2>
         {PREFIXES.map((each) => (
-          <button
+          <Button
             key={each.mode}
-            type="button"
+            variant="ghost"
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => onPick(each.prefix)}
-            className="flex h-8 w-full items-center gap-3 rounded-lg px-2 text-left hover:bg-hover"
+            className="h-8 w-full justify-start gap-3 rounded-lg px-2 text-[13px] font-normal"
           >
-            <span className="w-20 font-mono text-[12px] text-foreground">{each.chip}</span>
-            <span className="text-subtle-foreground">{each.about}</span>
-          </button>
+            <span className="w-20 text-left font-mono text-[12px] text-foreground">
+              {each.chip}
+            </span>
+            <span>{each.about}</span>
+          </Button>
         ))}
       </section>
       <section aria-label="Keys">
@@ -399,20 +418,24 @@ function NoticeRow({ notice }: { notice: Notice }) {
   switch (notice) {
     case 'offline':
       return (
-        <div className="flex items-center gap-3 border-b border-border px-3.5 py-2 text-[12.5px] text-attention">
-          <span className="flex-1">
-            The background service isn’t running, so threads and files can’t be searched.
-          </span>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              window.ferro.daemon.retry().catch((error: unknown) => {
-                console.error('could not retry ferrod:', error)
-              })
-            }}
-          >
-            Try again
-          </Button>
+        <div className="border-b border-border p-2">
+          <Alert className="text-attention">
+            <AlertDescription className="col-span-2 text-attention">
+              The background service isn’t running, so threads and files can’t be searched.
+            </AlertDescription>
+            <AlertAction className="top-1/2 -translate-y-1/2">
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  window.ferro.daemon.retry().catch((error: unknown) => {
+                    console.error('could not retry ferrod:', error)
+                  })
+                }}
+              >
+                Try again
+              </Button>
+            </AlertAction>
+          </Alert>
         </div>
       )
     case 'noThread':

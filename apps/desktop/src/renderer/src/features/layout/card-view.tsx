@@ -11,6 +11,8 @@ import {
 import type { ReactNode } from 'react'
 
 import { Icon, IconAction } from '@/components/icon'
+import { Button } from '@/components/ui/button'
+import { ButtonGroup } from '@/components/ui/button-group'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -257,7 +259,7 @@ function CardActions({
         shown ? 'opacity-100' : 'opacity-0',
       )}
     >
-      <div className="hidden gap-px @min-[360px]/card:flex">
+      <ButtonGroup className="hidden gap-px *:data-slot:rounded-md! @min-[360px]/card:flex [&>[data-slot]:not(:has(~[data-slot]))]:rounded-r-md!">
         {actions.map((action) => (
           <IconAction
             key={action.command}
@@ -267,11 +269,17 @@ function CardActions({
             onClick={action.run}
           />
         ))}
-      </div>
+      </ButtonGroup>
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label="Card actions"
-          className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground @min-[360px]/card:hidden"
+          render={
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-muted-foreground @min-[360px]/card:hidden"
+            />
+          }
         >
           <Icon icon={MoreHorizontalIcon} />
         </DropdownMenuTrigger>

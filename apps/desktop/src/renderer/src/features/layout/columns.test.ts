@@ -32,6 +32,10 @@ import { cardId, cardIds, rootUnits } from './tree'
 
 const NOW = 1_000_000
 
+function notGone(thread: string) {
+  return thread !== 'gone'
+}
+
 function threads(layout: Layout) {
   return layout.columns.map((column) => column.thread)
 }
@@ -199,6 +203,21 @@ describe('letting threads go', () => {
 
     expect(Object.keys(pruned.tools).toSorted()).toEqual(['kept', 'shown'])
     expect(closeColumn(pruned, 0)).toBe(pruned)
+  })
+
+  it('takes a thread that is gone off screen, as archiving it would', () => {
+    const one = showTool(openThread(createLayout(), 'gone', 'focused', NOW), 0, null, 'card')
+    const two = openThread(
+      openThread(createLayout(), 'kept', 'focused', NOW),
+      'gone',
+      'beside',
+      NOW,
+    )
+
+    const alone = pruneTools(one, notGone, NOW)
+    expect(threads(alone)).toEqual([null])
+    expect(alone.tools.gone).toBeUndefined()
+    expect(threads(pruneTools(two, notGone, NOW))).toEqual(['kept'])
   })
 })
 

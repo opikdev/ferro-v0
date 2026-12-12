@@ -293,13 +293,18 @@ export function releaseThreads(layout: Layout, threads: readonly ThreadId[]): La
 
 /**
  * Lets go of the tools of threads off screen that are gone, unseen since `now - TOOLS_KEPT_MS`,
- * or beyond the `TOOLS_KEPT` most recent.
+ * or beyond the `TOOLS_KEPT` most recent. A thread on screen that is gone, such as one archived
+ * in another window or deleted while the app was closed, leaves as if archived here.
  */
 export function pruneTools(
-  layout: Layout,
+  before: Layout,
   exists: (thread: ThreadId) => boolean,
   now = Date.now(),
 ): Layout {
+  const gone = before.columns.flatMap(({ thread }) =>
+    thread !== null && !exists(thread) ? [thread] : [],
+  )
+  const layout = gone.length > 0 ? releaseThreads(before, gone) : before
   const shown = new Set(layout.columns.map((column) => toolsKey(column.thread)))
   const entries = Object.entries(layout.tools).flatMap(([key, tools]) =>
     tools ? [{ key, tools }] : [],

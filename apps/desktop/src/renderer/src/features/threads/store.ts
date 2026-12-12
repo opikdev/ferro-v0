@@ -230,7 +230,7 @@ async function refresh(): Promise<void> {
       }),
     ),
   }))
-  // Tools kept for threads that are gone, or long unopened, go.
+  // Threads that are gone leave the screen, and tools kept for them, or long unopened, go.
   useLayout.getState().pruneTools((id) => threads.some((thread) => thread.id === id))
   await Promise.all(shown.map((id) => loadEvents(id)))
 }
@@ -322,6 +322,8 @@ export function upsertThread(thread: Thread): void {
 }
 
 export function dropThread(id: ThreadId): void {
+  // Archived or deleted anywhere, it leaves the screen as it does when archived here.
+  useLayout.getState().releaseThreads([id])
   useThreads.setState((state) => {
     const { [id]: _transcript, ...transcripts } = state.transcripts
     const { [id]: _seen, ...seen } = state.seen

@@ -237,7 +237,6 @@ function providers(): ProviderReadiness[] {
       plan: signedIn ? ACCOUNTS[provider].plan : null,
       account: signedIn ? ACCOUNTS[provider].account : null,
       fit: { kind: 'works' as const },
-      managed: false,
       path: state === null ? null : `/usr/local/bin/${PROGRAMS[provider]}`,
     }
   })

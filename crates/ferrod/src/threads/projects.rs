@@ -14,8 +14,6 @@ use ferro_protocol::{
 use tokio_util::sync::CancellationToken;
 
 use super::{BRANCH_PREFIX, ThreadError, Threads};
-use crate::clis::INSTALL_COMMAND as INSTALL_CLI;
-use crate::home::HOME_ENV;
 use crate::store::StoredProject;
 use crate::{clone, files, git, identity, readiness, setup, suggest};
 
@@ -397,10 +395,7 @@ impl Threads {
             // Afresh, as the user may have installed, updated or removed a copy since.
             let program = self.providers.choose(provider).await?.ok();
             let compat = self.providers.compat();
-            let managed = program
-                .as_deref()
-                .is_some_and(|program| self.providers.is_ours(program));
-            let found = readiness::provider(provider, program.as_deref(), home, compat, managed);
+            let found = readiness::provider(provider, program.as_deref(), home, compat);
             providers.push(found.await);
         }
         let wants_github = match project {
@@ -495,15 +490,10 @@ impl Threads {
             let Ok(Ok(program)) = self.providers.program(provider).await else {
                 continue;
             };
-            if let Some(email) = readiness::provider(
-                provider,
-                Some(&program),
-                home,
-                self.providers.compat(),
-                false,
-            )
-            .await
-            .account
+            if let Some(email) =
+                readiness::provider(provider, Some(&program), home, self.providers.compat())
+                    .await
+                    .account
             {
                 return email;
             }
@@ -518,25 +508,14 @@ impl Threads {
         let Some((provider, action)) = step.cli() else {
             return Ok(step.command().to_owned());
         };
-        // Named outright, so the copy lands where this daemon looks for it.
-        let home = quoted(self.providers.home());
-        let install = || -> Result<String, ThreadError> {
-            let ferrod = std::env::current_exe()?;
-            Ok(format!(
-                "{HOME_ENV}={home} {} {INSTALL_CLI} {}",
-                quoted(&ferrod),
-                provider.as_str()
-            ))
+        let program = match action {
+            CliStep::Install => return Ok(step.command().to_owned()),
+            CliStep::Update | CliStep::SignIn => self.providers.program(provider).await??,
         };
-        if action == CliStep::Install {
-            return install();
-        }
-        let program = self.providers.program(provider).await??;
-        match action {
-            CliStep::Update if self.providers.is_ours(&program) => install(),
-            CliStep::Update => Ok(format!("{} update", quoted(&program))),
-            _ => Ok(format!("{} {}", quoted(&program), sign_in_args(provider))),
-        }
+        Ok(match action {
+            CliStep::Update => format!("{} update", quoted(&program)),
+            _ => format!("{} {}", quoted(&program), sign_in_args(provider)),
+        })
     }
 
     /// Lists the agents again, after one was installed or signed in.

@@ -5,7 +5,6 @@ mod agents;
 mod ansi;
 mod attachments;
 mod changes;
-mod clis;
 mod clone;
 mod compat;
 mod connection;
@@ -55,7 +54,6 @@ use crate::store::Store;
 use crate::terminals::Terminals;
 use crate::threads::{ForgeOptions, Threads};
 
-pub use clis::{INSTALL_COMMAND as INSTALL_CLI_COMMAND, install as install_cli};
 pub use compat::COMPAT_URL;
 pub use home::Home;
 pub use logging::init_logging;
@@ -135,7 +133,7 @@ pub async fn run(home: &Home, options: Options) -> Result<(), RunError> {
     let threads = Threads::open(
         store,
         home,
-        Providers::new(options.providers, compat, home.clis()),
+        Providers::new(options.providers, compat),
         notices,
         Arc::clone(&activity),
         Arc::clone(&terminals),

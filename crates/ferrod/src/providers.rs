@@ -7,7 +7,6 @@ use std::time::{Duration, Instant};
 use ferro_protocol::{AgentCommand, Capabilities, Fit, Provider, ProviderInfo};
 use tokio::sync::Mutex;
 
-use crate::clis;
 use crate::compat::Compat;
 use crate::readiness;
 
@@ -24,8 +23,6 @@ pub(crate) struct Providers {
     /// Where to find a CLI instead of on the user's `PATH`.
     overrides: HashMap<Provider, PathBuf>,
     compat: Arc<Compat>,
-    /// Where Ferro's own copies are.
-    clis: PathBuf,
     /// The copy each provider runs, chosen when first needed and again on each setup check.
     chosen: SyncMutex<HashMap<Provider, PathBuf>>,
     /// Listed once, and again when the user fixes one.
@@ -42,15 +39,10 @@ struct Listed {
 }
 
 impl Providers {
-    pub(crate) fn new(
-        overrides: HashMap<Provider, PathBuf>,
-        compat: Arc<Compat>,
-        clis: PathBuf,
-    ) -> Self {
+    pub(crate) fn new(overrides: HashMap<Provider, PathBuf>, compat: Arc<Compat>) -> Self {
         Self {
             overrides,
             compat,
-            clis,
             chosen: SyncMutex::default(),
             listed: Mutex::default(),
             commands: Mutex::default(),
@@ -96,8 +88,8 @@ impl Providers {
         }
     }
 
-    /// Picks the copy to run afresh: the first on `PATH` whose version works with Ferro, then
-    /// Ferro's own, or the first when none works. With one copy its version isn't asked.
+    /// Picks the copy to run afresh: the first on `PATH` whose version works with Ferro, or
+    /// the first when none does. With one copy its version isn't asked.
     pub(crate) async fn choose(
         &self,
         provider: Provider,
@@ -105,12 +97,11 @@ impl Providers {
         if let Some(program) = self.overrides.get(&provider) {
             return Ok(Ok(program.clone()));
         }
-        let mut copies = tokio::task::spawn_blocking(move || {
+        let copies = tokio::task::spawn_blocking(move || {
             ferro_agents::find_all(ferro_agents::program(provider))
         })
         .await
         .map_err(io::Error::other)?;
-        copies.extend(clis::current(&self.clis, provider));
         let mut picked = copies.first().cloned();
         if copies.len() > 1 {
             for copy in &copies {
@@ -132,15 +123,6 @@ impl Providers {
 
     pub(crate) fn compat(&self) -> &Compat {
         &self.compat
-    }
-
-    /// Ferro's home, whose `clis` folder holds its own copies.
-    pub(crate) fn home(&self) -> &Path {
-        self.clis.parent().unwrap_or(&self.clis)
-    }
-
-    pub(crate) fn is_ours(&self, program: &Path) -> bool {
-        clis::is_ours(&self.clis, program)
     }
 
     pub(crate) async fn list(&self) -> Vec<ProviderInfo> {

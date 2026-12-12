@@ -122,7 +122,7 @@ export function ProviderRow({
             {shown && provider.path !== null && (
               <span title={provider.path}>
                 {' · '}
-                {provider.managed ? "Ferro's copy" : shortPath(provider.path)}
+                {shortPath(provider.path)}
               </span>
             )}
             {troubled && (

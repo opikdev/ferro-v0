@@ -344,10 +344,9 @@ async fn an_agent_too_old_for_ferro_says_so_and_updates_the_copy_ferro_runs() {
     let install: Terminal = client
         .result("setup.run", json!({ "step": "installCodex", "size": size }))
         .await;
-    assert!(
-        install.command.ends_with("' install-cli codex"),
-        "{}",
-        install.command
+    assert_eq!(
+        install.command,
+        "curl -fsSL https://chatgpt.com/codex/install.sh | sh"
     );
 }
 

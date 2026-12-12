@@ -38,8 +38,6 @@ pub struct ProviderReadiness {
     pub fit: Fit,
     /// The copy Ferro runs, which may not be the first on `PATH` when that one doesn't work.
     pub path: Option<String>,
-    /// Ferro's own copy, installed by Ferro, rather than the user's.
-    pub managed: bool,
 }
 
 /// How a CLI's version stands against Ferro's list of versions that work.
@@ -116,7 +114,7 @@ pub enum SetupStep {
 /// What a step does to an agent CLI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CliStep {
-    /// Installs Ferro's own copy.
+    /// Runs the CLI's official installer, into the user's `~/.local/bin`.
     Install,
     SignIn,
     Update,
@@ -146,9 +144,9 @@ impl SetupStep {
     #[must_use]
     pub fn command(self) -> &'static str {
         match self {
-            Self::InstallClaude => "ferrod install-cli claude",
+            Self::InstallClaude => "curl -fsSL https://claude.ai/install.sh | bash",
             Self::SignInClaude => "claude auth login",
-            Self::InstallCodex => "ferrod install-cli codex",
+            Self::InstallCodex => "curl -fsSL https://chatgpt.com/codex/install.sh | sh",
             Self::SignInCodex => "codex login",
             Self::InstallGitHub => "brew install gh",
             Self::SignInGitHub => "gh auth login --web --git-protocol https",
@@ -156,7 +154,9 @@ impl SetupStep {
             Self::UpdateClaude => "claude update",
             Self::UpdateCodex => "codex update",
             Self::UpdateAntigravity => "agy update",
-            Self::InstallAntigravity => "ferrod install-cli antigravity",
+            Self::InstallAntigravity => {
+                "curl -fsSL https://antigravity.google/cli/install.sh | bash"
+            }
             Self::SignInAntigravity => "agy acp --login",
         }
     }

@@ -64,12 +64,6 @@ impl Home {
         self.root.join("worktrees")
     }
 
-    /// Ferro's own copies of agent CLIs, a folder per provider.
-    #[must_use]
-    pub fn clis(&self) -> PathBuf {
-        self.root.join("clis")
-    }
-
     /// The last list fetched of agent CLI versions that work with Ferro.
     #[must_use]
     pub fn compat(&self) -> PathBuf {

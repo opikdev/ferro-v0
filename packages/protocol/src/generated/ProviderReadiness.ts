@@ -23,8 +23,4 @@ fit: Fit,
 /**
  * The copy Ferro runs, which may not be the first on `PATH` when that one doesn't work.
  */
-path: string | null, 
-/**
- * Ferro's own copy, installed by Ferro, rather than the user's.
- */
-managed: boolean, };
+path: string | null, };

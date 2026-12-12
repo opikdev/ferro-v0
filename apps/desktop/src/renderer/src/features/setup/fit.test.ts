@@ -11,7 +11,6 @@ const claude = (fit: Fit): ProviderReadiness => ({
   account: null,
   fit,
   path: '/usr/local/bin/claude',
-  managed: false,
 })
 
 describe('a CLI version that won’t do', () => {

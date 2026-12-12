@@ -29,9 +29,6 @@ const CANCEL_REQUEST: &str = "ferro-cancel";
 const NO_BACKGROUND_TASKS: &str = "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS";
 /// Headless Claude has no plan tool otherwise, so a thread would never show its plan.
 const PLAN_TOOLS: &str = "CLAUDE_CODE_ENABLE_TODO_TOOLS";
-/// A running thread's program mustn't be swapped under it; Ferro's own copy updates through
-/// Ferro, and the user's own still updates when they run it themselves.
-const NO_AUTO_UPDATE: &str = "DISABLE_AUTOUPDATER";
 
 type Pending = Arc<Mutex<HashMap<String, PendingRequest>>>;
 
@@ -111,7 +108,6 @@ impl ClaudeSession {
         // A helper left running past its turn would keep editing while the line runs checks.
         command.env(NO_BACKGROUND_TASKS, "1");
         command.env(PLAN_TOOLS, "1");
-        command.env(NO_AUTO_UPDATE, "1");
         command.current_dir(&params.cwd);
         let (process, pipes) = Process::spawn(command).await?;
         let input = json_lines(pipes.stdin);

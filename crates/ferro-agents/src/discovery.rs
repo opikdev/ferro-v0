@@ -4,6 +4,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::OnceLock;
 
+/// Under the home folder, where the official installers of Claude Code, Codex and Antigravity
+/// put their programs.
+const INSTALLERS_BIN: &str = ".local/bin";
+
 /// The user's login-shell `PATH`. Apps opened from the Finder or Dock get a minimal one, without
 /// Homebrew or `~/.local/bin`, so agents and the tools they run would otherwise go missing. The
 /// first call runs the shell, so make it off the async provider.
@@ -23,7 +27,7 @@ pub fn user_path() -> &'static OsString {
                 let (path, _) = rest.split_once("</ferro-path>")?;
                 (!path.is_empty()).then(|| OsString::from(path))
             });
-        match login {
+        let mut joined = match login {
             Some(login) => {
                 let mut joined = login;
                 joined.push(":");
@@ -31,7 +35,13 @@ pub fn user_path() -> &'static OsString {
                 joined
             }
             None => inherited,
+        };
+        // Where the agent CLIs' own installers put them, which a new Mac's PATH may lack.
+        if let Some(home) = env::home_dir() {
+            joined.push(":");
+            joined.push(home.join(INSTALLERS_BIN));
         }
+        joined
     })
 }
 

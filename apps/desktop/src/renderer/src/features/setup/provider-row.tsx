@@ -1,9 +1,17 @@
-import type { ProviderReadiness, ProjectId, Provider, SetupStep, Terminal } from '@ferro/protocol'
+import type {
+  ProviderReadiness,
+  ProjectId,
+  Provider,
+  SetupStep,
+  Terminal,
+  TerminalId,
+} from '@ferro/protocol'
 import { CheckmarkCircle02Icon, Loading03Icon } from '@hugeicons/core-free-icons'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { ProviderLogo } from '@/features/providers/provider-logo'
 import { useTerminals } from '@/features/terminals/store'
 import { shortPath } from '@/features/terminals/terminal-parts'
@@ -35,10 +43,14 @@ const INSTALL: Record<Provider, SetupStep> = {
   antigravity: 'installAntigravity',
 }
 
-const SIGN_IN: Partial<Record<Provider, SetupStep>> = {
+const SIGN_IN: Record<Provider, SetupStep> = {
   claude: 'signInClaude',
   codex: 'signInCodex',
+  antigravity: 'signInAntigravity',
 }
+
+/** Its sign-in page shows a code to paste back, rather than finishing by itself. */
+const PASTES_CODE: ReadonlySet<Provider> = new Set(['antigravity'])
 
 const UPDATE: Record<Provider, SetupStep> = {
   claude: 'updateClaude',
@@ -49,13 +61,12 @@ const UPDATE: Record<Provider, SetupStep> = {
 /** Signs in once installing is done, unless the shared login already has it signed in. */
 function signInAfterInstall(id: Provider, project: ProjectId | null): void {
   const now = useSetup.getState().readiness?.providers.find((each) => each.provider === id)
-  const step = SIGN_IN[id]
-  if (now?.version == null || now.signedIn === 'yes' || step === undefined) return
-  void runStep(step, project)
+  if (now?.version == null || now.signedIn === 'yes') return
+  void runStep(SIGN_IN[id], project)
 }
 
 /** The step a provider needs next: getting it, then a version that works, then signing in. */
-function nextStep(provider: ProviderReadiness): SetupStep | undefined {
+function nextStep(provider: ProviderReadiness): SetupStep {
   if (provider.version === null) return INSTALL[provider.provider]
   if (provider.fit.kind !== 'works') return UPDATE[provider.provider]
   return SIGN_IN[provider.provider]
@@ -88,15 +99,14 @@ export function ProviderRow({
   className?: string
 }) {
   const step = nextStep(provider)
-  const run = useSetupRuns((state) => (step ? state[step] : undefined))
+  const run = useSetupRuns((state) => state[step])
   const [details, setDetails] = useState(false)
-  const signingIn = step?.startsWith('signIn') === true && run !== undefined && !run.failed
+  const signingIn = step.startsWith('signIn') && run !== undefined && !run.failed
   const hints = useSignInHints(signingIn ? run.terminal : null)
   const { status, action } = rowState(provider, step, run, project, primary, withVersion)
   const shown = withVersion && provider.version !== null
   // Signing in can stall on a code to paste, which only the terminal takes.
-  const troubled =
-    step !== undefined && run !== undefined && (run.failed || step.startsWith('signIn'))
+  const troubled = run !== undefined && (run.failed || step.startsWith('signIn'))
   return (
     <li className={cn('rounded-lg bg-raised px-3 py-2.5', className)}>
       <div className="flex items-center gap-3">
@@ -127,6 +137,9 @@ export function ProviderRow({
         </div>
         {action}
       </div>
+      {signingIn && PASTES_CODE.has(provider.provider) && run.terminal !== null && (
+        <CodeField terminal={run.terminal} />
+      )}
       {troubled && details && <StepTerminal run={run} />}
     </li>
   )
@@ -135,7 +148,7 @@ export function ProviderRow({
 /** What a row says and offers, from the check and the step it's running. */
 function rowState(
   provider: ProviderReadiness,
-  step: SetupStep | undefined,
+  step: SetupStep,
   run: StepRun | undefined,
   project: ProjectId | null,
   primary: boolean,
@@ -144,7 +157,7 @@ function rowState(
 ): { status: string; action: ReactNode } {
   const variant = primary ? 'default' : 'secondary'
   const wrong = misfit(provider)
-  if (wrong !== null && step !== undefined) {
+  if (wrong !== null) {
     if (run?.failed) {
       return {
         status: "Couldn't update",
@@ -170,9 +183,6 @@ function rowState(
     return { status: who === '' ? 'Signed in' : who, action: <Connected /> }
   }
   const installed = provider.version !== null
-  if (step === undefined) {
-    return { status: 'Installed', action: <Note>Sign in from its app</Note> }
-  }
   // Connecting installs Ferro's copy, then signs in by itself.
   const then = installed ? undefined : () => signInAfterInstall(provider.provider, project)
   const start = () => void runStep(step, project, then)
@@ -191,7 +201,9 @@ function rowState(
   }
   if (run !== undefined) {
     return {
-      status: 'Finish in your browser',
+      status: PASTES_CODE.has(provider.provider)
+        ? 'Sign in on the page, then paste its code'
+        : 'Finish in your browser',
       action: (
         <Button variant="secondary" onClick={() => cancelStep(step)}>
           Cancel
@@ -273,8 +285,49 @@ export function Working({ children }: { children: ReactNode }) {
   )
 }
 
-function Note({ children }: { children: ReactNode }) {
-  return <span className="text-[12.5px] text-muted-foreground">{children}</span>
+/** The code a sign-in page shows, typed into the sign-in that's waiting for it. */
+function CodeField({ terminal }: { terminal: TerminalId }) {
+  const [code, setCode] = useState('')
+  const [sent, setSent] = useState(false)
+  const id = useId()
+  const send = () => {
+    setSent(true)
+    window.ferro
+      .request('terminal.write', { terminal, data: `${code.trim()}\r` })
+      .catch((error: unknown) => {
+        setSent(false)
+        console.error('could not send the sign-in code:', error)
+      })
+  }
+  return (
+    <form
+      className="mt-2 flex gap-2 pl-12"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (code.trim() !== '' && !sent) send()
+      }}
+    >
+      <label htmlFor={id} className="sr-only">
+        Code from the sign-in page
+      </label>
+      <Input
+        id={id}
+        value={code}
+        onChange={(event) => setCode(event.target.value)}
+        placeholder="Paste the code from the page"
+        autoComplete="off"
+        spellCheck={false}
+        disabled={sent}
+      />
+      {sent ? (
+        <Working>Checking</Working>
+      ) : (
+        <Button type="submit" variant="secondary" disabled={code.trim() === ''}>
+          Continue
+        </Button>
+      )}
+    </form>
+  )
 }
 
 /** A step's terminal, for when it failed or needs something typed. */

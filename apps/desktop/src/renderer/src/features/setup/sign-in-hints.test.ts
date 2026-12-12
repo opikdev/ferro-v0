@@ -19,6 +19,13 @@ describe('sign-in hints', () => {
     })
   })
 
+  it('takes no code from inside the address', () => {
+    const url = 'https://accounts.google.com/o/oauth2/auth?code_challenge=AB12-CD34E&state=x'
+    expect(signInHints(`Open the following link to authenticate the ACP server: ${url}\n`)).toEqual(
+      { url, code: null },
+    )
+  })
+
   it('finds nothing in plain progress', () => {
     expect(signInHints('Waiting for sign-in…')).toEqual({ url: null, code: null })
   })

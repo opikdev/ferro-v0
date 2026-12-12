@@ -108,6 +108,7 @@ const STEP_AGENT: Partial<Record<string, Provider>> = {
   installCodex: 'codex',
   signInCodex: 'codex',
   installAntigravity: 'antigravity',
+  signInAntigravity: 'antigravity',
 }
 
 /** Starts the ids of sample setup terminals, so their calls are answered here. */

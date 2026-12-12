@@ -5,6 +5,7 @@ import { stripAnsi } from '@/features/terminals/ask'
 
 /** The web address a CLI prints for when the browser didn't open. */
 const WEB_ADDRESS = /https:\/\/[^\s'"<>]+/
+const WEB_ADDRESSES = new RegExp(WEB_ADDRESS.source, 'g')
 /** A one-time code to type on the sign-in page, as device sign-ins print it. */
 const DEVICE_CODE = /\b[A-Z0-9]{4}-[A-Z0-9]{4,5}\b/
 
@@ -18,7 +19,8 @@ export function signInHints(output: string): SignInHints {
   const text = stripAnsi(output)
   return {
     url: WEB_ADDRESS.exec(text)?.[0] ?? null,
-    code: DEVICE_CODE.exec(text)?.[0] ?? null,
+    // Not inside an address, whose long tokens can look like a code.
+    code: DEVICE_CODE.exec(text.replace(WEB_ADDRESSES, ' '))?.[0] ?? null,
   }
 }
 

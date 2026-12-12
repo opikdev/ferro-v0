@@ -702,11 +702,12 @@ fn quoted(path: &Path) -> String {
     format!("'{}'", path.to_string_lossy().replace('\'', r"'\''"))
 }
 
-/// What signs a CLI in, after its program. Antigravity has no sign-in step; it signs in from
-/// its own app.
+/// What signs a CLI in, after its program. Antigravity prints Google's page, then reads back
+/// the code that page shows.
 fn sign_in_args(provider: Provider) -> &'static str {
     match provider {
         Provider::Claude => "auth login",
-        Provider::Codex | Provider::Antigravity => "login",
+        Provider::Codex => "login",
+        Provider::Antigravity => "acp --login",
     }
 }

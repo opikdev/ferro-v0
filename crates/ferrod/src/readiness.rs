@@ -46,6 +46,8 @@ struct SignedIn {
 /// Claude's own login, as opposed to an API key or a cloud provider's.
 const CLAUDE_LOGIN: &str = "claude.ai";
 const FIRST_PARTY: &str = "firstParty";
+/// What a CLI says when it needs signing in; Antigravity names no single message.
+const SIGN_IN_WORDS: [&str; 5] = ["auth", "sign in", "log in", "login", "credential"];
 
 /// An agent CLI's version and sign-in, or that it isn't installed when `program` is `None`.
 pub(crate) async fn provider(
@@ -118,9 +120,24 @@ async fn sign_in(provider: Provider, program: &Path, home: &Path) -> (SignIn, Si
             Some(output) if said_signed_out(&output) => (SignIn::No, SignedIn::default()),
             _ => (SignIn::Unknown, SignedIn::default()),
         },
-        // Antigravity has no status command; its listing says when it can't start.
-        Provider::Antigravity => (SignIn::Unknown, SignedIn::default()),
+        // Antigravity has no status command; listing its models needs a signed-in account.
+        Provider::Antigravity => {
+            let signed_in = match run(program, ["models"], home).await {
+                Some(output) if output.status.success() => SignIn::Yes,
+                Some(output) if asked_to_sign_in(&output) => SignIn::No,
+                _ => SignIn::Unknown,
+            };
+            (signed_in, SignedIn::default())
+        }
     }
+}
+
+/// Whether a failed command's output asks for a sign-in, rather than failing some other way,
+/// such as without a network.
+fn asked_to_sign_in(output: &Output) -> bool {
+    let text = [&output.stdout[..], &output.stderr[..]].concat();
+    let text = String::from_utf8_lossy(&text).to_lowercase();
+    SIGN_IN_WORDS.iter().any(|words| text.contains(words))
 }
 
 fn claude_account(status: ClaudeStatus) -> SignedIn {
@@ -279,6 +296,24 @@ pub(crate) fn find_gh(configured: Option<&Path>) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn failed(stderr: &str) -> Output {
+        use std::os::unix::process::ExitStatusExt as _;
+        Output {
+            status: std::process::ExitStatus::from_raw(1 << 8),
+            stdout: Vec::new(),
+            stderr: stderr.as_bytes().to_vec(),
+        }
+    }
+
+    #[test]
+    fn a_failure_counts_as_signed_out_only_when_it_asks_for_a_sign_in() {
+        assert!(asked_to_sign_in(&failed(
+            "Authentication required. Run `agy`."
+        )));
+        assert!(asked_to_sign_in(&failed("Please log in with Google first")));
+        assert!(!asked_to_sign_in(&failed("dial tcp: no such host")));
+    }
 
     #[test]
     fn versions_are_read_from_each_clis_own_wording() {

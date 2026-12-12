@@ -110,6 +110,7 @@ pub enum SetupStep {
     UpdateCodex,
     UpdateAntigravity,
     InstallAntigravity,
+    SignInAntigravity,
 }
 
 /// What a step does to an agent CLI.
@@ -135,6 +136,7 @@ impl SetupStep {
             Self::UpdateCodex => Some((Provider::Codex, CliStep::Update)),
             Self::InstallAntigravity => Some((Provider::Antigravity, CliStep::Install)),
             Self::UpdateAntigravity => Some((Provider::Antigravity, CliStep::Update)),
+            Self::SignInAntigravity => Some((Provider::Antigravity, CliStep::SignIn)),
             Self::InstallGitHub | Self::SignInGitHub | Self::InstallGit => None,
         }
     }
@@ -155,6 +157,7 @@ impl SetupStep {
             Self::UpdateCodex => "codex update",
             Self::UpdateAntigravity => "agy update",
             Self::InstallAntigravity => "ferrod install-cli antigravity",
+            Self::SignInAntigravity => "agy acp --login",
         }
     }
 }

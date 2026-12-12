@@ -34,7 +34,7 @@ const ADD_WAYS: { way: AddWay; label: string; icon: IconSvgElement }[] = [
   { way: 'new', label: 'New project…', icon: FolderLibraryIcon },
 ]
 
-/** The folder a project sits in, which tells apart two projects of the same name. */
+/** The folder a project sits in, shown only to tell apart two projects of the same name. */
 function parentName(path: string): string {
   return path.split('/').filter(Boolean).at(-2) ?? '/'
 }
@@ -92,7 +92,9 @@ export function ProjectPicker({ project }: { project: Project | undefined }) {
               <ComboboxItem key={id} value={id}>
                 <ProjectTile project={each} small />
                 <span className="truncate">{each.name}</span>
-                <span className="truncate text-[11.5px] text-faint">{parentName(each.path)}</span>
+                {projects.some((other) => other.id !== each.id && other.name === each.name) && (
+                  <span className="truncate text-[11.5px] text-faint">{parentName(each.path)}</span>
+                )}
                 {each.missing && <span className="text-[11.5px] text-attention">Moved</span>}
                 {each.trust === 'review' && (
                   <span className="text-[11.5px] text-faint">Not trusted</span>

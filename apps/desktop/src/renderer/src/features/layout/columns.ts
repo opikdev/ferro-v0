@@ -24,6 +24,7 @@ import {
   evenDivider,
   moveDivider,
   type Side,
+  insertAfterFirst,
   splitCard as splitTreeCard,
 } from './tree'
 
@@ -481,15 +482,16 @@ export function moveTabBeside(
   return focusCard(closed, slot, split.card)
 }
 
-/** Whether `card` can split along `axis`: the thread card only to its right. */
-export function canSplitCard(card: CardId, axis: Axis): boolean {
-  return card !== THREAD_CARD || axis === 'row'
-}
-
-/** Opens a card beside `card` with a tab to pick its tool in; focus goes there. */
+/**
+ * Opens a card beside `card` with a tab to pick its tool in; focus goes there. To the thread's
+ * right it comes after any cards stacked under the thread, so the thread stays left-most.
+ */
 export function splitCard(layout: Layout, slot: Slot, card: CardId, axis: Axis): Layout {
-  if (!canSplitCard(card, axis)) return layout
-  const split = splitTreeCard(toolsAt(layout, slot).tree, card, axis, 'after')
+  const { tree } = toolsAt(layout, slot)
+  const split =
+    card === THREAD_CARD && axis === 'row'
+      ? insertAfterFirst(tree)
+      : splitTreeCard(tree, card, axis, 'after')
   if (!split) return layout
   const [id, next] = newTabId(layout)
   const opened = arrange(next, slot, (tools) => ({

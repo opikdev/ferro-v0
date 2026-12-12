@@ -11,7 +11,15 @@ import {
 } from './columns'
 import { isToolKind } from './kinds'
 import { createStrip, insertTab, type Tab, type TabStrip, tabId, type ToolKind } from './tabs'
-import { appendCard, type CardId, cardId, cardIds, createTree, type LayoutNode } from './tree'
+import {
+  appendCard,
+  type CardId,
+  cardId,
+  cardIds,
+  createTree,
+  type LayoutNode,
+  rootUnits,
+} from './tree'
 
 /** What is kept between launches: not the maximized card, which always opens restored. */
 export type StoredLayout = Omit<Layout, 'maximized'>
@@ -131,8 +139,9 @@ function isTools(value: unknown): value is Tools {
     const strip = strips[card]
     return isStrip(strip) ? strip.tabs : []
   })
+  const { first } = rootUnits(root)
   const leftmost =
-    root.kind === 'card' || (root.axis === 'row' && root.children[0]?.kind === 'card')
+    first.kind === 'card' || (first.axis === 'column' && first.children[0]?.kind === 'card')
   return (
     cards[0] === THREAD_CARD &&
     leftmost &&

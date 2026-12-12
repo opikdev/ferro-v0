@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { createLayout, openThread, showTool, toolsAt } from './columns'
+import { createLayout, openThread, showTool, splitCard, THREAD_CARD, toolsAt } from './columns'
 import { columnView, columnWidths, fitShares, fitsNewCard, TWO_COLUMNS_PX } from './room'
 import { cardId, cardIds } from './tree'
 
@@ -34,6 +34,15 @@ describe('columnView', () => {
 
     expect(cardIds(view.root)).toEqual([0])
     expect(view.sheet?.tabs.map((tab) => tab.kind)).toEqual(['changes', 'shell'])
+  })
+
+  it('keeps a card under the thread when the ones beside it go to the sheet', () => {
+    const layout = showTool(openThread(createLayout(), 'a'), 0, 'changes', 'card')
+    const view = columnView(toolsAt(splitCard(layout, 0, THREAD_CARD, 'column'), 0), 700)
+
+    expect(cardIds(view.root)).toEqual([0, 2])
+    expect(view.strips[cardId(2)]?.tabs.map((tab) => tab.kind)).toEqual([null])
+    expect(view.sheet?.tabs.map((tab) => tab.kind)).toEqual(['changes'])
   })
 
   it('keeps the thread readable however the shares were dragged', () => {

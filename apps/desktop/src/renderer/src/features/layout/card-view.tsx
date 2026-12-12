@@ -187,7 +187,7 @@ interface Action {
 
 /**
  * What a card can do now: split right or down into a card to pick a tool in, maximize, close.
- * The thread card splits only to its right and never closes; a split needs room beside the thread.
+ * The thread card never closes; a split right needs room beside the thread.
  */
 function useCardActions(slot: Slot, card: CardId): Action[] {
   const right = useLayout((layout) => canSplitHere(layout, slot, card, 'row'))
@@ -195,8 +195,6 @@ function useCardActions(slot: Slot, card: CardId): Action[] {
   const maximized = useLayout(
     (layout) => layout.maximized?.slot === slot && layout.maximized.card === card,
   )
-  // Maximizing means something only with another card on screen to hide.
-  const others = useLayout(manyCards)
   const splitCard = useLayout((layout) => layout.splitCard)
   const close = useLayout((layout) => layout.closeCard)
   const toggleMaximized = useLayout((layout) => layout.toggleMaximized)
@@ -214,7 +212,7 @@ function useCardActions(slot: Slot, card: CardId): Action[] {
       command: 'splitDown' as const,
       run: () => splitCard(slot, card, 'column'),
     },
-    (others || maximized) && {
+    {
       label: maximized ? 'Restore' : 'Maximize',
       icon: maximized ? CollapseIcon : ExpandIcon,
       command: 'maximizeCard' as const,

@@ -173,15 +173,30 @@ describe('letting threads go', () => {
 })
 
 describe('picking a tool on a card', () => {
-  it('splits the thread card only to its right, into a card that asks for its tool', () => {
+  it('splits the thread card into a card that asks for its tool, the thread staying left-most', () => {
     const layout = openThread(createLayout(), 'a')
-    const split = splitCard(layout, 0, THREAD_CARD, 'row')
-    const tools = toolsAt(split, 0)
+    const down = splitCard(layout, 0, THREAD_CARD, 'column')
+    const right = splitCard(down, 0, THREAD_CARD, 'row')
 
-    expect(splitCard(layout, 0, THREAD_CARD, 'column')).toBe(layout)
-    expect(toolCards(tools)).toEqual([cardId(1)])
-    expect(tools.strips[cardId(1)]?.tabs.map((tab) => tab.kind)).toEqual([null])
-    expect(split.columns[0].card).toBe(cardId(1))
+    expect(toolsAt(down, 0).strips[cardId(1)]?.tabs.map((tab) => tab.kind)).toEqual([null])
+    expect(down.columns[0].card).toBe(cardId(1))
+    expect(toolsAt(right, 0).tree.root).toEqual({
+      kind: 'split',
+      axis: 'row',
+      children: [
+        {
+          kind: 'split',
+          axis: 'column',
+          children: [
+            { kind: 'card', id: 0 },
+            { kind: 'card', id: 1 },
+          ],
+          sizes: [0.5, 0.5],
+        },
+        { kind: 'card', id: 2 },
+      ],
+      sizes: [0.5, 0.5],
+    })
   })
 
   it('puts the picked tool in the tab, or brings up the one already open', () => {

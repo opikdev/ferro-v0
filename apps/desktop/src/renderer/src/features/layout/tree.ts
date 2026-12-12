@@ -49,6 +49,31 @@ export function splitCard(
 }
 
 /**
+ * The root row's first unit, the left-most card with any cards stacked under it, and the units
+ * after it. A root that isn't a row is all one unit.
+ */
+export function rootUnits(root: LayoutNode): { first: LayoutNode; rest: readonly LayoutNode[] } {
+  const [first, ...rest] = root.kind === 'split' && root.axis === 'row' ? root.children : [root]
+  return { first: first ?? root, rest }
+}
+
+/** Opens a new card in the root's row right after its first unit, taking half that unit's share. */
+export function insertAfterFirst(tree: CardTree): { tree: CardTree; card: CardId } {
+  const added = cardId(tree.nextId)
+  const { root } = tree
+  const half = root.kind === 'split' && root.axis === 'row' ? (root.sizes[0] ?? 0) / 2 : 0.5
+  const next: LayoutNode =
+    root.kind === 'split' && root.axis === 'row'
+      ? {
+          ...root,
+          children: root.children.toSpliced(1, 0, card(added)),
+          sizes: root.sizes.toSpliced(0, 1, half, half),
+        }
+      : { kind: 'split', axis: 'row', children: [root, card(added)], sizes: [half, half] }
+  return { tree: { root: next, nextId: tree.nextId + 1 }, card: added }
+}
+
+/**
  * Opens a new card at the end of the root's row, taking an even share: each card keeps its
  * proportion of the rest.
  */

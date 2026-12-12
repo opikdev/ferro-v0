@@ -32,7 +32,6 @@ import {
   showTool,
   type Slot,
   addPickerTab,
-  canSplitCard,
   pickTool,
   splitCard,
   THREAD_CARD,
@@ -548,7 +547,6 @@ function cardAndTab(
  * the side must keep its room beside the thread. A split down shares the card's own width.
  */
 export function canSplitHere(state: LayoutStore, slot: Slot, card: CardId, axis: Axis): boolean {
-  if (!canSplitCard(card, axis)) return false
   return axis === 'column' || fitsNewCard(toolsAt(state, slot), null, state.widths[slot] ?? null)
 }
 

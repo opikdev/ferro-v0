@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { createLayout, openThread, showTool, toolCards, toolsAt } from './columns'
+import {
+  createLayout,
+  openThread,
+  showTool,
+  splitCard,
+  THREAD_CARD,
+  toolCards,
+  toolsAt,
+} from './columns'
 import { migrateLayout, restoreLayout, STORAGE_VERSION, storedLayout } from './persisted'
 import { cardId } from './tree'
 
@@ -67,6 +75,13 @@ describe('stored layout', () => {
 
   it('keeps a current layout as stored', () => {
     const layout = showTool(openThread(createLayout(), 'a', 'focused', NOW), 0, 'changes', 'card')
+
+    expect(restoreLayout(migrateLayout(storedLayout(layout), STORAGE_VERSION))).toEqual(layout)
+  })
+
+  it('keeps a card stacked under the thread', () => {
+    const opened = showTool(openThread(createLayout(), 'a', 'focused', NOW), 0, 'changes', 'card')
+    const layout = splitCard(opened, 0, THREAD_CARD, 'column')
 
     expect(restoreLayout(migrateLayout(storedLayout(layout), STORAGE_VERSION))).toEqual(layout)
   })

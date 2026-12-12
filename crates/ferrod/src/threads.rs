@@ -4,6 +4,7 @@ mod config;
 mod goals;
 mod line;
 mod manage;
+mod naming;
 mod projects;
 mod queue;
 mod review;
@@ -520,6 +521,7 @@ impl Threads {
             self.add_goal_task(&thread, &prompt)?;
         }
         self.notify(Notice::ThreadUpdated(Box::new(thread)));
+        self.name_later(id, prompt.clone());
         let attachments = self.attachments.adopt(id, &attachments).await?;
         self.begin(id, &project, prompt, attachments).await?;
         self.store.thread(id)?.ok_or(ThreadError::NoThread(id))
@@ -917,6 +919,9 @@ impl Threads {
             match self.apply(thread, run, event).await {
                 Ok(Some((ended, status))) => {
                     self.snapshot_end(thread, ended).await;
+                    if status == TurnStatus::Completed {
+                        self.name_after_first_reply(thread);
+                    }
                     self.after_turn(thread, status);
                     let ended = if status == TurnStatus::Completed {
                         WorkEnded::Finished

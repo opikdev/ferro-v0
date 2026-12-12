@@ -19,6 +19,8 @@ done
 
 /// Answers each message at once, noting the arguments of each start in `args`.
 const NOTES_ARGS: &str = r#"#!/bin/sh
+# Naming a thread is a one-off call, not a session start.
+case "$*" in *--no-session-persistence*) exit 1 ;; esac
 echo "$*" >> "$(dirname "$0")/args"
 while IFS= read -r line; do
   case "$line" in

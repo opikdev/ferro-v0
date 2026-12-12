@@ -10,8 +10,8 @@ use ferrod::Options;
 use serde_json::{Value, json};
 
 use self::common::{
-    Client, LONG_IDLE, Running, SHORT_IDLE, add_project, create, daemon, git, log, settled, spawn,
-    stopped,
+    Client, LONG_IDLE, Running, SHORT_IDLE, WAIT, add_project, create, daemon, git, log, settled,
+    spawn, stopped,
 };
 
 /// Answers `initialize` with its commands, noting the folder of each start in `starts`.
@@ -91,6 +91,28 @@ while IFS= read -r line; do
       echo '{"type":"system","subtype":"init","session_id":"s-1"}'
       echo '{"type":"assistant","message":{"id":"m1","model":"claude-sonnet-5-5","content":[{"type":"text","text":"noted"}]}}'
       echo '{"type":"result","subtype":"success","is_error":false,"result":"noted","session_id":"s-1"}'
+      ;;
+  esac
+done
+"#;
+
+/// Names the work when asked one-off: vaguely until it sees the agent's reply, unless the message
+/// says what to do. Otherwise replies like `REPLIES`.
+const NAMES: &str = r#"#!/bin/sh
+case "$*" in
+  *"--no-session-persistence"*"<reply>"*)
+    echo '{"title": "Greet the user", "branch": "greet-user"}'; exit 0 ;;
+  *"--no-session-persistence"*"Say hi"*)
+    echo 'Sure: {"title": "Say hello back", "branch": "Say Hello!"}'; exit 0 ;;
+  *"--no-session-persistence"*)
+    echo '{"title": "", "vague": true}'; exit 0 ;;
+esac
+while IFS= read -r line; do
+  case "$line" in
+    *'"type":"user"'*)
+      echo '{"type":"system","subtype":"init","session_id":"s-1"}'
+      echo '{"type":"assistant","message":{"id":"m1","model":"claude-sonnet-5-5","content":[{"type":"text","text":"hi there"}]}}'
+      echo '{"type":"result","subtype":"success","is_error":false,"result":"hi there","session_id":"s-1"}'
       ;;
   esac
 done
@@ -970,4 +992,92 @@ async fn a_projects_commands_come_from_its_folder_and_are_kept_a_while() {
         [project.path.as_path()],
         "listed once, in the project"
     );
+}
+
+/// The thread, once its title is no longer `from`, within `WAIT`.
+async fn renamed(client: &mut Client, thread: &Thread, from: &str) -> Thread {
+    let deadline = tokio::time::Instant::now() + WAIT;
+    loop {
+        let threads: Vec<Thread> = client.result("thread.list", Value::Null).await;
+        let now = threads
+            .into_iter()
+            .find(|each| each.id == thread.id)
+            .expect("the thread is listed");
+        if now.title != from {
+            return now;
+        }
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "the thread kept the title {from:?}"
+        );
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+}
+
+#[tokio::test]
+async fn a_small_model_names_the_thread_and_its_branch() {
+    let running = daemon(Some(NAMES), LONG_IDLE).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+
+    let thread = create(&mut client, &project, "Say hi\nplease").await;
+    let named = renamed(&mut client, &thread, "Say hi").await;
+
+    assert_eq!(named.title, "Say hello back");
+    // The branch is renamed just after the title.
+    let deadline = tokio::time::Instant::now() + WAIT;
+    let now = loop {
+        let threads: Vec<Thread> = client.result("thread.list", Value::Null).await;
+        let now = threads
+            .into_iter()
+            .find(|each| each.id == thread.id)
+            .expect("listed");
+        if now.worktree.branch != thread.worktree.branch || tokio::time::Instant::now() > deadline {
+            break now;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    };
+    assert_eq!(now.worktree.branch, "ferro/say-hello");
+    assert_eq!(
+        git(&now.worktree.path, &["branch", "--show-current"]),
+        "ferro/say-hello"
+    );
+}
+
+#[tokio::test]
+async fn a_vague_message_is_named_from_the_agents_first_reply() {
+    let running = daemon(Some(NAMES), LONG_IDLE).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+
+    let thread = create(&mut client, &project, "hey").await;
+    let named = renamed(&mut client, &thread, "hey").await;
+
+    assert_eq!(named.title, "Greet the user");
+}
+
+#[tokio::test]
+async fn a_name_the_user_gave_is_kept() {
+    let running = daemon(Some(NAMES), LONG_IDLE).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+
+    let thread = create(&mut client, &project, "hey").await;
+    let _: Thread = client
+        .result(
+            "thread.rename",
+            json!({ "thread": thread.id, "title": "My own name" }),
+        )
+        .await;
+    settled(&mut client, &thread, ThreadState::Idle).await;
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+
+    let threads: Vec<Thread> = client.result("thread.list", Value::Null).await;
+    let now = threads
+        .iter()
+        .find(|each| each.id == thread.id)
+        .expect("listed");
+    assert_eq!(now.title, "My own name");
+    assert!(now.worktree.branch.starts_with("ferro/"));
+    assert_ne!(now.worktree.branch, "ferro/greet-user");
 }

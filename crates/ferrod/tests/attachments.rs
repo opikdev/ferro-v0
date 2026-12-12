@@ -12,6 +12,8 @@ use self::common::{Client, LONG_IDLE, add_project, daemon, settled};
 /// Answers each message, noting its arguments in `args` and each message it hears in `heard`.
 const HEARS: &str = r#"#!/bin/sh
 here=$(dirname "$0")
+# Naming a thread is a one-off call, not a session start.
+case "$*" in *--no-session-persistence*) exit 1 ;; esac
 echo "$*" >> "$here/args"
 while IFS= read -r line; do
   case "$line" in

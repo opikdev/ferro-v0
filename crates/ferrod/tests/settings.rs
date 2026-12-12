@@ -18,6 +18,8 @@ use self::common::{
 /// way Claude does: 0.002 dollars more after every turn. It notes its arguments in `args`.
 const AGENT: &str = r#"#!/bin/sh
 here=$(dirname "$0")
+# Naming a thread is a one-off call, not a session start.
+case "$*" in *--no-session-persistence*) exit 1 ;; esac
 echo "$*" >> "$here/args"
 case "$*" in
   *"--output-format text"*) echo 'feat: a change'; exit 0 ;;

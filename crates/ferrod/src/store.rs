@@ -269,6 +269,14 @@ impl Store {
         self.update_returning(id, "title = ?2", title)
     }
 
+    pub(crate) fn set_branch(
+        &self,
+        id: ThreadId,
+        branch: &str,
+    ) -> rusqlite::Result<Option<Thread>> {
+        self.update_returning(id, "branch = ?2", branch)
+    }
+
     pub(crate) fn set_model(
         &self,
         id: ThreadId,

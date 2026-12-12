@@ -271,6 +271,26 @@ pub(crate) enum BranchNameError {
     Taken(String),
 }
 
+/// Whether `branch` tracks one on a remote, so others may know it by its name.
+pub(crate) async fn has_upstream(dir: &Path, branch: &str) -> bool {
+    git(
+        dir,
+        [
+            "rev-parse",
+            "--abbrev-ref",
+            "--symbolic-full-name",
+            &format!("{branch}@{{upstream}}"),
+        ],
+    )
+    .await
+    .is_ok()
+}
+
+/// Renames a local branch; a worktree that has it checked out stays on it.
+pub(crate) async fn rename_branch(dir: &Path, from: &str, to: &str) -> Result<(), GitError> {
+    git(dir, ["branch", "-m", from, to]).await.map(drop)
+}
+
 /// The branch the checkout is on.
 pub(crate) async fn current_branch(dir: &Path) -> Result<String, GitError> {
     git(dir, ["symbolic-ref", "--quiet", "--short", "HEAD"])

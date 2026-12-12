@@ -4,9 +4,9 @@ import {
   FileDiffIcon,
   FolderTreeIcon,
   Globe02Icon,
-  KanbanIcon,
-  PlusSignIcon,
+  ListTodoIcon,
   ServerStack01Icon,
+  PlusSignIcon,
 } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
 
@@ -61,10 +61,10 @@ export function isToolKind(value: unknown): value is ToolKind {
 
 export const KIND_INFO: Readonly<Record<ToolKind, KindInfo>> = {
   board: {
-    label: 'Board',
-    icon: KanbanIcon,
+    label: 'Tasks',
+    icon: ListTodoIcon,
     purpose: "Follow the project's tasks",
-    empty: { title: 'Nothing on the board', hint: "The thread's project shows here." },
+    empty: { title: 'No tasks yet', hint: "The thread's project shows here." },
   },
   changes: {
     label: 'Changes',

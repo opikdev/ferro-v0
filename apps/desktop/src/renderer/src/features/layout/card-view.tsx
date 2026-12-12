@@ -26,12 +26,13 @@ import { cn } from '@/lib/utils'
 
 import { type CommandId, formatChord } from '../../../../shared/commands'
 import { ThreadBody, ToolBody } from './card-body'
-import { NewViewSwitch, useLights } from './column-header'
+import { useLights } from './column-header'
 import { type Slot, THREAD_CARD, toolsAt } from './columns'
 import { ThreadDropTarget, ToolDropTarget, useThreadCardDrag } from './drop-target'
 import { canSplitHere, type LayoutStore, useLayout } from './store'
 import { TabStripView } from './tab-strip-view'
 import { activeTab, type Tab, type TabId, type TabStrip, type ToolKind } from './tabs'
+import { TasksAction } from './tasks-action'
 import { type CardId, cardIds } from './tree'
 
 /** Kinds that hold a page or a terminal: only the latest few stay loaded in the background. */
@@ -109,9 +110,11 @@ export function ThreadCard({ slot, thread }: { slot: Slot; thread: ThreadId | nu
         <header className={cn('flex h-10 flex-none items-center gap-2 px-2 drag-region', lights)}>
           {thread === null ? (
             <>
-              <span className="flex-1 self-stretch" />
-              <NewViewSwitch />
-              <span className="flex flex-1 justify-end self-stretch">{buttons}</span>
+              <span className="min-w-3 flex-1 self-stretch" />
+              <span className="flex flex-none items-center no-drag-region">
+                <TasksAction />
+              </span>
+              {buttons}
             </>
           ) : info ? (
             <ThreadHeader thread={info} after={buttons} onTitleDrag={drag} />

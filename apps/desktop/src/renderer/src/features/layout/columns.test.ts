@@ -305,7 +305,7 @@ describe('moving the thread card', () => {
 })
 
 describe('the new-thread screen', () => {
-  it('shows the Board as a view of its own, never as a card', () => {
+  it('shows Tasks as a view of its own, never as a card', () => {
     const layout = createLayout()
     const board = showTool(layout, 0, 'board', 'card')
 

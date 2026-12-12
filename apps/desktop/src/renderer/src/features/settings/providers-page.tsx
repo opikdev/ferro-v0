@@ -81,7 +81,7 @@ export function ProvidersPage() {
         <Row
           id="tasks-at-once"
           title="Tasks at once, per project"
-          detail="How many board tasks agents work on together. Each gets its own worktree."
+          detail="How many tasks agents work on together. Each gets its own worktree."
         >
           <Segmented
             label="Tasks at once"

@@ -72,27 +72,6 @@ export function useLights(slot: Slot): string | false {
   return update ? 'pl-[calc(var(--lights-width)+134px)]' : 'pl-[calc(var(--lights-width)+104px)]'
 }
 
-/** The new-thread screen's two views, as a pill in the middle of its header. */
-export function NewViewSwitch() {
-  const view = useLayout((layout) => layout.newView)
-  const setNewView = useLayout((layout) => layout.setNewView)
-
-  return (
-    <ToggleGroup
-      aria-label="New thread or Board"
-      value={[view]}
-      onValueChange={(pressed) => {
-        const next = pressed.at(-1)
-        if (next === 'compose' || next === 'board') setNewView(next)
-      }}
-      className="flex-none no-drag-region"
-    >
-      <ToggleGroupItem value="compose">New thread</ToggleGroupItem>
-      <ToggleGroupItem value="board">Board</ToggleGroupItem>
-    </ToggleGroup>
-  )
-}
-
 /** With room for one column, the two threads as a switch: the one shown and the other. */
 function ColumnSwitcher() {
   const threads = useLayout(useShallow((layout) => layout.columns.map((column) => column.thread)))

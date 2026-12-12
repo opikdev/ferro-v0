@@ -22,8 +22,8 @@ const LOOKS: Record<string, Look> = {
   board_task: { icon: Task01Icon, running: 'Reading the task', failed: 'Couldn’t read the task' },
   board_search: {
     icon: Search01Icon,
-    running: 'Searching the board',
-    failed: 'Couldn’t search the board',
+    running: 'Searching tasks',
+    failed: 'Couldn’t search tasks',
   },
   board_file: {
     icon: TaskAdd01Icon,
@@ -70,10 +70,10 @@ function doneTitle(tool: Tool): ReactNode {
           </>
         )
       }
-      return 'Found it on the board already'
+      return 'Found it in tasks already'
     }
     default:
-      return 'Searched the board'
+      return 'Searched tasks'
   }
 }
 

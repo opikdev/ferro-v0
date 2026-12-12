@@ -7,6 +7,8 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
+use ferro_protocol::ProjectSuggestion;
+
 const DAY: Duration = Duration::from_hours(24);
 /// Sessions older than this say little about what the user works on now.
 const WINDOW: Duration = DAY.saturating_mul(90);
@@ -144,6 +146,14 @@ pub(crate) fn by_root(
     roots
 }
 
+/// Repositories first, as a plain folder such as Documents is rarely what agents work on; then
+/// the busiest of the last month, then the most recent.
+pub(crate) fn rank(suggestions: &mut [ProjectSuggestion]) {
+    suggestions.sort_by(|a, b| {
+        (b.git, b.recent, b.last_used, &a.name).cmp(&(a.git, a.recent, a.last_used, &b.name))
+    });
+}
+
 /// A folder no one means as a project: the home folder, the disk's root, or a temporary one.
 pub(crate) fn unlikely(path: &Path, home: &Path) -> bool {
     const TEMPORARY: [&str; 4] = [
@@ -254,6 +264,27 @@ mod tests {
                 }
             )])
         );
+    }
+
+    #[test]
+    fn ranks_repositories_first_then_by_recent_use() {
+        let folder = |name: &str, git: bool, recent: u32, last: i64| ProjectSuggestion {
+            path: PathBuf::from(format!("/work/{name}")),
+            name: name.to_owned(),
+            git,
+            sessions: recent,
+            recent,
+            last_used: ferro_protocol::Millis(last),
+        };
+        let mut suggestions = [
+            folder("Documents", false, 9, 5),
+            folder("quiet", true, 1, 9),
+            folder("busy", true, 6, 1),
+            folder("fresh", true, 1, 10),
+        ];
+        rank(&mut suggestions);
+        let names: Vec<&str> = suggestions.iter().map(|each| each.name.as_str()).collect();
+        assert_eq!(names, ["busy", "fresh", "quiet", "Documents"]);
     }
 
     #[test]

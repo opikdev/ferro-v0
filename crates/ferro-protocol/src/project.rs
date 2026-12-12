@@ -261,6 +261,8 @@ pub struct ProjectSuggestion {
     /// The repository's top folder, worktrees folded into their repository, or a plain folder.
     pub path: PathBuf,
     pub name: String,
+    /// A git repository rather than a plain folder, such as Documents.
+    pub git: bool,
     /// Sessions in the last 90 days.
     pub sessions: u32,
     /// Sessions in the last 30 days.

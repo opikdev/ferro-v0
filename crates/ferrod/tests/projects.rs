@@ -375,6 +375,7 @@ async fn the_first_run_suggests_folders_agents_worked_in_with_worktrees_folded_i
         .map(|each| (each.name.as_str(), each.sessions, each.recent))
         .collect();
     assert_eq!(found, [("app", 3, 3)]);
+    assert!(suggested[0].git, "app is a repository");
     assert_eq!(
         suggested[0].path,
         fs::canonicalize(&app).expect("app exists")

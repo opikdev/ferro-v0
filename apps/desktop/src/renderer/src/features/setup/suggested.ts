@@ -5,11 +5,11 @@ const BUSY_SESSIONS = 3
 /** More ticked than this is a guess, not a pick. */
 const MAX_TICKED = 3
 
-/** The suggestions ticked to begin with: the busiest of the last month, up to three. */
+/** The suggestions ticked to begin with: the busiest repositories of the last month, up to three. */
 export function preTicked(suggestions: readonly ProjectSuggestion[]): Set<string> {
   return new Set(
     suggestions
-      .filter((each) => each.recent >= BUSY_SESSIONS)
+      .filter((each) => each.git && each.recent >= BUSY_SESSIONS)
       .slice(0, MAX_TICKED)
       .map((each) => each.path),
   )

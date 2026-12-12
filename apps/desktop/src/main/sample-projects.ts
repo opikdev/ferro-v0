@@ -55,9 +55,10 @@ export const projects: Project[] = FIRST_RUN
       project('p-legacy', 'legacy-api', 'teal', 'L', { missing: true }),
     ]
 
-const suggestion = (name: string, sessions: number, recent: number, days: number) => ({
+const suggestion = (name: string, sessions: number, recent: number, days: number, git = true) => ({
   path: `${SAMPLE_ROOT}${name}`,
   name,
+  git,
   sessions,
   recent,
   lastUsed: now - days * DAY,
@@ -70,6 +71,7 @@ const suggestions: ProjectSuggestion[] = [
   suggestion('design-system', 5, 3, 3),
   suggestion('dotfiles', 2, 1, 14),
   suggestion('blog', 1, 0, 40),
+  suggestion('Documents', 6, 4, 2, false),
 ]
 
 /** Where each sample agent is at: `null` when it isn't installed. */

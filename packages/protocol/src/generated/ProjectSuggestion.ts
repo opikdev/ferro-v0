@@ -10,6 +10,10 @@ export type ProjectSuggestion = {
  */
 path: string, name: string, 
 /**
+ * A git repository rather than a plain folder, such as Documents.
+ */
+git: boolean, 
+/**
  * Sessions in the last 90 days.
  */
 sessions: number, 

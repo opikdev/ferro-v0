@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest'
 
 import { preTicked, sessionsLabel } from './suggested'
 
-const folder = (name: string, recent: number): ProjectSuggestion => ({
+const folder = (name: string, recent: number, git = true): ProjectSuggestion => ({
   path: `/work/${name}`,
   name,
+  git,
   sessions: recent + 2,
   recent,
   lastUsed: 0,
@@ -21,6 +22,10 @@ describe('suggested projects', () => {
       folder('e', 4),
     ])
     expect([...ticked]).toEqual(['/work/a', '/work/b', '/work/d'])
+  })
+
+  it('never ticks a plain folder, however busy', () => {
+    expect([...preTicked([folder('Documents', 9, false), folder('app', 4)])]).toEqual(['/work/app'])
   })
 
   it('ticks nothing when no folder is busy', () => {

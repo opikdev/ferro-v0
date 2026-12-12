@@ -1,6 +1,6 @@
 //! Projects, and whether agents may run what a project configures.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -101,6 +101,7 @@ impl Threads {
         .await
         .unwrap_or_default();
         let mut roots = HashMap::new();
+        let mut repos = HashSet::new();
         for folder in folders.keys() {
             // A session in the home folder isn't work on whatever repository holds it.
             if suggest::unlikely(folder, &home)
@@ -110,9 +111,13 @@ impl Threads {
             {
                 continue;
             }
-            let root = git::main_root(folder)
-                .await
-                .unwrap_or_else(|| folder.clone());
+            let root = match git::main_root(folder).await {
+                Some(repo) => {
+                    repos.insert(repo.clone());
+                    repo
+                }
+                None => folder.clone(),
+            };
             roots.insert(folder.clone(), root);
         }
         let mut suggestions = Vec::new();
@@ -131,15 +136,14 @@ impl Threads {
             };
             suggestions.push(ProjectSuggestion {
                 name,
+                git: repos.contains(&path),
                 sessions: used.sessions,
                 recent: used.recent,
                 last_used: used.last.map_or(Millis(0), Millis::from),
                 path,
             });
         }
-        suggestions.sort_by(|a, b| {
-            (b.recent, b.last_used, &a.name).cmp(&(a.recent, a.last_used, &b.name))
-        });
+        suggest::rank(&mut suggestions);
         suggestions.truncate(MAX_SUGGESTIONS);
         Ok(suggestions)
     }

@@ -39,8 +39,9 @@ export function ColumnHeader({ slot }: { slot: Slot }) {
   return (
     <header
       onPointerDownCapture={() => focusSlot(slot)}
+      // Same height and gap below as the sidebar's header, so the cards line up with its sections.
       className={cn(
-        'flex h-10 flex-none items-center gap-2 px-2 drag-region',
+        'mb-1.5 flex h-10 flex-none items-center gap-2 px-2 drag-region',
         focused ? 'text-foreground' : 'text-muted-foreground',
         lights,
       )}

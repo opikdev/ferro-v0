@@ -43,6 +43,7 @@ import type { Project } from "./Project";
 import type { ProjectConfigView } from "./ProjectConfigView";
 import type { ProjectRef } from "./ProjectRef";
 import type { ProjectSetup } from "./ProjectSetup";
+import type { ProjectSuggestion } from "./ProjectSuggestion";
 import type { ProviderInfo } from "./ProviderInfo";
 import type { QueuedRef } from "./QueuedRef";
 import type { ReadFile } from "./ReadFile";
@@ -80,7 +81,7 @@ import type { VersionInfo } from "./VersionInfo";
 import type { WorktreeFile } from "./WorktreeFile";
 import type { WriteTerminal } from "./WriteTerminal";
 
-export const PROTOCOL_VERSION = 28;
+export const PROTOCOL_VERSION = 29;
 
 export interface Methods {
   "daemon.version": { params: null; result: VersionInfo };
@@ -90,6 +91,7 @@ export interface Methods {
   "project.setup": { params: ProjectRef; result: ProjectSetup };
   "project.branches": { params: ProjectRef; result: Branches };
   "project.fetch": { params: ProjectRef; result: Branches };
+  "project.suggest": { params: null; result: Array<ProjectSuggestion> };
   "project.setTrust": { params: SetTrust; result: Project };
   "project.files": { params: ProjectRef; result: Array<WorktreeFile> };
   "project.commands": { params: ListCommands; result: Array<AgentCommand> };

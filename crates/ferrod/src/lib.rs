@@ -24,6 +24,7 @@ mod setup;
 mod speech;
 mod stations;
 mod store;
+mod suggest;
 mod terminals;
 mod threads;
 

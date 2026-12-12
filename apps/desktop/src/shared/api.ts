@@ -81,6 +81,7 @@ export type UpdateStatus =
 export const WINDOW_METHODS = [
   'project.add',
   'project.list',
+  'project.suggest',
   'project.update',
   'project.remove',
   'project.locate',

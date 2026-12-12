@@ -254,6 +254,20 @@ pub struct Branches {
     pub fetched_at: Option<Millis>,
 }
 
+/// A folder the user's agent CLIs have worked in, offered as a project on first run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectSuggestion {
+    /// The repository's top folder, worktrees folded into their repository, or a plain folder.
+    pub path: PathBuf,
+    pub name: String,
+    /// Sessions in the last 90 days.
+    pub sessions: u32,
+    /// Sessions in the last 30 days.
+    pub recent: u32,
+    pub last_used: Millis,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SetTrust {

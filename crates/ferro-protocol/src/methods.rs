@@ -9,11 +9,12 @@ use crate::{
     FileChange, FileContent, FileSides, GetChanges, GetFileSides, GitIdentity, GoalRef,
     InterruptTurn, Issue, LineAction, ListCommands, ListFiles, ListTerminals, LocateProject,
     MoveTask, NewTask, OpenTerminal, PinThread, Project, ProjectConfigView, ProjectRef,
-    ProjectSetup, ProviderInfo, QueuedRef, ReadFile, Readiness, RenameThread, ResizeTerminal,
-    RevertChange, RevertUndo, RewindTurn, RpcError, RunSetup, SaveAgent, SendTurn, SetCommitter,
-    SetMergeWhenGreen, SetModel, SetProjectConfig, SetTaskStatus, SetTrust, Settings, SetupReview,
-    SpeechModel, Spend, SpendDay, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread,
-    ThreadEvent, ThreadEvents, ThreadRef, UpdateProject, WorktreeFile, WriteTerminal,
+    ProjectSetup, ProjectSuggestion, ProviderInfo, QueuedRef, ReadFile, Readiness, RenameThread,
+    ResizeTerminal, RevertChange, RevertUndo, RewindTurn, RpcError, RunSetup, SaveAgent, SendTurn,
+    SetCommitter, SetMergeWhenGreen, SetModel, SetProjectConfig, SetTaskStatus, SetTrust, Settings,
+    SetupReview, SpeechModel, Spend, SpendDay, Task, TaskRef, Terminal, TerminalRef,
+    TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef, UpdateProject, WorktreeFile,
+    WriteTerminal,
 };
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
@@ -67,6 +68,9 @@ methods! {
     /// The branches a new thread can start from, local ones first, newest first within each.
     project_branches: "project.branches" (ProjectRef) -> Branches;
     project_fetch: "project.fetch" (ProjectRef) -> Branches;
+    /// Folders Claude Code and Codex sessions ran in lately that aren't projects yet, most used
+    /// first. Read from their session files; nothing is changed.
+    project_suggest: "project.suggest" (()) -> Vec<ProjectSuggestion>;
     project_set_trust: "project.setTrust" (SetTrust) -> Project;
     /// The files in the project's own folder, ignored ones left out, for a new thread to name.
     project_files: "project.files" (ProjectRef) -> Vec<WorktreeFile>;
@@ -650,6 +654,13 @@ mod tests {
         }
 
         fn project_fetch(&self, _: ProjectRef) -> impl Future<Output = Result<Branches, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn project_suggest(
+            &self,
+            (): (),
+        ) -> impl Future<Output = Result<Vec<ProjectSuggestion>, RpcError>> {
             ready(Err(unused()))
         }
 

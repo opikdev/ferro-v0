@@ -85,6 +85,7 @@ export * from "./ProjectId";
 export * from "./ProjectRef";
 export * from "./ProjectSetup";
 export * from "./ProjectSpend";
+export * from "./ProjectSuggestion";
 export * from "./PromptId";
 export * from "./PromptSource";
 export * from "./Provider";

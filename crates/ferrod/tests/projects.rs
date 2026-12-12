@@ -1,5 +1,5 @@
 //! Projects: tiles that never clash, renaming, removing and bringing back, finding a moved
-//! folder, starting git, cloning, and what the first run checks.
+//! folder, starting git, cloning, and what the first run checks and suggests.
 
 mod common;
 
@@ -8,7 +8,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use ferro_protocol::{
-    GitIdentity, Outcome, Project, ProjectColor, Provider, Readiness, SignIn, Thread, ThreadState,
+    GitIdentity, Outcome, Project, ProjectColor, ProjectSuggestion, Provider, Readiness, SignIn,
+    Thread, ThreadState,
 };
 use ferrod::Options;
 use serde_json::{Value, json};
@@ -304,4 +305,78 @@ async fn the_first_run_check_says_an_agent_is_signed_out() {
         (Some("2.1.0"), SignIn::No, None)
     );
     assert!(readiness.github.is_some(), "GitHub is checked on first run");
+}
+
+/// A session file of the kind each agent CLI keeps, saying it ran in `cwd`.
+fn session(file: &Path, header: &str, cwd: &Path) {
+    fs::create_dir_all(file.parent().expect("a folder")).expect("session folder");
+    let cwd = serde_json::to_string(cwd).expect("a path");
+    fs::write(
+        file,
+        format!("{header}\n{{\"type\":\"user\",\"cwd\":{cwd}}}\n"),
+    )
+    .expect("a session");
+}
+
+#[tokio::test]
+async fn the_first_run_suggests_folders_agents_worked_in_with_worktrees_folded_in() {
+    // Outside the temporary folder, which suggestions leave out. It's inside Ferro's own
+    // repository, so a plain folder here would count as Ferro's; unit tests cover those.
+    let user = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).expect("a home for the user");
+    let running = start(Options {
+        idle_timeout: LONG_IDLE,
+        user_home: Some(user.path().to_path_buf()),
+        ..Options::default()
+    })
+    .await;
+    let mut client = Client::connect(&running.home).await;
+    let home = user.path();
+    let app = repo_named(home, "app");
+    let worktree = home.join("app-fix");
+    git(
+        &app,
+        &[
+            "worktree",
+            "add",
+            "--quiet",
+            "-b",
+            "fix",
+            worktree.to_str().expect("utf-8"),
+        ],
+    );
+    let site = repo_named(home, "site");
+    fs::create_dir_all(app.join("src")).expect("a subfolder");
+    let claude = home.join(".claude/projects");
+    let codex = home.join(".codex/sessions/2026/12/10");
+    session(
+        &claude.join("app/1.jsonl"),
+        r#"{"type":"mode"}"#,
+        &app.join("src"),
+    );
+    session(&claude.join("app/2.jsonl"), r#"{"type":"mode"}"#, &worktree);
+    session(
+        &codex.join("rollout-1.jsonl"),
+        r#"{"type":"session_meta"}"#,
+        &app,
+    );
+    session(&claude.join("site/4.jsonl"), r#"{"type":"mode"}"#, &site);
+    session(
+        &claude.join("gone/5.jsonl"),
+        r#"{"type":"mode"}"#,
+        &home.join("gone"),
+    );
+    session(&claude.join("home/6.jsonl"), r#"{"type":"mode"}"#, home);
+    let _: Project = client.result("project.add", json!({ "path": site })).await;
+
+    let suggested: Vec<ProjectSuggestion> = client.result("project.suggest", Value::Null).await;
+
+    let found: Vec<(&str, u32, u32)> = suggested
+        .iter()
+        .map(|each| (each.name.as_str(), each.sessions, each.recent))
+        .collect();
+    assert_eq!(found, [("app", 3, 3)]);
+    assert_eq!(
+        suggested[0].path,
+        fs::canonicalize(&app).expect("app exists")
+    );
 }

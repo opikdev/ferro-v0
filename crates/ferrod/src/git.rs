@@ -40,6 +40,28 @@ pub(crate) async fn toplevel(path: &Path) -> Result<PathBuf, GitError> {
     Ok(PathBuf::from(top))
 }
 
+/// The repository `path` belongs to, a worktree's main checkout in place of the worktree.
+pub(crate) async fn main_root(path: &Path) -> Option<PathBuf> {
+    let found = git(
+        path,
+        [
+            "rev-parse",
+            "--path-format=absolute",
+            "--show-toplevel",
+            "--git-common-dir",
+        ],
+    )
+    .await
+    .ok()?;
+    let mut lines = found.lines();
+    let top = PathBuf::from(lines.next()?);
+    let common = Path::new(lines.next()?);
+    match common.file_name() {
+        Some(name) if name == ".git" => common.parent().map(Path::to_path_buf),
+        _ => Some(top),
+    }
+}
+
 /// The branch the remote calls its default, else the one checked out.
 pub(crate) async fn default_branch(repo: &Path) -> Result<String, GitError> {
     let remote = git(

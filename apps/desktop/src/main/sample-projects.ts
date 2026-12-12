@@ -4,6 +4,7 @@ import type {
   Notice,
   Project,
   ProjectColor,
+  ProjectSuggestion,
   Readiness,
   Provider,
   Terminal,
@@ -53,6 +54,23 @@ export const projects: Project[] = FIRST_RUN
       // A project whose folder was moved away.
       project('p-legacy', 'legacy-api', 'teal', 'L', { missing: true }),
     ]
+
+const suggestion = (name: string, sessions: number, recent: number, days: number) => ({
+  path: `${SAMPLE_ROOT}${name}`,
+  name,
+  sessions,
+  recent,
+  lastUsed: now - days * DAY,
+})
+
+/** Folders the sample's agent CLIs worked in, as if read from their sessions. */
+const suggestions: ProjectSuggestion[] = [
+  suggestion('storefront', 41, 18, 0),
+  suggestion('billing-api', 12, 7, 1),
+  suggestion('design-system', 5, 3, 3),
+  suggestion('dotfiles', 2, 1, 14),
+  suggestion('blog', 1, 0, 40),
+]
 
 /** Where each sample agent is at: `null` when it isn't installed. */
 const providerStates: Record<Provider, 'signedOut' | 'signedIn' | null> = FIRST_RUN
@@ -105,6 +123,7 @@ export function startSampleProjects(broadcast: (notice: Notice) => void): void {
 const SAMPLE_CALLS = new Set([
   'setup.run',
   'project.list',
+  'project.suggest',
   'project.update',
   'project.remove',
   'project.locate',
@@ -229,6 +248,8 @@ export function callSampleProject(method: string, params: unknown): unknown {
   switch (method) {
     case 'project.list':
       return projects
+    case 'project.suggest':
+      return suggestions.filter((each) => !projects.some((known) => known.path === each.path))
     case 'project.add': {
       const path = String(field(params, 'path'))
       const name = path.slice(SAMPLE_ROOT.length)

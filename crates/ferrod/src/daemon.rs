@@ -8,12 +8,12 @@ use ferro_protocol::{
     FileChange, FileContent, FileSides, GetChanges, GetFileSides, GitIdentity, GoalRef, Handler,
     InterruptTurn, Issue, LineAction, ListCommands, ListFiles, ListTerminals, LocateProject,
     MoveTask, NewTask, Notice, OpenTerminal, PROTOCOL_VERSION, PinThread, Project,
-    ProjectConfigView, ProjectRef, ProjectSetup, ProviderInfo, QueuedRef, ReadFile, Readiness,
-    RenameThread, ResizeTerminal, RevertChange, RevertUndo, RewindTurn, RpcError, RunSetup,
-    SaveAgent, SendTurn, SetCommitter, SetMergeWhenGreen, SetModel, SetProjectConfig,
-    SetTaskStatus, SetTrust, Settings, SetupReview, SpeechModel, Spend, SpendDay, Task, TaskRef,
-    Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef,
-    UpdateProject, VersionInfo, WorktreeFile, WriteTerminal,
+    ProjectConfigView, ProjectRef, ProjectSetup, ProjectSuggestion, ProviderInfo, QueuedRef,
+    ReadFile, Readiness, RenameThread, ResizeTerminal, RevertChange, RevertUndo, RewindTurn,
+    RpcError, RunSetup, SaveAgent, SendTurn, SetCommitter, SetMergeWhenGreen, SetModel,
+    SetProjectConfig, SetTaskStatus, SetTrust, Settings, SetupReview, SpeechModel, Spend, SpendDay,
+    Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents,
+    ThreadRef, UpdateProject, VersionInfo, WorktreeFile, WriteTerminal,
 };
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
@@ -92,6 +92,10 @@ impl Handler for Daemon {
 
     async fn project_fetch(&self, params: ProjectRef) -> Result<Branches, RpcError> {
         Ok(self.threads.project_fetch(params.project).await?)
+    }
+
+    async fn project_suggest(&self, (): ()) -> Result<Vec<ProjectSuggestion>, RpcError> {
+        Ok(self.threads.suggest_projects().await?)
     }
 
     async fn project_commands(&self, params: ListCommands) -> Result<Vec<AgentCommand>, RpcError> {

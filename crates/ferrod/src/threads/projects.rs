@@ -1,19 +1,23 @@
 //! Projects, and whether agents may run what a project configures.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use ferro_agents::Untrusted;
 use ferro_protocol::{
     AgentCommand, Branch, Branches, CloneProgress, CloneProject, GitIdentity, Millis, Notice,
-    Project, ProjectColor, ProjectId, ProjectRef, ProjectSetup, Provider, ProviderInfo, Readiness,
-    TaskId, TaskRef, ThreadState, UpdateProject, WorktreeFile,
+    Project, ProjectColor, ProjectId, ProjectRef, ProjectSetup, ProjectSuggestion, Provider,
+    ProviderInfo, Readiness, TaskId, TaskRef, ThreadState, UpdateProject, WorktreeFile,
 };
 use tokio_util::sync::CancellationToken;
 
 use super::{BRANCH_PREFIX, ThreadError, Threads};
 use crate::store::StoredProject;
-use crate::{clone, files, git, identity, readiness, setup};
+use crate::{clone, files, git, identity, readiness, setup, suggest};
 
+/// More than this is a list to read, not a pick.
+const MAX_SUGGESTIONS: usize = 12;
 /// Longer names don't fit anywhere a project shows.
 const MAX_PROJECT_NAME: usize = 60;
 /// An `origin` on this host means `gh` can open the project's pull requests.
@@ -85,6 +89,59 @@ impl Threads {
             projects.push(described(project).await);
         }
         Ok(projects)
+    }
+
+    /// Folders the user's agent CLIs worked in lately that aren't projects, most used first.
+    pub(crate) async fn suggest_projects(&self) -> Result<Vec<ProjectSuggestion>, ThreadError> {
+        let home = self.user_home.clone();
+        let scanned = home.clone();
+        let folders = tokio::task::spawn_blocking(move || {
+            suggest::session_folders(&scanned, SystemTime::now())
+        })
+        .await
+        .unwrap_or_default();
+        let mut roots = HashMap::new();
+        for folder in folders.keys() {
+            // A session in the home folder isn't work on whatever repository holds it.
+            if suggest::unlikely(folder, &home)
+                || !tokio::fs::metadata(folder)
+                    .await
+                    .is_ok_and(|meta| meta.is_dir())
+            {
+                continue;
+            }
+            let root = git::main_root(folder)
+                .await
+                .unwrap_or_else(|| folder.clone());
+            roots.insert(folder.clone(), root);
+        }
+        let mut suggestions = Vec::new();
+        for (path, used) in suggest::by_root(folders, |folder| roots.get(folder).cloned()) {
+            if suggest::unlikely(&path, &home)
+                || path.starts_with(&self.worktrees)
+                || self.store.project_at(&path)?.is_some()
+            {
+                continue;
+            }
+            let Some(name) = path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+            else {
+                continue;
+            };
+            suggestions.push(ProjectSuggestion {
+                name,
+                sessions: used.sessions,
+                recent: used.recent,
+                last_used: used.last.map_or(Millis(0), Millis::from),
+                path,
+            });
+        }
+        suggestions.sort_by(|a, b| {
+            (b.recent, b.last_used, &a.name).cmp(&(a.recent, a.last_used, &b.name))
+        });
+        suggestions.truncate(MAX_SUGGESTIONS);
+        Ok(suggestions)
     }
 
     /// Gives a project added before tiles and first commits were kept its own; `true` if

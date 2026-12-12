@@ -46,7 +46,7 @@ async fn an_attachment_moves_to_its_thread_and_the_agent_hears_where() {
     let thread: Thread = client
         .result(
             "thread.create",
-            json!({ "project": project.id, "prompt": "Fix this", "runtime": "claude", "model": null, "effort": null, "workflow": null, "kind": "task", "workIn": "worktree", "from": null, "attachments": [staged.id] }),
+            json!({ "project": project.id, "prompt": "Fix this", "provider": "claude", "model": null, "effort": null, "workflow": null, "kind": "task", "workIn": "worktree", "from": null, "attachments": [staged.id] }),
         )
         .await;
     settled(&mut client, &thread, ThreadState::Idle).await;
@@ -118,7 +118,7 @@ async fn an_attachment_stays_with_its_thread_and_must_be_waiting() {
     let thread: Thread = client
         .result(
             "thread.create",
-            json!({ "project": project.id, "prompt": "Read it", "runtime": "claude", "model": null, "effort": null, "workflow": null, "kind": "task", "workIn": "worktree", "from": null, "attachments": [staged.id] }),
+            json!({ "project": project.id, "prompt": "Read it", "provider": "claude", "model": null, "effort": null, "workflow": null, "kind": "task", "workIn": "worktree", "from": null, "attachments": [staged.id] }),
         )
         .await;
     settled(&mut client, &thread, ThreadState::Idle).await;
@@ -140,7 +140,7 @@ async fn an_attachment_stays_with_its_thread_and_must_be_waiting() {
     let other: Thread = client
         .result(
             "thread.create",
-            json!({ "project": project.id, "prompt": "Elsewhere", "runtime": "claude", "model": null, "effort": null, "workflow": null, "kind": "task", "workIn": "worktree", "from": null, "attachments": [] }),
+            json!({ "project": project.id, "prompt": "Elsewhere", "provider": "claude", "model": null, "effort": null, "workflow": null, "kind": "task", "workIn": "worktree", "from": null, "attachments": [] }),
         )
         .await;
     settled(&mut client, &other, ThreadState::Idle).await;

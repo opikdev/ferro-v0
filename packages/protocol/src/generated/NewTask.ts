@@ -3,7 +3,7 @@ import type { Delegate } from "./Delegate";
 import type { Effort } from "./Effort";
 import type { Priority } from "./Priority";
 import type { ProjectId } from "./ProjectId";
-import type { Runtime } from "./Runtime";
+import type { Provider } from "./Provider";
 import type { TaskId } from "./TaskId";
 import type { TaskStatus } from "./TaskStatus";
 import type { Workflow } from "./Workflow";
@@ -15,8 +15,8 @@ export type NewTask = { project: ProjectId,
 /**
  * `Todo` or `Backlog`.
  */
-status: TaskStatus, title: string, description: string, criteria: Array<string>, priority: Priority, parent: TaskId | null, blockedBy: Array<TaskId>, delegate: Delegate, workflow: Workflow, runtime: Runtime, model: string | null, effort: Effort | null, 
+status: TaskStatus, title: string, description: string, criteria: Array<string>, priority: Priority, parent: TaskId | null, blockedBy: Array<TaskId>, delegate: Delegate, workflow: Workflow, provider: Provider, model: string | null, effort: Effort | null, 
 /**
- * The named agent that does it, when `delegate` is an agent.
+ * The agent, by name, that does it when `delegate` is an agent.
  */
 agent: string | null, };

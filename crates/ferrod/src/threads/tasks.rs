@@ -6,9 +6,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ferro_protocol::{
-    Delegate, EditTask, Issue, Line, MadeBy, Millis, MoveTask, NamedAgent, NewTask, Notice,
-    Priority, ProjectId, Queue, Stage, Task, TaskFields, TaskId, TaskRef, TaskStatus, Thread,
-    ThreadId, ThreadKind, ThreadState, Workflow,
+    Agent, Delegate, EditTask, Issue, Line, MadeBy, Millis, MoveTask, NewTask, Notice, Priority,
+    ProjectId, Queue, Stage, Task, TaskFields, TaskId, TaskRef, TaskStatus, Thread, ThreadId,
+    ThreadKind, ThreadState, Workflow,
 };
 use tokio::sync::broadcast::error::RecvError;
 
@@ -92,7 +92,7 @@ impl Threads {
             blocked_by,
             delegate,
             workflow,
-            runtime,
+            provider,
             model,
             effort,
             agent,
@@ -106,7 +106,7 @@ impl Threads {
             blocked_by,
             delegate,
             workflow,
-            runtime,
+            provider,
             model,
             effort,
             agent: agent.filter(|_| delegate == Delegate::Agent),
@@ -203,7 +203,7 @@ impl Threads {
             blocked_by: Vec::new(),
             delegate: Delegate::Agent,
             workflow: Workflow::Ship,
-            runtime: goal.runtime,
+            provider: goal.provider,
             model: goal.model.clone(),
             effort: goal.effort,
             agent: None,
@@ -225,7 +225,7 @@ impl Threads {
         &self,
         goal: &Thread,
         planned: Vec<PlannedTask>,
-        roster: &[NamedAgent],
+        roster: &[Agent],
     ) -> Result<(), ThreadError> {
         let parent = self.goal_task(goal)?;
         for draft in self.store.tasks()? {
@@ -249,9 +249,9 @@ impl Threads {
                 blocked_by: planned.after.iter().map(|&earlier| ids[earlier]).collect(),
                 delegate: Delegate::Agent,
                 workflow: Workflow::Ship,
-                runtime: agent
-                    .and_then(|agent| agent.runtime)
-                    .unwrap_or(goal.runtime),
+                provider: agent
+                    .and_then(|agent| agent.provider)
+                    .unwrap_or(goal.provider),
                 model: agent
                     .and_then(|agent| agent.model.clone())
                     .or_else(|| goal.model.clone()),
@@ -579,7 +579,7 @@ impl Threads {
             title: task.title.clone(),
             kind: ThreadKind::Task,
             goal: goal.map(|goal| goal.id),
-            runtime: task.runtime,
+            provider: task.provider,
             model: task.model.clone(),
             effort: task.effort,
             state: ThreadState::Running,
@@ -632,7 +632,7 @@ impl Threads {
             blocked_by,
             delegate,
             workflow,
-            runtime,
+            provider,
             model,
             effort,
             agent,
@@ -660,7 +660,7 @@ impl Threads {
             status,
             delegate,
             workflow,
-            runtime,
+            provider,
             model,
             effort,
             made_by,
@@ -795,7 +795,7 @@ fn task_prompt(task: &Task) -> String {
 
 #[cfg(test)]
 mod tests {
-    use ferro_protocol::Runtime;
+    use ferro_protocol::Provider;
 
     use super::*;
 
@@ -813,7 +813,7 @@ mod tests {
             status: TaskStatus::Todo,
             delegate: Delegate::Agent,
             workflow: Workflow::Ship,
-            runtime: Runtime::Claude,
+            provider: Provider::Claude,
             model: None,
             effort: None,
             made_by: MadeBy::You,

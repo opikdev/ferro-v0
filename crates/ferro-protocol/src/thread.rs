@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::{
-    AgentRequest, Effort, Line, Millis, ProjectId, Queue, RequestKind, Runtime, ThreadId,
+    AgentRequest, Effort, Line, Millis, ProjectId, Provider, Queue, RequestKind, ThreadId,
     ThreadKind,
 };
 
@@ -19,11 +19,11 @@ pub struct Thread {
     pub kind: ThreadKind,
     /// The goal whose task this thread works on.
     pub goal: Option<ThreadId>,
-    pub runtime: Runtime,
+    pub provider: Provider,
     /// The agent's default when `None`.
     pub model: Option<String>,
     pub effort: Option<Effort>,
-    /// The named agent whose instructions its agent follows.
+    /// The agent, by name, whose instructions it follows.
     pub agent: Option<String>,
     pub state: ThreadState,
     pub worktree: Worktree,

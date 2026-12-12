@@ -4,9 +4,9 @@ use std::path::{Path, PathBuf};
 
 use ferro_agents::Untrusted;
 use ferro_protocol::{
-    Agent, AgentCommand, Branch, CloneProgress, CloneProject, GitIdentity, Millis, Notice, Project,
-    ProjectColor, ProjectId, ProjectRef, ProjectSetup, Readiness, Runtime, TaskId, TaskRef,
-    ThreadState, UpdateProject, WorktreeFile,
+    AgentCommand, Branch, CloneProgress, CloneProject, GitIdentity, Millis, Notice, Project,
+    ProjectColor, ProjectId, ProjectRef, ProjectSetup, Provider, ProviderInfo, Readiness, TaskId,
+    TaskRef, ThreadState, UpdateProject, WorktreeFile,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -323,10 +323,10 @@ impl Threads {
         project: Option<ProjectId>,
     ) -> Result<Readiness, ThreadError> {
         let home = &self.user_home;
-        let mut agents = Vec::new();
-        for runtime in Runtime::ALL {
-            let program = self.agents.program(runtime).await?.ok();
-            agents.push(readiness::agent(runtime, program.as_deref(), home).await);
+        let mut providers = Vec::new();
+        for provider in Provider::ALL {
+            let program = self.providers.program(provider).await?.ok();
+            providers.push(readiness::provider(provider, program.as_deref(), home).await);
         }
         let wants_github = match project {
             Some(id) => {
@@ -344,7 +344,7 @@ impl Threads {
             None
         };
         Ok(Readiness {
-            agents,
+            providers,
             git: readiness::git(home).await,
             github,
         })
@@ -416,11 +416,11 @@ impl Threads {
         {
             return email;
         }
-        for runtime in [Runtime::Claude, Runtime::Codex] {
-            let Ok(Ok(program)) = self.agents.program(runtime).await else {
+        for provider in [Provider::Claude, Provider::Codex] {
+            let Ok(Ok(program)) = self.providers.program(provider).await else {
                 continue;
             };
-            if let Some(email) = readiness::agent(runtime, Some(&program), home)
+            if let Some(email) = readiness::provider(provider, Some(&program), home)
                 .await
                 .account
             {
@@ -431,8 +431,8 @@ impl Threads {
     }
 
     /// Lists the agents again, after one was installed or signed in.
-    pub(crate) async fn refresh_agents(&self) -> Vec<Agent> {
-        self.agents.relist().await
+    pub(crate) async fn refresh_providers(&self) -> Vec<ProviderInfo> {
+        self.providers.relist().await
     }
 
     pub(crate) async fn project_files(
@@ -450,14 +450,14 @@ impl Threads {
     pub(crate) async fn project_commands(
         &self,
         id: ProjectId,
-        runtime: Runtime,
+        provider: Provider,
     ) -> Result<Vec<AgentCommand>, ThreadError> {
         let project = self.store.project(id)?.ok_or(ThreadError::NoProject(id))?;
-        let program = self.agents.program(runtime).await??;
-        self.agents
-            .commands(runtime, &program, &project.path)
+        let program = self.providers.program(provider).await??;
+        self.providers
+            .commands(provider, &program, &project.path)
             .await
-            .map_err(|problem| ThreadError::NoCommands { runtime, problem })
+            .map_err(|problem| ThreadError::NoCommands { provider, problem })
     }
 
     /// The branches a new thread can start from: the default first, then the rest as git lists

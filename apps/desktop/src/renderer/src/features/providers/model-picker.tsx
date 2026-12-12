@@ -1,4 +1,4 @@
-import type { Agent, AgentModel, NamedAgent } from '@ferro/protocol'
+import type { ProviderInfo, ProviderModel, Agent } from '@ferro/protocol'
 import { ArrowDown01Icon } from '@hugeicons/core-free-icons'
 
 import { Icon } from '@/components/icon'
@@ -14,18 +14,18 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { AgentTile } from '@/features/agents/agent-tile'
 import { cn } from '@/lib/utils'
 
-import { AgentTile } from './agent-tile'
-import { AGENT_NAMES, EFFORT_NAMES } from './names'
-import { RuntimeLogo } from './runtime-logo'
-import { type AgentChoice, effortFor, usable } from './store'
+import { PROVIDER_NAMES, EFFORT_NAMES } from './names'
+import { ProviderLogo } from './provider-logo'
+import { type ModelChoice, effortFor, usable } from './store'
 
-/** The user's named agents to pick from first; picking one fills the model from its setup. */
-interface NamedChoice {
-  agents: readonly NamedAgent[]
+/** The user's agents to pick from first; picking one fills the model from its setup. */
+interface AgentChoice {
+  list: readonly Agent[]
   chosen: string | null
-  onChoose: (agent: NamedAgent | null) => void
+  onChoose: (agent: Agent | null) => void
 }
 
 /** A "Your default" choice, for a setup that leaves the model to the user's default. */
@@ -34,31 +34,31 @@ interface DefaultChoice {
   onChoose: () => void
 }
 
-const NO_NAMED_AGENT = ''
+const NO_AGENT = ''
 const USER_DEFAULT = 'default'
 
 /** The composer's one chip for which agent and model run the thread, and how hard it thinks. */
 export function ModelPicker({
-  agents,
+  providers,
   choice,
   onChoose,
-  named,
+  agents,
   fallback,
 }: {
-  agents: readonly Agent[]
-  choice: AgentChoice
-  onChoose: (choice: AgentChoice) => void
-  named?: NamedChoice
+  providers: readonly ProviderInfo[]
+  choice: ModelChoice
+  onChoose: (choice: ModelChoice) => void
+  agents?: AgentChoice
   fallback?: DefaultChoice
 }) {
-  const namedAgent = named?.agents.find((agent) => agent.name === named.chosen)
-  const ready = usable(agents)
+  const chosenAgent = agents?.list.find((agent) => agent.name === agents.chosen)
+  const ready = usable(providers)
   const model = ready
-    .find((agent) => agent.runtime === choice.runtime)
+    .find((provider) => provider.provider === choice.provider)
     ?.models.find((each) => each.id === choice.model)
-  const pick = (agent: Agent, picked: AgentModel) =>
+  const pick = (provider: ProviderInfo, picked: ProviderModel) =>
     onChoose({
-      runtime: agent.runtime,
+      provider: provider.provider,
       model: picked.id,
       effort: effortFor(picked, choice.effort),
     })
@@ -69,18 +69,18 @@ export function ModelPicker({
         aria-label="Model and effort"
         className={buttonVariants({ variant: 'ghost', size: 'pick' })}
       >
-        {namedAgent && (
+        {chosenAgent && (
           <>
-            <AgentTile agent={namedAgent} small />
-            {namedAgent.name}
+            <AgentTile agent={chosenAgent} small />
+            {chosenAgent.name}
           </>
         )}
         {fallback?.chosen ? (
           'Your default'
         ) : (
           <>
-            {!namedAgent && <RuntimeLogo runtime={choice.runtime} />}
-            <span className={cn(namedAgent && 'text-muted-foreground')}>
+            {!chosenAgent && <ProviderLogo provider={choice.provider} />}
+            <span className={cn(chosenAgent && 'text-muted-foreground')}>
               {model?.name ?? choice.model}
             </span>
             {choice.effort && (
@@ -91,19 +91,19 @@ export function ModelPicker({
         <Icon icon={ArrowDown01Icon} />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" className="min-w-72">
-        {named && named.agents.length > 0 && (
+        {agents && agents.list.length > 0 && (
           <DropdownMenuGroup>
-            <DropdownMenuLabel>Named agents</DropdownMenuLabel>
-            <DropdownMenuRadioGroup value={named.chosen ?? NO_NAMED_AGENT}>
-              <DropdownMenuRadioItem value={NO_NAMED_AGENT} onClick={() => named.onChoose(null)}>
+            <DropdownMenuLabel>Agents</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={agents.chosen ?? NO_AGENT}>
+              <DropdownMenuRadioItem value={NO_AGENT} onClick={() => agents.onChoose(null)}>
                 <span className="flex-1 truncate">None</span>
               </DropdownMenuRadioItem>
-              {named.agents.map((agent) => (
+              {agents.list.map((agent) => (
                 <DropdownMenuRadioItem
                   key={`${agent.scope}/${agent.name}`}
                   value={agent.name}
                   title={agent.description}
-                  onClick={() => named.onChoose(agent)}
+                  onClick={() => agents.onChoose(agent)}
                 >
                   <AgentTile agent={agent} small />
                   <span className="flex-1 truncate">{agent.name}</span>
@@ -114,7 +114,7 @@ export function ModelPicker({
           </DropdownMenuGroup>
         )}
         <DropdownMenuRadioGroup
-          value={fallback?.chosen ? USER_DEFAULT : modelKey(choice.runtime, choice.model)}
+          value={fallback?.chosen ? USER_DEFAULT : modelKey(choice.provider, choice.model)}
         >
           {fallback && (
             <>
@@ -124,19 +124,19 @@ export function ModelPicker({
               <DropdownMenuSeparator />
             </>
           )}
-          {ready.map((agent, index) => (
-            <DropdownMenuGroup key={agent.runtime}>
+          {ready.map((provider, index) => (
+            <DropdownMenuGroup key={provider.provider}>
               {index > 0 && <DropdownMenuSeparator />}
               {ready.length > 1 && (
-                <DropdownMenuLabel>{AGENT_NAMES[agent.runtime]}</DropdownMenuLabel>
+                <DropdownMenuLabel>{PROVIDER_NAMES[provider.provider]}</DropdownMenuLabel>
               )}
-              {agent.models.map((each) => (
+              {provider.models.map((each) => (
                 <DropdownMenuRadioItem
                   key={each.id}
-                  value={modelKey(agent.runtime, each.id)}
-                  onClick={() => pick(agent, each)}
+                  value={modelKey(provider.provider, each.id)}
+                  onClick={() => pick(provider, each)}
                 >
-                  <RuntimeLogo runtime={agent.runtime} />
+                  <ProviderLogo provider={provider.provider} />
                   <span className="flex-1 truncate">{each.name}</span>
                 </DropdownMenuRadioItem>
               ))}
@@ -169,6 +169,6 @@ export function ModelPicker({
   )
 }
 
-function modelKey(runtime: string, model: string): string {
-  return `${runtime}/${model}`
+function modelKey(provider: string, model: string): string {
+  return `${provider}/${model}`
 }

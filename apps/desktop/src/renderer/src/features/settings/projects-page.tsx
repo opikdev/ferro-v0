@@ -166,14 +166,14 @@ function TrustSection({ project }: { project: Project }) {
         <Row
           id="trust"
           title="Nothing to trust"
-          detail="This project has no hooks, MCP servers, plugins, named agents or commands of its own."
+          detail="This project has no hooks, MCP servers, plugins, agents or commands of its own."
         />
       )}
       {project.trust === 'trusted' && (
         <Row
           id="trust"
           title={<Badge tone="progress">Trusted</Badge>}
-          detail="Its hooks, MCP servers, plugins, named agents and commands run. If any changes, they stop until you trust them again."
+          detail="Its hooks, MCP servers, plugins, agents and commands run. If any changes, they stop until you trust them again."
         >
           {review}
         </Row>
@@ -182,7 +182,7 @@ function TrustSection({ project }: { project: Project }) {
         <Row
           id="trust"
           title={<Badge tone="attention">Off until you trust them</Badge>}
-          detail="Its hooks, MCP servers, plugins, named agents and commands don't run yet. Look at what they do first."
+          detail="Its hooks, MCP servers, plugins, agents and commands don't run yet. Look at what they do first."
         >
           {review}
           <Button

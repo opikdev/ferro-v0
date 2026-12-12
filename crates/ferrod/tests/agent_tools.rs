@@ -1,4 +1,4 @@
-//! An agent reads its task and files follow-ups through `ferrod mcp`, as its runtime would start
+//! An agent reads its task and files follow-ups through `ferrod mcp`, as its provider would start
 //! it from the MCP config Ferro passes.
 
 mod common;
@@ -9,7 +9,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use common::{Client, LONG_IDLE, Running, WAIT, add_project, fake_claude, spawn, temp_home};
-use ferro_protocol::{MadeBy, Outcome, Project, Response, Runtime, Task, TaskStatus};
+use ferro_protocol::{MadeBy, Outcome, Project, Provider, Response, Task, TaskStatus};
 use ferrod::Options;
 use serde_json::{Value, json};
 
@@ -82,7 +82,7 @@ async fn with_tools() -> Running {
         home,
         Options {
             idle_timeout: LONG_IDLE,
-            agents: [(Runtime::Claude, claude)].into_iter().collect(),
+            providers: [(Provider::Claude, claude)].into_iter().collect(),
             tool_program: Some(env!("CARGO_BIN_EXE_ferrod").into()),
             ..Options::default()
         },
@@ -105,7 +105,7 @@ async fn agent_task(client: &mut Client, project: &Project) -> Task {
                 "blockedBy": [],
                 "delegate": "agent",
                 "workflow": "ship",
-                "runtime": "claude",
+                "provider": "claude",
                 "model": null,
                 "effort": null,
                 "status": "todo",

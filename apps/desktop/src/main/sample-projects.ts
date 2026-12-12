@@ -1,11 +1,11 @@
 import type {
-  AgentReadiness,
+  ProviderReadiness,
   GitIdentity,
   Notice,
   Project,
   ProjectColor,
   Readiness,
-  Runtime,
+  Provider,
   Terminal,
 } from '@ferro/protocol'
 
@@ -55,7 +55,7 @@ export const projects: Project[] = FIRST_RUN
     ]
 
 /** Where each sample agent is at: `null` when it isn't installed. */
-const agentStates: Record<Runtime, 'signedOut' | 'signedIn' | null> = FIRST_RUN
+const providerStates: Record<Provider, 'signedOut' | 'signedIn' | null> = FIRST_RUN
   ? { claude: 'signedOut', codex: null, antigravity: null }
   : { claude: 'signedIn', codex: 'signedIn', antigravity: null }
 const SAMPLE_COMMITTER: GitIdentity = { name: 'Sam Doe', email: 'sam@example.com' }
@@ -82,7 +82,7 @@ const STEP_LINES: Record<'install' | 'signIn', string[]> = {
     'If it didn’t open, visit https://example.com/oauth/authorize?code=sample\r\n',
   ],
 }
-const STEP_AGENT: Partial<Record<string, Runtime>> = {
+const STEP_AGENT: Partial<Record<string, Provider>> = {
   installClaude: 'claude',
   signInClaude: 'claude',
   installCodex: 'codex',
@@ -157,7 +157,7 @@ function runSetup(params: unknown): Terminal {
   const timer = setTimeout(() => {
     running.delete(terminal.id)
     const agent = STEP_AGENT[step]
-    if (agent && !fails) agentStates[agent] = kind === 'install' ? 'signedOut' : 'signedIn'
+    if (agent && !fails) providerStates[agent] = kind === 'install' ? 'signedOut' : 'signedIn'
     const exitCode = fails ? 1 : 0
     send?.({
       method: 'terminal.updated',
@@ -190,27 +190,27 @@ export function adoptSampleProject(added: unknown): void {
   else projects[at] = added
 }
 
-const ACCOUNTS: Record<Runtime, { plan: string; account: string | null }> = {
+const ACCOUNTS: Record<Provider, { plan: string; account: string | null }> = {
   claude: { plan: FIRST_RUN ? 'Pro' : 'Max', account: 'sam@example.com' },
   codex: { plan: 'Plus', account: 'sam@example.com' },
   antigravity: { plan: '', account: null },
 }
-const VERSIONS: Record<Runtime, string> = {
+const VERSIONS: Record<Provider, string> = {
   claude: '2.1.341',
   codex: '0.171.0',
   antigravity: '1.0.0',
 }
 
-function agents(): AgentReadiness[] {
-  return (['claude', 'codex', 'antigravity'] as const).map((runtime) => {
-    const state = agentStates[runtime]
+function providers(): ProviderReadiness[] {
+  return (['claude', 'codex', 'antigravity'] as const).map((provider) => {
+    const state = providerStates[provider]
     const signedIn = state === 'signedIn'
     return {
-      runtime,
-      version: state === null ? null : VERSIONS[runtime],
+      provider,
+      version: state === null ? null : VERSIONS[provider],
       signedIn: signedIn ? 'yes' : 'no',
-      plan: signedIn ? ACCOUNTS[runtime].plan : null,
-      account: signedIn ? ACCOUNTS[runtime].account : null,
+      plan: signedIn ? ACCOUNTS[provider].plan : null,
+      account: signedIn ? ACCOUNTS[provider].account : null,
     }
   })
 }
@@ -219,7 +219,7 @@ function readiness(params: unknown): Readiness {
   const asked = field(params, 'project')
   const onGitHub = asked === undefined || asked === null || asked === 'p-web'
   return {
-    agents: agents(),
+    providers: providers(),
     git: { installed: true },
     github: onGitHub ? { installed: true, signedIn: 'yes', account: 'sam-doe' } : null,
   }

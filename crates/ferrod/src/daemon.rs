@@ -7,13 +7,13 @@ use ferro_protocol::{
     CreateProject, CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued, EditTask,
     FileChange, FileContent, FileSides, GetChanges, GetFileSides, GitIdentity, GoalRef, Handler,
     InterruptTurn, Issue, LineAction, ListCommands, ListFiles, ListTerminals, LocateProject,
-    MoveTask, NamedAgent, NewTask, Notice, OpenTerminal, PROTOCOL_VERSION, PinThread, Project,
-    ProjectConfigView, ProjectRef, ProjectSetup, QueuedRef, ReadFile, Readiness, RenameThread,
-    ResizeTerminal, RevertChange, RevertUndo, RewindTurn, RpcError, RunSetup, SaveNamedAgent,
-    SendTurn, SetCommitter, SetMergeWhenGreen, SetModel, SetProjectConfig, SetTaskStatus, SetTrust,
-    Settings, SetupReview, SpeechModel, Spend, SpendDay, Task, TaskRef, Terminal, TerminalRef,
-    TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef, UpdateProject, VersionInfo,
-    WorktreeFile, WriteTerminal,
+    MoveTask, NewTask, Notice, OpenTerminal, PROTOCOL_VERSION, PinThread, Project,
+    ProjectConfigView, ProjectRef, ProjectSetup, ProviderInfo, QueuedRef, ReadFile, Readiness,
+    RenameThread, ResizeTerminal, RevertChange, RevertUndo, RewindTurn, RpcError, RunSetup,
+    SaveAgent, SendTurn, SetCommitter, SetMergeWhenGreen, SetModel, SetProjectConfig,
+    SetTaskStatus, SetTrust, Settings, SetupReview, SpeechModel, Spend, SpendDay, Task, TaskRef,
+    Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef,
+    UpdateProject, VersionInfo, WorktreeFile, WriteTerminal,
 };
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
@@ -93,7 +93,7 @@ impl Handler for Daemon {
     async fn project_commands(&self, params: ListCommands) -> Result<Vec<AgentCommand>, RpcError> {
         Ok(self
             .threads
-            .project_commands(params.project, params.runtime)
+            .project_commands(params.project, params.provider)
             .await?)
     }
 
@@ -314,12 +314,12 @@ impl Handler for Daemon {
         )
     }
 
-    async fn agent_list(&self, (): ()) -> Result<Vec<Agent>, RpcError> {
-        Ok(self.threads.agents().await)
+    async fn provider_list(&self, (): ()) -> Result<Vec<ProviderInfo>, RpcError> {
+        Ok(self.threads.providers().await)
     }
 
-    async fn agent_refresh(&self, (): ()) -> Result<Vec<Agent>, RpcError> {
-        Ok(self.threads.refresh_agents().await)
+    async fn provider_refresh(&self, (): ()) -> Result<Vec<ProviderInfo>, RpcError> {
+        Ok(self.threads.refresh_providers().await)
     }
 
     fn task_list(&self, (): ()) -> impl Future<Output = Result<Vec<Task>, RpcError>> {
@@ -393,15 +393,15 @@ impl Handler for Daemon {
         ready(self.threads.board_file(&params).map_err(RpcError::from))
     }
 
-    async fn named_agent_list(&self, (): ()) -> Result<Vec<NamedAgent>, RpcError> {
-        Ok(self.threads.named_agents().await?)
+    async fn agent_list(&self, (): ()) -> Result<Vec<Agent>, RpcError> {
+        Ok(self.threads.agents().await?)
     }
 
-    async fn named_agent_save(&self, params: SaveNamedAgent) -> Result<NamedAgent, RpcError> {
+    async fn agent_save(&self, params: SaveAgent) -> Result<Agent, RpcError> {
         Ok(self.threads.save_named_agent(params).await?)
     }
 
-    async fn named_agent_delete(&self, params: AgentRef) -> Result<(), RpcError> {
+    async fn agent_delete(&self, params: AgentRef) -> Result<(), RpcError> {
         Ok(self.threads.delete_named_agent(params).await?)
     }
 

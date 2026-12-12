@@ -1,8 +1,8 @@
-import type { AgentReadiness, ProjectId, Readiness, Runtime } from '@ferro/protocol'
+import type { ProviderReadiness, ProjectId, Readiness, Provider } from '@ferro/protocol'
 import { useEffect } from 'react'
 import { create } from 'zustand'
 
-import { useAgents } from '@/features/agents/store'
+import { useProviders } from '@/features/providers/store'
 
 /** While something is in the way, how often to look again for a fix made in a terminal. */
 export const RECHECK_MS = 4000
@@ -26,11 +26,13 @@ export const useSetup = create<SetupState>(() => ({
   githubLater: localStorage.getItem(GITHUB_LATER_KEY) === '1',
 }))
 
-/** An agent threads can run on now. */
-export function isReady(agent: AgentReadiness): boolean {
-  if (agent.version === null || agent.signedIn === 'no') return false
-  const listed = useAgents.getState().agents?.find((each) => each.runtime === agent.runtime)
-  return listed?.problem == null || agent.signedIn === 'yes'
+/** A provider threads can run on now. */
+export function isReady(provider: ProviderReadiness): boolean {
+  if (provider.version === null || provider.signedIn === 'no') return false
+  const listed = useProviders
+    .getState()
+    .providers?.find((each) => each.provider === provider.provider)
+  return listed?.problem == null || provider.signedIn === 'yes'
 }
 
 let current: Promise<void> | null = null
@@ -54,25 +56,25 @@ export function checkSetup(project: ProjectId | null): Promise<void> {
   return queued
 }
 
-/** An agent that just became ready is listed again, so its models show up. */
+/** A provider that just became ready is listed again, so its models show up. */
 async function check(project: ProjectId | null): Promise<void> {
   useSetup.setState({ checking: true })
   try {
     const before = useSetup.getState().readiness
     const readiness = await window.ferro.request('setup.check', { project })
     useSetup.setState({ readiness, checkedAt: Date.now() })
-    const newlyReady = readiness.agents.some(
-      (agent) => isReady(agent) && !wasReady(before, agent.runtime),
+    const newlyReady = readiness.providers.some(
+      (provider) => isReady(provider) && !wasReady(before, provider.provider),
     )
-    const unlisted = readiness.agents.some(
-      (agent) =>
-        agent.signedIn === 'yes' &&
-        useAgents.getState().agents?.find((each) => each.runtime === agent.runtime)?.problem !=
-          null,
+    const unlisted = readiness.providers.some(
+      (provider) =>
+        provider.signedIn === 'yes' &&
+        useProviders.getState().providers?.find((each) => each.provider === provider.provider)
+          ?.problem != null,
     )
     if (before !== null && (newlyReady || unlisted)) {
-      const agents = await window.ferro.request('agent.refresh', null)
-      useAgents.setState({ agents })
+      const providers = await window.ferro.request('provider.refresh', null)
+      useProviders.setState({ providers })
     }
   } catch (error) {
     console.error('could not check the setup:', error)
@@ -81,9 +83,9 @@ async function check(project: ProjectId | null): Promise<void> {
   }
 }
 
-function wasReady(readiness: Readiness | null, runtime: Runtime): boolean {
-  const agent = readiness?.agents.find((each) => each.runtime === runtime)
-  return agent !== undefined && isReady(agent)
+function wasReady(readiness: Readiness | null, id: Provider): boolean {
+  const provider = readiness?.providers.find((each) => each.provider === id)
+  return provider !== undefined && isReady(provider)
 }
 
 export function setGitHubLater(): void {
@@ -94,7 +96,7 @@ export function setGitHubLater(): void {
 /** What stops the first thread, if anything, as Send says it. */
 export function blockerOf(readiness: Readiness | null, hasProject: boolean): string | null {
   if (readiness && !readiness.git.installed) return 'Install git first'
-  if (readiness && !readiness.agents.some(isReady)) return 'Set up an agent first'
+  if (readiness && !readiness.providers.some(isReady)) return 'Set up a provider first'
   if (!hasProject) return 'Add a project first'
   return null
 }

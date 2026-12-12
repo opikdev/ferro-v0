@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use ferro_agents::SessionParams;
-use ferro_protocol::{NamedAgent, Runtime};
+use ferro_protocol::{Agent, Provider};
 use serde::Deserialize;
 
 use super::read_only::{self, AskError, Asked, Seen};
@@ -31,8 +31,8 @@ pub(crate) struct Request<'a> {
     pub(crate) follow_up: Option<&'a str>,
     /// Titles of tasks already approved or started, which stay.
     pub(crate) kept: &'a [String],
-    /// The user's named agents a task can go to.
-    pub(crate) agents: &'a [NamedAgent],
+    /// The user's agents a task can go to.
+    pub(crate) agents: &'a [Agent],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -51,19 +51,19 @@ pub(crate) struct PlannedTask {
     /// Earlier tasks in the list that must merge first, by index.
     #[serde(default)]
     pub(crate) after: Vec<usize>,
-    /// The named agent it suggests for the task, if one fits.
+    /// The agent it suggests for the task, if one fits.
     #[serde(default)]
     pub(crate) agent: Option<String>,
 }
 
 /// Runs the Planner in `params.cwd`; each item it makes on the way goes to `seen`.
 pub(crate) async fn plan(
-    runtime: Runtime,
+    provider: Provider,
     params: SessionParams,
     request: &Request<'_>,
     seen: impl FnMut(Seen<'_>),
 ) -> Result<Plan, PlanError> {
-    let answer = read_only::ask(&PLANNER, runtime, params, &prompt(request), seen).await?;
+    let answer = read_only::ask(&PLANNER, provider, params, &prompt(request), seen).await?;
     parse(&answer)
 }
 
@@ -180,11 +180,11 @@ mod tests {
 
     #[test]
     fn names_the_users_agents_and_reads_its_pick() {
-        let agents = [NamedAgent {
+        let agents = [Agent {
             name: "Copywriter".into(),
             description: "Product copy".into(),
             instructions: "Plain words.".into(),
-            runtime: None,
+            provider: None,
             model: None,
             effort: None,
             color: None,

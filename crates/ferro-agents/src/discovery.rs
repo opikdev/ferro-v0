@@ -6,7 +6,7 @@ use std::sync::OnceLock;
 
 /// The user's login-shell `PATH`. Apps opened from the Finder or Dock get a minimal one, without
 /// Homebrew or `~/.local/bin`, so agents and the tools they run would otherwise go missing. The
-/// first call runs the shell, so make it off the async runtime.
+/// first call runs the shell, so make it off the async provider.
 pub fn user_path() -> &'static OsString {
     static PATH: OnceLock<OsString> = OnceLock::new();
     PATH.get_or_init(|| {

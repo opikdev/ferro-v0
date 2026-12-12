@@ -1,137 +1,196 @@
-use std::collections::HashMap;
-use std::io;
+//! Agents' files: a `---` fenced header of flat `key: value` lines, then the
+//! instructions. The same shape as Claude Code's agent files, so they read familiar.
+
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
 
-use ferro_protocol::{Agent, AgentCommand, Capabilities, Runtime};
-use tokio::sync::Mutex;
+use ferro_protocol::{Effort, Provider};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
 
-#[derive(Debug, thiserror::Error)]
-#[error("{} isn't installed: there's no `{}` on your PATH", .0.name(), ferro_agents::program(*.0))]
-pub(crate) struct NotInstalled(pub Runtime);
+/// Where a project keeps its agents, from its folder.
+pub(crate) const PROJECT_DIR: &str = ".ferro/agents";
+/// Where the user keeps their own, in Ferro's folder.
+pub(crate) const PERSONAL_DIR: &str = "agents";
+const EXTENSION: &str = "md";
+const FENCE: &str = "---";
+pub(crate) const MAX_NAME_CHARS: usize = 40;
+pub(crate) const MAX_DESCRIPTION_CHARS: usize = 200;
+pub(crate) const MAX_INSTRUCTIONS_BYTES: usize = 24 * 1024;
+/// More files than this in one folder are left unread.
+const MAX_FILES: usize = 100;
 
-/// How long a folder's commands are kept: long enough that `/` opens at once while writing a
-/// message, short enough that a skill just added turns up.
-const COMMANDS_KEPT: Duration = Duration::from_secs(120);
-
-/// The agent CLIs on this machine. Listing their models starts each CLI, so it's done once.
-pub(crate) struct Agents {
-    /// Where to find a CLI instead of on the user's `PATH`.
-    overrides: HashMap<Runtime, PathBuf>,
-    /// Listed once, and again when the user fixes one.
-    listed: Mutex<Option<Vec<Agent>>>,
-    /// Each runtime's commands in a folder, and when they were listed. Held while listing, so
-    /// two asks at once start the CLI once.
-    commands: Mutex<HashMap<(Runtime, PathBuf), Listed>>,
+/// An agent as its file says it.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(crate) struct Definition {
+    pub(crate) name: String,
+    pub(crate) description: String,
+    pub(crate) instructions: String,
+    pub(crate) provider: Option<Provider>,
+    pub(crate) model: Option<String>,
+    pub(crate) effort: Option<Effort>,
+    pub(crate) color: Option<String>,
 }
 
-/// Commands as listed at a moment.
-struct Listed {
-    at: Instant,
-    commands: Vec<AgentCommand>,
+/// The definition in `text`, or `None` without a header that names it.
+pub(crate) fn parse(text: &str) -> Option<Definition> {
+    let rest = text.trim_start_matches('\u{feff}').strip_prefix(FENCE)?;
+    let (header, body) = rest.split_once(&format!("\n{FENCE}"))?;
+    let mut definition = Definition {
+        instructions: body
+            .split_once('\n')
+            .map_or("", |(_, body)| body)
+            .trim()
+            .to_string(),
+        ..Definition::default()
+    };
+    for line in header.lines() {
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
+        let value = unquoted(value.trim());
+        let text = (!value.is_empty()).then(|| value.to_string());
+        match key.trim() {
+            "name" => definition.name = value.to_string(),
+            "description" => definition.description = value.to_string(),
+            // `runtime` is what files written before providers were named that call it.
+            "provider" | "runtime" => definition.provider = text.as_deref().and_then(named),
+            "model" => definition.model = text,
+            "effort" => definition.effort = text.as_deref().and_then(named),
+            "color" => definition.color = text,
+            _ => {}
+        }
+    }
+    (!definition.name.is_empty()).then_some(definition)
 }
 
-impl Agents {
-    pub(crate) fn new(overrides: HashMap<Runtime, PathBuf>) -> Self {
-        Self {
-            overrides,
-            listed: Mutex::default(),
-            commands: Mutex::default(),
+/// The file for `definition`, which `parse` reads back the same.
+pub(crate) fn render(definition: &Definition) -> String {
+    let mut header = vec![
+        format!("name: {}", one_line(&definition.name)),
+        format!("description: {}", one_line(&definition.description)),
+    ];
+    let optional = [
+        ("provider", definition.provider.as_ref().and_then(name_of)),
+        ("model", definition.model.clone()),
+        ("effort", definition.effort.as_ref().and_then(name_of)),
+        ("color", definition.color.clone()),
+    ];
+    for (key, value) in optional {
+        if let Some(value) = value.filter(|value| !value.is_empty()) {
+            header.push(format!("{key}: {}", one_line(&value)));
         }
     }
-
-    /// The commands `runtime` offers in `cwd`, listed again once they're a while old.
-    pub(crate) async fn commands(
-        &self,
-        runtime: Runtime,
-        program: &Path,
-        cwd: &Path,
-    ) -> Result<Vec<AgentCommand>, String> {
-        let mut kept = self.commands.lock().await;
-        let key = (runtime, cwd.to_path_buf());
-        if let Some(listed) = kept.get(&key)
-            && listed.at.elapsed() < COMMANDS_KEPT
-        {
-            return Ok(listed.commands.clone());
-        }
-        let commands = ferro_agents::commands(runtime, program, cwd).await?;
-        let listed = Listed {
-            at: Instant::now(),
-            commands: commands.clone(),
-        };
-        kept.insert(key, listed);
-        Ok(commands)
-    }
-
-    pub(crate) async fn program(
-        &self,
-        runtime: Runtime,
-    ) -> io::Result<Result<PathBuf, NotInstalled>> {
-        if let Some(program) = self.overrides.get(&runtime) {
-            return Ok(Ok(program.clone()));
-        }
-        let found =
-            tokio::task::spawn_blocking(move || ferro_agents::find(ferro_agents::program(runtime)))
-                .await
-                .map_err(io::Error::other)?;
-        Ok(found.ok_or(NotInstalled(runtime)))
-    }
-
-    pub(crate) async fn list(&self) -> Vec<Agent> {
-        let mut listed = self.listed.lock().await;
-        if let Some(agents) = listed.as_ref() {
-            return agents.clone();
-        }
-        let agents = self.describe_all().await;
-        *listed = Some(agents.clone());
-        agents
-    }
-
-    /// Lists every agent again, as after one is installed or signed in.
-    pub(crate) async fn relist(&self) -> Vec<Agent> {
-        let mut listed = self.listed.lock().await;
-        let agents = self.describe_all().await;
-        *listed = Some(agents.clone());
-        agents
-    }
-
-    async fn describe_all(&self) -> Vec<Agent> {
-        let [claude, codex, antigravity] = Runtime::ALL.map(|runtime| self.describe(runtime));
-        let (claude, codex, antigravity) = tokio::join!(claude, codex, antigravity);
-        vec![claude, codex, antigravity]
-    }
-
-    async fn describe(&self, runtime: Runtime) -> Agent {
-        let found = match self.program(runtime).await {
-            Ok(found) => found.map_err(|missing| missing.to_string()),
-            Err(error) => Err(error.to_string()),
-        };
-        let listed = match found {
-            Ok(program) => ferro_agents::models(runtime, &program).await,
-            Err(problem) => Err(problem),
-        };
-        match listed {
-            Ok(models) => Agent {
-                runtime,
-                problem: None,
-                models,
-                capabilities: capabilities(runtime),
-            },
-            Err(problem) => {
-                tracing::warn!(runtime = runtime.as_str(), %problem, "couldn't list an agent's models");
-                Agent {
-                    runtime,
-                    problem: Some(problem),
-                    models: Vec::new(),
-                    capabilities: capabilities(runtime),
-                }
-            }
-        }
-    }
+    format!(
+        "{FENCE}\n{}\n{FENCE}\n{}\n",
+        header.join("\n"),
+        definition.instructions.trim()
+    )
 }
 
-fn capabilities(runtime: Runtime) -> Capabilities {
-    Capabilities {
-        steer: ferro_agents::steers(runtime),
+/// The file an agent is kept in: its name in lowercase words joined by dashes.
+pub(crate) fn file_name(name: &str) -> String {
+    let words: Vec<String> = name
+        .split(|char: char| !char.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .map(str::to_lowercase)
+        .collect();
+    let stem = if words.is_empty() {
+        "agent".to_string()
+    } else {
+        words.join("-")
+    };
+    format!("{stem}.{EXTENSION}")
+}
+
+/// Each agent file in `dir` with its text, by file name. A missing folder has none.
+pub(crate) async fn files(dir: &Path) -> Vec<(PathBuf, String)> {
+    let Ok(mut entries) = tokio::fs::read_dir(dir).await else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    while let Ok(Some(entry)) = entries.next_entry().await {
+        let path = entry.path();
+        if path.extension().and_then(|extension| extension.to_str()) != Some(EXTENSION) {
+            continue;
+        }
+        if let Ok(text) = tokio::fs::read_to_string(&path).await {
+            found.push((path, text));
+        }
+        if found.len() == MAX_FILES {
+            break;
+        }
+    }
+    found.sort_by(|(a, _), (b, _)| a.cmp(b));
+    found
+}
+
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn unquoted(value: &str) -> &str {
+    ['"', '\'']
+        .iter()
+        .find_map(|quote| value.strip_prefix(*quote)?.strip_suffix(*quote))
+        .unwrap_or(value)
+}
+
+/// An enum by the name it has in the protocol, such as `claude` or `xHigh`.
+fn named<T: DeserializeOwned>(text: &str) -> Option<T> {
+    serde_json::from_value(Value::String(text.to_string())).ok()
+}
+
+fn name_of<T: Serialize>(value: &T) -> Option<String> {
+    serde_json::to_value(value)
+        .ok()?
+        .as_str()
+        .map(str::to_string)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_reads_back_as_it_was_written() {
+        let definition = Definition {
+            name: "Copywriter".into(),
+            description: "Product copy: plain words".into(),
+            instructions: "Write plainly.\n\n- Sentence case.".into(),
+            provider: Some(Provider::Codex),
+            model: Some("gpt-5.5".into()),
+            effort: Some(Effort::XHigh),
+            color: Some("amber".into()),
+        };
+        assert_eq!(parse(&render(&definition)), Some(definition));
+    }
+
+    #[test]
+    fn a_hand_written_file_reads_with_quotes_and_unknown_keys() {
+        let text = "---\nname: \"Test writer\"\ndescription: Tests first\ntools: Read\neffort: \
+                    wild\n---\nCover the edges.\n";
+        let definition = parse(text).expect("it names an agent");
+        assert_eq!(definition.name, "Test writer");
+        assert_eq!(definition.effort, None);
+        assert_eq!(definition.instructions, "Cover the edges.");
+    }
+
+    #[test]
+    fn a_file_from_before_providers_still_names_its_provider() {
+        let definition = parse("---\nname: Old\nruntime: codex\n---\nbody").expect("an agent");
+        assert_eq!(definition.provider, Some(Provider::Codex));
+    }
+
+    #[test]
+    fn a_file_without_a_name_is_not_an_agent() {
+        assert_eq!(parse("---\ndescription: x\n---\nbody"), None);
+        assert_eq!(parse("just text"), None);
+    }
+
+    #[test]
+    fn names_become_plain_file_names() {
+        assert_eq!(file_name("Docs & API writer"), "docs-api-writer.md");
+        assert_eq!(file_name("../.."), "agent.md");
     }
 }

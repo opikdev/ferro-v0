@@ -1,4 +1,4 @@
-import type { ProjectId, Runtime, Task, Thread } from '@ferro/protocol'
+import type { ProjectId, Provider, Task, Thread } from '@ferro/protocol'
 
 import { goalSummary, piecesOf, threadStatus } from '@/features/tasks/progress'
 
@@ -13,17 +13,17 @@ export const GROUPS: readonly { id: Group; label: string }[] = [
 
 export interface Filter {
   hiddenProjects: readonly ProjectId[]
-  hiddenRuntimes: readonly Runtime[]
+  hiddenProviders: readonly Provider[]
 }
 
 export function isFiltered(filter: Filter): boolean {
-  return filter.hiddenProjects.length > 0 || filter.hiddenRuntimes.length > 0
+  return filter.hiddenProjects.length > 0 || filter.hiddenProviders.length > 0
 }
 
 export function passes(thread: Thread, filter: Filter): boolean {
   return (
     !filter.hiddenProjects.includes(thread.project) &&
-    !filter.hiddenRuntimes.includes(thread.runtime)
+    !filter.hiddenProviders.includes(thread.provider)
   )
 }
 

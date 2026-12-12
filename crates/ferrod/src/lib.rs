@@ -16,9 +16,9 @@ mod lifecycle;
 mod lock;
 mod logging;
 mod mcp;
-mod named_agents;
 mod package_json;
 mod project_config;
+mod providers;
 mod readiness;
 mod setup;
 mod speech;
@@ -37,15 +37,15 @@ use std::time::Duration;
 
 use axum::Router;
 use axum::routing::get;
-use ferro_protocol::Runtime;
+use ferro_protocol::Provider;
 use tokio::net::UnixListener;
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
 
-use crate::agents::Agents;
 use crate::daemon::Daemon;
 use crate::lifecycle::Activity;
 use crate::lock::InstanceLock;
+use crate::providers::Providers;
 use crate::speech::{PARAKEET, Speech};
 use crate::store::Store;
 use crate::terminals::Terminals;
@@ -68,8 +68,8 @@ const NOTICE_BUFFER: usize = 4096;
 pub struct Options {
     /// The daemon exits after this long with no client connected and no agent working.
     pub idle_timeout: Duration,
-    /// Where to find an agent's CLI instead of on the user's `PATH`.
-    pub agents: HashMap<Runtime, PathBuf>,
+    /// Where to find a provider's CLI instead of on the user's `PATH`.
+    pub providers: HashMap<Provider, PathBuf>,
     /// Where to find GitHub's `gh` CLI instead of on the user's `PATH`.
     pub gh: Option<PathBuf>,
     /// How often an open pull request's CI is looked at.
@@ -84,7 +84,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             idle_timeout: Duration::from_secs(30),
-            agents: HashMap::new(),
+            providers: HashMap::new(),
             gh: None,
             pr_poll: Duration::from_secs(30),
             tool_program: None,
@@ -121,7 +121,7 @@ pub async fn run(home: &Home, options: Options) -> Result<(), RunError> {
     let threads = Threads::open(
         store,
         home,
-        Agents::new(options.agents),
+        Providers::new(options.providers),
         notices,
         Arc::clone(&activity),
         Arc::clone(&terminals),

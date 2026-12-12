@@ -12,8 +12,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use ferro_protocol::{
-    EventBody, ItemKind, Notification, Outcome, Project, PromptSource, Request, RequestId,
-    Response, Runtime, Thread, ThreadEvent, ThreadState,
+    EventBody, ItemKind, Notification, Outcome, Project, PromptSource, Provider, Request,
+    RequestId, Response, Thread, ThreadEvent, ThreadState,
 };
 use ferrod::{Home, Options, RunError};
 use futures_util::{SinkExt as _, StreamExt as _};
@@ -37,7 +37,7 @@ pub struct Running {
     pub task: Task,
 }
 
-/// A daemon on a runtime of its own, so that crashing it takes every task it spawned along.
+/// A daemon on a provider of its own, so that crashing it takes every task it spawned along.
 /// Aborting only `run`'s future would leave the old daemon's connections, turns and schedulers
 /// alive in the test process, writing to the home the restarted daemon is recovering.
 pub struct Task {
@@ -102,8 +102,8 @@ impl Task {
 /// A daemon with Claude Code replaced by `claude`, a shell script, when given.
 pub async fn daemon(claude: Option<&str>, idle_timeout: Duration) -> Running {
     let (dir, home) = temp_home();
-    let agents = claude
-        .map(|script| (Runtime::Claude, fake_claude(dir.path(), script)))
+    let providers = claude
+        .map(|script| (Provider::Claude, fake_claude(dir.path(), script)))
         .into_iter()
         .collect();
     spawn(
@@ -111,7 +111,7 @@ pub async fn daemon(claude: Option<&str>, idle_timeout: Duration) -> Running {
         home,
         Options {
             idle_timeout,
-            agents,
+            providers,
             ..Options::default()
         },
     )
@@ -160,7 +160,7 @@ pub async fn create_from(
     client
         .result(
             "thread.create",
-            json!({ "project": project.id, "prompt": prompt, "runtime": "claude", "model": null, "effort": null, "workflow": workflow, "kind": "task", "workIn": "worktree", "from": from }),
+            json!({ "project": project.id, "prompt": prompt, "provider": "claude", "model": null, "effort": null, "workflow": workflow, "kind": "task", "workIn": "worktree", "from": from }),
         )
         .await
 }
@@ -170,7 +170,7 @@ pub async fn create_goal(client: &mut Client, project: &Project, prompt: &str) -
     client
         .result(
             "thread.create",
-            json!({ "project": project.id, "prompt": prompt, "runtime": "claude", "model": null, "effort": null, "workflow": null, "kind": "goal", "workIn": "worktree" }),
+            json!({ "project": project.id, "prompt": prompt, "provider": "claude", "model": null, "effort": null, "workflow": null, "kind": "goal", "workIn": "worktree" }),
         )
         .await
 }

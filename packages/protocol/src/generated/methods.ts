@@ -36,7 +36,6 @@ import type { ListFiles } from "./ListFiles";
 import type { ListTerminals } from "./ListTerminals";
 import type { LocateProject } from "./LocateProject";
 import type { MoveTask } from "./MoveTask";
-import type { NamedAgent } from "./NamedAgent";
 import type { NewTask } from "./NewTask";
 import type { OpenTerminal } from "./OpenTerminal";
 import type { PinThread } from "./PinThread";
@@ -44,6 +43,7 @@ import type { Project } from "./Project";
 import type { ProjectConfigView } from "./ProjectConfigView";
 import type { ProjectRef } from "./ProjectRef";
 import type { ProjectSetup } from "./ProjectSetup";
+import type { ProviderInfo } from "./ProviderInfo";
 import type { QueuedRef } from "./QueuedRef";
 import type { ReadFile } from "./ReadFile";
 import type { Readiness } from "./Readiness";
@@ -53,7 +53,7 @@ import type { RevertChange } from "./RevertChange";
 import type { RevertUndo } from "./RevertUndo";
 import type { RewindTurn } from "./RewindTurn";
 import type { RunSetup } from "./RunSetup";
-import type { SaveNamedAgent } from "./SaveNamedAgent";
+import type { SaveAgent } from "./SaveAgent";
 import type { SendTurn } from "./SendTurn";
 import type { SetCommitter } from "./SetCommitter";
 import type { SetMergeWhenGreen } from "./SetMergeWhenGreen";
@@ -80,7 +80,7 @@ import type { VersionInfo } from "./VersionInfo";
 import type { WorktreeFile } from "./WorktreeFile";
 import type { WriteTerminal } from "./WriteTerminal";
 
-export const PROTOCOL_VERSION = 26;
+export const PROTOCOL_VERSION = 27;
 
 export interface Methods {
   "daemon.version": { params: null; result: VersionInfo };
@@ -110,8 +110,8 @@ export interface Methods {
   "settings.set": { params: Settings; result: Settings };
   "spend.today": { params: null; result: Spend };
   "spend.history": { params: null; result: Array<SpendDay> };
-  "agent.list": { params: null; result: Array<Agent> };
-  "agent.refresh": { params: null; result: Array<Agent> };
+  "provider.list": { params: null; result: Array<ProviderInfo> };
+  "provider.refresh": { params: null; result: Array<ProviderInfo> };
   "thread.list": { params: null; result: Array<Thread> };
   "thread.create": { params: CreateThread; result: Thread };
   "thread.events": { params: ThreadEvents; result: Array<ThreadEvent> };
@@ -171,7 +171,7 @@ export interface Methods {
   "board.task": { params: BoardTask; result: string };
   "board.search": { params: BoardSearch; result: string };
   "board.file": { params: BoardFile; result: string };
-  "namedAgent.list": { params: null; result: Array<NamedAgent> };
-  "namedAgent.save": { params: SaveNamedAgent; result: NamedAgent };
-  "namedAgent.delete": { params: AgentRef; result: null };
+  "agent.list": { params: null; result: Array<Agent> };
+  "agent.save": { params: SaveAgent; result: Agent };
+  "agent.delete": { params: AgentRef; result: null };
 }

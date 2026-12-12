@@ -1,4 +1,4 @@
-import type { Issue, Project, Runtime, Task } from '@ferro/protocol'
+import type { Issue, Project, Provider, Task } from '@ferro/protocol'
 import { GithubIcon, Task01Icon } from '@hugeicons/core-free-icons'
 import { useState } from 'react'
 
@@ -20,11 +20,11 @@ const READY_STATUSES = new Set<Task['status']>(['triage', 'backlog'])
  */
 export function ReadyList({
   project,
-  runtime,
+  provider,
   onPick,
 }: {
   project: Project
-  runtime: Runtime
+  provider: Provider
   onPick: (issue: Issue) => void
 }) {
   const tasks = useTasks((state) => state.tasks)
@@ -61,7 +61,7 @@ export function ReadyList({
             key={issue.number}
             issue={issue}
             project={project}
-            runtime={runtime}
+            provider={provider}
             onPick={onPick}
           />
         ))}
@@ -95,12 +95,12 @@ function TaskRow({ task, project }: { task: Task; project: Project }) {
 function IssueRow({
   issue,
   project,
-  runtime,
+  provider,
   onPick,
 }: {
   issue: Issue
   project: Project
-  runtime: Runtime
+  provider: Provider
   onPick: (issue: Issue) => void
 }) {
   const [making, setMaking] = useState(false)
@@ -117,7 +117,7 @@ function IssueRow({
       blockedBy: [],
       delegate: 'agent',
       workflow: 'ship',
-      runtime,
+      provider,
       model: null,
       effort: null,
       agent: null,

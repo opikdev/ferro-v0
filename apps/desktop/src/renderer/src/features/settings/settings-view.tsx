@@ -5,9 +5,9 @@ import { BrowserPage } from './browser-page'
 import { BudgetsPage } from './budgets-page'
 import { DictationPage } from './dictation-page'
 import { KeyboardPage } from './keyboard-page'
-import { NamedAgentsPage } from './named-agents'
 import { NotificationsPage } from './notifications-page'
 import { ProjectsPage } from './projects-page'
+import { ProvidersPage } from './providers-page'
 import { closeSettings, type SettingsPage } from './store'
 
 /** Something open over the page that takes Escape for itself. */
@@ -28,8 +28,8 @@ export function SettingsView({ page }: { page: SettingsPage }) {
     <main className="relative min-w-0 flex-1 overflow-hidden rounded-xl bg-card">
       <div aria-hidden className="absolute inset-x-0 top-0 h-6 drag-region" />
       {page === 'projects' && <ProjectsPage />}
+      {page === 'providers' && <ProvidersPage />}
       {page === 'agents' && <AgentsPage />}
-      {page === 'namedAgents' && <NamedAgentsPage />}
       {page === 'budgets' && <BudgetsPage />}
       {page === 'notifications' && <NotificationsPage />}
       {page === 'browser' && <BrowserPage />}

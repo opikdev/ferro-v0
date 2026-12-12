@@ -3,4 +3,4 @@
 /**
  * An agent CLI Ferro can run a thread on.
  */
-export type Runtime = "claude" | "codex" | "antigravity";
+export type Provider = "claude" | "codex" | "antigravity";

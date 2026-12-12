@@ -1,13 +1,13 @@
-import type { Runtime } from '@ferro/protocol'
+import type { Provider } from '@ferro/protocol'
 import { useId } from 'react'
 
 import { cn } from '@/lib/utils'
 
 const CLAUDE_COLOR = '#e2866a'
 
-/** Each agent's mark, so its threads and models are recognisable at a glance. */
-export function RuntimeLogo({ runtime, className }: { runtime: Runtime; className?: string }) {
-  switch (runtime) {
+/** Each provider's mark, so its threads and models are recognisable at a glance. */
+export function ProviderLogo({ provider, className }: { provider: Provider; className?: string }) {
+  switch (provider) {
     case 'claude':
       return (
         <svg viewBox="0 0 16 16" aria-hidden="true" className={cn('size-3.5 flex-none', className)}>

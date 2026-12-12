@@ -15,12 +15,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { AgentTile } from '@/features/agents/agent-tile'
-import { ModelPicker } from '@/features/agents/model-picker'
-import { choiceFor, useRoster } from '@/features/agents/named'
-import { useAgents } from '@/features/agents/store'
+import { choiceFor, useRoster } from '@/features/agents/store'
 import { useEscape } from '@/features/commands/escape'
 import { useIsHere, usePlace } from '@/features/layout/place'
 import { WORKFLOW_ORDER, WORKFLOWS } from '@/features/line/workflows'
+import { ModelPicker } from '@/features/providers/model-picker'
+import { useProviders } from '@/features/providers/store'
 import { openThread, useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
 
@@ -47,7 +47,7 @@ interface DetailProps {
   task: Task | null
   project: string
   /** What a new task starts with: the agent of the thread the Board is open beside. */
-  defaults: Pick<TaskFields, 'runtime' | 'model' | 'effort'>
+  defaults: Pick<TaskFields, 'provider' | 'model' | 'effort'>
   tasks: readonly Task[]
   onClose: () => void
   onOpen: (task: TaskId) => void
@@ -58,8 +58,8 @@ const DELEGATES: readonly { value: Task['delegate']; label: string; icon: IconSv
   { value: 'you', label: 'You', icon: UserIcon },
 ]
 
-/** Marks a Done-by choice as a named agent's, apart from the plain ones. */
-const NAMED_PREFIX = 'named:'
+/** Marks a Done-by choice as one of the user's agents, apart from the plain ones. */
+const AGENT_PREFIX = 'agent:'
 
 const NEW_STATUSES: readonly { value: TaskStatus; label: string }[] = [
   { value: 'todo', label: 'Todo' },
@@ -68,7 +68,7 @@ const NEW_STATUSES: readonly { value: TaskStatus; label: string }[] = [
 
 function fieldsOf(task: Task): TaskFields {
   const { title, description, criteria, priority, parent, blockedBy, delegate } = task
-  const { workflow, runtime, model, effort, agent } = task
+  const { workflow, provider, model, effort, agent } = task
   return {
     title,
     description,
@@ -78,7 +78,7 @@ function fieldsOf(task: Task): TaskFields {
     blockedBy,
     delegate,
     workflow,
-    runtime,
+    provider,
     model,
     effort,
     agent,
@@ -508,7 +508,7 @@ function Fields({
   editable: boolean
   onChange: (more: Partial<TaskFields>) => void
 }) {
-  const agents = useAgents((state) => state.agents)
+  const providers = useProviders((state) => state.providers)
   const projectInfo = useThreads((state) => state.projects.find((each) => each.id === project))
   const priority = PRIORITIES.find(({ id }) => id === fields.priority)
   const parent = tasks.find((each) => each.id === fields.parent)
@@ -558,11 +558,11 @@ function Fields({
               <ReadOnly text={WORKFLOWS[fields.workflow].name} />
             )}
           </Property>
-          {editable && agents && fields.model !== null && (
-            <Property label="Agent">
+          {editable && providers && fields.model !== null && (
+            <Property label="Runs on">
               <ModelPicker
-                agents={agents}
-                choice={{ runtime: fields.runtime, model: fields.model, effort: fields.effort }}
+                providers={providers}
+                choice={{ provider: fields.provider, model: fields.model, effort: fields.effort }}
                 onChoose={(choice) => onChange(choice)}
               />
             </Property>
@@ -633,7 +633,7 @@ function Fields({
   )
 }
 
-/** Who does a task: an agent, one of the user's named agents, or the user. */
+/** Who does a task: an agent, one of the user's agents, or the user. */
 function DoneBy({
   fields,
   project,
@@ -646,14 +646,14 @@ function DoneBy({
   onChange: (more: Partial<TaskFields>) => void
 }) {
   const roster = useRoster(project)
-  const agents = useAgents((state) => state.agents)
-  const named = fields.delegate === 'agent' ? fields.agent : null
-  const found = roster.find((each) => each.name === named)
+  const providers = useProviders((state) => state.providers)
+  const agentName = fields.delegate === 'agent' ? fields.agent : null
+  const found = roster.find((each) => each.name === agentName)
   const plain = DELEGATES.find(({ value }) => value === fields.delegate)
-  const current = named ? (
+  const current = agentName ? (
     <>
-      <AgentTile agent={found ?? { name: named, color: null }} small />
-      <span className="truncate">{found ? named : `${named} (missing)`}</span>
+      <AgentTile agent={found ?? { name: agentName, color: null }} small />
+      <span className="truncate">{found ? agentName : `${agentName} (missing)`}</span>
     </>
   ) : (
     plain && (
@@ -667,8 +667,8 @@ function DoneBy({
   const pickNamed = (name: string) => {
     const agent = roster.find((each) => each.name === name)
     if (!agent) return
-    const own = { runtime: fields.runtime, model: fields.model ?? '', effort: fields.effort }
-    const picked = agents ? choiceFor(agent, agents, own) : own
+    const own = { provider: fields.provider, model: fields.model ?? '', effort: fields.effort }
+    const picked = providers ? choiceFor(agent, providers, own) : own
     // Only the agent's own setup changes the model; otherwise the task keeps its own.
     onChange({ delegate: 'agent', agent: name, ...(picked !== own && picked) })
   }
@@ -681,7 +681,7 @@ function DoneBy({
         {current}
       </DropdownMenuTrigger>
       <DropdownMenuContent className="max-h-80 min-w-48">
-        <DropdownMenuRadioGroup value={named ? `${NAMED_PREFIX}${named}` : fields.delegate}>
+        <DropdownMenuRadioGroup value={agentName ? `${AGENT_PREFIX}${agentName}` : fields.delegate}>
           <DropdownMenuRadioItem
             value="agent"
             onClick={() => onChange({ delegate: 'agent', agent: null })}
@@ -692,7 +692,7 @@ function DoneBy({
           {roster.map((agent) => (
             <DropdownMenuRadioItem
               key={`${agent.scope}/${agent.name}`}
-              value={`${NAMED_PREFIX}${agent.name}`}
+              value={`${AGENT_PREFIX}${agent.name}`}
               title={agent.description}
               onClick={() => pickNamed(agent.name)}
             >

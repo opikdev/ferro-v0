@@ -4,7 +4,7 @@ import type { Effort } from "./Effort";
 /**
  * A model an agent offers the signed-in account, as its own CLI lists it.
  */
-export type AgentModel = { 
+export type ProviderModel = { 
 /**
  * What the CLI takes to pick it.
  */

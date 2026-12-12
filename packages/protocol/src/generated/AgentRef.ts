@@ -3,6 +3,6 @@ import type { AgentScope } from "./AgentScope";
 import type { ProjectId } from "./ProjectId";
 
 /**
- * A named agent by where it lives and its name.
+ * An agent by where it lives and its name.
  */
 export type AgentRef = { scope: AgentScope, project: ProjectId | null, name: string, };

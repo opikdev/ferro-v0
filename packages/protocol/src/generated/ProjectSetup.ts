@@ -5,7 +5,7 @@ import type { McpServer } from "./McpServer";
 import type { ProjectCommand } from "./ProjectCommand";
 
 /**
- * What a project configures that runs code: hooks, MCP servers, plugins, named agents and the
+ * What a project configures that runs code: hooks, MCP servers, plugins, agents and the
  * commands in its `.ferro/project.toml`.
  */
 export type ProjectSetup = { hooks: Array<Hook>, mcpServers: Array<McpServer>, 
@@ -14,7 +14,7 @@ export type ProjectSetup = { hooks: Array<Hook>, mcpServers: Array<McpServer>,
  */
 plugins: Array<string>, 
 /**
- * Its named agents' files, whose instructions its agents would follow.
+ * Its agents' files, whose instructions its threads would follow.
  */
 agents: Array<AgentFile>, 
 /**

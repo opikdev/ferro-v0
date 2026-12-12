@@ -37,7 +37,7 @@ fn fields(title: &str) -> Value {
         "blockedBy": [],
         "delegate": "you",
         "workflow": "ship",
-        "runtime": "claude",
+        "provider": "claude",
         "model": null,
         "effort": null,
     })

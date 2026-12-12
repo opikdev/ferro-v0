@@ -5,7 +5,6 @@ import { createRoot } from 'react-dom/client'
 import { syncKeymap } from '@/features/commands/use-keymap'
 
 import { App } from './app'
-import { syncNamedAgents } from './features/agents/named'
 import { syncAgents } from './features/agents/store'
 import { registerAppCommands } from './features/commands/app-commands'
 import { startEscape } from './features/commands/escape'
@@ -15,6 +14,7 @@ import { syncSpeech } from './features/dictation/store'
 import { mountFileIcons } from './features/files/file-icon'
 import { startNotifications } from './features/notifications/store'
 import { syncProjects } from './features/projects/store'
+import { syncProviders } from './features/providers/store'
 import { syncSettings } from './features/settings/store'
 import { syncNarrow } from './features/sidebar/store'
 import { syncTasks } from './features/tasks/store'
@@ -29,8 +29,8 @@ if (!root) throw new Error('index.html is missing #root')
 
 watchDaemonStatus()
 syncThreads()
+syncProviders()
 syncAgents()
-syncNamedAgents()
 syncProjects()
 syncTerminals()
 syncTasks()

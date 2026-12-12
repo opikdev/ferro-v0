@@ -2,7 +2,7 @@
 import type { AttachmentId } from "./AttachmentId";
 import type { Effort } from "./Effort";
 import type { ProjectId } from "./ProjectId";
-import type { Runtime } from "./Runtime";
+import type { Provider } from "./Provider";
 import type { ThreadKind } from "./ThreadKind";
 import type { WorkIn } from "./WorkIn";
 import type { Workflow } from "./Workflow";
@@ -11,7 +11,7 @@ export type CreateThread = { project: ProjectId,
 /**
  * The first message, which also names the thread.
  */
-prompt: string, runtime: Runtime, model: string | null, effort: Effort | null, 
+prompt: string, provider: Provider, model: string | null, effort: Effort | null, 
 /**
  * How far Ferro takes the change on its own; `None` leaves it to the user.
  */
@@ -26,6 +26,6 @@ from: string | null,
  */
 attachments: Array<AttachmentId>, 
 /**
- * The named agent whose instructions the thread's agent follows.
+ * The agent, by name, whose instructions the thread follows.
  */
 agent: string | null, };

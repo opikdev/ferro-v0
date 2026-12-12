@@ -5,7 +5,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use ferro_protocol::{CiState, Gate, Project, Runtime, SetupOutput, Stage, Thread, ThreadState};
+use ferro_protocol::{CiState, Gate, Project, Provider, SetupOutput, Stage, Thread, ThreadState};
 use ferrod::Options;
 use serde_json::{Value, json};
 
@@ -81,7 +81,7 @@ async fn factory(gh: bool) -> Running {
         home,
         Options {
             idle_timeout: LONG_IDLE,
-            agents: [(Runtime::Claude, claude)].into(),
+            providers: [(Provider::Claude, claude)].into(),
             gh,
             pr_poll: POLL,
             tool_program: None,
@@ -415,7 +415,7 @@ async fn a_change_waiting_to_ship_still_waits_after_a_restart() {
     let claude = dir.path().join("claude");
     let options = Options {
         idle_timeout: LONG_IDLE,
-        agents: [(Runtime::Claude, claude)].into(),
+        providers: [(Provider::Claude, claude)].into(),
         gh: None,
         pr_poll: POLL,
         tool_program: None,

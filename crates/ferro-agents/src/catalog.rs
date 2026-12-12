@@ -1,4 +1,4 @@
-//! The commands and skills each runtime reports, as `/` lists them.
+//! The commands and skills each provider reports, as `/` lists them.
 
 use ferro_protocol::AgentCommand;
 use serde_json::Value;

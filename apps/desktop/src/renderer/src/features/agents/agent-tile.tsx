@@ -1,15 +1,15 @@
-import type { NamedAgent } from '@ferro/protocol'
+import type { Agent } from '@ferro/protocol'
 
 import { cn } from '@/lib/utils'
 
-import { colorOf } from './named'
+import { colorOf } from './store'
 
-/** A named agent's initial on its colour, as projects are told apart by theirs. */
+/** An agent's initial on its colour, as projects are told apart by theirs. */
 export function AgentTile({
   agent,
   small = false,
 }: {
-  agent: Pick<NamedAgent, 'name' | 'color'>
+  agent: Pick<Agent, 'name' | 'color'>
   small?: boolean
 }) {
   return (

@@ -1,17 +1,17 @@
-//! Named agents: listing and saving their files, and what one adds to a session.
+//! Agents: listing and saving their files, and what one adds to a session.
 
 use std::path::{Path, PathBuf};
 
-use ferro_protocol::{AgentRef, AgentScope, NamedAgent, ProjectId, SaveNamedAgent, Thread, Trust};
+use ferro_protocol::{Agent, AgentRef, AgentScope, ProjectId, SaveAgent, Thread, Trust};
 
 use super::{ThreadError, Threads};
-use crate::named_agents::{self, Definition};
+use crate::agents::{self, Definition};
 use crate::setup;
 use crate::store::StoredProject;
 
 impl Threads {
-    /// The user's own named agents, then each project's.
-    pub(crate) async fn named_agents(&self) -> Result<Vec<NamedAgent>, ThreadError> {
+    /// The user's own agents, then each project's.
+    pub(crate) async fn agents(&self) -> Result<Vec<Agent>, ThreadError> {
         let mut all = personal(&self.personal_agents).await;
         for project in self.store.projects()? {
             all.extend(of_project(&project).await);
@@ -19,16 +19,13 @@ impl Threads {
         Ok(all)
     }
 
-    pub(crate) async fn save_named_agent(
-        &self,
-        request: SaveNamedAgent,
-    ) -> Result<NamedAgent, ThreadError> {
+    pub(crate) async fn save_named_agent(&self, request: SaveAgent) -> Result<Agent, ThreadError> {
         let definition = checked(&request)?;
         let project = self.agents_project(request.scope, request.project)?;
         let dir = self.agents_dir(request.scope, project.as_ref());
         let existing = in_dir(&dir).await;
         let previous = request.previous.as_deref();
-        let file = named_agents::file_name(&definition.name);
+        let file = agents::file_name(&definition.name);
         let taken = existing.iter().any(|(path, other)| {
             Some(other.name.as_str()) != previous
                 && (other.name.eq_ignore_ascii_case(&definition.name)
@@ -39,14 +36,14 @@ impl Threads {
         }
         let trusted = self.trusts_its_own(project.as_ref()).await;
         tokio::fs::create_dir_all(&dir).await?;
-        tokio::fs::write(dir.join(&file), named_agents::render(&definition)).await?;
+        tokio::fs::write(dir.join(&file), agents::render(&definition)).await?;
         if let Some((old, _)) = existing.iter().find(|(path, other)| {
             Some(other.name.as_str()) == previous && path.file_name() != Some(file.as_ref())
         }) {
             tokio::fs::remove_file(old).await?;
         }
         self.keep_trusted(project.as_ref(), trusted).await?;
-        tracing::info!(scope = ?request.scope, "saved a named agent");
+        tracing::info!(scope = ?request.scope, "saved an agent");
         Ok(described(
             definition,
             request.scope,
@@ -66,19 +63,19 @@ impl Threads {
         let trusted = self.trusts_its_own(project.as_ref()).await;
         tokio::fs::remove_file(path).await?;
         self.keep_trusted(project.as_ref(), trusted).await?;
-        tracing::info!(scope = ?agent.scope, "deleted a named agent");
+        tracing::info!(scope = ?agent.scope, "deleted an agent");
         Ok(())
     }
 
-    /// The named agents a project's work can go to: its own once trusted, then the user's own
+    /// The agents a project's work can go to: its own once trusted, then the user's own
     /// that it doesn't shadow.
-    pub(super) async fn roster(&self, project: ProjectId) -> Result<Vec<NamedAgent>, ThreadError> {
+    pub(super) async fn roster(&self, project: ProjectId) -> Result<Vec<Agent>, ThreadError> {
         let project = self
             .store
             .project(project)?
             .ok_or(ThreadError::NoProject(project))?;
         let own = of_project(&project).await;
-        let mut roster: Vec<NamedAgent> = personal(&self.personal_agents)
+        let mut roster: Vec<Agent> = personal(&self.personal_agents)
             .await
             .into_iter()
             .filter(|agent| !own.iter().any(|each| each.name == agent.name))
@@ -87,12 +84,12 @@ impl Threads {
         Ok(roster)
     }
 
-    /// The named agent called `name` that work in `project` can go to.
+    /// The agent called `name` that work in `project` can go to.
     pub(super) async fn named_agent(
         &self,
         project: ProjectId,
         name: &str,
-    ) -> Result<NamedAgent, ThreadError> {
+    ) -> Result<Agent, ThreadError> {
         self.roster(project)
             .await?
             .into_iter()
@@ -138,7 +135,7 @@ impl Threads {
 
     fn agents_dir(&self, scope: AgentScope, project: Option<&StoredProject>) -> PathBuf {
         match (scope, project) {
-            (AgentScope::Project, Some(project)) => project.path.join(named_agents::PROJECT_DIR),
+            (AgentScope::Project, Some(project)) => project.path.join(agents::PROJECT_DIR),
             _ => self.personal_agents.clone(),
         }
     }
@@ -169,7 +166,7 @@ impl Threads {
     }
 }
 
-async fn personal(dir: &Path) -> Vec<NamedAgent> {
+async fn personal(dir: &Path) -> Vec<Agent> {
     in_dir(dir)
         .await
         .into_iter()
@@ -177,23 +174,23 @@ async fn personal(dir: &Path) -> Vec<NamedAgent> {
         .collect()
 }
 
-async fn of_project(project: &StoredProject) -> Vec<NamedAgent> {
+async fn of_project(project: &StoredProject) -> Vec<Agent> {
     let usable = setup::trust(
         &setup::read(&project.path).await,
         project.trusted_setup.as_ref(),
     ) == Trust::Trusted;
-    in_dir(&project.path.join(named_agents::PROJECT_DIR))
+    in_dir(&project.path.join(agents::PROJECT_DIR))
         .await
         .into_iter()
         .map(|(_, definition)| described(definition, AgentScope::Project, Some(project.id), usable))
         .collect()
 }
 
-/// The named agents in `dir`, by file; a later file with a name already seen is left out.
+/// The agents in `dir`, by file; a later file with a name already seen is left out.
 async fn in_dir(dir: &Path) -> Vec<(PathBuf, Definition)> {
     let mut found: Vec<(PathBuf, Definition)> = Vec::new();
-    for (path, text) in named_agents::files(dir).await {
-        if let Some(definition) = named_agents::parse(&text)
+    for (path, text) in agents::files(dir).await {
+        if let Some(definition) = agents::parse(&text)
             && !found.iter().any(|(_, each)| each.name == definition.name)
         {
             found.push((path, definition));
@@ -207,12 +204,12 @@ fn described(
     scope: AgentScope,
     project: Option<ProjectId>,
     usable: bool,
-) -> NamedAgent {
-    NamedAgent {
+) -> Agent {
+    Agent {
         name: definition.name,
         description: definition.description,
         instructions: definition.instructions,
-        runtime: definition.runtime,
+        provider: definition.provider,
         model: definition.model,
         effort: definition.effort,
         color: definition.color,
@@ -222,21 +219,21 @@ fn described(
     }
 }
 
-fn checked(request: &SaveNamedAgent) -> Result<Definition, ThreadError> {
+fn checked(request: &SaveAgent) -> Result<Definition, ThreadError> {
     let name = request
         .name
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
-    if name.is_empty() || name.chars().count() > named_agents::MAX_NAME_CHARS {
+    if name.is_empty() || name.chars().count() > agents::MAX_NAME_CHARS {
         return Err(ThreadError::BadAgent("a name needs 1 to 40 characters"));
     }
-    if request.description.chars().count() > named_agents::MAX_DESCRIPTION_CHARS {
+    if request.description.chars().count() > agents::MAX_DESCRIPTION_CHARS {
         return Err(ThreadError::BadAgent(
             "keep when to use it under 200 characters",
         ));
     }
-    if request.instructions.len() > named_agents::MAX_INSTRUCTIONS_BYTES {
+    if request.instructions.len() > agents::MAX_INSTRUCTIONS_BYTES {
         return Err(ThreadError::BadAgent("keep the instructions under 24 KB"));
     }
     let text = |value: &Option<String>| {
@@ -250,9 +247,9 @@ fn checked(request: &SaveNamedAgent) -> Result<Definition, ThreadError> {
         name,
         description: request.description.trim().to_owned(),
         instructions: request.instructions.trim().to_owned(),
-        runtime: request.runtime,
+        provider: request.provider,
         // A model belongs to one agent; with no agent picked it would be read as another's.
-        model: request.runtime.and(text(&request.model)),
+        model: request.provider.and(text(&request.model)),
         effort: request.effort,
         color: text(&request.color),
     })

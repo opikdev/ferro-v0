@@ -259,7 +259,7 @@ impl Threads {
                 .map_or_default(|own| vec![own.id]),
             delegate: Delegate::Agent,
             workflow: own.map_or(Workflow::Ship, |own| own.workflow),
-            runtime: asker.thread.runtime,
+            provider: asker.thread.provider,
             agent: None,
             model: asker.thread.model.clone(),
             effort: asker.thread.effort,

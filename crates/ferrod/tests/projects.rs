@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use ferro_protocol::{
-    GitIdentity, Outcome, Project, ProjectColor, Readiness, Runtime, SignIn, Thread, ThreadState,
+    GitIdentity, Outcome, Project, ProjectColor, Provider, Readiness, SignIn, Thread, ThreadState,
 };
 use ferrod::Options;
 use serde_json::{Value, json};
@@ -59,13 +59,13 @@ async fn projects(client: &mut Client) -> Vec<Project> {
 /// sessions are the test's, not the machine's.
 async fn with_home(claude: Option<&str>) -> (Running, TempDir) {
     let user = tempfile::tempdir().expect("a home for the user");
-    let agents: HashMap<Runtime, PathBuf> = claude
-        .map(|script| (Runtime::Claude, fake_claude(user.path(), script)))
+    let providers: HashMap<Provider, PathBuf> = claude
+        .map(|script| (Provider::Claude, fake_claude(user.path(), script)))
         .into_iter()
         .collect();
     let running = start(Options {
         idle_timeout: LONG_IDLE,
-        agents,
+        providers,
         user_home: Some(user.path().to_path_buf()),
         ..Options::default()
     })
@@ -162,7 +162,7 @@ async fn a_moved_project_is_found_again_only_at_the_same_repository() {
     let started = client
         .call(
             "thread.create",
-            json!({ "project": project.id, "prompt": "Hi", "runtime": "claude", "model": null, "effort": null, "workflow": null, "kind": "task", "workIn": "worktree" }),
+            json!({ "project": project.id, "prompt": "Hi", "provider": "claude", "model": null, "effort": null, "workflow": null, "kind": "task", "workIn": "worktree" }),
         )
         .await
         .outcome;
@@ -291,9 +291,9 @@ async fn the_first_run_check_says_an_agent_is_signed_out() {
 
     let readiness: Readiness = client.result("setup.check", json!({})).await;
     let claude = readiness
-        .agents
+        .providers
         .iter()
-        .find(|agent| agent.runtime == Runtime::Claude)
+        .find(|each| each.provider == Provider::Claude)
         .expect("Claude is checked");
     assert_eq!(
         (

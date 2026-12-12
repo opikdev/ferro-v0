@@ -73,11 +73,11 @@ export function ThreadList() {
   const tasks = useTasks((state) => state.tasks)
   const current = useSelectedThread()
   const hiddenProjects = useSidebar((sidebar) => sidebar.hiddenProjects)
-  const hiddenRuntimes = useSidebar((sidebar) => sidebar.hiddenRuntimes)
+  const hiddenProviders = useSidebar((sidebar) => sidebar.hiddenProviders)
   const folded = useSidebar((sidebar) => sidebar.folded)
   const [hovered, setHovered] = useState(false)
 
-  const filter = { hiddenProjects, hiddenRuntimes }
+  const filter = { hiddenProjects, hiddenProviders }
   const live = grouped(threads, tasks, filter)
   const groups = useStableGroups(live, hovered)
   const order = GROUPS.flatMap(({ id }) =>

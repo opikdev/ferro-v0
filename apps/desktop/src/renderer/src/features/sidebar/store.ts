@@ -1,4 +1,4 @@
-import type { ProjectId, Runtime, Thread, ThreadId } from '@ferro/protocol'
+import type { ProjectId, Provider, Thread, ThreadId } from '@ferro/protocol'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
@@ -16,7 +16,7 @@ interface SidebarPrefs {
   /** Goals the user folded or unfolded; others show their tasks unless they're done. */
   goalFolds: Partial<Record<ThreadId, boolean>>
   hiddenProjects: ProjectId[]
-  hiddenRuntimes: Runtime[]
+  hiddenProviders: Provider[]
 }
 
 const STORAGE_KEY = 'ferro.sidebar'
@@ -29,7 +29,7 @@ export const useSidebar = create<SidebarPrefs>()(
       folded: { needsYou: false, working: false, done: true },
       goalFolds: {},
       hiddenProjects: [],
-      hiddenRuntimes: [],
+      hiddenProviders: [],
     }),
     { name: STORAGE_KEY },
   ),
@@ -110,7 +110,7 @@ export function syncNarrow(): () => void {
 }
 
 export function clearFilter(): void {
-  useSidebar.setState({ hiddenProjects: [], hiddenRuntimes: [] })
+  useSidebar.setState({ hiddenProjects: [], hiddenProviders: [] })
 }
 
 /** Fetches the archived threads for the Archived view. */

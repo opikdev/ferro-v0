@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{ProjectId, Runtime, TerminalSize};
+use crate::{ProjectId, Provider, TerminalSize};
 
 /// Asks what's in the way of running threads.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -16,7 +16,7 @@ pub struct CheckSetup {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Readiness {
-    pub agents: Vec<AgentReadiness>,
+    pub providers: Vec<ProviderReadiness>,
     pub git: GitReadiness,
     /// For a project on GitHub, where `gh` lets threads open pull requests, or when no project
     /// was named, as on first run.
@@ -25,8 +25,8 @@ pub struct Readiness {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct AgentReadiness {
-    pub runtime: Runtime,
+pub struct ProviderReadiness {
+    pub provider: Provider,
     /// `None` when its CLI isn't installed.
     pub version: Option<String>,
     pub signed_in: SignIn,

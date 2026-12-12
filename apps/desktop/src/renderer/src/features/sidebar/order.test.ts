@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { frozenOrder, grouped } from './order'
 
-const NO_FILTER = { hiddenProjects: [], hiddenRuntimes: [] }
+const NO_FILTER = { hiddenProjects: [], hiddenProviders: [] }
 
 function thread(id: string, extra: Partial<Thread> = {}): Thread {
   return {
@@ -12,7 +12,7 @@ function thread(id: string, extra: Partial<Thread> = {}): Thread {
     title: id,
     kind: 'task',
     goal: null,
-    runtime: 'claude',
+    provider: 'claude',
     model: null,
     effort: null,
     state: 'idle',
@@ -84,10 +84,10 @@ describe('grouped', () => {
       [
         thread('kept'),
         thread('other project', { project: 'q' }),
-        thread('codex', { runtime: 'codex' }),
+        thread('codex', { provider: 'codex' }),
       ],
       [],
-      { hiddenProjects: ['q'], hiddenRuntimes: ['codex'] },
+      { hiddenProjects: ['q'], hiddenProviders: ['codex'] },
     )
     expect(ids(groups.done)).toEqual(['kept'])
   })

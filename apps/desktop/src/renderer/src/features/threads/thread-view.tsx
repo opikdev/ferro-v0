@@ -20,14 +20,14 @@ import {
   useMessageScrollerScrollable,
 } from '@/components/ui/message-scroller'
 import { Skeleton } from '@/components/ui/skeleton'
-import { AGENT_ROLE, PLANNER_ROLE } from '@/features/agents/names'
-import { useAgents } from '@/features/agents/store'
-import { ThreadModelPicker } from '@/features/agents/thread-model-picker'
 import { CommentChips } from '@/features/changes/comment-chips'
 import { clearComments, useComments, withComments } from '@/features/changes/comments'
 import { useWorktreeVersion } from '@/features/files/use-worktree-version'
 import { usePlaceCommand } from '@/features/layout/use-place-command'
 import { LineWidget } from '@/features/line/line-widget'
+import { AGENT_ROLE, PLANNER_ROLE } from '@/features/providers/names'
+import { useProviders } from '@/features/providers/store'
+import { ThreadModelPicker } from '@/features/providers/thread-model-picker'
 import { showProject } from '@/features/settings/store'
 import { GoalTasks } from '@/features/tasks/goal-tasks'
 
@@ -73,10 +73,11 @@ export function ThreadView({ thread }: { thread: Thread }) {
   const goal = thread.kind === 'goal'
   const agent = goal ? PLANNER_ROLE : AGENT_ROLE
   const comments = useComments(thread.id)
-  const steers = useAgents(
+  const steers = useProviders(
     (state) =>
       turnRunning &&
-      (state.agents?.find((each) => each.runtime === thread.runtime)?.capabilities.steer ?? false),
+      (state.providers?.find((each) => each.provider === thread.provider)?.capabilities.steer ??
+        false),
   )
   const send = async (prompt: string, mode: SendMode, attachments: readonly Attachment[]) => {
     const sent = await sendTurn(thread.id, withComments(prompt, comments), mode, attachments)
@@ -310,7 +311,7 @@ function ThreadComposer({
   ...props
 }: ComponentProps<typeof Composer> & { thread: Thread }) {
   const files = useThreadFiles()?.files
-  const commands = useCommands(thread.project, thread.runtime, props.draft)
+  const commands = useCommands(thread.project, thread.provider, props.draft)
   const suggest = useMemo(
     () => fileSuggest(files ?? [], commandSuggest(commands)),
     [files, commands],

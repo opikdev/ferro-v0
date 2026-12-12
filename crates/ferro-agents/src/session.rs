@@ -1,7 +1,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use ferro_protocol::{AgentCommand, AgentModel, AgentRequest, Answer, Effort, Runtime};
+use ferro_protocol::{AgentCommand, AgentRequest, Answer, Effort, Provider, ProviderModel};
 use tokio::sync::mpsc;
 
 use crate::{AcpSession, AgentEvent, ClaudeSession, CodexSession, Mode};
@@ -26,7 +26,7 @@ pub struct SessionParams {
     pub readable: Vec<PathBuf>,
     /// Ferro's own tools for the agent, if it gets any.
     pub tools: Option<ToolServer>,
-    /// Added to what the agent is told, never in place of it: a named agent's instructions.
+    /// Added to what the session is told, never in place of it: the instructions of the agent it works as.
     pub instructions: Option<String>,
 }
 
@@ -75,14 +75,14 @@ impl Session {
     ///
     /// `SessionError::Spawn` when the process can't start.
     pub async fn start(
-        runtime: Runtime,
+        provider: Provider,
         params: SessionParams,
         events: mpsc::UnboundedSender<AgentEvent>,
     ) -> Result<Self, SessionError> {
-        Ok(match runtime {
-            Runtime::Claude => Self::Claude(ClaudeSession::start(params, events).await?),
-            Runtime::Codex => Self::Codex(CodexSession::start(params, events).await?),
-            Runtime::Antigravity => Self::Acp(AcpSession::start(params, events).await?),
+        Ok(match provider {
+            Provider::Claude => Self::Claude(ClaudeSession::start(params, events).await?),
+            Provider::Codex => Self::Codex(CodexSession::start(params, events).await?),
+            Provider::Antigravity => Self::Acp(AcpSession::start(params, events).await?),
         })
     }
 
@@ -152,51 +152,51 @@ impl Session {
     }
 }
 
-/// Whether a runtime takes a message in the middle of a turn.
+/// Whether a provider takes a message in the middle of a turn.
 #[must_use]
-pub const fn steers(runtime: Runtime) -> bool {
-    match runtime {
-        Runtime::Claude | Runtime::Codex => true,
-        Runtime::Antigravity => false,
+pub const fn steers(provider: Provider) -> bool {
+    match provider {
+        Provider::Claude | Provider::Codex => true,
+        Provider::Antigravity => false,
     }
 }
 
-/// The CLI each runtime runs, as found on the user's `PATH`.
+/// The CLI each provider runs, as found on the user's `PATH`.
 #[must_use]
-pub const fn program(runtime: Runtime) -> &'static str {
-    match runtime {
-        Runtime::Claude => "claude",
-        Runtime::Codex => "codex",
-        Runtime::Antigravity => "agy",
+pub const fn program(provider: Provider) -> &'static str {
+    match provider {
+        Provider::Claude => "claude",
+        Provider::Codex => "codex",
+        Provider::Antigravity => "agy",
     }
 }
 
-/// The commands and skills a runtime offers in `cwd`, for a message to start with.
+/// The commands and skills a provider offers in `cwd`, for a message to start with.
 ///
 /// # Errors
 ///
 /// A sentence saying why the CLI couldn't list them.
 pub async fn commands(
-    runtime: Runtime,
+    provider: Provider,
     program: &Path,
     cwd: &Path,
 ) -> Result<Vec<AgentCommand>, String> {
-    match runtime {
-        Runtime::Claude => crate::claude::commands(program, cwd).await,
-        Runtime::Codex => crate::codex::commands(program, cwd).await,
-        Runtime::Antigravity => crate::acp::commands(program, cwd).await,
+    match provider {
+        Provider::Claude => crate::claude::commands(program, cwd).await,
+        Provider::Codex => crate::codex::commands(program, cwd).await,
+        Provider::Antigravity => crate::acp::commands(program, cwd).await,
     }
 }
 
-/// The models a runtime offers the signed-in account, as its CLI lists them.
+/// The models a provider offers the signed-in account, as its CLI lists them.
 ///
 /// # Errors
 ///
 /// A sentence saying why the CLI couldn't list them.
-pub async fn models(runtime: Runtime, program: &Path) -> Result<Vec<AgentModel>, String> {
-    match runtime {
-        Runtime::Claude => crate::claude::models(program).await,
-        Runtime::Codex => crate::codex::models(program).await,
-        Runtime::Antigravity => crate::acp::models(program).await,
+pub async fn models(provider: Provider, program: &Path) -> Result<Vec<ProviderModel>, String> {
+    match provider {
+        Provider::Claude => crate::claude::models(program).await,
+        Provider::Codex => crate::codex::models(program).await,
+        Provider::Antigravity => crate::acp::models(program).await,
     }
 }

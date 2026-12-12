@@ -5,7 +5,8 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use ferro_protocol::{
-    AgentCommand, AgentModel, AgentRequest, Answer, Effort, Item, ItemKind, ItemStatus, TurnStatus,
+    AgentCommand, AgentRequest, Answer, Effort, Item, ItemKind, ItemStatus, ProviderModel,
+    TurnStatus,
 };
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt as _, BufReader};
@@ -419,7 +420,7 @@ impl Reader {
 /// # Errors
 ///
 /// When Codex can't start or won't list them.
-pub(crate) async fn models(program: &std::path::Path) -> Result<Vec<AgentModel>, String> {
+pub(crate) async fn models(program: &std::path::Path) -> Result<Vec<ProviderModel>, String> {
     let result = ask_once(program, "model/list", json!({}), "list its models").await?;
     Ok(model_list(&result["data"]))
 }
@@ -509,7 +510,7 @@ async fn ask_once(
     Err(format!("Codex closed before it could {doing}"))
 }
 
-fn model_list(data: &Value) -> Vec<AgentModel> {
+fn model_list(data: &Value) -> Vec<ProviderModel> {
     data.as_array()
         .into_iter()
         .flatten()
@@ -527,7 +528,7 @@ fn model_list(data: &Value) -> Vec<AgentModel> {
                 .and_then(|effort| effort.parse().ok())
                 .filter(|effort| efforts.contains(effort))
                 .or_else(|| efforts.first().copied());
-            Some(AgentModel {
+            Some(ProviderModel {
                 id: id.to_owned(),
                 name: model["displayName"].as_str().unwrap_or(id).to_owned(),
                 description: model["description"].as_str().map(str::to_owned),

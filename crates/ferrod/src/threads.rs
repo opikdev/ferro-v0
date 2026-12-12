@@ -1,9 +1,9 @@
+mod agents;
 mod board;
 mod config;
 mod goals;
 mod line;
 mod manage;
-mod named;
 mod projects;
 mod queue;
 mod review;
@@ -22,10 +22,11 @@ use std::time::{Duration, Instant};
 
 use ferro_agents::{AgentEvent, Mode, Session, SessionError, SessionParams};
 use ferro_protocol::{
-    Access, Agent, AgentRequest, Answer, Ask, Attachment, CheckResult, CreateThread, Effort,
-    EventBody, FileContent, Item, ItemDelta, ItemKind, ItemStatus, Line, Millis, Notice, ProjectId,
-    PromptSource, Queue, RpcError, Runtime, SetupOutput, Stage, TaskId, Thread, ThreadEvent,
-    ThreadId, ThreadKind, ThreadState, TurnId, TurnStatus, WorkIn, Worktree, WorktreeFile,
+    Access, AgentRequest, Answer, Ask, Attachment, CheckResult, CreateThread, Effort, EventBody,
+    FileContent, Item, ItemDelta, ItemKind, ItemStatus, Line, Millis, Notice, ProjectId,
+    PromptSource, Provider, ProviderInfo, Queue, RpcError, SetupOutput, Stage, TaskId, Thread,
+    ThreadEvent, ThreadId, ThreadKind, ThreadState, TurnId, TurnStatus, WorkIn, Worktree,
+    WorktreeFile,
 };
 use tokio::sync::{Mutex, broadcast, mpsc, watch};
 use tokio_util::sync::CancellationToken;
@@ -34,14 +35,13 @@ use self::board::{AgentTools, ToolToken};
 pub(crate) use self::line::ForgeOptions;
 use self::queue::WorkEnded;
 use self::title::title;
-use crate::agents::{Agents, NotInstalled};
 use crate::attachments::{AttachmentError, Attachments, STAGED_KEPT, with_attachments};
 use crate::files::{self, FileError};
 use crate::git::{self, GitError};
 use crate::home::Home;
 use crate::lifecycle::{Activity, Counter, Hold};
-use crate::named_agents;
 use crate::project_config::{self, ConfigError, OwnCommands};
+use crate::providers::{NotInstalled, Providers};
 use crate::stations::checks;
 use crate::stations::forge::ForgeError;
 use crate::stations::planner::PlanError;
@@ -165,8 +165,8 @@ pub(crate) enum ThreadError {
     Clone(#[from] crate::clone::CloneError),
     #[error(transparent)]
     Attachment(#[from] AttachmentError),
-    #[error("{} couldn't list its commands: {problem}", .runtime.name())]
-    NoCommands { runtime: Runtime, problem: String },
+    #[error("{} couldn't list its commands: {problem}", .provider.name())]
+    NoCommands { provider: Provider, problem: String },
     #[error("the agent isn't waiting on that request")]
     NotWaiting,
     #[error("Ferro has no record of what that turn changed")]
@@ -189,9 +189,9 @@ pub(crate) enum ThreadError {
     Io(#[from] io::Error),
     #[error(transparent)]
     Session(#[from] SessionError),
-    #[error("starting {}: {source}", .runtime.name())]
+    #[error("starting {}: {source}", .provider.name())]
     Start {
-        runtime: Runtime,
+        provider: Provider,
         source: SessionError,
     },
     #[error(transparent)]
@@ -222,7 +222,7 @@ pub(crate) struct Threads {
     store: Store,
     worktrees: PathBuf,
     attachments: Attachments,
-    agents: Agents,
+    providers: Providers,
     notices: broadcast::Sender<Notice>,
     activity: Arc<watch::Sender<Activity>>,
     terminals: Arc<Terminals>,
@@ -240,7 +240,7 @@ pub(crate) struct Threads {
     /// Threads whose work the user stopped to send a queued message next.
     stop_then_send: std::sync::Mutex<HashSet<ThreadId>>,
     tools: AgentTools,
-    /// Where the user's own named agents are kept.
+    /// Where the user's own agents are kept.
     personal_agents: PathBuf,
     /// The user's home folder, where git keeps its identity and agent CLIs their sessions.
     user_home: PathBuf,
@@ -313,7 +313,7 @@ impl Threads {
     pub(crate) fn open(
         store: Store,
         home: &Home,
-        agents: Agents,
+        providers: Providers,
         notices: broadcast::Sender<Notice>,
         activity: Arc<watch::Sender<Activity>>,
         terminals: Arc<Terminals>,
@@ -323,7 +323,7 @@ impl Threads {
             store,
             worktrees: home.worktrees(),
             attachments: Attachments::new(home.attachments()),
-            agents,
+            providers,
             notices,
             activity,
             terminals,
@@ -336,7 +336,7 @@ impl Threads {
             queues: Mutex::default(),
             stop_then_send: std::sync::Mutex::default(),
             tools: AgentTools::new(home.root().to_path_buf()),
-            personal_agents: home.root().join(named_agents::PERSONAL_DIR),
+            personal_agents: home.root().join(crate::agents::PERSONAL_DIR),
             user_home: std::env::home_dir().unwrap_or_else(|| home.root().to_path_buf()),
             clones: std::sync::Mutex::default(),
             setups: std::sync::Mutex::default(),
@@ -400,8 +400,8 @@ impl Threads {
         self.notices.subscribe()
     }
 
-    pub(crate) async fn agents(&self) -> Vec<Agent> {
-        self.agents.list().await
+    pub(crate) async fn providers(&self) -> Vec<ProviderInfo> {
+        self.providers.list().await
     }
 
     pub(crate) fn threads(&self) -> Result<Vec<Thread>, ThreadError> {
@@ -422,7 +422,7 @@ impl Threads {
         CreateThread {
             project,
             prompt,
-            runtime,
+            provider,
             model,
             effort,
             workflow,
@@ -485,7 +485,7 @@ impl Threads {
             title: title(&prompt),
             kind,
             goal: None,
-            runtime,
+            provider,
             model,
             effort,
             // Its first turn starts next.
@@ -849,7 +849,7 @@ impl Threads {
     }
 
     async fn start(self: &Arc<Self>, thread: &Thread) -> Result<Run, ThreadError> {
-        let program = self.agents.program(thread.runtime).await??;
+        let program = self.providers.program(thread.provider).await??;
         let (events, received) = mpsc::unbounded_channel();
         let (tools, token) = self.tools.issue(thread.id).unzip();
         let params = SessionParams {
@@ -866,10 +866,10 @@ impl Threads {
             tools,
             instructions: self.instructions(thread).await?,
         };
-        let session = Session::start(thread.runtime, params, events)
+        let session = Session::start(thread.provider, params, events)
             .await
             .map_err(|source| ThreadError::Start {
-                runtime: thread.runtime,
+                provider: thread.provider,
                 source,
             })?;
         let id = self.next_run.fetch_add(1, Ordering::Relaxed);
@@ -1061,11 +1061,11 @@ impl Threads {
 
     /// Says which agent stopped, for a turn it left without a reason.
     fn stopped_agent(&self, thread: ThreadId) -> rusqlite::Result<String> {
-        let runtime = self
+        let provider = self
             .store
             .thread(thread)?
-            .map_or_else(Runtime::default, |thread| thread.runtime);
-        Ok(format!("{} stopped.", runtime.name()))
+            .map_or_else(Provider::default, |thread| thread.provider);
+        Ok(format!("{} stopped.", provider.name()))
     }
 
     fn fail(&self, thread: ThreadId, turn: TurnId, error: &impl ToString) -> rusqlite::Result<()> {

@@ -5,12 +5,12 @@ import type { ReactNode } from 'react'
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 
-import { AgentRow, Connected, offered, Working } from './agent-row'
+import { ProviderRow, Connected, offered, Working } from './provider-row'
 import { isReady, setGitHubLater, useSetup } from './readiness'
 import { cancelStep, runStep, useSetupRuns } from './run'
 
 /** What stands between the user and the first thread, in the order it's fixed. */
-export type Step = 'git' | 'agent'
+export type Step = 'git' | 'provider'
 
 /** What's still in the way, in order; `null` until the first check answers. */
 export function useSteps(): Step[] | null {
@@ -18,7 +18,7 @@ export function useSteps(): Step[] | null {
   if (readiness === null) return null
   const steps: Step[] = []
   if (!readiness.git.installed) steps.push('git')
-  if (!readiness.agents.some(isReady)) steps.push('agent')
+  if (!readiness.providers.some(isReady)) steps.push('provider')
   return steps
 }
 
@@ -27,28 +27,31 @@ export function StepView({ step, project }: { step: Step; project: ProjectId | n
   switch (step) {
     case 'git':
       return <GitStep project={project} />
-    case 'agent':
-      return <AgentStep project={project} />
+    case 'provider':
+      return <ProviderStep project={project} />
   }
 }
 
-/** The agents, each with where it's at and the one thing to do next. */
-function AgentStep({ project }: { project: ProjectId | null }) {
-  const agents = useSetup((state) => state.readiness?.agents ?? [])
+/** The providers, each with where it's at and the one thing to do next. */
+function ProviderStep({ project }: { project: ProjectId | null }) {
+  const providers = useSetup((state) => state.readiness?.providers ?? [])
   const github = useSetup((state) => state.readiness?.github ?? null)
-  const shown = offered(agents)
-  const firstToDo = shown.find((agent) => agent.signedIn !== 'yes')
-  const ready = agents.some(isReady)
+  const shown = offered(providers)
+  const firstToDo = shown.find((provider) => provider.signedIn !== 'yes')
+  const ready = providers.some(isReady)
   return (
     <>
-      <StepBody title="Connect an agent" detail="It does the work you ask for. One is enough." />
+      <StepBody
+        title="Connect a provider"
+        detail="Its agents do the work you ask for. One is enough."
+      />
       <ul className="mt-5 flex flex-col gap-1 text-left">
-        {shown.map((agent) => (
-          <AgentRow
-            key={agent.runtime}
-            agent={agent}
+        {shown.map((provider) => (
+          <ProviderRow
+            key={provider.provider}
+            provider={provider}
             project={project}
-            primary={!ready && agent === firstToDo}
+            primary={!ready && provider === firstToDo}
           />
         ))}
       </ul>

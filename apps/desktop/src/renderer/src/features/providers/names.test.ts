@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { modelName } from './names'
 
 describe('modelName', () => {
-  it('uses the agent’s own name for a listed model', () => {
+  it('uses the provider’s own name for a listed model', () => {
     const models = [
       { id: 'gpt-5.5', name: 'GPT-5.5', description: null, efforts: [], defaultEffort: null },
     ]

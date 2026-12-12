@@ -1,10 +1,10 @@
-import type { Agent, NamedAgent, Project, Runtime, Thread, WorktreeFile } from '@ferro/protocol'
+import type { ProviderInfo, Agent, Project, Provider, Thread, WorktreeFile } from '@ferro/protocol'
 import { Settings01Icon } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
 
-import { choose, effortFor, usable } from '@/features/agents/store'
 import { matchPath } from '@/features/files/fuzzy'
 import { revealFile } from '@/features/files/store'
+import { choose, effortFor, usable } from '@/features/providers/store'
 import { SETTINGS_INDEX } from '@/features/settings/settings-index'
 import { PAGES } from '@/features/settings/sidebar-parts'
 import { goToSetting, openSettings } from '@/features/settings/store'
@@ -32,8 +32,8 @@ export type Lead =
   | { type: 'icon'; icon: IconSvgElement }
   | { type: 'project'; project: Project | undefined }
   | { type: 'file'; name: string }
-  | { type: 'agent'; agent: NamedAgent }
-  | { type: 'runtime'; runtime: Runtime }
+  | { type: 'agent'; agent: Agent }
+  | { type: 'provider'; provider: Provider }
 
 export interface Item {
   id: string
@@ -70,9 +70,9 @@ export type Files =
   | { state: 'ready'; value: readonly WorktreeFile[] }
 
 export interface Context extends ActionContext {
-  /** Named agents work in the anchor's project can go to. */
-  named: readonly NamedAgent[]
-  agents: readonly Agent[] | null
+  /** The agents work in the anchor's project can go to. */
+  agents: readonly Agent[]
+  providers: readonly ProviderInfo[] | null
   files: Files
   /** Whether ferrod answers; without it there are no threads, files or agents to find. */
   connected: boolean
@@ -146,23 +146,23 @@ function settingItems(): Item[] {
 
 function agentItems(context: Context): Item[] {
   const project = context.anchor?.project
-  const named = context.named.map((agent): Item => ({
+  const agents = context.agents.map((agent): Item => ({
     id: `agent:${agent.name}`,
     group: 'Agents',
     label: agent.name,
     lead: { type: 'agent', agent },
-    aside: 'Named agent',
+    aside: 'Agent',
     run: () => newThread(project, agent.name),
   }))
-  const models = usable(context.agents ?? []).flatMap((agent) =>
-    agent.models.map((model): Item => ({
-      id: `model:${agent.runtime}:${model.id}`,
+  const models = usable(context.providers ?? []).flatMap((provider) =>
+    provider.models.map((model): Item => ({
+      id: `model:${provider.provider}:${model.id}`,
       group: 'Agents',
       label: model.name,
-      lead: { type: 'runtime', runtime: agent.runtime },
+      lead: { type: 'provider', provider: provider.provider },
       run: () => {
         choose({
-          runtime: agent.runtime,
+          provider: provider.provider,
           model: model.id,
           effort: effortFor(model, null),
         })
@@ -170,7 +170,7 @@ function agentItems(context: Context): Item[] {
       },
     })),
   )
-  return [...named, ...models]
+  return [...agents, ...models]
 }
 
 function fileItem(file: WorktreeFile, thread: Thread, found: readonly number[]): Item {

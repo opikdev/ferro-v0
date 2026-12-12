@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use ferro_agents::SessionParams;
-use ferro_protocol::{CheckResult, Runtime, Verdict};
+use ferro_protocol::{CheckResult, Provider, Verdict};
 use serde::Deserialize;
 
 use super::read_only::{self, AskError, Asked, Seen};
@@ -35,12 +35,12 @@ pub(crate) struct Request<'a> {
 
 /// Runs the Reviewer in `params.cwd` and returns its verdict.
 pub(crate) async fn review(
-    runtime: Runtime,
+    provider: Provider,
     params: SessionParams,
     request: &Request<'_>,
     mut spent: impl FnMut(u64),
 ) -> Result<Verdict, ReviewError> {
-    let answer = read_only::ask(&REVIEWER, runtime, params, &prompt(request), |seen| {
+    let answer = read_only::ask(&REVIEWER, provider, params, &prompt(request), |seen| {
         if let Seen::Spent(micros) = seen {
             spent(micros);
         }

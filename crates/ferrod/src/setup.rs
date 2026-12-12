@@ -9,7 +9,7 @@ use ferro_protocol::{
 };
 use serde_json::Value;
 
-use crate::{named_agents, project_config};
+use crate::{agents, project_config};
 
 const CLAUDE_SETTINGS: &str = ".claude/settings.json";
 const MCP_SERVERS: &str = ".mcp.json";
@@ -83,9 +83,9 @@ pub(crate) fn untrusted(setup: ProjectSetup, approved: Option<&ProjectSetup>) ->
     })
 }
 
-/// The project's named agents' files, whose instructions its agents would follow.
+/// The project's agents' files, whose instructions its threads would follow.
 async fn agent_files(dir: &Path) -> Vec<AgentFile> {
-    named_agents::files(&dir.join(named_agents::PROJECT_DIR))
+    agents::files(&dir.join(agents::PROJECT_DIR))
         .await
         .into_iter()
         .map(|(path, text)| AgentFile {

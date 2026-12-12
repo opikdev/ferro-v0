@@ -2,12 +2,12 @@
 import type { Delegate } from "./Delegate";
 import type { Effort } from "./Effort";
 import type { Priority } from "./Priority";
-import type { Runtime } from "./Runtime";
+import type { Provider } from "./Provider";
 import type { TaskId } from "./TaskId";
 import type { Workflow } from "./Workflow";
 
-export type EditTask = { task: TaskId, title: string, description: string, criteria: Array<string>, priority: Priority, parent: TaskId | null, blockedBy: Array<TaskId>, delegate: Delegate, workflow: Workflow, runtime: Runtime, model: string | null, effort: Effort | null, 
+export type EditTask = { task: TaskId, title: string, description: string, criteria: Array<string>, priority: Priority, parent: TaskId | null, blockedBy: Array<TaskId>, delegate: Delegate, workflow: Workflow, provider: Provider, model: string | null, effort: Effort | null, 
 /**
- * The named agent that does it, when `delegate` is an agent.
+ * The agent, by name, that does it when `delegate` is an agent.
  */
 agent: string | null, };

@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, HashMap};
 use serde_json::Value;
 
 use ferro_protocol::{
-    AgentModel, AgentRequest, ContextUsage, Effort, Item, ItemKind, ItemStatus, RequestKind,
+    AgentRequest, ContextUsage, Effort, Item, ItemKind, ItemStatus, ProviderModel, RequestKind,
     ToolKind, TurnStatus,
 };
 
@@ -595,7 +595,7 @@ fn str_at<'a>(value: &'a Value, path: &str) -> &'a str {
 /// Claude's current models from its `initialize` answer: the aliases, such as `opus`, which
 /// follow each new version. The pinned versions it also lists are older, and "default" is what a
 /// thread without a model gets anyway.
-pub(super) fn models(list: &Value) -> Vec<AgentModel> {
+pub(super) fn models(list: &Value) -> Vec<ProviderModel> {
     list.as_array()
         .into_iter()
         .flatten()
@@ -612,7 +612,7 @@ pub(super) fn models(list: &Value) -> Vec<AgentModel> {
                 .flatten()
                 .filter_map(|effort| effort.as_str()?.parse().ok())
                 .collect();
-            Some(AgentModel {
+            Some(ProviderModel {
                 id: id.to_owned(),
                 name: model["displayName"].as_str().unwrap_or(id).to_owned(),
                 description: model["description"].as_str().map(str::to_owned),

@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use ferro_agents::{AgentEvent, Mode, Session, SessionError, SessionParams};
-use ferro_protocol::{Answer, Item, ItemKind, RequestKind, Runtime};
+use ferro_protocol::{Answer, Item, ItemKind, Provider, RequestKind};
 use tokio::sync::mpsc;
 
 #[derive(Debug, thiserror::Error)]
@@ -40,7 +40,7 @@ pub(crate) enum Seen<'a> {
 /// hands over. What it does along the way goes to `seen`. Anything but reading is refused.
 pub(crate) async fn ask(
     asked: &Asked,
-    runtime: Runtime,
+    provider: Provider,
     params: SessionParams,
     prompt: &str,
     mut seen: impl FnMut(Seen<'_>),
@@ -49,7 +49,7 @@ pub(crate) async fn ask(
     let start = |source| AskError::Start { who, source };
     let (events, mut received) = mpsc::unbounded_channel();
     let mut session = Session::start(
-        runtime,
+        provider,
         SessionParams {
             mode: Mode::Plan,
             resume: None,

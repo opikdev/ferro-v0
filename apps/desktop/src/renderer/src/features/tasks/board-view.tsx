@@ -19,8 +19,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { resolve, useAgents } from '@/features/agents/store'
 import { useLayout } from '@/features/layout/store'
+import { resolve, useProviders } from '@/features/providers/store'
 import { ProjectTile } from '@/features/threads/project-tile'
 import { useThreads } from '@/features/threads/store'
 
@@ -74,8 +74,8 @@ export function BoardView({ scope }: { scope: Thread | null }) {
   const composeProject = useThreads((state) => state.composeProject)
   const tasks = useTasks((state) => state.tasks)
   const view = useBoardView((state) => state.view)
-  const agents = useAgents((state) => state.agents)
-  const choice = useAgents((state) => state.choice)
+  const providers = useProviders((state) => state.providers)
+  const choice = useProviders((state) => state.choice)
   const picked = useAllProject((state) => state.project)
   const [onlyMine, setOnlyMine] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -89,9 +89,9 @@ export function BoardView({ scope }: { scope: Thread | null }) {
   const open = (task: TaskId) => setPage({ type: 'task', task })
   const back = () => setPage(TASKS)
   const shown = page.type === 'task' ? tasks.find((task) => task.id === page.task) : undefined
-  const agent = agents ? resolve(agents, choice) : null
+  const agent = providers ? resolve(providers, choice) : null
   const defaults =
-    agent ?? (scope && { runtime: scope.runtime, model: scope.model, effort: scope.effort })
+    agent ?? (scope && { provider: scope.provider, model: scope.model, effort: scope.effort })
   const newIn = filter ?? composeProject ?? projects[0]?.id
 
   // The thread's own task comes into view, so the Board opens on what this thread is doing.
@@ -108,7 +108,9 @@ export function BoardView({ scope }: { scope: Thread | null }) {
         key={shown.id}
         task={shown}
         project={shown.project}
-        defaults={defaults ?? { runtime: shown.runtime, model: shown.model, effort: shown.effort }}
+        defaults={
+          defaults ?? { provider: shown.provider, model: shown.model, effort: shown.effort }
+        }
         tasks={tasks}
         onClose={back}
         onOpen={open}

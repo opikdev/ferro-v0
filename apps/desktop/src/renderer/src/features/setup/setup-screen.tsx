@@ -10,7 +10,7 @@ const MARK_PX = 56
 
 /**
  * What's in the way of the first thread, in place of the composer: Ferro's ƒ, then the step.
- * It stays after the step is done until the user moves on, so connecting a second agent
+ * It stays after the step is done until the user moves on, so connecting a second provider
  * doesn't get cut off.
  */
 export function SetupScreen({
@@ -33,7 +33,7 @@ export function SetupScreen({
         className="mx-auto mb-5 text-primary"
       />
       <section aria-label="Setup" aria-live="polite">
-        <StepView step={step ?? 'agent'} project={project} />
+        <StepView step={step ?? 'provider'} project={project} />
       </section>
       {step === null && (
         <div className="mt-6 flex justify-center">

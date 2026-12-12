@@ -7,7 +7,7 @@ use std::process::Output;
 use std::time::Duration;
 
 use ferro_agents::CodexAccount;
-use ferro_protocol::{AgentReadiness, GitHubReadiness, GitReadiness, Runtime, SignIn};
+use ferro_protocol::{GitHubReadiness, GitReadiness, Provider, ProviderReadiness, SignIn};
 use serde::Deserialize;
 use tokio::process::Command;
 use tokio::sync::Mutex;
@@ -45,10 +45,14 @@ const CLAUDE_LOGIN: &str = "claude.ai";
 const FIRST_PARTY: &str = "firstParty";
 
 /// An agent CLI's version and sign-in, or that it isn't installed when `program` is `None`.
-pub(crate) async fn agent(runtime: Runtime, program: Option<&Path>, home: &Path) -> AgentReadiness {
+pub(crate) async fn provider(
+    provider: Provider,
+    program: Option<&Path>,
+    home: &Path,
+) -> ProviderReadiness {
     let Some(program) = program else {
-        return AgentReadiness {
-            runtime,
+        return ProviderReadiness {
+            provider,
             version: None,
             signed_in: SignIn::No,
             plan: None,
@@ -61,10 +65,10 @@ pub(crate) async fn agent(runtime: Runtime, program: Option<&Path>, home: &Path)
         .and_then(|output| version_in(&String::from_utf8_lossy(&output.stdout)));
     let (signed_in, who) = {
         let _turn = SIGN_IN_CHECKS.lock().await;
-        sign_in(runtime, program, home).await
+        sign_in(provider, program, home).await
     };
-    AgentReadiness {
-        runtime,
+    ProviderReadiness {
+        provider,
         version,
         signed_in,
         plan: who.plan,
@@ -72,9 +76,9 @@ pub(crate) async fn agent(runtime: Runtime, program: Option<&Path>, home: &Path)
     }
 }
 
-async fn sign_in(runtime: Runtime, program: &Path, home: &Path) -> (SignIn, SignedIn) {
-    match runtime {
-        Runtime::Claude => {
+async fn sign_in(provider: Provider, program: &Path, home: &Path) -> (SignIn, SignedIn) {
+    match provider {
+        Provider::Claude => {
             let Some(output) = run(program, ["auth", "status", "--json"], home).await else {
                 return (SignIn::Unknown, SignedIn::default());
             };
@@ -84,14 +88,14 @@ async fn sign_in(runtime: Runtime, program: &Path, home: &Path) -> (SignIn, Sign
                 Err(_) => (SignIn::Unknown, SignedIn::default()),
             }
         }
-        Runtime::Codex => match run(program, ["login", "status"], home).await {
+        Provider::Codex => match run(program, ["login", "status"], home).await {
             // It prints to stderr, and exits non-zero when signed out.
             Some(output) if output.status.success() => (SignIn::Yes, codex_account(program).await),
             Some(output) if said_signed_out(&output) => (SignIn::No, SignedIn::default()),
             _ => (SignIn::Unknown, SignedIn::default()),
         },
         // Antigravity has no status command; its listing says when it can't start.
-        Runtime::Antigravity => (SignIn::Unknown, SignedIn::default()),
+        Provider::Antigravity => (SignIn::Unknown, SignedIn::default()),
     }
 }
 

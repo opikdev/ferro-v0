@@ -9,7 +9,7 @@ use std::time::Duration;
 use ferro_agents::SessionParams;
 use ferro_protocol::{
     CheckResult, CiCheck, CiState, EventBody, Gate, ItemKind, Line, Millis, Notice, PromptSource,
-    PullRequest, Runtime, Stage, Thread, ThreadId, ThreadState, TurnStatus, Verdict,
+    Provider, PullRequest, Stage, Thread, ThreadId, ThreadState, TurnStatus, Verdict,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -138,7 +138,7 @@ impl Threads {
         record: &Thread,
         checks: &[CheckResult],
     ) -> Result<Verdict, ThreadError> {
-        let program = self.agents.program(record.runtime).await??;
+        let program = self.providers.program(record.provider).await??;
         let worktree = &record.worktree.path;
         let diff = git::diff(
             worktree,
@@ -169,7 +169,7 @@ impl Threads {
             follow_ups,
         };
         let thread = record.id;
-        Ok(review::review(record.runtime, params, &request, |micros| {
+        Ok(review::review(record.provider, params, &request, |micros| {
             self.record_spend(thread, micros);
         })
         .await?)
@@ -818,7 +818,7 @@ impl Threads {
     }
 
     async fn commit_message(&self, record: &Thread) -> String {
-        let claude = match self.agents.program(Runtime::Claude).await {
+        let claude = match self.providers.program(Provider::Claude).await {
             Ok(Ok(program)) => Some(program),
             _ => None,
         };

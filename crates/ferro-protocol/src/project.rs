@@ -146,7 +146,7 @@ pub enum Trust {
     Review,
 }
 
-/// What a project configures that runs code: hooks, MCP servers, plugins, named agents and the
+/// What a project configures that runs code: hooks, MCP servers, plugins, agents and the
 /// commands in its `.ferro/project.toml`.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -155,7 +155,7 @@ pub struct ProjectSetup {
     pub mcp_servers: Vec<McpServer>,
     /// Plugins the project turns on, by name.
     pub plugins: Vec<String>,
-    /// Its named agents' files, whose instructions its agents would follow.
+    /// Its agents' files, whose instructions its threads would follow.
     #[serde(default)]
     pub agents: Vec<AgentFile>,
     /// The commands its `.ferro/project.toml` has Ferro run.
@@ -184,7 +184,7 @@ pub enum CommandKind {
     Check,
 }
 
-/// A named agent's file in `.ferro/agents`.
+/// An agent's file in `.ferro/agents`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentFile {

@@ -6,14 +6,14 @@ use rusqlite::{OptionalExtension as _, Row, params};
 use super::{Store, from_text, json, optional_parsed, optional_text, parsed, text, to_json};
 
 const TASK_COLUMNS: &str = "id, project, number, title, description, criteria, priority, parent, \
-     blocked_by, status, delegate, workflow, runtime, model, effort, made_by, rank, thread, \
+     blocked_by, status, delegate, workflow, provider, model, effort, made_by, rank, thread, \
      created_at, updated_at, source, agent";
 /// Every column but the id, as an upsert sets them, so children keep pointing at their parent.
 const UPDATE_COLUMNS: &str = "project = excluded.project, number = excluded.number, \
      title = excluded.title, description = excluded.description, criteria = excluded.criteria, \
      priority = excluded.priority, parent = excluded.parent, blocked_by = excluded.blocked_by, \
      status = excluded.status, delegate = excluded.delegate, workflow = excluded.workflow, \
-     runtime = excluded.runtime, model = excluded.model, effort = excluded.effort, \
+     provider = excluded.provider, model = excluded.model, effort = excluded.effort, \
      made_by = excluded.made_by, rank = excluded.rank, thread = excluded.thread, \
      created_at = excluded.created_at, updated_at = excluded.updated_at, \
      source = excluded.source, agent = excluded.agent";
@@ -41,7 +41,7 @@ impl Store {
                 text(task.status),
                 text(task.delegate),
                 text(task.workflow),
-                text(task.runtime),
+                text(task.provider),
                 task.model,
                 task.effort.map(text),
                 text(task.made_by),
@@ -107,7 +107,7 @@ fn task(row: &Row<'_>) -> rusqlite::Result<Task> {
         status: from_text(row, 9)?,
         delegate: from_text(row, 10)?,
         workflow: from_text(row, 11)?,
-        runtime: from_text(row, 12)?,
+        provider: from_text(row, 12)?,
         model: row.get(13)?,
         effort: optional_text(row, 14)?,
         made_by: from_text(row, 15)?,

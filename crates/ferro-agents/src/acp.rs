@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use ferro_protocol::{AgentCommand, AgentModel, AgentRequest, Answer, Effort};
+use ferro_protocol::{AgentCommand, AgentRequest, Answer, Effort, ProviderModel};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt as _, BufReader};
 use tokio::process::{ChildStdout, Command};
@@ -374,7 +374,7 @@ impl Reader {
 /// # Errors
 ///
 /// When the agent can't start or won't open a session.
-pub(crate) async fn models(program: &Path) -> Result<Vec<AgentModel>, String> {
+pub(crate) async fn models(program: &Path) -> Result<Vec<ProviderModel>, String> {
     const NEW_SESSION_ID: u64 = 2;
     let cwd = std::env::temp_dir();
     let mut command = Command::new(program);
@@ -485,8 +485,8 @@ pub(crate) async fn commands(program: &Path, cwd: &Path) -> Result<Vec<AgentComm
 /// Antigravity lists each effort as a model of its own, `gemini-4-hydrogen-high` named
 /// "Gemini 4 Hydrogen (High)", so those fold into one model with efforts. The agent's current
 /// model goes first.
-fn model_list(available: &Value, current: Option<&str>) -> Vec<AgentModel> {
-    let mut list: Vec<AgentModel> = Vec::new();
+fn model_list(available: &Value, current: Option<&str>) -> Vec<ProviderModel> {
+    let mut list: Vec<ProviderModel> = Vec::new();
     for model in available.as_array().into_iter().flatten() {
         let Some(id) = model["modelId"].as_str() else {
             continue;
@@ -505,7 +505,7 @@ fn model_list(available: &Value, current: Option<&str>) -> Vec<AgentModel> {
         let at = if let Some(at) = list.iter().position(|known| known.id == base) {
             at
         } else {
-            list.push(AgentModel {
+            list.push(ProviderModel {
                 id: base.to_owned(),
                 name: name.to_owned(),
                 description: model["description"].as_str().map(str::to_owned),
@@ -572,14 +572,14 @@ mod tests {
         assert_eq!(
             list,
             [
-                AgentModel {
+                ProviderModel {
                     id: "gemini-4-flash".into(),
                     name: "Gemini 4 Flash".into(),
                     description: None,
                     efforts: Vec::new(),
                     default_effort: None,
                 },
-                AgentModel {
+                ProviderModel {
                     id: "gemini-4-hydrogen".into(),
                     name: "Gemini 4 Hydrogen".into(),
                     description: None,

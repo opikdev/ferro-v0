@@ -5,7 +5,7 @@ import type { MadeBy } from "./MadeBy";
 import type { Millis } from "./Millis";
 import type { Priority } from "./Priority";
 import type { ProjectId } from "./ProjectId";
-import type { Runtime } from "./Runtime";
+import type { Provider } from "./Provider";
 import type { TaskId } from "./TaskId";
 import type { TaskStatus } from "./TaskStatus";
 import type { ThreadId } from "./ThreadId";
@@ -43,7 +43,7 @@ workflow: Workflow,
 /**
  * The agent that works on it, unless it is the user's.
  */
-runtime: Runtime, model: string | null, effort: Effort | null, madeBy: MadeBy, 
+provider: Provider, model: string | null, effort: Effort | null, madeBy: MadeBy, 
 /**
  * Its place among tasks of the same priority, lowest first.
  */
@@ -57,6 +57,6 @@ thread: ThreadId | null,
  */
 source: TaskId | null, 
 /**
- * The named agent that does it, when `delegate` is an agent.
+ * The agent, by name, that does it when `delegate` is an agent.
  */
 agent: string | null, createdAt: Millis, updatedAt: Millis, };

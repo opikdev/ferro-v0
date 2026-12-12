@@ -9,7 +9,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use ferro_protocol::{
-    AgentCommand, AgentModel, AgentRequest, Answer, Item, ItemKind, RequestKind, TurnStatus,
+    AgentCommand, AgentRequest, Answer, Item, ItemKind, ProviderModel, RequestKind, TurnStatus,
 };
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt as _, BufReader};
@@ -219,7 +219,7 @@ impl ClaudeSession {
 /// # Errors
 ///
 /// When Claude can't start or closes before answering.
-pub(crate) async fn models(program: &Path) -> Result<Vec<AgentModel>, String> {
+pub(crate) async fn models(program: &Path) -> Result<Vec<ProviderModel>, String> {
     let answer = initialize(program, &std::env::temp_dir()).await?;
     Ok(parse::models(&answer["models"]))
 }

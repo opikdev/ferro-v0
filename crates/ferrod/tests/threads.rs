@@ -3,7 +3,7 @@ mod common;
 use std::path::Path;
 
 use ferro_protocol::{
-    Ask, Branch, BranchCommit, EventBody, FileChange, FileSides, Project, RevertUndo, Runtime,
+    Ask, Branch, BranchCommit, EventBody, FileChange, FileSides, Project, Provider, RevertUndo,
     Thread, ThreadEvent, ThreadState, TurnId,
 };
 use ferrod::Options;
@@ -181,7 +181,7 @@ async fn a_task_starts_from_the_branch_picked_and_goes_back_into_it() {
     let thread: Thread = client
         .result(
             "thread.create",
-            json!({ "project": project.id, "prompt": "Fix it", "runtime": "claude", "model": null, "effort": null, "workflow": null, "kind": "task", "workIn": "worktree", "from": "release" }),
+            json!({ "project": project.id, "prompt": "Fix it", "provider": "claude", "model": null, "effort": null, "workflow": null, "kind": "task", "workIn": "worktree", "from": "release" }),
         )
         .await;
 
@@ -221,7 +221,7 @@ async fn a_thread_in_the_checkout_switches_its_branch_and_keeps_it_to_itself() {
     let mut client = Client::connect(&running.home).await;
     let project = add_project(&mut client, running.dir.path()).await;
     git(&project.path, &["branch", "release"]);
-    let in_checkout = |prompt: &str, workflow: Option<&str>| json!({ "project": project.id, "prompt": prompt, "runtime": "claude", "model": null, "effort": null, "workflow": workflow, "kind": "task", "workIn": "checkout", "from": "release" });
+    let in_checkout = |prompt: &str, workflow: Option<&str>| json!({ "project": project.id, "prompt": prompt, "provider": "claude", "model": null, "effort": null, "workflow": workflow, "kind": "task", "workIn": "checkout", "from": "release" });
 
     std::fs::write(project.path.join("draft.txt"), "mine\n").expect("an edit");
     let dirty = client
@@ -309,7 +309,7 @@ async fn a_turn_claude_cannot_take_fails_with_the_reason() {
         home,
         Options {
             idle_timeout: LONG_IDLE,
-            agents: [(Runtime::Claude, missing)].into(),
+            providers: [(Provider::Claude, missing)].into(),
             ..Options::default()
         },
     )
@@ -353,7 +353,7 @@ async fn a_folder_outside_git_is_a_project_whose_threads_work_in_it() {
     );
     assert_eq!(project.path, folder.canonicalize().expect("the folder"));
 
-    let ask = |kind: &str, work_in: &str, workflow: Option<&str>| json!({ "project": project.id, "prompt": "Tidy up", "runtime": "claude", "model": null, "effort": null, "workflow": workflow, "kind": kind, "workIn": work_in, "from": null });
+    let ask = |kind: &str, work_in: &str, workflow: Option<&str>| json!({ "project": project.id, "prompt": "Tidy up", "provider": "claude", "model": null, "effort": null, "workflow": workflow, "kind": kind, "workIn": work_in, "from": null });
     for refused in [
         ask("task", "worktree", None),
         ask("task", "checkout", Some("quickFix")),
@@ -841,7 +841,7 @@ async fn a_projects_commands_come_from_its_folder_and_are_kept_a_while() {
         let commands: Vec<ferro_protocol::AgentCommand> = client
             .result(
                 "project.commands",
-                json!({ "project": project.id, "runtime": "claude" }),
+                json!({ "project": project.id, "provider": "claude" }),
             )
             .await;
         let listed: Vec<(&str, Option<&str>, &str)> = commands

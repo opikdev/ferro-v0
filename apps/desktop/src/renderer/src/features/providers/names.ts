@@ -1,6 +1,6 @@
-import type { AgentModel, Effort, Runtime } from '@ferro/protocol'
+import type { ProviderModel, Effort, Provider } from '@ferro/protocol'
 
-export const AGENT_NAMES: Record<Runtime, string> = {
+export const PROVIDER_NAMES: Record<Provider, string> = {
   claude: 'Claude',
   codex: 'Codex',
   antigravity: 'Antigravity',
@@ -8,7 +8,7 @@ export const AGENT_NAMES: Record<Runtime, string> = {
 
 /**
  * What threads call whoever does the work. Buttons and status lines never name a provider or a
- * model, so they read the same whichever runtime runs the thread.
+ * model, so they read the same whichever provider runs the thread.
  */
 export const AGENT_ROLE = 'Agent'
 
@@ -27,10 +27,10 @@ export const EFFORT_NAMES: Record<Effort, string> = {
 const CLAUDE_ID = /^claude-([a-z]+)-(\d+)(?:-(\d+))?(?:-\d{8})?$/
 
 /**
- * A model's name as people say it: the agent's own name for it when listed, else one made
- * from a Claude id, else the id as the agent gave it.
+ * A model's name as people say it: the provider's own name for it when listed, else one made
+ * from a Claude id, else the id as the provider gave it.
  */
-export function modelName(id: string, models: readonly AgentModel[]): string {
+export function modelName(id: string, models: readonly ProviderModel[]): string {
   const listed = models.find((model) => model.id === id)
   if (listed) return listed.name
   const claude = CLAUDE_ID.exec(id)

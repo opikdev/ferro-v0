@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::{Effort, Millis, ProjectId, Runtime, TaskId, ThreadId, Workflow};
+use crate::{Effort, Millis, ProjectId, Provider, TaskId, ThreadId, Workflow};
 
 /// A piece of the project's work, tracked on the Board. The user or the Planner makes it; it
 /// becomes a thread of its own when an agent starts on it. A goal is a task with children.
@@ -27,7 +27,7 @@ pub struct Task {
     /// How its thread takes the change to done.
     pub workflow: Workflow,
     /// The agent that works on it, unless it is the user's.
-    pub runtime: Runtime,
+    pub provider: Provider,
     pub model: Option<String>,
     pub effort: Option<Effort>,
     pub made_by: MadeBy,
@@ -38,7 +38,7 @@ pub struct Task {
     pub thread: Option<ThreadId>,
     /// The task whose agent filed it, for a follow-up an agent found along the way.
     pub source: Option<TaskId>,
-    /// The named agent that does it, when `delegate` is an agent.
+    /// The agent, by name, that does it when `delegate` is an agent.
     pub agent: Option<String>,
     pub created_at: Millis,
     pub updated_at: Millis,
@@ -124,10 +124,10 @@ pub struct TaskFields {
     pub blocked_by: Vec<TaskId>,
     pub delegate: Delegate,
     pub workflow: Workflow,
-    pub runtime: Runtime,
+    pub provider: Provider,
     pub model: Option<String>,
     pub effort: Option<Effort>,
-    /// The named agent that does it, when `delegate` is an agent.
+    /// The agent, by name, that does it when `delegate` is an agent.
     #[serde(default)]
     pub agent: Option<String>,
 }

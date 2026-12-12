@@ -26,8 +26,8 @@ import { closeSettings, openSettings, type SettingsPage, showProject, useSetting
 
 export const PAGES: readonly { page: SettingsPage; label: string; icon: IconSvgElement }[] = [
   { page: 'projects', label: 'Projects', icon: Folder01Icon },
-  { page: 'agents', label: 'Agents', icon: AiBrain01Icon },
-  { page: 'namedAgents', label: 'Named agents', icon: UserGroupIcon },
+  { page: 'providers', label: 'Providers', icon: AiBrain01Icon },
+  { page: 'agents', label: 'Agents', icon: UserGroupIcon },
   { page: 'budgets', label: 'Budgets', icon: Wallet01Icon },
   { page: 'notifications', label: 'Notifications', icon: Notification01Icon },
   { page: 'browser', label: 'Browser', icon: Globe02Icon },

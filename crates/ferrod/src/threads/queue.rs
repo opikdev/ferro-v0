@@ -132,7 +132,7 @@ impl Threads {
             .get(&thread)
             .is_some_and(|run| run.turn.is_some());
         let guard = self.queues.lock().await;
-        if turn_running && ferro_agents::steers(record.runtime) {
+        if turn_running && ferro_agents::steers(record.provider) {
             let queued = self.write_queue(thread, |queue| take(queue, id))?;
             drop(guard);
             return self.steer(thread, queued.prompt, queued.attachments).await;

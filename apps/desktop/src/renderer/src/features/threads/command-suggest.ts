@@ -1,4 +1,4 @@
-import type { AgentCommand, ProjectId, Runtime } from '@ferro/protocol'
+import type { AgentCommand, ProjectId, Provider } from '@ferro/protocol'
 
 import { type Fetched, useFetched } from '@/features/daemon/use-fetched'
 
@@ -8,19 +8,19 @@ import type { Suggestion } from './suggestions'
 import type { Suggest } from './use-suggestions'
 
 /**
- * What `runtime` offers in `project`, fetched only once the message starts with `/`: listing
+ * What `provider` offers in `project`, fetched only once the message starts with `/`: listing
  * starts the agent's CLI, which nothing else in the composer needs.
  */
 export function useCommands(
   project: ProjectId | null,
-  runtime: Runtime,
+  provider: Provider,
   draft: DraftKey,
 ): Fetched<AgentCommand[]> | null {
   const wanted = useDraft(draft).startsWith('/')
-  const key = project && wanted ? `${project}/${runtime}` : null
+  const key = project && wanted ? `${project}/${provider}` : null
   const fetched = useFetched(
     key,
-    () => window.ferro.request('project.commands', { project: project ?? '', runtime }),
+    () => window.ferro.request('project.commands', { project: project ?? '', provider }),
     0,
   )
   return key ? fetched : null

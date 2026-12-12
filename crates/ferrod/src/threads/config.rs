@@ -55,7 +55,7 @@ impl Threads {
         let project = self.store.project(id)?.ok_or(ThreadError::NoProject(id))?;
         let config = project_config::tidy(config)?;
         // The user's own edit leaves a project trusted that was, or had nothing to trust, as
-        // for named agents.
+        // for agents.
         let trusted = own_commands(&project).await == OwnCommands::Run;
         project_config::write(&project.path, &config)?;
         tracing::info!(project = %id, "changed the project's config");

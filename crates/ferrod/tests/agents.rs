@@ -1,11 +1,11 @@
-//! Named agents: saved as files, listed by where they live, and followed by the agents they're
+//! Agents: saved as files, listed by where they live, and followed by the agents they're
 //! given to. A project's own wait for the user to trust its setup.
 
 mod common;
 
 use std::fs;
 
-use ferro_protocol::{AgentScope, NamedAgent, Outcome, Project, Task, Thread, ThreadState};
+use ferro_protocol::{Agent, AgentScope, Outcome, Project, Task, Thread, ThreadState};
 use serde_json::{Value, json};
 
 use self::common::{Client, LONG_IDLE, add_project, daemon, settled};
@@ -27,7 +27,7 @@ const TEAMMATES_AGENT: &str = "---\nname: Docs writer\ndescription: Guides and R
                                Write in second person.\n";
 
 async fn save(client: &mut Client, agent: Value) -> Outcome {
-    client.call("namedAgent.save", agent).await.outcome
+    client.call("agent.save", agent).await.outcome
 }
 
 fn copywriter(scope: &str, project: Option<&Project>) -> Value {
@@ -36,7 +36,7 @@ fn copywriter(scope: &str, project: Option<&Project>) -> Value {
         "name": "Copywriter",
         "description": "Product copy, plain words",
         "instructions": "Use sentence case.\nList every string you changed.",
-        "runtime": "claude",
+        "provider": "claude",
         "model": "opus",
         "effort": "high",
         "color": "amber",
@@ -45,15 +45,15 @@ fn copywriter(scope: &str, project: Option<&Project>) -> Value {
     })
 }
 
-async fn listed(client: &mut Client) -> Vec<NamedAgent> {
-    client.result("namedAgent.list", Value::Null).await
+async fn listed(client: &mut Client) -> Vec<Agent> {
+    client.result("agent.list", Value::Null).await
 }
 
 async fn create_for(client: &mut Client, project: &Project, agent: &str) -> Outcome {
     client
         .call(
             "thread.create",
-            json!({ "project": project.id, "prompt": "Word the empty state", "runtime": "claude", "model": null, "effort": null, "workflow": null, "kind": "task", "workIn": "worktree", "agent": agent }),
+            json!({ "project": project.id, "prompt": "Word the empty state", "provider": "claude", "model": null, "effort": null, "workflow": null, "kind": "task", "workIn": "worktree", "agent": agent }),
         )
         .await
         .outcome
@@ -77,7 +77,7 @@ async fn a_named_agents_instructions_are_added_to_each_session_it_runs() {
     let file = running.home.root().join("agents/copywriter.md");
     assert_eq!(
         fs::read_to_string(&file).expect("the file is written"),
-        "---\nname: Copywriter\ndescription: Product copy, plain words\nruntime: claude\nmodel: \
+        "---\nname: Copywriter\ndescription: Product copy, plain words\nprovider: claude\nmodel: \
          opus\neffort: high\ncolor: amber\n---\nUse sentence case.\nList every string you \
          changed.\n"
     );
@@ -159,7 +159,7 @@ async fn a_projects_own_agents_wait_until_its_setup_is_trusted() {
 
     let gone: Outcome = client
         .call(
-            "namedAgent.delete",
+            "agent.delete",
             json!({ "scope": "project", "project": project.id, "name": "Docs writer" }),
         )
         .await
@@ -194,7 +194,7 @@ async fn a_task_for_an_agent_that_is_gone_does_not_start() {
                 "blockedBy": [],
                 "delegate": "agent",
                 "workflow": "ship",
-                "runtime": "claude",
+                "provider": "claude",
                 "model": null,
                 "effort": null,
                 "agent": "Ghost writer",

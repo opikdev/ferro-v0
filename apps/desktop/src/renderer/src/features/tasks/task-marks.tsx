@@ -19,7 +19,7 @@ import type { IconSvgElement } from '@hugeicons/react'
 
 import { Icon } from '@/components/icon'
 import { AgentTile } from '@/features/agents/agent-tile'
-import { useRoster } from '@/features/agents/named'
+import { useRoster } from '@/features/agents/store'
 import { StageBar } from '@/features/line/stage-bar'
 import { useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'

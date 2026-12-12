@@ -8,8 +8,8 @@ import { attempt, useThreads } from '@/features/threads/store'
 
 export type SettingsPage =
   | 'projects'
+  | 'providers'
   | 'agents'
-  | 'namedAgents'
   | 'budgets'
   | 'notifications'
   | 'browser'

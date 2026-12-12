@@ -100,7 +100,7 @@ impl Threads {
             > 1;
         let kept = self.kept_titles(goal)?;
         let params = SessionParams {
-            program: self.agents.program(goal.runtime).await??,
+            program: self.providers.program(goal.provider).await??,
             cwd: goal.worktree.path.clone(),
             mode: Mode::Plan,
             model: goal.model.clone(),
@@ -118,7 +118,7 @@ impl Threads {
             kept: &kept,
             agents: &roster,
         };
-        let plan = planner::plan(goal.runtime, params, &request, |seen| {
+        let plan = planner::plan(goal.provider, params, &request, |seen| {
             let item = match seen {
                 Seen::Item(item) => item,
                 Seen::Spent(micros) => return self.record_spend(goal.id, micros),

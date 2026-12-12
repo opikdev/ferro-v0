@@ -64,7 +64,7 @@ impl Process {
 
 impl Drop for Process {
     fn drop(&mut self) {
-        // Here, not in the supervisor: a runtime shutting down cancels tasks before they run.
+        // Here, not in the supervisor: a provider shutting down cancels tasks before they run.
         if !self.exited.load(Ordering::Acquire) {
             stop(self.group);
         }

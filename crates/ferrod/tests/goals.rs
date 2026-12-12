@@ -5,7 +5,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use ferro_protocol::{
-    Gate, Outcome, Project, Runtime, Stage, Task, TaskStatus, Thread, ThreadId, ThreadState,
+    Gate, Outcome, Project, Provider, Stage, Task, TaskStatus, Thread, ThreadId, ThreadState,
 };
 use ferrod::Options;
 use serde_json::{Value, json};
@@ -72,7 +72,7 @@ async fn factory(plan: &Value) -> Running {
 fn options(dir: &Path) -> Options {
     Options {
         idle_timeout: LONG_IDLE,
-        agents: [(Runtime::Claude, dir.join("claude"))].into(),
+        providers: [(Provider::Claude, dir.join("claude"))].into(),
         gh: None,
         pr_poll: POLL,
         tool_program: None,

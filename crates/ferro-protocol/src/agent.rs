@@ -1,144 +1,62 @@
+//! Providers the user names and sets up once, such as a copywriter: instructions and what runs
+//! them, kept as Markdown files, personal or in a project's `.ferro/agents`.
+
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::ProjectId;
+use crate::{Effort, ProjectId, Provider};
 
-/// An agent CLI Ferro can run a thread on.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub enum Runtime {
-    #[default]
-    Claude,
-    Codex,
-    Antigravity,
+pub enum AgentScope {
+    /// In `~/.ferro/agents`, for every project.
+    Personal,
+    /// In a project's `.ferro/agents`, shared through its repository.
+    Project,
 }
 
-impl Runtime {
-    pub const ALL: [Self; 3] = [Self::Claude, Self::Codex, Self::Antigravity];
-
-    /// The agent's name, as people know it.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Claude => "Claude Code",
-            Self::Codex => "Codex",
-            Self::Antigravity => "Antigravity CLI",
-        }
-    }
-
-    /// The name stored in the database and sent over the wire.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Claude => "claude",
-            Self::Codex => "codex",
-            Self::Antigravity => "antigravity",
-        }
-    }
-}
-
-impl std::str::FromStr for Runtime {
-    type Err = UnknownName;
-
-    fn from_str(name: &str) -> Result<Self, Self::Err> {
-        Self::ALL
-            .into_iter()
-            .find(|runtime| runtime.as_str() == name)
-            .ok_or_else(|| UnknownName(name.to_owned()))
-    }
-}
-
-/// How hard the model thinks before it answers, from least to most.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
-#[serde(rename_all = "lowercase")]
-pub enum Effort {
-    Low,
-    Medium,
-    High,
-    XHigh,
-    Max,
-}
-
-impl Effort {
-    pub const ALL: [Self; 5] = [Self::Low, Self::Medium, Self::High, Self::XHigh, Self::Max];
-
-    /// The level as every agent CLI spells it.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Low => "low",
-            Self::Medium => "medium",
-            Self::High => "high",
-            Self::XHigh => "xhigh",
-            Self::Max => "max",
-        }
-    }
-}
-
-impl std::str::FromStr for Effort {
-    type Err = UnknownName;
-
-    fn from_str(name: &str) -> Result<Self, Self::Err> {
-        Self::ALL
-            .into_iter()
-            .find(|effort| effort.as_str() == name)
-            .ok_or_else(|| UnknownName(name.to_owned()))
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("unknown name: {0:?}")]
-pub struct UnknownName(pub String);
-
-/// A model an agent offers the signed-in account, as its own CLI lists it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct AgentModel {
-    /// What the CLI takes to pick it.
-    pub id: String,
-    pub name: String,
-    pub description: Option<String>,
-    /// Empty when the model has no effort setting.
-    pub efforts: Vec<Effort>,
-    pub default_effort: Option<Effort>,
-}
-
-/// An agent CLI and what it can run, as found on this machine.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Agent {
-    pub runtime: Runtime,
-    /// Why threads can't run on it, such as the CLI not being installed.
-    pub problem: Option<String>,
-    /// The first is the CLI's own default.
-    pub models: Vec<AgentModel>,
-    pub capabilities: Capabilities,
+    pub name: String,
+    /// One line on when to use it, which menus show and the Planner reads.
+    pub description: String,
+    /// Added to what the agent is told before every session, never in place of it.
+    pub instructions: String,
+    /// What runs it; each `None` means the user's default.
+    pub provider: Option<Provider>,
+    pub model: Option<String>,
+    pub effort: Option<Effort>,
+    /// Its tile's colour, by name, such as `amber`.
+    pub color: Option<String>,
+    pub scope: AgentScope,
+    /// The project a project agent belongs to.
+    pub project: Option<ProjectId>,
+    /// False for a project's agent until the user trusts the project's setup as it is.
+    pub usable: bool,
 }
 
-/// What a runtime can take besides a message between turns.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct Capabilities {
-    /// A message in the middle of a turn.
-    pub steer: bool,
-}
-
-/// A command or skill the agent runs when a message starts with it, as `/` offers them.
+/// An agent by where it lives and its name.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct AgentCommand {
+pub struct AgentRef {
+    pub scope: AgentScope,
+    pub project: Option<ProjectId>,
     pub name: String,
-    pub description: String,
-    /// What goes after it, such as `[issue description]`.
-    pub hint: Option<String>,
-    /// What the message starts with to run it: `/review`, or `$skill` for a Codex skill.
-    pub text: String,
 }
 
-/// Which agent to ask, in which project's folder.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+/// Creates an agent, or changes the one called `previous` in the same place.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
-pub struct ListCommands {
-    pub project: ProjectId,
-    pub runtime: Runtime,
+pub struct SaveAgent {
+    pub previous: Option<String>,
+    pub name: String,
+    pub description: String,
+    pub instructions: String,
+    pub provider: Option<Provider>,
+    pub model: Option<String>,
+    pub effort: Option<Effort>,
+    pub color: Option<String>,
+    pub scope: AgentScope,
+    pub project: Option<ProjectId>,
 }

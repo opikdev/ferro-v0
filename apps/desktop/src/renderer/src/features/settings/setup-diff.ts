@@ -69,7 +69,7 @@ function entries(setup: ProjectSetup): { title: string; entries: Entry[] }[] {
       })),
     },
     {
-      title: 'Named agents',
+      title: 'Agents',
       entries: setup.agents.map((agent) => ({
         key: agent.path,
         name: agent.path.split('/').at(-1) ?? agent.path,

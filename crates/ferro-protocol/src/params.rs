@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::{
-    Answer, AttachmentId, Effort, ProjectId, Runtime, SendMode, ThreadId, ThreadKind, TurnId,
+    Answer, AttachmentId, Effort, ProjectId, Provider, SendMode, ThreadId, ThreadKind, TurnId,
     WorkIn, Workflow,
 };
 
@@ -21,7 +21,7 @@ pub struct CreateThread {
     pub project: ProjectId,
     /// The first message, which also names the thread.
     pub prompt: String,
-    pub runtime: Runtime,
+    pub provider: Provider,
     pub model: Option<String>,
     pub effort: Option<Effort>,
     /// How far Ferro takes the change on its own; `None` leaves it to the user.
@@ -34,7 +34,7 @@ pub struct CreateThread {
     /// Files added with `attachment.add` that go with the first message.
     #[serde(default)]
     pub attachments: Vec<AttachmentId>,
-    /// The named agent whose instructions the thread's agent follows.
+    /// The agent, by name, whose instructions the thread follows.
     #[serde(default)]
     pub agent: Option<String>,
 }

@@ -4,8 +4,8 @@ import type { Effort } from "./Effort";
 import type { Line } from "./Line";
 import type { Millis } from "./Millis";
 import type { ProjectId } from "./ProjectId";
+import type { Provider } from "./Provider";
 import type { Queue } from "./Queue";
-import type { Runtime } from "./Runtime";
 import type { ThreadId } from "./ThreadId";
 import type { ThreadKind } from "./ThreadKind";
 import type { ThreadState } from "./ThreadState";
@@ -19,13 +19,13 @@ export type Thread = { id: ThreadId, project: ProjectId, title: string, kind: Th
 /**
  * The goal whose task this thread works on.
  */
-goal: ThreadId | null, runtime: Runtime, 
+goal: ThreadId | null, provider: Provider, 
 /**
  * The agent's default when `None`.
  */
 model: string | null, effort: Effort | null, 
 /**
- * The named agent whose instructions its agent follows.
+ * The agent, by name, whose instructions it follows.
  */
 agent: string | null, state: ThreadState, worktree: Worktree, 
 /**

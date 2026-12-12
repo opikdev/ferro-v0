@@ -166,7 +166,7 @@ mod tests {
         .expect("project");
         db.execute(
             "INSERT INTO threads (id, project, title, state, worktree_path, branch, base,
-                                  created_at, updated_at, runtime)
+                                  created_at, updated_at, provider)
              VALUES (?1, ?2, 't', 'idle', x'2f77', 'b', 'base', 0, 0, 'claude')",
             params![thread.to_string(), project.to_string()],
         )

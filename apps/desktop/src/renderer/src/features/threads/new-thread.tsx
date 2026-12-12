@@ -4,15 +4,15 @@ import { useMemo, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
-import { ModelPicker } from '@/features/agents/model-picker'
-import { choiceFor, useRoster } from '@/features/agents/named'
-import { choose, resolve, useAgents } from '@/features/agents/store'
+import { choiceFor, useRoster } from '@/features/agents/store'
 import { useEscape } from '@/features/commands/escape'
 import { useFetched } from '@/features/daemon/use-fetched'
 import { useIsHere, usePlace } from '@/features/layout/place'
 import { useLineChoice } from '@/features/line/store'
 import { WorkflowPicker } from '@/features/line/workflow-picker'
 import { ProjectPicker } from '@/features/projects/project-picker'
+import { ModelPicker } from '@/features/providers/model-picker'
+import { choose, resolve, useProviders } from '@/features/providers/store'
 import { GitHubOffer } from '@/features/setup/github-offer'
 import { blockerOf, useSetup } from '@/features/setup/readiness'
 import { SetupScreen } from '@/features/setup/setup-screen'
@@ -28,7 +28,7 @@ import { fileSuggest } from './file-suggest'
 import { chooseComposeAgent, closeNewThread, createThread, useThreads } from './store'
 import { FolderChip, useWorkIn, WorkInPicker } from './work-in-picker'
 
-const DEFAULT_AGENT = { runtime: 'claude', model: null, effort: null } as const
+const DEFAULT_AGENT = { provider: 'claude', model: null, effort: null } as const
 const NEW_DRAFT: DraftKey = 'new'
 
 /** Asks before an issue replaces what you'd already typed. */
@@ -62,9 +62,9 @@ export function NewThread() {
   const lastUsed = useThreads(
     (state) => state.threads.toSorted((a, b) => b.createdAt - a.createdAt).at(0)?.project,
   )
-  const agents = useAgents((state) => state.agents)
-  const storedChoice = useAgents((state) => state.choice)
-  const agentChoice = agents ? resolve(agents, storedChoice) : storedChoice
+  const providers = useProviders((state) => state.providers)
+  const storedChoice = useProviders((state) => state.choice)
+  const modelChoice = providers ? resolve(providers, storedChoice) : storedChoice
   const approach = useLineChoice((state) => state.approach)
   const chosen = useThreads((state) => state.composeProject)
   // An issue picked over text you'd typed waits for you to say which to keep.
@@ -91,10 +91,10 @@ export function NewThread() {
 
   const from = project && picked?.project === project.id ? picked.branch : null
   const roster = useRoster(project?.id)
-  const namedPick = useThreads((state) => state.composeAgent)
-  // A goal is split by the Planner, which no named agent replaces.
-  const named =
-    approach === 'goal' ? null : (roster.find((each) => each.name === namedPick) ?? null)
+  const agentPick = useThreads((state) => state.composeAgent)
+  // A goal is split by the Planner, which no agent replaces.
+  const agent =
+    approach === 'goal' ? null : (roster.find((each) => each.name === agentPick) ?? null)
   const { workIn } = useWorkIn(project)
   const files = useFetched(
     project?.id ?? null,
@@ -104,7 +104,7 @@ export function NewThread() {
   const listed = files.state === 'ready' ? files.value : null
   const commands = useCommands(
     project?.id ?? null,
-    (agentChoice ?? DEFAULT_AGENT).runtime,
+    (modelChoice ?? DEFAULT_AGENT).provider,
     NEW_DRAFT,
   )
   const suggest = useMemo(
@@ -122,17 +122,17 @@ export function NewThread() {
     rememberFirstPrompt(prompt)
     const inFolder = project.defaultBranch === null
     const how = inFolder ? null : approach
-    // Before the agents are listed, the agent's own defaults stand in.
+    // Before the providers are listed, the default provider's defaults stand in.
     return createThread(
       project.id,
       prompt,
       {
-        ...(agentChoice ?? DEFAULT_AGENT),
+        ...(modelChoice ?? DEFAULT_AGENT),
         kind: how === 'goal' ? 'goal' : 'task',
         workflow: how === 'goal' ? null : how,
         workIn: inFolder ? 'checkout' : workIn,
         from: inFolder ? null : from,
-        agent: named?.name ?? null,
+        agent: agent?.name ?? null,
       },
       attachments,
     )
@@ -189,18 +189,18 @@ export function NewThread() {
             blocked === null && (
               <>
                 {!plain && <WorkflowPicker />}
-                {agents && agentChoice && (
+                {providers && modelChoice && (
                   <ModelPicker
-                    agents={agents}
-                    choice={agentChoice}
+                    providers={providers}
+                    choice={modelChoice}
                     onChoose={choose}
                     {...(approach !== 'goal' && {
-                      named: {
-                        agents: roster,
-                        chosen: named?.name ?? null,
-                        onChoose: (agent) => {
-                          chooseComposeAgent(agent?.name ?? null)
-                          if (agent) choose(choiceFor(agent, agents, agentChoice))
+                      agents: {
+                        list: roster,
+                        chosen: agent?.name ?? null,
+                        onChoose: (rosterAgent) => {
+                          chooseComposeAgent(rosterAgent?.name ?? null)
+                          if (rosterAgent) choose(choiceFor(rosterAgent, providers, modelChoice))
                         },
                       },
                     })}
@@ -239,7 +239,7 @@ export function NewThread() {
       {project && !project.missing && blocked === null && (
         <ReadyList
           project={project}
-          runtime={(agentChoice ?? DEFAULT_AGENT).runtime}
+          provider={(modelChoice ?? DEFAULT_AGENT).provider}
           onPick={pick}
         />
       )}

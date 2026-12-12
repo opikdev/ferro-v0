@@ -10,11 +10,11 @@ mod files;
 mod ids;
 mod line;
 mod methods;
-mod named_agent;
 mod notifications;
 mod params;
 mod project;
 mod project_config;
+mod provider;
 mod queue;
 mod readiness;
 mod rpc;
@@ -27,9 +27,7 @@ mod time;
 mod transcript;
 mod typescript;
 
-pub use agent::{
-    Agent, AgentCommand, AgentModel, Capabilities, Effort, ListCommands, Runtime, UnknownName,
-};
+pub use agent::{Agent, AgentRef, AgentScope, SaveAgent};
 pub use attachment::{AddAttachment, Attachment};
 pub use board::{BoardFile, BoardSearch, BoardTask};
 pub use changes::{
@@ -45,7 +43,6 @@ pub use line::{
     SetMergeWhenGreen, Stage, Verdict, Workflow,
 };
 pub use methods::{Handler, dispatch};
-pub use named_agent::{AgentRef, AgentScope, NamedAgent, SaveNamedAgent};
 pub use notifications::Notice;
 pub use params::{
     AddProject, AnswerRequest, CreateThread, DeleteThread, GoalTasks, InterruptTurn, PinThread,
@@ -60,9 +57,13 @@ pub use project_config::{
     CheckCommand, DEFAULT_FIX_ROUNDS, MAX_FIX_ROUNDS, ProjectConfig, ProjectConfigView,
     SetProjectConfig, SetupReview,
 };
+pub use provider::{
+    AgentCommand, Capabilities, Effort, ListCommands, Provider, ProviderInfo, ProviderModel,
+    UnknownName,
+};
 pub use queue::{EditQueued, Queue, QueuedPrompt, QueuedRef, SendMode};
 pub use readiness::{
-    AgentReadiness, CheckSetup, GitHubReadiness, GitIdentity, GitReadiness, Readiness, RunSetup,
+    CheckSetup, GitHubReadiness, GitIdentity, GitReadiness, ProviderReadiness, Readiness, RunSetup,
     SetCommitter, SetupStep, SignIn,
 };
 pub use rpc::{JsonRpcVersion, Notification, Outcome, Request, RequestId, Response, RpcError};

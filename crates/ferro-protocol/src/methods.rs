@@ -8,9 +8,9 @@ use crate::{
     CreateProject, CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued, EditTask,
     FileChange, FileContent, FileSides, GetChanges, GetFileSides, GitIdentity, GoalRef,
     InterruptTurn, Issue, LineAction, ListCommands, ListFiles, ListTerminals, LocateProject,
-    MoveTask, NamedAgent, NewTask, OpenTerminal, PinThread, Project, ProjectConfigView, ProjectRef,
-    ProjectSetup, QueuedRef, ReadFile, Readiness, RenameThread, ResizeTerminal, RevertChange,
-    RevertUndo, RewindTurn, RpcError, RunSetup, SaveNamedAgent, SendTurn, SetCommitter,
+    MoveTask, NewTask, OpenTerminal, PinThread, Project, ProjectConfigView, ProjectRef,
+    ProjectSetup, ProviderInfo, QueuedRef, ReadFile, Readiness, RenameThread, ResizeTerminal,
+    RevertChange, RevertUndo, RewindTurn, RpcError, RunSetup, SaveAgent, SendTurn, SetCommitter,
     SetMergeWhenGreen, SetModel, SetProjectConfig, SetTaskStatus, SetTrust, Settings, SetupReview,
     SpeechModel, Spend, SpendDay, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread,
     ThreadEvent, ThreadEvents, ThreadRef, UpdateProject, WorktreeFile, WriteTerminal,
@@ -107,9 +107,9 @@ methods! {
     /// What agents spent on each of the last seven days, today last.
     spend_history: "spend.history" (()) -> Vec<SpendDay>;
     /// The agent CLIs on this machine and their models; slow the first time, then cached.
-    agent_list: "agent.list" (()) -> Vec<Agent>;
+    provider_list: "provider.list" (()) -> Vec<ProviderInfo>;
     /// Lists the agents again, after one was installed or signed in.
-    agent_refresh: "agent.refresh" (()) -> Vec<Agent>;
+    provider_refresh: "provider.refresh" (()) -> Vec<ProviderInfo>;
     /// Every thread that isn't archived, most recently updated first.
     thread_list: "thread.list" (()) -> Vec<Thread>;
     /// Makes a worktree for a new thread and starts its first turn there.
@@ -213,11 +213,11 @@ methods! {
     board_search: "board.search" (BoardSearch) -> String;
     /// For an agent: files a follow-up into Triage, or names open tasks that look the same.
     board_file: "board.file" (BoardFile) -> String;
-    /// Every named agent: the user's own, then each project's.
-    named_agent_list: "namedAgent.list" (()) -> Vec<NamedAgent>;
-    /// Writes a named agent's file, renaming it when `previous` names another.
-    named_agent_save: "namedAgent.save" (SaveNamedAgent) -> NamedAgent;
-    named_agent_delete: "namedAgent.delete" (AgentRef) -> ();
+    /// Every agent: the user's own, then each project's.
+    agent_list: "agent.list" (()) -> Vec<Agent>;
+    /// Writes an agent's file, renaming it when `previous` names another.
+    agent_save: "agent.save" (SaveAgent) -> Agent;
+    agent_delete: "agent.delete" (AgentRef) -> ();
 }
 
 #[cfg(test)]
@@ -252,11 +252,17 @@ mod tests {
             ready(Err(unused()))
         }
 
-        fn agent_list(&self, (): ()) -> impl Future<Output = Result<Vec<Agent>, RpcError>> {
+        fn provider_list(
+            &self,
+            (): (),
+        ) -> impl Future<Output = Result<Vec<ProviderInfo>, RpcError>> {
             ready(Err(unused()))
         }
 
-        fn agent_refresh(&self, (): ()) -> impl Future<Output = Result<Vec<Agent>, RpcError>> {
+        fn provider_refresh(
+            &self,
+            (): (),
+        ) -> impl Future<Output = Result<Vec<ProviderInfo>, RpcError>> {
             ready(Err(unused()))
         }
 
@@ -616,21 +622,15 @@ mod tests {
             ready(Err(unused()))
         }
 
-        fn named_agent_list(
-            &self,
-            (): (),
-        ) -> impl Future<Output = Result<Vec<NamedAgent>, RpcError>> {
+        fn agent_list(&self, (): ()) -> impl Future<Output = Result<Vec<Agent>, RpcError>> {
             ready(Err(unused()))
         }
 
-        fn named_agent_save(
-            &self,
-            _: SaveNamedAgent,
-        ) -> impl Future<Output = Result<NamedAgent, RpcError>> {
+        fn agent_save(&self, _: SaveAgent) -> impl Future<Output = Result<Agent, RpcError>> {
             ready(Err(unused()))
         }
 
-        fn named_agent_delete(&self, _: AgentRef) -> impl Future<Output = Result<(), RpcError>> {
+        fn agent_delete(&self, _: AgentRef) -> impl Future<Output = Result<(), RpcError>> {
             ready(Err(unused()))
         }
 

@@ -1,4 +1,4 @@
-import type { ProjectId, Runtime } from '@ferro/protocol'
+import type { ProjectId, Provider } from '@ferro/protocol'
 import { FilterHorizontalIcon } from '@hugeicons/core-free-icons'
 
 import { Icon } from '@/components/icon'
@@ -16,7 +16,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { AGENT_NAMES } from '@/features/agents/names'
+import { PROVIDER_NAMES } from '@/features/providers/names'
 import { ProjectTile } from '@/features/threads/project-tile'
 import { useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
@@ -38,11 +38,11 @@ function toggle<T>(list: readonly T[], item: T, hidden: boolean): T[] {
 export function FilterMenu() {
   const projects = useThreads((state) => state.projects)
   const threads = useThreads((state) => state.threads)
-  const runtimes = [...new Set(threads.map((thread) => thread.runtime))]
+  const providers = [...new Set(threads.map((thread) => thread.provider))]
   const hiddenProjects = useSidebar((sidebar) => sidebar.hiddenProjects)
-  const hiddenRuntimes = useSidebar((sidebar) => sidebar.hiddenRuntimes)
+  const hiddenProviders = useSidebar((sidebar) => sidebar.hiddenProviders)
   const view = useSidebarUi((ui) => ui.view)
-  const filtered = isFiltered({ hiddenProjects, hiddenRuntimes }) || view === 'archived'
+  const filtered = isFiltered({ hiddenProjects, hiddenProviders }) || view === 'archived'
   const label = filtered ? 'Filter (on)' : 'Filter'
 
   return (
@@ -108,25 +108,25 @@ export function FilterMenu() {
             </DropdownMenuGroup>
           </>
         )}
-        {runtimes.length > 1 && (
+        {providers.length > 1 && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuLabel>Agents</DropdownMenuLabel>
-              {runtimes.map((runtime) => (
+              <DropdownMenuLabel>Providers</DropdownMenuLabel>
+              {providers.map((provider) => (
                 <DropdownMenuCheckboxItem
-                  key={runtime}
+                  key={provider}
                   closeOnClick={false}
-                  checked={!hiddenRuntimes.includes(runtime)}
-                  onCheckedChange={(shown) => hideRuntime(runtime, !shown)}
+                  checked={!hiddenProviders.includes(provider)}
+                  onCheckedChange={(shown) => hideProvider(provider, !shown)}
                 >
-                  {AGENT_NAMES[runtime]}
+                  {PROVIDER_NAMES[provider]}
                 </DropdownMenuCheckboxItem>
               ))}
             </DropdownMenuGroup>
           </>
         )}
-        {isFiltered({ hiddenProjects, hiddenRuntimes }) && (
+        {isFiltered({ hiddenProjects, hiddenProviders }) && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={clearFilter}>Clear filters</DropdownMenuItem>
@@ -143,9 +143,9 @@ function hideProject(project: ProjectId, hidden: boolean): void {
   }))
 }
 
-function hideRuntime(runtime: Runtime, hidden: boolean): void {
+function hideProvider(provider: Provider, hidden: boolean): void {
   useSidebar.setState((sidebar) => ({
-    hiddenRuntimes: toggle(sidebar.hiddenRuntimes, runtime, hidden),
+    hiddenProviders: toggle(sidebar.hiddenProviders, provider, hidden),
   }))
 }
 
@@ -153,11 +153,11 @@ function hideRuntime(runtime: Runtime, hidden: boolean): void {
 export function FilterNote() {
   const projects = useThreads((state) => state.projects.length)
   const hiddenProjects = useSidebar((sidebar) => sidebar.hiddenProjects.length)
-  const hiddenRuntimes = useSidebar((sidebar) => sidebar.hiddenRuntimes)
+  const hiddenProviders = useSidebar((sidebar) => sidebar.hiddenProviders)
   const parts = [
     hiddenProjects > 0 && `${projects - hiddenProjects} of ${projects} projects`,
-    hiddenRuntimes.length > 0 &&
-      `${hiddenRuntimes.map((runtime) => AGENT_NAMES[runtime]).join(', ')} hidden`,
+    hiddenProviders.length > 0 &&
+      `${hiddenProviders.map((provider) => PROVIDER_NAMES[provider]).join(', ')} hidden`,
   ].filter(Boolean)
   return (
     <p className="flex flex-none items-center gap-1 px-4 pb-1 text-[12px] text-faint">

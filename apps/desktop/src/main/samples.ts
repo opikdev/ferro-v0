@@ -78,7 +78,7 @@ const thread = (title: string, ago: number, more: Partial<Thread> = {}): Thread 
     title,
     kind: 'task',
     goal: null,
-    runtime: 'claude',
+    provider: 'claude',
     model: null,
     effort: null,
     state: 'idle',
@@ -120,7 +120,7 @@ const task = (inProject: string, title: string, more: Partial<Task> = {}): Task 
     status: 'todo',
     delegate: 'agent',
     workflow: 'ship',
-    runtime: 'claude',
+    provider: 'claude',
     model: null,
     effort: null,
     madeBy: 'you',
@@ -194,7 +194,7 @@ add(
   }),
   thread('Set up the docs site', 5 * MINUTE, {
     state: 'needsYou',
-    runtime: 'codex',
+    provider: 'codex',
     project: 'p-web',
     asks: approval('req-docs', 'Install dependencies with pnpm', 'pnpm install'),
   }),
@@ -239,7 +239,7 @@ add(
   ),
   thread('Migrate billing to Stripe v2', 40 * MINUTE, {
     state: 'needsYou',
-    runtime: 'codex',
+    provider: 'codex',
     line: line('merge', {
       gate: { type: 'stuck', reason: 'The pull request was closed without merging.' },
       pr: pr(139, 'failed'),
@@ -312,7 +312,7 @@ add(
   tracked(
     thread('Speed up cold start', 9 * MINUTE, {
       state: 'running',
-      runtime: 'codex',
+      provider: 'codex',
       project: 'p-otto',
       line: line('review'),
     }),
@@ -377,7 +377,7 @@ add(search)
   const parent = goalTask(search)
   const [indexer, indexerTask] = piece(parent, 'Index threads and files', {
     state: 'running',
-    runtime: 'codex',
+    provider: 'codex',
     line: line('checks'),
   })
   const [ui, uiTask] = piece(parent, 'Search results list', { line: line('done', { pr: pr(129) }) })
@@ -500,8 +500,8 @@ const SAMPLE_METHODS = new Set([
   'queue.resume',
 ])
 
-/** Steering is up to the runtime; Antigravity takes messages only between turns. */
-const STEERS: Record<Thread['runtime'], boolean> = {
+/** Steering is up to the provider; Antigravity takes messages only between turns. */
+const STEERS: Record<Thread['provider'], boolean> = {
   claude: true,
   codex: true,
   antigravity: false,
@@ -699,7 +699,7 @@ export function callSample(method: string, params: unknown): unknown {
         target,
         target.queue.prompts.filter((each) => each !== picked),
       )
-      if (target.state === 'running' && STEERS[target.runtime])
+      if (target.state === 'running' && STEERS[target.provider])
         steerSample(target, picked.prompt, picked.attachments)
       else startSample(target, picked.prompt, picked.attachments)
       return null

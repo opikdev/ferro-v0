@@ -18,7 +18,7 @@ const RECAP_INTRO: &str = "You're picking up a conversation with the user. The s
 impl Threads {
     /// Takes back `turn` and every turn after it. The worktree goes back to how it was before
     /// `turn`, the transcript drops those turns, and the agent's next session starts fresh with a
-    /// recap: no runtime can yet rewind its own session to a given message.
+    /// recap: no provider can yet rewind its own session to a given message.
     pub(crate) async fn rewind(
         &self,
         thread: ThreadId,

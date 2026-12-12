@@ -10,15 +10,15 @@ import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { Skeleton } from '@/components/ui/skeleton'
 import { AgentTile } from '@/features/agents/agent-tile'
-import { useRoster } from '@/features/agents/named'
-import { RuntimeLogo } from '@/features/agents/runtime-logo'
-import { useAgents } from '@/features/agents/store'
+import { useRoster } from '@/features/agents/store'
 import { canRun, registerCommand } from '@/features/commands/registry'
 import { useDaemonStatus } from '@/features/daemon/status'
 import { useFetched } from '@/features/daemon/use-fetched'
 import { FileIcon } from '@/features/files/file-icon'
 import { focusedColumn } from '@/features/layout/columns'
 import { useLayout } from '@/features/layout/store'
+import { ProviderLogo } from '@/features/providers/provider-logo'
+import { useProviders } from '@/features/providers/store'
 import { groupOf } from '@/features/sidebar/order'
 import { NeedBadge } from '@/features/tasks/need-badge'
 import { StatusIcon } from '@/features/tasks/status-icon'
@@ -85,7 +85,7 @@ function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
   const threads = useThreads((state) => state.threads)
   const projects = useThreads((state) => state.projects)
   const tasks = useTasks((state) => state.tasks)
-  const agents = useAgents((state) => state.agents)
+  const providers = useProviders((state) => state.providers)
   const connected = useDaemonStatus((state) => state.state === 'connected')
   const updatable = useUpdates((state) => state.status.state !== 'off')
   const initial = usePalette((state) => state.initial)
@@ -101,7 +101,7 @@ function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
   const [recent] = useState(recentPicks)
   const [now] = useState(Date.now)
   const anchor = useThread(useLayout((layout) => focusedColumn(layout).thread))
-  const named = useRoster(anchor?.project)
+  const agents = useRoster(anchor?.project)
   const help = isHelp(query)
   const { mode, prefix, words } = modeOf(help ? '' : query)
   const files = useFiles(
@@ -116,8 +116,8 @@ function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
     cardCommands,
     anchor,
     anchorDone: anchor !== undefined && groupOf(anchor, tasks, threads) === 'done',
-    named,
     agents,
+    providers,
     files,
     connected,
     recent,
@@ -360,8 +360,8 @@ function LeadMark({ lead }: { lead: Lead }) {
       return <FileIcon name={lead.name} />
     case 'agent':
       return <AgentTile agent={lead.agent} small />
-    case 'runtime':
-      return <RuntimeLogo runtime={lead.runtime} className="size-4" />
+    case 'provider':
+      return <ProviderLogo provider={lead.provider} className="size-4" />
   }
 }
 

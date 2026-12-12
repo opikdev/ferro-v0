@@ -21,7 +21,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// Applied in order; append new ones, never edit one that has shipped.
-const MIGRATIONS: [&str; 15] = [
+const MIGRATIONS: [&str; 16] = [
     include_str!("store/001-threads.sql"),
     include_str!("store/002-runtimes.sql"),
     include_str!("store/003-snapshots.sql"),
@@ -37,9 +37,10 @@ const MIGRATIONS: [&str; 15] = [
     include_str!("store/013-task-source.sql"),
     include_str!("store/014-named-agents.sql"),
     include_str!("store/015-project-identity.sql"),
+    include_str!("store/016-providers.sql"),
 ];
 const THREAD_COLUMNS: &str = "id, project, title, state, worktree_path, branch, base, created_at, \
-                              updated_at, runtime, model, effort, line, kind, goal, archived_at, \
+                              updated_at, provider, model, effort, line, kind, goal, archived_at, \
                               pinned_at, asks, target, queue, agent";
 const PROJECT_COLUMNS: &str =
     "id, name, path, default_branch, added_at, trusted_setup, color, letters, root_commit";
@@ -191,7 +192,7 @@ impl Store {
         self.db().execute(
             "INSERT INTO threads
                (id, project, title, state, worktree_path, branch, base, created_at, updated_at,
-                runtime, model, effort, line, kind, goal, archived_at, pinned_at, target, agent)
+                provider, model, effort, line, kind, goal, archived_at, pinned_at, target, agent)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
                      ?18, ?19)",
             params![
@@ -204,7 +205,7 @@ impl Store {
                 thread.worktree.base,
                 thread.created_at.0,
                 thread.updated_at.0,
-                text(thread.runtime),
+                text(thread.provider),
                 thread.model,
                 thread.effort.map(text),
                 thread.line.as_ref().map(to_json),
@@ -565,7 +566,7 @@ fn thread(row: &Row<'_>) -> rusqlite::Result<Thread> {
         },
         created_at: Millis(row.get(7)?),
         updated_at: Millis(row.get(8)?),
-        runtime: from_text(row, 9)?,
+        provider: from_text(row, 9)?,
         model: row.get(10)?,
         effort: optional_text(row, 11)?,
         line: optional_json(row, 12)?,

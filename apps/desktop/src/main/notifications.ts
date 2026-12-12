@@ -9,6 +9,7 @@ import { app, BrowserWindow, Notification } from 'electron'
 import {
   budgetNote,
   DEFAULT_PREFS,
+  isMuted,
   type NoteKind,
   type NotePrefs,
   noteFor,
@@ -151,7 +152,7 @@ export class Notifier {
 
   #banner(banner: Banner): void {
     const delivery = this.#prefs.delivery[banner.kind]
-    if (delivery === 'off' || delivery === 'inApp') return
+    if (delivery === 'off' || delivery === 'inApp' || isMuted(this.#prefs)) return
     // A window in front shows a toast instead, unless the user already looks at the thread.
     if (BrowserWindow.getFocusedWindow() !== null || !Notification.isSupported()) return
     const sound = delivery === 'bannerAndSound'

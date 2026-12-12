@@ -19,6 +19,7 @@ import {
   LayoutTwoColumnIcon,
   LayoutTwoRowIcon,
   Notification01Icon,
+  NotificationOff01Icon,
   PencilEdit02Icon,
   PinIcon,
   PinOffIcon,
@@ -36,6 +37,7 @@ import { KIND_INFO, kindApplies, SHOW_COMMAND, TOOL_KINDS } from '@/features/lay
 import { PRESET_IDS, PRESETS } from '@/features/layout/presets'
 import { useLayout } from '@/features/layout/store'
 import { merge, ship } from '@/features/line/store'
+import { muteForAnHour, unmute, useNotePrefs } from '@/features/notifications/store'
 import { openAddProject } from '@/features/projects/store'
 import { openSettings } from '@/features/settings/store'
 import { archive, askDelete, stop, togglePin } from '@/features/sidebar/act'
@@ -46,6 +48,7 @@ import { newThread } from '@/features/threads/store'
 
 import { COMMANDS, type CommandId, formatChord } from '../../../../shared/commands'
 import { keysOf as boundKeys } from '../../../../shared/keymap'
+import { isMuted } from '../../../../shared/notes'
 import type { Item } from './items'
 import { openNextWaiting } from './store'
 
@@ -114,6 +117,9 @@ function general({ threads, updatable }: ActionContext): Item[] {
     { ...command('settings', Settings01Icon, () => openSettings()), label: 'Settings' },
     command('keyboardShortcuts', KeyboardIcon, () => openSettings('keyboard')),
     updatable && command('checkForUpdates', Refresh01Icon),
+    isMuted(useNotePrefs.getState())
+      ? plainAction('unmute', 'Unmute notifications', Notification01Icon, unmute)
+      : plainAction('mute', 'Mute notifications for an hour', NotificationOff01Icon, muteForAnHour),
   ]
   return all.filter((item) => item !== false)
 }

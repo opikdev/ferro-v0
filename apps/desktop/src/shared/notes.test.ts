@@ -1,7 +1,7 @@
 import type { Line, Thread } from '@ferro/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { budgetNote, DEFAULT_PREFS, noteFor, readPrefs } from './notes'
+import { budgetNote, DEFAULT_PREFS, isMuted, noteFor, readPrefs } from './notes'
 
 function thread(state: Thread['state'], line: Partial<Line> | null = null): Thread {
   return {
@@ -66,12 +66,22 @@ describe('readPrefs', () => {
         finished: 'inApp',
       },
       tone: 'Pop',
+      mutedUntil: null,
     })
   })
 
   it('falls back to the defaults for a damaged file', () => {
     expect(readPrefs('nonsense')).toEqual(DEFAULT_PREFS)
     expect(readPrefs({ delivery: null, tone: 'Bell' })).toEqual(DEFAULT_PREFS)
+  })
+})
+
+describe('isMuted', () => {
+  it('mutes until the time chosen, and a damaged time mutes nothing', () => {
+    const muted = readPrefs({ mutedUntil: 1000 })
+    expect(isMuted(muted, 999)).toBe(true)
+    expect(isMuted(muted, 1000)).toBe(false)
+    expect(isMuted(readPrefs({ mutedUntil: 'soon' }), 0)).toBe(false)
   })
 })
 

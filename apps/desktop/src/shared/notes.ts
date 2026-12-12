@@ -69,6 +69,15 @@ export type Tone = (typeof TONES)[number]
 export interface NotePrefs {
   delivery: Record<NoteKind, Delivery>
   tone: Tone
+  /** Until when no banner, sound or note shows, in ms since the epoch; null when not muted. */
+  mutedUntil: number | null
+}
+
+/** How long "Mute for an hour" mutes. */
+export const MUTE_MS = 60 * 60 * 1000
+
+export function isMuted(prefs: NotePrefs, now = Date.now()): boolean {
+  return prefs.mutedUntil !== null && now < prefs.mutedUntil
 }
 
 export const DEFAULT_PREFS: NotePrefs = {
@@ -80,6 +89,7 @@ export const DEFAULT_PREFS: NotePrefs = {
     finished: 'inApp',
   },
   tone: 'Glass',
+  mutedUntil: null,
 }
 
 /** The prefs in `value`, with the defaults for anything missing or unknown. */
@@ -87,6 +97,7 @@ export function readPrefs(value: unknown): NotePrefs {
   const given = typeof value === 'object' && value !== null ? value : {}
   const delivery = 'delivery' in given && typeof given.delivery === 'object' ? given.delivery : {}
   const tone = 'tone' in given ? given.tone : undefined
+  const mutedUntil = 'mutedUntil' in given ? given.mutedUntil : undefined
   const pick = (kind: NoteKind): Delivery => {
     const chosen = delivery !== null && kind in delivery ? Reflect.get(delivery, kind) : undefined
     return DELIVERIES.find((each) => each.value === chosen)?.value ?? DEFAULT_PREFS.delivery[kind]
@@ -100,5 +111,6 @@ export function readPrefs(value: unknown): NotePrefs {
       finished: pick('finished'),
     },
     tone: TONES.find((each) => each === tone) ?? DEFAULT_PREFS.tone,
+    mutedUntil: typeof mutedUntil === 'number' && Number.isFinite(mutedUntil) ? mutedUntil : null,
   }
 }

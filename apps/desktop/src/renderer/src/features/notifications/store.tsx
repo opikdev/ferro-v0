@@ -11,6 +11,8 @@ import {
   budgetNote,
   DEFAULT_PREFS,
   type Delivery,
+  isMuted,
+  MUTE_MS,
   type Note,
   type NoteKind,
   type NotePrefs,
@@ -50,6 +52,15 @@ function savePrefs(prefs: NotePrefs): void {
 export function setDelivery(kind: NoteKind, delivery: Delivery): void {
   const prefs = useNotePrefs.getState()
   savePrefs({ ...prefs, delivery: { ...prefs.delivery, [kind]: delivery } })
+}
+
+/** Mutes every banner, sound and note for an hour, from now. */
+export function muteForAnHour(): void {
+  savePrefs({ ...useNotePrefs.getState(), mutedUntil: Date.now() + MUTE_MS })
+}
+
+export function unmute(): void {
+  savePrefs({ ...useNotePrefs.getState(), mutedUntil: null })
 }
 
 export function setTone(tone: Tone): void {
@@ -162,7 +173,8 @@ async function openTaken(open: (thread: ThreadId) => void): Promise<void> {
 
 /** Whether a note of `kind` shows in the window: the user looks at Ferro and didn't turn it off. */
 function inWindow(kind: NoteKind): boolean {
-  return document.hasFocus() && useNotePrefs.getState().delivery[kind] !== 'off'
+  const prefs = useNotePrefs.getState()
+  return document.hasFocus() && prefs.delivery[kind] !== 'off' && !isMuted(prefs)
 }
 
 /**

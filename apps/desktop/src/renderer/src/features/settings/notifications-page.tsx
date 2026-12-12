@@ -1,4 +1,5 @@
 import { PlayIcon } from '@hugeicons/core-free-icons'
+import { useEffect, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
@@ -10,14 +11,16 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import {
+  muteForAnHour,
   NOTE_KINDS,
   playTone,
   setDelivery,
   setTone,
+  unmute,
   useNotePrefs,
 } from '@/features/notifications/store'
 
-import { DELIVERIES, type Delivery, TONES, type Tone } from '../../../../shared/notes'
+import { DELIVERIES, type Delivery, isMuted, TONES, type Tone } from '../../../../shared/notes'
 import { Page, Row, Section } from './parts'
 
 /** The tones are macOS system sounds; elsewhere a banner keeps the system's own. */
@@ -30,6 +33,7 @@ export function NotificationsPage() {
       title="Notifications"
       lead="Only when you need to act and aren't already looking: a banner while Ferro is in the background, a note in the corner while you're on another thread."
     >
+      <MuteRow />
       <Section title="Tell me when">
         {NOTE_KINDS.map(({ kind, title, detail }) => (
           <Row key={kind} title={title} detail={detail}>
@@ -99,5 +103,44 @@ function Choice<T extends string>({
         ))}
       </SelectContent>
     </Select>
+  )
+}
+
+/** Mutes everything for an hour; once muted, says until when, with a way back. */
+function MuteRow() {
+  const prefs = useNotePrefs()
+  const [now, setNow] = useState(Date.now)
+  const until = isMuted(prefs, now) ? prefs.mutedUntil : null
+  useEffect(() => {
+    if (until === null) return
+    const timer = setTimeout(() => setNow(Date.now()), until - Date.now())
+    return () => clearTimeout(timer)
+  }, [until])
+
+  return (
+    <Section title="Mute">
+      {until === null ? (
+        <Row title="Mute for an hour" detail="No banners, sounds or notes until it ends">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              muteForAnHour()
+              setNow(Date.now())
+            }}
+          >
+            Mute
+          </Button>
+        </Row>
+      ) : (
+        <Row
+          title={`Muted until ${new Date(until).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`}
+          detail="Threads still wait for you in the sidebar"
+        >
+          <Button variant="secondary" onClick={unmute}>
+            Unmute
+          </Button>
+        </Row>
+      )}
+    </Section>
   )
 }

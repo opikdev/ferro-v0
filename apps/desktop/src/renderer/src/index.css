@@ -257,6 +257,149 @@ li[data-selected] + li[data-selected] > [data-row] {
 }
 
 /*
+ * The effort slider: each level its own hue, cool to hot, eased between as the level changes. The
+ * light streaming along the fill is drawn on a canvas (effort-sparks.ts); here the fill deepens
+ * toward the thumb, and the thumb's halo grows calm to fierce: Low breathes, Medium and High glow,
+ * Extra high sends out ripples, and Max beats like a heart inside a double ripple.
+ */
+@property --effort {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #6c6d68;
+}
+
+[data-effort] {
+  --effort: var(--faint);
+  transition: --effort 360ms ease;
+}
+[data-effort='low'] {
+  --effort: var(--info);
+}
+[data-effort='medium'] {
+  --effort: var(--progress);
+}
+[data-effort='high'] {
+  --effort: var(--attention);
+}
+[data-effort='xhigh'] {
+  --effort: var(--stopped);
+}
+[data-effort='max'] {
+  --effort: var(--destructive);
+}
+
+.effort-track {
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35);
+}
+
+.effort-fill {
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklch, var(--effort) 6%, transparent),
+    color-mix(in oklch, var(--effort) 38%, transparent)
+  );
+  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-effort='max'] .effort-fill {
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklch, var(--attention) 12%, transparent),
+    color-mix(in oklch, var(--destructive) 36%, transparent) 60%,
+    color-mix(in oklch, var(--review) 48%, transparent)
+  );
+}
+
+.effort-thumb {
+  --halo: 0 0 0 1.5px color-mix(in oklch, var(--effort) 70%, transparent);
+  --lift: 0 1px 3px rgb(0 0 0 / 0.5);
+  box-shadow: var(--lift), var(--halo);
+  transition: left 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.effort-thumb::before,
+.effort-thumb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+[data-effort='low'] .effort-thumb {
+  animation: effort-breathe 4s ease-in-out infinite;
+}
+[data-effort='medium'] .effort-thumb {
+  animation: effort-glow 2.6s ease-in-out infinite;
+  --glow: 8px;
+}
+[data-effort='high'] .effort-thumb {
+  animation: effort-glow 1.8s ease-in-out infinite;
+  --glow: 12px;
+}
+[data-effort='xhigh'] .effort-thumb {
+  animation: effort-glow 1.4s ease-in-out infinite;
+  --glow: 14px;
+}
+[data-effort='xhigh'] .effort-thumb::after {
+  animation: effort-ripple 1.4s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+}
+[data-effort='max'] .effort-thumb {
+  animation: effort-beat 1.1s ease-out infinite;
+}
+[data-effort='max'] .effort-thumb::before,
+[data-effort='max'] .effort-thumb::after {
+  animation: effort-ripple 1.1s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+}
+[data-effort='max'] .effort-thumb::after {
+  animation-delay: 0.28s;
+}
+
+@keyframes effort-breathe {
+  50% {
+    box-shadow:
+      var(--lift),
+      var(--halo),
+      0 0 0 5px color-mix(in oklch, var(--effort) 16%, transparent);
+  }
+}
+@keyframes effort-glow {
+  50% {
+    box-shadow:
+      var(--lift),
+      var(--halo),
+      0 0 var(--glow) 1px color-mix(in oklch, var(--effort) 55%, transparent);
+  }
+}
+@keyframes effort-ripple {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in oklch, var(--effort) 60%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 9px transparent;
+  }
+}
+@keyframes effort-beat {
+  0%,
+  45%,
+  100% {
+    scale: 1;
+    box-shadow:
+      var(--lift),
+      var(--halo),
+      0 0 8px 1px color-mix(in oklch, var(--effort) 40%, transparent);
+  }
+  12%,
+  30% {
+    scale: 1.08;
+    box-shadow:
+      var(--lift),
+      var(--halo),
+      0 0 16px 3px color-mix(in oklch, var(--effort) 70%, transparent);
+  }
+  21% {
+    scale: 1.02;
+  }
+}
+
+/*
  * The Send button: the app icon's lime mesh in a small orb. Hovered, each patch of colour drifts on
  * its own path and pace, so the orb looks alive rather than spun.
  */

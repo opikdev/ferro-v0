@@ -1,7 +1,7 @@
 import type { ProviderInfo, ProviderModel } from '@ferro/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { resolve } from './store'
+import { effortFor, resolve } from './store'
 
 const OPUS: ProviderModel = {
   id: 'opus',
@@ -39,7 +39,7 @@ describe('resolve', () => {
     })
   })
 
-  it("swaps an effort the model lacks for the model's default", () => {
+  it('swaps an effort the model lacks for the nearest it offers', () => {
     expect(resolve([CODEX], { provider: 'codex', model: 'gpt', effort: 'max' })).toEqual({
       provider: 'codex',
       model: 'gpt',
@@ -58,5 +58,18 @@ describe('resolve', () => {
 
   it('has nothing to offer when no provider is ready', () => {
     expect(resolve([{ ...CLAUDE, models: [] }], null)).toBeNull()
+  })
+})
+
+describe('effortFor', () => {
+  it('keeps the nearest level the model offers, the lower on a tie', () => {
+    expect(effortFor(GPT, 'max')).toBe('medium')
+    expect(effortFor(OPUS, 'medium')).toBe('low')
+    expect(effortFor({ ...OPUS, efforts: ['low', 'high', 'max'] }, 'xhigh')).toBe('high')
+  })
+
+  it("uses the model's default when nothing is wanted or it has no levels", () => {
+    expect(effortFor(GPT, null)).toBe('medium')
+    expect(effortFor({ ...GPT, efforts: [] }, 'high')).toBe('medium')
   })
 })

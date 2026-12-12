@@ -23,6 +23,15 @@ export const EFFORT_NAMES: Record<Effort, string> = {
   max: 'Max',
 }
 
+/** What each level means for the work, under the effort slider. */
+export const EFFORT_HINTS: Record<Effort, string> = {
+  low: 'Quick answers for simple changes.',
+  medium: 'Balanced speed and care.',
+  high: 'Thinks longer on harder problems.',
+  xhigh: 'For tricky bugs and large refactors. Slower.',
+  max: 'Thinks as long as it needs. Slowest and costliest.',
+}
+
 /** Claude's model ids read as a family and a version: `claude-opus-5-5` is Opus 5.5. */
 const CLAUDE_ID = /^claude-([a-z]+)-(\d+)(?:-(\d+))?(?:-\d{8})?$/
 

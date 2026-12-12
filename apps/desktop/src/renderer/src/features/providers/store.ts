@@ -16,14 +16,19 @@ interface ProvidersState {
   providers: ProviderInfo[] | null
   /** The last choice made, kept for the next thread. */
   choice: ModelChoice | null
+  /** Models the user starred, each with the effort it was starred at. */
+  starred: ModelChoice[]
 }
 
 const STORAGE_KEY = 'ferro.providers'
 
 export const useProviders = create<ProvidersState>()(
-  persist((): ProvidersState => ({ providers: null, choice: null }), {
+  persist((): ProvidersState => ({ providers: null, choice: null, starred: [] }), {
     name: STORAGE_KEY,
-    partialize: ({ choice }): Pick<ProvidersState, 'choice'> => ({ choice }),
+    partialize: ({ choice, starred }): Pick<ProvidersState, 'choice' | 'starred'> => ({
+      choice,
+      starred,
+    }),
   }),
 )
 
@@ -44,6 +49,17 @@ export function syncProviders(): () => void {
 
 export function choose(choice: ModelChoice): void {
   useProviders.setState({ choice })
+}
+
+/** Stars `choice` at its effort, or unstars the model when it's starred already. */
+export function toggleStar(choice: ModelChoice): void {
+  useProviders.setState(({ starred }) => {
+    const same = (each: ModelChoice) =>
+      each.provider === choice.provider && each.model === choice.model
+    return {
+      starred: starred.some(same) ? starred.filter((each) => !same(each)) : [...starred, choice],
+    }
+  })
 }
 
 /** The providers threads can run on: installed, signed in and with a model to pick. */
@@ -68,7 +84,14 @@ export function resolve(
   return { provider: first.provider, model: firstModel.id, effort: firstModel.defaultEffort }
 }
 
-/** `wanted` when the model offers it, else the model's own default. */
+/** Effort levels from least to most, as models list them. */
+export const EFFORT_ORDER: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max']
+
+/** `wanted` when the model offers it, else the nearest level it does, else its own default. */
 export function effortFor(model: ProviderModel, wanted: Effort | null): Effort | null {
-  return wanted !== null && model.efforts.includes(wanted) ? wanted : model.defaultEffort
+  if (wanted === null || model.efforts.length === 0) return model.defaultEffort
+  if (model.efforts.includes(wanted)) return wanted
+  const rank = EFFORT_ORDER.indexOf(wanted)
+  const distance = (effort: Effort) => Math.abs(EFFORT_ORDER.indexOf(effort) - rank)
+  return model.efforts.reduce((best, each) => (distance(each) < distance(best) ? each : best))
 }

@@ -21,6 +21,7 @@ import { syncTasks } from './features/tasks/store'
 import { syncTerminals } from './features/terminals/store'
 import { syncThreads } from './features/threads/store'
 import { syncUpdates } from './features/updates/store'
+import { tellWhatsNew } from './features/updates/whats-new'
 import { syncFullScreen, syncTitle } from './features/window/sync'
 
 const root = document.getElementById('root')
@@ -37,6 +38,7 @@ syncSettings()
 syncSpeech()
 startNotifications()
 syncUpdates()
+tellWhatsNew().catch((error: unknown) => console.error("could not read what's new:", error))
 registerAppCommands()
 startKeymap()
 syncKeymap()

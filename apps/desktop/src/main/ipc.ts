@@ -35,6 +35,7 @@ import { callSampleTerminal, isSampleTerminalCall, startSampleTerminals } from '
 import { callSample, isSampleMethod, startSamples } from './samples'
 import { isTrustedSender } from './security'
 import type { Updates } from './updates'
+import { clearWhatsNew, readWhatsNew } from './whats-new'
 import { createMainWindow } from './window'
 
 /** Dev only: the sidebar's sample threads stand in for ferrod's (see samples.ts). */
@@ -181,6 +182,14 @@ export function registerIpc(daemon: Daemon, updates: Updates): void {
   ipcMain.handle(IpcChannel.updateInstall, async (event) => {
     trusted(event)
     await updates.install()
+  })
+  ipcMain.handle(IpcChannel.whatsNew, (event) => {
+    trusted(event)
+    return readWhatsNew()
+  })
+  ipcMain.handle(IpcChannel.whatsNewSeen, async (event) => {
+    trusted(event)
+    await clearWhatsNew()
   })
   ipcMain.handle(IpcChannel.fullScreen, (event) => {
     trusted(event)

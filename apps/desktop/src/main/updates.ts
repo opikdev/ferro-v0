@@ -5,6 +5,7 @@ import { app } from 'electron'
 import electronUpdater from 'electron-updater'
 
 import type { UpdateStatus } from '../shared/api'
+import { saveWhatsNew } from './whats-new'
 
 const { autoUpdater } = electronUpdater
 
@@ -63,7 +64,12 @@ export class Updates {
     autoUpdater.on('download-progress', ({ percent }) =>
       this.#set({ state: 'downloading', percent: Math.round(percent) }),
     )
-    autoUpdater.on('update-downloaded', ({ version }) => this.#set({ state: 'ready', version }))
+    autoUpdater.on('update-downloaded', ({ version, releaseNotes }) => {
+      saveWhatsNew(version, releaseNotes).catch((error: unknown) =>
+        console.error('could not keep the release notes:', error),
+      )
+      this.#set({ state: 'ready', version })
+    })
     autoUpdater.on('error', (error) => this.#failed(error.message))
     this.#set({ state: 'idle' })
     this.check()

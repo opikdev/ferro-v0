@@ -60,6 +60,8 @@ const api: FerroApi = {
     },
     check: () => ipcRenderer.invoke(IpcChannel.updateCheck),
     install: () => ipcRenderer.invoke(IpcChannel.updateInstall),
+    whatsNew: () => ipcRenderer.invoke(IpcChannel.whatsNew),
+    whatsNewSeen: () => ipcRenderer.invoke(IpcChannel.whatsNewSeen),
   },
   onCommand(listener) {
     const forward = (_event: IpcRendererEvent, command: unknown) => {

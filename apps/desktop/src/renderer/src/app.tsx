@@ -11,6 +11,7 @@ import { SettingsView } from './features/settings/settings-view'
 import { type SettingsPage, useSettings } from './features/settings/store'
 import { useSetupChecks } from './features/setup/checks'
 import { Sidebar, SidebarToggle } from './features/sidebar/sidebar'
+import { WhatsNewDialog } from './features/updates/whats-new'
 
 /** How long a pointer rests on a control before its tooltip shows. */
 const TOOLTIP_DELAY_MS = 400
@@ -24,6 +25,7 @@ export function App() {
       <Toaster>
         <Workbench settingsPage={settingsPage} />
         <AddProjectDialog />
+        <WhatsNewDialog />
         <FolderDrop />
       </Toaster>
     </TooltipProvider>

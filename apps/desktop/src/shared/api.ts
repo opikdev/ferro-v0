@@ -26,6 +26,8 @@ export const IpcChannel = {
   updateStatusChanged: 'update:status-changed',
   updateCheck: 'update:check',
   updateInstall: 'update:install',
+  whatsNew: 'update:whatsNew',
+  whatsNewSeen: 'update:whatsNewSeen',
   commandRun: 'command:run',
   keybindings: 'keybindings:get',
   setKeybindings: 'keybindings:set',
@@ -57,6 +59,13 @@ export function isEditorId(value: unknown): value is EditorId {
 }
 
 /** Where a new version is; `off` in builds with no feed to update from, such as dev builds. */
+/** What a version that just installed brings, from its release notes. */
+export interface WhatsNew {
+  version: string
+  /** Plain text; empty when the release had none. */
+  notes: string
+}
+
 export type UpdateStatus =
   | { state: 'off' }
   | { state: 'idle' }
@@ -189,6 +198,9 @@ export interface FerroApi {
     check(): Promise<void>
     /** Restarts into the downloaded version. */
     install(): Promise<void>
+    /** What's new in this version, once, right after it installed. */
+    whatsNew(): Promise<WhatsNew | null>
+    whatsNewSeen(): Promise<void>
   }
   /** Called with a command chosen from the app menu. */
   onCommand(listener: (command: CommandId) => void): () => void

@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 import { useLayout } from '@/features/layout/store'
-import { attempt } from '@/features/threads/store'
+import { attempt, useThreads } from '@/features/threads/store'
 
 import type { Group } from './order'
 
@@ -49,6 +49,8 @@ interface SidebarUi {
   overlayOpen: boolean
   /** A row that just opened from elsewhere, flashed so the eye finds it. */
   revealed: ThreadId | null
+  /** Shown by the user while there's no thread to list; else it waits for the first. */
+  openEmpty: boolean
 }
 
 export const useSidebarUi = create<SidebarUi>()(() => ({
@@ -61,20 +63,34 @@ export const useSidebarUi = create<SidebarUi>()(() => ({
   narrow: false,
   overlayOpen: false,
   revealed: null,
+  openEmpty: false,
 }))
+
+/** Before the first thread there's nothing to list, so the sidebar stays out of the way. */
+function noThreads(state: { loaded: boolean; threads: readonly Thread[] }): boolean {
+  return state.loaded && state.threads.length === 0
+}
 
 /** Whether the sidebar takes room beside the cards. It steps aside while a card is maximized. */
 export function useSidebarShown(): boolean {
   const open = useSidebar((sidebar) => sidebar.open)
   const narrow = useSidebarUi((ui) => ui.narrow)
   const maximized = useLayout((layout) => layout.maximized)
-  return open && !narrow && maximized === null
+  const empty = useThreads(noThreads)
+  const openEmpty = useSidebarUi((ui) => ui.openEmpty)
+  return open && !narrow && maximized === null && (!empty || openEmpty)
 }
 
 /** Showing the sidebar while a card is maximized restores the other cards too. */
 export function toggleSidebar(): void {
   if (useSidebarUi.getState().narrow) {
     useSidebarUi.setState((ui) => ({ overlayOpen: !ui.overlayOpen }))
+    return
+  }
+  if (noThreads(useThreads.getState())) {
+    const showing = useSidebar.getState().open && useSidebarUi.getState().openEmpty
+    useSidebar.setState({ open: true })
+    useSidebarUi.setState({ openEmpty: !showing })
     return
   }
   const { maximized, toggleMaximized } = useLayout.getState()

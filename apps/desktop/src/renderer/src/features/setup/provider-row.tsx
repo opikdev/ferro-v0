@@ -22,9 +22,10 @@ export const CLI_NAMES: Record<Provider, string> = {
   antigravity: 'Antigravity',
 }
 
-const INSTALL: Partial<Record<Provider, SetupStep>> = {
+const INSTALL: Record<Provider, SetupStep> = {
   claude: 'installClaude',
   codex: 'installCodex',
+  antigravity: 'installAntigravity',
 }
 
 const SIGN_IN: Partial<Record<Provider, SetupStep>> = {
@@ -45,14 +46,9 @@ function nextStep(provider: ProviderReadiness): SetupStep | undefined {
   return SIGN_IN[provider.provider]
 }
 
-/**
- * Every provider Ferro can install, and any other that's here: one that's ready first, then one
- * that only needs a sign-in. A provider Ferro can't install shows only once it's here.
- */
+/** Every provider, as Ferro can install each: one that's ready first, then one that's here. */
 export function offered(providers: readonly ProviderReadiness[]): ProviderReadiness[] {
-  return providers
-    .filter((provider) => provider.version !== null || INSTALL[provider.provider] !== undefined)
-    .toSorted((a, b) => rank(a) - rank(b))
+  return providers.toSorted((a, b) => rank(a) - rank(b))
 }
 
 /** Ready, then installed, then not here yet. */
@@ -99,7 +95,10 @@ export function ProviderRow({
             {signingIn && <HintLinks hints={hints} />}
             {shown && ` · ${provider.version}`}
             {shown && provider.path !== null && (
-              <span title={provider.path}> · {shortPath(provider.path)}</span>
+              <span title={provider.path}>
+                {' · '}
+                {provider.managed ? "Ferro's copy" : shortPath(provider.path)}
+              </span>
             )}
             {troubled && (
               <>

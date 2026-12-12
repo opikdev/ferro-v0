@@ -107,6 +107,7 @@ const STEP_AGENT: Partial<Record<string, Provider>> = {
   signInClaude: 'claude',
   installCodex: 'codex',
   signInCodex: 'codex',
+  installAntigravity: 'antigravity',
 }
 
 /** Starts the ids of sample setup terminals, so their calls are answered here. */
@@ -234,6 +235,7 @@ function providers(): ProviderReadiness[] {
       plan: signedIn ? ACCOUNTS[provider].plan : null,
       account: signedIn ? ACCOUNTS[provider].account : null,
       fit: { kind: 'works' as const },
+      managed: false,
       path: state === null ? null : `/usr/local/bin/${PROGRAMS[provider]}`,
     }
   })

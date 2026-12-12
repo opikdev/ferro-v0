@@ -6,13 +6,16 @@ use std::time::SystemTime;
 
 use ferro_agents::Untrusted;
 use ferro_protocol::{
-    AgentCommand, Branch, Branches, CloneProgress, CloneProject, GitIdentity, Millis, Notice,
-    Project, ProjectColor, ProjectId, ProjectRef, ProjectSetup, ProjectSuggestion, Provider,
-    ProviderInfo, Readiness, SetupStep, TaskId, TaskRef, ThreadState, UpdateProject, WorktreeFile,
+    AgentCommand, Branch, Branches, CliStep, CloneProgress, CloneProject, GitIdentity, Millis,
+    Notice, Project, ProjectColor, ProjectId, ProjectRef, ProjectSetup, ProjectSuggestion,
+    Provider, ProviderInfo, Readiness, SetupStep, TaskId, TaskRef, ThreadState, UpdateProject,
+    WorktreeFile,
 };
 use tokio_util::sync::CancellationToken;
 
 use super::{BRANCH_PREFIX, ThreadError, Threads};
+use crate::clis::INSTALL_COMMAND as INSTALL_CLI;
+use crate::home::HOME_ENV;
 use crate::store::StoredProject;
 use crate::{clone, files, git, identity, readiness, setup, suggest};
 
@@ -389,7 +392,11 @@ impl Threads {
             // Afresh, as the user may have installed, updated or removed a copy since.
             let program = self.providers.choose(provider).await?.ok();
             let compat = self.providers.compat();
-            providers.push(readiness::provider(provider, program.as_deref(), home, compat).await);
+            let managed = program
+                .as_deref()
+                .is_some_and(|program| self.providers.is_ours(program));
+            let found = readiness::provider(provider, program.as_deref(), home, compat, managed);
+            providers.push(found.await);
         }
         let wants_github = match project {
             Some(id) => {
@@ -483,10 +490,15 @@ impl Threads {
             let Ok(Ok(program)) = self.providers.program(provider).await else {
                 continue;
             };
-            if let Some(email) =
-                readiness::provider(provider, Some(&program), home, self.providers.compat())
-                    .await
-                    .account
+            if let Some(email) = readiness::provider(
+                provider,
+                Some(&program),
+                home,
+                self.providers.compat(),
+                false,
+            )
+            .await
+            .account
             {
                 return email;
             }
@@ -494,15 +506,32 @@ impl Threads {
         format!("{}@{LOCAL_EMAIL_HOST}", readiness::short_name(home))
     }
 
-    /// What a setup step runs. An update runs on the copy Ferro uses, by its full path, so it
-    /// updates that one rather than whichever is first on `PATH`.
+    /// What a setup step runs. Signing in and updating run on the copy Ferro uses, by its full
+    /// path, rather than whichever is first on `PATH`; installing, and updating Ferro's own
+    /// copy, run ferrod itself.
     pub(crate) async fn setup_command(&self, step: SetupStep) -> Result<String, ThreadError> {
-        let Some(provider) = step.updates() else {
+        let Some((provider, action)) = step.cli() else {
             return Ok(step.command().to_owned());
         };
+        // Named outright, so the copy lands where this daemon looks for it.
+        let home = quoted(self.providers.home());
+        let install = || -> Result<String, ThreadError> {
+            let ferrod = std::env::current_exe()?;
+            Ok(format!(
+                "{HOME_ENV}={home} {} {INSTALL_CLI} {}",
+                quoted(&ferrod),
+                provider.as_str()
+            ))
+        };
+        if action == CliStep::Install {
+            return install();
+        }
         let program = self.providers.program(provider).await??;
-        let quoted = program.to_string_lossy().replace('\'', r"'\''");
-        Ok(format!("'{quoted}' update"))
+        match action {
+            CliStep::Update if self.providers.is_ours(&program) => install(),
+            CliStep::Update => Ok(format!("{} update", quoted(&program))),
+            _ => Ok(format!("{} {}", quoted(&program), sign_in_args(provider))),
+        }
     }
 
     /// Lists the agents again, after one was installed or signed in.
@@ -661,5 +690,19 @@ async fn described(project: StoredProject) -> Project {
         added_at: project.added_at,
         trust,
         missing,
+    }
+}
+
+/// A path as one word for the login shell.
+fn quoted(path: &Path) -> String {
+    format!("'{}'", path.to_string_lossy().replace('\'', r"'\''"))
+}
+
+/// What signs a CLI in, after its program. Antigravity has no sign-in step; it signs in from
+/// its own app.
+fn sign_in_args(provider: Provider) -> &'static str {
+    match provider {
+        Provider::Claude => "auth login",
+        Provider::Codex | Provider::Antigravity => "login",
     }
 }

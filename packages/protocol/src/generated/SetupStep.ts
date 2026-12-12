@@ -4,4 +4,4 @@
  * A step of first-run setup ferrod can run in a terminal. Only these run, so a client can
  * never hand the daemon a command of its own.
  */
-export type SetupStep = "installClaude" | "signInClaude" | "installCodex" | "signInCodex" | "installGitHub" | "signInGitHub" | "installGit" | "updateClaude" | "updateCodex" | "updateAntigravity";
+export type SetupStep = "installClaude" | "signInClaude" | "installCodex" | "signInCodex" | "installGitHub" | "signInGitHub" | "installGit" | "updateClaude" | "updateCodex" | "updateAntigravity" | "installAntigravity";

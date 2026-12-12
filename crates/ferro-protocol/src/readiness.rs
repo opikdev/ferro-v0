@@ -38,6 +38,8 @@ pub struct ProviderReadiness {
     pub fit: Fit,
     /// The copy Ferro runs, which may not be the first on `PATH` when that one doesn't work.
     pub path: Option<String>,
+    /// Ferro's own copy, installed by Ferro, rather than the user's.
+    pub managed: bool,
 }
 
 /// How a CLI's version stands against Ferro's list of versions that work.
@@ -107,28 +109,44 @@ pub enum SetupStep {
     UpdateClaude,
     UpdateCodex,
     UpdateAntigravity,
+    InstallAntigravity,
+}
+
+/// What a step does to an agent CLI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CliStep {
+    /// Installs Ferro's own copy.
+    Install,
+    SignIn,
+    Update,
 }
 
 impl SetupStep {
-    /// The provider an update step updates, run as that provider's own `update` on the copy
-    /// Ferro uses, which may not be the first on `PATH`.
+    /// The agent CLI a step works on, and what it does. ferrod runs these on the copy it uses,
+    /// which may not be the first on `PATH`, or on its own.
     #[must_use]
-    pub fn updates(self) -> Option<Provider> {
+    pub fn cli(self) -> Option<(Provider, CliStep)> {
         match self {
-            Self::UpdateClaude => Some(Provider::Claude),
-            Self::UpdateCodex => Some(Provider::Codex),
-            Self::UpdateAntigravity => Some(Provider::Antigravity),
-            _ => None,
+            Self::InstallClaude => Some((Provider::Claude, CliStep::Install)),
+            Self::SignInClaude => Some((Provider::Claude, CliStep::SignIn)),
+            Self::UpdateClaude => Some((Provider::Claude, CliStep::Update)),
+            Self::InstallCodex => Some((Provider::Codex, CliStep::Install)),
+            Self::SignInCodex => Some((Provider::Codex, CliStep::SignIn)),
+            Self::UpdateCodex => Some((Provider::Codex, CliStep::Update)),
+            Self::InstallAntigravity => Some((Provider::Antigravity, CliStep::Install)),
+            Self::UpdateAntigravity => Some((Provider::Antigravity, CliStep::Update)),
+            Self::InstallGitHub | Self::SignInGitHub | Self::InstallGit => None,
         }
     }
 
-    /// What it runs, through the user's login shell.
+    /// What it runs, through the user's login shell; for an agent CLI, what it runs in spirit,
+    /// as ferrod names the copy and itself by their full paths.
     #[must_use]
     pub fn command(self) -> &'static str {
         match self {
-            Self::InstallClaude => "curl -fsSL https://claude.ai/install.sh | bash",
+            Self::InstallClaude => "ferrod install-cli claude",
             Self::SignInClaude => "claude auth login",
-            Self::InstallCodex => "npm install -g @openai/codex",
+            Self::InstallCodex => "ferrod install-cli codex",
             Self::SignInCodex => "codex login",
             Self::InstallGitHub => "brew install gh",
             Self::SignInGitHub => "gh auth login --web --git-protocol https",
@@ -136,6 +154,7 @@ impl SetupStep {
             Self::UpdateClaude => "claude update",
             Self::UpdateCodex => "codex update",
             Self::UpdateAntigravity => "agy update",
+            Self::InstallAntigravity => "ferrod install-cli antigravity",
         }
     }
 }

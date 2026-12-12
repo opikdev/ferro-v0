@@ -52,6 +52,7 @@ pub(crate) async fn provider(
     program: Option<&Path>,
     home: &Path,
     compat: &Compat,
+    managed: bool,
 ) -> ProviderReadiness {
     let Some(program) = program else {
         return ProviderReadiness {
@@ -62,6 +63,7 @@ pub(crate) async fn provider(
             account: None,
             fit: Fit::Works,
             path: None,
+            managed: false,
         };
     };
     let version = version(program).await;
@@ -76,6 +78,7 @@ pub(crate) async fn provider(
         account: who.account,
         fit: compat.fit(provider, version.as_deref()),
         path: Some(program.to_string_lossy().into_owned()),
+        managed,
         version,
     }
 }

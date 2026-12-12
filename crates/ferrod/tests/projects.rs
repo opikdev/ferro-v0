@@ -336,6 +336,19 @@ async fn an_agent_too_old_for_ferro_says_so_and_updates_the_copy_ferro_runs() {
         .result("setup.run", json!({ "step": "updateClaude", "size": size }))
         .await;
     assert_eq!(update.command, format!("'{program}' update"));
+
+    let sign_in: Terminal = client
+        .result("setup.run", json!({ "step": "signInClaude", "size": size }))
+        .await;
+    assert_eq!(sign_in.command, format!("'{program}' auth login"));
+    let install: Terminal = client
+        .result("setup.run", json!({ "step": "installCodex", "size": size }))
+        .await;
+    assert!(
+        install.command.ends_with("' install-cli codex"),
+        "{}",
+        install.command
+    );
 }
 
 /// A session file of the kind each agent CLI keeps, saying it ran in `cwd`.

@@ -21,7 +21,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// Applied in order; append new ones, never edit one that has shipped.
-const MIGRATIONS: [&str; 16] = [
+const MIGRATIONS: [&str; 17] = [
     include_str!("store/001-threads.sql"),
     include_str!("store/002-runtimes.sql"),
     include_str!("store/003-snapshots.sql"),
@@ -38,12 +38,13 @@ const MIGRATIONS: [&str; 16] = [
     include_str!("store/014-named-agents.sql"),
     include_str!("store/015-project-identity.sql"),
     include_str!("store/016-providers.sql"),
+    include_str!("store/017-scratch.sql"),
 ];
 const THREAD_COLUMNS: &str = "id, project, title, state, worktree_path, branch, base, created_at, \
                               updated_at, provider, model, effort, line, kind, goal, archived_at, \
                               pinned_at, asks, target, queue, agent";
 const PROJECT_COLUMNS: &str =
-    "id, name, path, default_branch, added_at, trusted_setup, color, letters, root_commit";
+    "id, name, path, default_branch, added_at, trusted_setup, color, letters, root_commit, scratch";
 /// Projects the user hasn't removed.
 const LIVE: &str = "removed_at IS NULL";
 
@@ -72,6 +73,8 @@ pub(crate) struct StoredProject {
     pub(crate) letters: Option<String>,
     /// The repository's first commit, which finds it again after its folder moves.
     pub(crate) root_commit: Option<String>,
+    /// "No project", which holds a folder per thread.
+    pub(crate) scratch: bool,
 }
 
 /// What deleting a thread left behind outside the database, and the tasks it took with it.
@@ -112,8 +115,8 @@ impl Store {
     pub(crate) fn insert_project(&self, project: &StoredProject) -> rusqlite::Result<()> {
         self.db().execute(
             "INSERT INTO projects (id, name, path, default_branch, added_at, color, letters,
-                                   root_commit)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                                   root_commit, scratch)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
                 project.id.to_string(),
                 project.name,
@@ -123,6 +126,7 @@ impl Store {
                 project.color.map(ProjectColor::as_str),
                 project.letters,
                 project.root_commit,
+                project.scratch,
             ],
         )?;
         Ok(())
@@ -549,6 +553,7 @@ fn project(row: &Row<'_>) -> rusqlite::Result<StoredProject> {
             .and_then(ProjectColor::from_name),
         letters: row.get(7)?,
         root_commit: row.get(8)?,
+        scratch: row.get(9)?,
     })
 }
 

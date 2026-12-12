@@ -16,6 +16,7 @@ import { useSetupChecks } from './features/setup/checks'
 import { useFirstRun } from './features/setup/first-run'
 import { SetupScreen } from './features/setup/setup-screen'
 import { Sidebar, SidebarToggle } from './features/sidebar/sidebar'
+import { pickedProject } from './features/threads/compose-project'
 import { useThreads } from './features/threads/store'
 import { WhatsNewDialog } from './features/updates/whats-new'
 
@@ -41,7 +42,7 @@ export function App() {
 /** The app itself: sidebar, cards and the palette; on first run, only what's missing. */
 function Workbench({ settingsPage }: { settingsPage: SettingsPage | null }) {
   const firstRun = useFirstRun()
-  const composeProject = useThreads((state) => state.composeProject)
+  const composeProject = useThreads((state) => pickedProject(state.composeProject))
   // Coming from the first run, the workspace slides in rather than appearing.
   const [arrived, setArrived] = useState(false)
   const { leave } = firstRun

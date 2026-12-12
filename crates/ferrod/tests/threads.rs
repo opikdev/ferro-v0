@@ -457,6 +457,63 @@ async fn a_folder_outside_git_is_a_project_whose_threads_work_in_it() {
 }
 
 #[tokio::test]
+async fn a_thread_with_no_project_gets_a_folder_of_its_own_under_ferro() {
+    let (dir, home) = common::temp_home();
+    let user_home = dir.path().join("me");
+    let claude = common::fake_claude(dir.path(), REPLIES);
+    let running = spawn(
+        dir,
+        home,
+        Options {
+            idle_timeout: LONG_IDLE,
+            providers: [(Provider::Claude, claude)].into_iter().collect(),
+            user_home: Some(user_home.clone()),
+            ..Options::default()
+        },
+    )
+    .await;
+    let mut client = Client::connect(&running.home).await;
+    let ask = |prompt: &str| json!({ "project": null, "prompt": prompt, "provider": "claude", "model": null, "effort": null, "workflow": null, "kind": "task", "workIn": "checkout", "from": null });
+
+    let first: Thread = client.result("thread.create", ask("Make a logo")).await;
+    settled(&mut client, &first, ThreadState::Idle).await;
+    assert_eq!(
+        log(&mut client, &first).await,
+        ["started: Make a logo", "reply: hi there", "ended completed"]
+    );
+    let second: Thread = client.result("thread.create", ask("Make a logo")).await;
+    settled(&mut client, &second, ThreadState::Idle).await;
+    let root = user_home.join("Ferro");
+    assert_eq!(first.worktree.path, root.join("make-a-logo"));
+    assert_eq!(second.worktree.path, root.join("make-a-logo-2"));
+    assert_eq!(first.project, second.project, "both are in No project");
+
+    let projects: Vec<Project> = client.result("project.list", Value::Null).await;
+    let scratch: Vec<(&str, bool)> = projects
+        .iter()
+        .map(|project| (project.name.as_str(), project.scratch))
+        .collect();
+    assert_eq!(scratch, [("No project", true)]);
+
+    let workflow = json!({ "project": null, "prompt": "Ship it", "provider": "claude", "model": null, "effort": null, "workflow": "quickFix", "kind": "task", "workIn": "checkout", "from": null });
+    assert!(
+        refusal(client.call("thread.create", workflow).await)
+            .starts_with("the project isn't a git repository")
+    );
+
+    let _: Value = client
+        .result(
+            "thread.delete",
+            json!({ "thread": second.id, "tasks": null }),
+        )
+        .await;
+    assert!(
+        root.join("make-a-logo-2").is_dir(),
+        "what the agent made stays with the user"
+    );
+}
+
+#[tokio::test]
 async fn a_running_turn_keeps_the_daemon_up_with_no_client() {
     let running = daemon(Some(WORKS), SHORT_IDLE).await;
     let mut client = Client::connect(&running.home).await;

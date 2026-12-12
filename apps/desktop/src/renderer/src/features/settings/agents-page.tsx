@@ -25,6 +25,7 @@ import {
 } from '@/features/agents/store'
 import { ModelPicker } from '@/features/providers/model-picker'
 import { resolve, useProviders } from '@/features/providers/store'
+import { ownProjects } from '@/features/threads/compose-project'
 import { ProjectTile } from '@/features/threads/project-tile'
 import { useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
@@ -94,7 +95,7 @@ function draftOf(agent: Agent): Draft {
 /** The user's agents: saved setups that tasks and threads can be handed to. */
 export function AgentsPage() {
   const agents = useAgents((state) => state.agents)
-  const projects = useThreads((state) => state.projects)
+  const projects = ownProjects(useThreads((state) => state.projects))
   const [draft, setDraft] = useState<Draft | null>(null)
 
   return (

@@ -161,6 +161,10 @@ impl Threads {
             .store
             .project(record.project)?
             .ok_or(ThreadError::NoProject(record.project))?;
+        // Outside git there's nothing to discard, and what a No project thread made stays.
+        if project.default_branch.is_none() {
+            return Ok(());
+        }
         let refs: Vec<String> = turns
             .iter()
             .flat_map(|turn| {

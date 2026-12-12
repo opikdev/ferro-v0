@@ -21,6 +21,8 @@ import {
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useLayout } from '@/features/layout/store'
 import { resolve, useProviders } from '@/features/providers/store'
+import { pickedProject } from '@/features/threads/compose-project'
+import { ownProjects } from '@/features/threads/compose-project'
 import { ProjectTile } from '@/features/threads/project-tile'
 import { useThreads } from '@/features/threads/store'
 
@@ -70,8 +72,8 @@ const NONE: ReadonlySet<TaskId> = new Set()
  */
 export function BoardView({ scope }: { scope: Thread | null }) {
   const threads = useThreads((state) => state.threads)
-  const projects = useThreads((state) => state.projects)
-  const composeProject = useThreads((state) => state.composeProject)
+  const projects = ownProjects(useThreads((state) => state.projects))
+  const composeProject = useThreads((state) => pickedProject(state.composeProject))
   const tasks = useTasks((state) => state.tasks)
   const view = useBoardView((state) => state.view)
   const providers = useProviders((state) => state.providers)

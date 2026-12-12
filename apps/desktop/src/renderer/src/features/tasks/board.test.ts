@@ -104,6 +104,7 @@ describe('handleOf', () => {
       color: 'sky',
       letters: 'F',
       missing: false,
+      scratch: false,
     }
     expect(handleOf(task('a', { number: 12 }), project)).toBe('MYA-12')
     expect(handleOf(task('a', { number: 3 }), { ...project, name: '42' })).toBe('T-3')

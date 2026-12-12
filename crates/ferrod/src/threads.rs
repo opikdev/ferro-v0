@@ -8,6 +8,7 @@ mod projects;
 mod queue;
 mod review;
 mod rewind;
+pub(crate) mod scratch;
 mod settings;
 mod tasks;
 mod title;
@@ -436,11 +437,11 @@ impl Threads {
             agent,
         }: CreateThread,
     ) -> Result<Thread, ThreadError> {
-        let project = self
-            .store
-            .project(project)?
-            .ok_or(ThreadError::NoProject(project))?;
-        if !project.path.is_dir() {
+        let project = match project {
+            Some(id) => self.store.project(id)?.ok_or(ThreadError::NoProject(id))?,
+            None => self.scratch_project()?,
+        };
+        if !project.scratch && !project.path.is_dir() {
             return Err(ThreadError::FolderMissing);
         }
         if let Some(name) = &agent {
@@ -448,6 +449,15 @@ impl Threads {
         }
         let id = ThreadId::new();
         let (worktree, line) = match (project.default_branch.as_deref(), kind, work_in) {
+            (None, ThreadKind::Task, WorkIn::Checkout)
+                if project.scratch && workflow.is_none() && from.is_none() =>
+            {
+                let worktree = scratch::new_folder(&project.path, &title(&prompt)).await?;
+                self.notify(Notice::ProjectUpdated(
+                    projects::described(project.clone()).await,
+                ));
+                (worktree, None)
+            }
             (None, ThreadKind::Task, WorkIn::Checkout) if workflow.is_none() && from.is_none() => {
                 (self.use_folder(&project)?, None)
             }

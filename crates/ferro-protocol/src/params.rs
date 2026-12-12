@@ -18,7 +18,8 @@ pub struct AddProject {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateThread {
-    pub project: ProjectId,
+    /// `None` starts it with no project, in a new folder of its own.
+    pub project: Option<ProjectId>,
     /// The first message, which also names the thread.
     pub prompt: String,
     pub provider: Provider,

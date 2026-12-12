@@ -25,6 +25,8 @@ pub struct Project {
     pub trust: Trust,
     /// Its folder isn't there any more, so nothing can start in it until it's found again.
     pub missing: bool,
+    /// "No project": threads started without one, each in a folder of its own under `path`.
+    pub scratch: bool,
 }
 
 /// A project tile's colour, one of eight that read apart on graphite.

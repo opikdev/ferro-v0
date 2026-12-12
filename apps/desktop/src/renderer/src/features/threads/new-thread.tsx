@@ -19,10 +19,10 @@ import { blockerOf, useSetup } from '@/features/setup/readiness'
 import { BranchChip } from './branch-chip'
 import type { BranchPick } from './branch-sections'
 import { commandSuggest, useCommands } from './command-suggest'
+import { composeTarget } from './compose-project'
 import { Composer } from './composer'
 import { type DraftKey, rememberFirstPrompt, useDrafts } from './drafts'
 import { fileSuggest } from './file-suggest'
-import { Starters } from './starters'
 import { chooseComposeAgent, closeNewThread, createThread, useThreads } from './store'
 import { FolderChip, useWorkIn } from './work-in-picker'
 
@@ -44,15 +44,10 @@ export function NewThread() {
   // A branch picked in one project means nothing in the next, and each thread starts from the
   // default again.
   const [picked, setPicked] = useState<{ project: string; pick: BranchPick } | null>(null)
-  const project =
-    projects.find((each) => each.id === chosen) ??
-    projects.find((each) => each.id === lastUsed) ??
-    projects.at(0)
+  // `undefined` is No project: a new folder of its own under ~/Ferro.
+  const project = composeTarget(projects, chosen, lastUsed)
   const readiness = useSetup((state) => state.readiness)
-  const noThreads = useThreads((state) => state.threads.length === 0)
-  const blocked = project?.missing
-    ? "Locate the project's folder first"
-    : blockerOf(readiness, project !== undefined)
+  const blocked = project?.missing ? "Locate the project's folder first" : blockerOf(readiness)
 
   const branch: BranchPick =
     project && picked?.project === project.id ? picked.pick : { from: null, name: null }
@@ -74,7 +69,7 @@ export function NewThread() {
     NEW_DRAFT,
   )
   // Outside git a thread can only work in the folder, so there's nothing to choose.
-  const plain = project?.defaultBranch === null
+  const plain = project === undefined || project.defaultBranch === null
   const suggest = useMemo(() => {
     const slash = commandSuggest(commands)
     return fileSuggest(listed ?? [], plain ? slash : workflowSuggest(slash))
@@ -84,13 +79,13 @@ export function NewThread() {
   useEscape(closeNewThread, useIsHere(usePlace()))
 
   const start = async (prompt: string, _mode: SendMode, attachments: readonly Attachment[]) => {
-    if (!project || blocked !== null) return false
+    if (blocked !== null) return false
     rememberFirstPrompt(prompt)
-    const inFolder = project.defaultBranch === null
+    const inFolder = plain
     const how = inFolder ? null : approach
     // Before the providers are listed, the default provider's defaults stand in.
     const started = await createThread(
-      project.id,
+      project?.id ?? null,
       prompt,
       {
         ...(modelChoice ?? DEFAULT_AGENT),
@@ -173,7 +168,6 @@ export function NewThread() {
           </div>
         </Composer>
       </div>
-      {noThreads && blocked === null && <Starters draft={NEW_DRAFT} />}
     </section>
   )
 }

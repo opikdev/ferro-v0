@@ -140,8 +140,9 @@ export function openThread(id: ThreadId, where?: Placement): void {
   useLayout.getState().openThread(id, where)
 }
 
+/** Starts a thread in `project`, or with no project when `null`. */
 export async function createThread(
-  project: ProjectId,
+  project: ProjectId | null,
   prompt: string,
   choice: Pick<
     CreateThread,

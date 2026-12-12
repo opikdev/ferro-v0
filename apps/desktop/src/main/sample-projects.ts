@@ -40,6 +40,7 @@ const project = (
   addedAt: now - 30 * DAY,
   trust: 'trusted',
   missing: false,
+  scratch: false,
   ...more,
 })
 

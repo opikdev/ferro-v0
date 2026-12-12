@@ -19,11 +19,14 @@ import {
 } from '@/components/ui/combobox'
 import { ITEM } from '@/components/ui/dropdown-menu'
 import { BAR_CHIP } from '@/features/threads/bar-chip'
-import { ProjectTile } from '@/features/threads/project-tile'
+import { NO_PROJECT, ownProjects } from '@/features/threads/compose-project'
+import { NoProjectTile, ProjectTile } from '@/features/threads/project-tile'
 import { chooseComposeProject, useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
 
 import { type AddWay, chooseAndAdd, openAddProject } from './store'
+
+const NO_PROJECT_NAME = 'No project'
 
 const ADD_WAYS: { way: AddWay; label: string; icon: IconSvgElement }[] = [
   { way: 'folder', label: 'Open folder…', icon: FolderAddIcon },
@@ -36,9 +39,12 @@ function parentName(path: string): string {
   return path.split('/').filter(Boolean).at(-2) ?? '/'
 }
 
-/** Which project the next thread starts in, most recently worked in first, and ways to add one. */
+/**
+ * Which project the next thread starts in: No project first, then the user's, most recently worked
+ * in first, and ways to add one. `undefined` is No project.
+ */
 export function ProjectPicker({ project }: { project: Project | undefined }) {
-  const projects = useThreads((state) => state.projects)
+  const projects = ownProjects(useThreads((state) => state.projects))
   const threads = useThreads((state) => state.threads)
   const [open, setOpen] = useState(false)
   const lastWorked = (id: string) =>
@@ -54,32 +60,32 @@ export function ProjectPicker({ project }: { project: Project | undefined }) {
       autoHighlight
       open={open}
       onOpenChange={setOpen}
-      items={ordered.map((each) => each.id)}
-      value={project?.id ?? null}
-      itemToStringLabel={(id: string) => projects.find((each) => each.id === id)?.name ?? ''}
+      items={[NO_PROJECT, ...ordered.map((each) => each.id)]}
+      value={project?.id ?? NO_PROJECT}
+      itemToStringLabel={(id: string) =>
+        id === NO_PROJECT ? NO_PROJECT_NAME : (projects.find((each) => each.id === id)?.name ?? '')
+      }
       onValueChange={(next) => {
         if (next) chooseComposeProject(next)
       }}
     >
-      <ComboboxTrigger
-        aria-label="Project"
-        // With no project yet, it's the one thing to do before typing.
-        className={cn(BAR_CHIP, !project && 'text-primary')}
-      >
-        {project ? (
-          <>
-            <ProjectTile project={project} small />
-            {project.name}
-          </>
-        ) : (
-          'Choose a project'
-        )}
+      <ComboboxTrigger aria-label="Project" className={BAR_CHIP}>
+        {project ? <ProjectTile project={project} small /> : <NoProjectTile small />}
+        {project?.name ?? NO_PROJECT_NAME}
         <Icon icon={ArrowDown01Icon} />
       </ComboboxTrigger>
-      <ComboboxContent placeholder="Find a project…">
-        {projects.length > 0 && <ComboboxEmpty>No project matches.</ComboboxEmpty>}
+      <ComboboxContent placeholder="Find a project…" className="w-56">
+        <ComboboxEmpty>No project matches.</ComboboxEmpty>
         <ComboboxList>
           {(id: string) => {
+            if (id === NO_PROJECT) {
+              return (
+                <ComboboxItem key={id} value={id}>
+                  <NoProjectTile small />
+                  <span className="truncate">{NO_PROJECT_NAME}</span>
+                </ComboboxItem>
+              )
+            }
             const each = projects.find((candidate) => candidate.id === id)
             if (!each) return null
             return (
@@ -95,12 +101,7 @@ export function ProjectPicker({ project }: { project: Project | undefined }) {
             )
           }}
         </ComboboxList>
-        <div
-          className={cn(
-            'flex flex-col p-0',
-            projects.length > 0 && 'mt-1 border-t border-border pt-1',
-          )}
-        >
+        <div className="mt-1 flex flex-col border-t border-border p-0 pt-1">
           {ADD_WAYS.map(({ way, label, icon }) => (
             <button
               key={way}

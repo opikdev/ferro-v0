@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { locateProject, openAddProject, startGit } from '@/features/projects/store'
 import { InstallGitButton, useGitInstalled } from '@/features/setup/steps'
+import { ownProjects } from '@/features/threads/compose-project'
 import { ProjectTile } from '@/features/threads/project-tile'
 import { attempt, useThreads } from '@/features/threads/store'
 
@@ -27,7 +28,7 @@ import { showProject, useSettings } from './store'
 import { TrustReviewDialog } from './trust-review'
 
 export function ProjectsPage() {
-  const projects = useThreads((state) => state.projects)
+  const projects = ownProjects(useThreads((state) => state.projects))
   const chosen = useSettings((state) => state.project)
   const project = projects.find((each) => each.id === chosen) ?? projects[0]
 

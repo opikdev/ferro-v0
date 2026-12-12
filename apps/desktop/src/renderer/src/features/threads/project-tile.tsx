@@ -31,9 +31,11 @@ export function ProjectTile({
   project,
   small = false,
 }: {
-  project: Pick<Project, 'color' | 'letters'>
+  /** No `scratch` is a project the user added. */
+  project: Pick<Project, 'color' | 'letters'> & { scratch?: boolean }
   small?: boolean
 }) {
+  if (project.scratch) return <NoProjectTile small={small} />
   const pair = project.letters.length > 1
   return (
     <span
@@ -47,5 +49,18 @@ export function ProjectTile({
     >
       {project.letters}
     </span>
+  )
+}
+
+/** "No project": an empty tile, the place a project's would be. */
+export function NoProjectTile({ small = false }: { small?: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'flex-none border border-dashed border-muted-foreground',
+        small ? 'size-4 rounded-xs' : 'size-4.5 rounded-sm',
+      )}
+    />
   )
 }

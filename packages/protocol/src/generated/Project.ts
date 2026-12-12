@@ -32,4 +32,8 @@ defaultBranch: string | null, addedAt: Millis, trust: Trust,
 /**
  * Its folder isn't there any more, so nothing can start in it until it's found again.
  */
-missing: boolean, };
+missing: boolean, 
+/**
+ * "No project": threads started without one, each in a folder of its own under `path`.
+ */
+scratch: boolean, };

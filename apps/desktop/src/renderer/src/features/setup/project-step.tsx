@@ -4,6 +4,7 @@ import {
   FolderAddIcon,
   FolderLibraryIcon,
   GitForkIcon,
+  Loading03Icon,
   Tick02Icon,
 } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
@@ -38,7 +39,12 @@ function add(way: AddWay): void {
  * The first project: folders the user's agent CLIs worked in lately, the busiest ticked, added
  * in one go; else the ways to add one. A folder dropped anywhere on the window works too.
  */
-export function ProjectStep() {
+export function ProjectStep({
+  onStart,
+}: {
+  /** Goes in, once an AI account is connected; until then ticked projects are only added. */
+  onStart: (() => void) | null
+}) {
   const fetched = useFetched('suggest', () => window.ferro.request('project.suggest', null), 0)
   const suggestions = fetched.state === 'ready' ? fetched.value : []
   const [picked, setPicked] = useState<Set<string> | null>(null)
@@ -47,7 +53,15 @@ export function ProjectStep() {
   const ticked = picked ?? preTicked(suggestions)
 
   if (fetched.state === 'loading') {
-    return <p className="mt-6 text-[12.5px] text-faint">Looking for folders you’ve worked in…</p>
+    return (
+      <>
+        <p className="mt-6 flex items-center justify-center gap-2 text-[12.5px] text-faint">
+          <Icon icon={Loading03Icon} className="animate-spin motion-reduce:animate-none" />
+          Looking for folders you’ve worked in…
+        </p>
+        {onStart && <StartRow onStart={onStart} />}
+      </>
+    )
   }
   if (suggestions.length === 0) {
     return (
@@ -67,6 +81,7 @@ export function ProjectStep() {
           ))}
         </div>
         <DropHint />
+        {onStart && <StartRow onStart={onStart} />}
       </>
     )
   }
@@ -88,7 +103,7 @@ export function ProjectStep() {
     <section aria-label="Projects" className="mt-5.5 text-left">
       <div className="flex items-baseline gap-2 px-1 pb-1.5 text-[12px] text-faint">
         <span className="font-medium text-subtle-foreground">Projects</span>
-        <span>from your Claude Code and Codex sessions</span>
+        <span>optional · folders you worked in lately</span>
       </div>
       <div className="rounded-xl bg-raised p-1">
         {shown.map((each) => (
@@ -118,10 +133,21 @@ export function ProjectStep() {
             </Button>
           ))}
         </div>
-        {ticked.size > 0 && (
-          <Button disabled={adding} onClick={() => void addTicked()}>
-            {ticked.size === 1 ? 'Add 1 project' : `Add ${ticked.size} projects`}
+        {onStart ? (
+          <Button
+            disabled={adding}
+            onClick={() => {
+              void addTicked().then(onStart)
+            }}
+          >
+            Start
           </Button>
+        ) : (
+          ticked.size > 0 && (
+            <Button disabled={adding} onClick={() => void addTicked()}>
+              {ticked.size === 1 ? 'Add 1 project' : `Add ${ticked.size} projects`}
+            </Button>
+          )
         )}
       </div>
       <DropHint />
@@ -174,5 +200,13 @@ function DropHint() {
     <p className="mt-3 text-center text-[12px] text-faint">
       Or drop a folder anywhere on this window.
     </p>
+  )
+}
+
+function StartRow({ onStart }: { onStart: () => void }) {
+  return (
+    <div className="mt-5 flex justify-end">
+      <Button onClick={onStart}>Start</Button>
+    </div>
   )
 }

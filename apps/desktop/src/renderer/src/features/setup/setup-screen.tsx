@@ -1,8 +1,10 @@
 import type { ProjectId } from '@ferro/protocol'
 import { useEffect, useState } from 'react'
 
+import { ownProjects } from '@/features/threads/compose-project'
 import { useThreads } from '@/features/threads/store'
 
+import { startWithoutProject } from './first-run'
 import { ProjectStep } from './project-step'
 import { isReady, useSetup } from './readiness'
 import { SetupMark } from './setup-mark'
@@ -12,9 +14,9 @@ import { DoneLine, ProviderSection, type Step } from './steps'
 const SETTLE_MS = 900
 
 /**
- * What's in the way of the first thread: an AI account and a project, side by side so a slow
- * install doesn't hold up picking projects. Git isn't asked for; a project that wants it offers
- * it. Only what Ferro can't work out itself is asked; once nothing is in the way it
+ * What's in the way of the first thread: an AI account, and then a project or Start, side by
+ * side so a slow install doesn't hold up picking projects. Without a project, each thread works
+ * in a folder of its own. Git isn't asked for; a project that wants it offers it. Only what Ferro can't work out itself is asked; once nothing is in the way it
  * moves on by itself.
  */
 export function SetupScreen({
@@ -31,7 +33,7 @@ export function SetupScreen({
 }) {
   const providers = useSetup((state) => state.readiness?.providers)
   const connected = (providers ?? []).filter(isReady).map((each) => each.provider)
-  const projects = useThreads((state) => state.projects)
+  const projects = ownProjects(useThreads((state) => state.projects))
   // Once asked for, projects stay on screen as a done line, so adding one doesn't jump the view.
   const [askedProject, setAskedProject] = useState(needsProject)
   if (needsProject && !askedProject) setAskedProject(true)
@@ -51,7 +53,7 @@ export function SetupScreen({
       <div aria-live="polite">
         <ProviderSection project={project} />
         {needsProject ? (
-          <ProjectStep />
+          <ProjectStep onStart={step === null ? startWithoutProject : null} />
         ) : (
           askedProject && (
             <DoneLine detail={null}>{addedLine(projects.map((each) => each.name))}</DoneLine>
@@ -63,12 +65,6 @@ export function SetupScreen({
 }
 
 function heading(step: Step | null, needsProject: boolean): { title: string; detail: string } {
-  if (step === 'provider' && needsProject) {
-    return {
-      title: 'Two things before you start',
-      detail: 'An AI account to do the work, and a project for it to work in.',
-    }
-  }
   if (step === 'provider') {
     return {
       title: 'Connect an AI account',
@@ -77,8 +73,8 @@ function heading(step: Step | null, needsProject: boolean): { title: string; det
   }
   if (needsProject) {
     return {
-      title: 'Pick what to work on',
-      detail: 'Add a project for agents to work in. You can add more any time.',
+      title: 'Ready to start',
+      detail: 'Start now, or add a project for agents to work in. You can add one any time.',
     }
   }
   return { title: 'All set', detail: '' }

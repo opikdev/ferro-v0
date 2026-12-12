@@ -202,7 +202,7 @@ export function actions(context: ActionContext): Item[] {
 /** A new thread in each project, offered once the user types, so they don't crowd the list. */
 export function newThreadIn(projects: readonly Project[]): Item[] {
   return projects
-    .filter((project) => !project.missing)
+    .filter((project) => !project.missing && !project.scratch)
     .map((project) => ({
       id: `new-in:${project.id}`,
       group: 'Actions' as const,

@@ -154,7 +154,8 @@ pub(crate) fn rank(suggestions: &mut [ProjectSuggestion]) {
     });
 }
 
-/// A folder no one means as a project: the home folder, the disk's root, or a temporary one.
+/// A folder no one means as a project: the home folder, the disk's root, a temporary one, or
+/// one Ferro made for a thread with no project.
 pub(crate) fn unlikely(path: &Path, home: &Path) -> bool {
     const TEMPORARY: [&str; 4] = [
         "/tmp",
@@ -164,6 +165,7 @@ pub(crate) fn unlikely(path: &Path, home: &Path) -> bool {
     ];
     path.parent().is_none()
         || path == home
+        || path.starts_with(home.join(crate::threads::scratch::ROOT))
         || path.starts_with(std::env::temp_dir())
         || TEMPORARY
             .iter()
@@ -294,5 +296,6 @@ mod tests {
         assert!(unlikely(Path::new("/"), home));
         assert!(unlikely(Path::new("/private/tmp/claude/scratch"), home));
         assert!(!unlikely(Path::new("/Users/me/app"), home));
+        assert!(unlikely(&home.join("Ferro/make-a-logo"), home));
     }
 }

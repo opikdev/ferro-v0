@@ -1,13 +1,20 @@
 import { useCallback, useEffect } from 'react'
 import { create } from 'zustand'
 
+import { ownProjects } from '@/features/threads/compose-project'
 import { useThreads } from '@/features/threads/store'
 
 import { useSetup } from './readiness'
 import { type Step, useSteps } from './steps'
 
+/** Set once the user went in without a project, which no later launch asks for again. */
+const STARTED_KEY = 'ferro.started'
+
 /** Whether the first run fills the window; set once something is missing, cleared on leaving. */
-const useShowing = create<{ showing: boolean }>(() => ({ showing: false }))
+const useShowing = create<{ showing: boolean; started: boolean }>(() => ({
+  showing: false,
+  started: localStorage.getItem(STARTED_KEY) === '1',
+}))
 
 export interface FirstRun {
   showing: boolean
@@ -17,19 +24,25 @@ export interface FirstRun {
   leave: () => void
 }
 
+/** Goes in without a project; threads then start in a folder of their own. */
+export function startWithoutProject(): void {
+  localStorage.setItem(STARTED_KEY, '1')
+  useShowing.setState({ started: true, showing: false })
+}
+
 /**
- * The first run: while git, a signed-in provider or any project is missing, setup fills the
- * window in place of the sidebar and cards. It stays until nothing is missing, so connecting
- * a provider doesn't flash the workspace before a project is added.
+ * The first run: while no AI account is connected, or there's no project and the user hasn't
+ * gone in without one, setup fills the window in place of the sidebar and cards. It stays until
+ * then, so connecting an account doesn't flash the workspace before the user picks what's next.
  */
 export function useFirstRun(): FirstRun {
   const readiness = useSetup((state) => state.readiness)
   const loaded = useThreads((state) => state.loaded)
-  const noProjects = useThreads((state) => state.projects.length === 0)
+  const noProjects = useThreads((state) => ownProjects(state.projects).length === 0)
   const [step = null] = useSteps() ?? []
-  const needsProject = loaded && noProjects
+  const { showing, started } = useShowing()
+  const needsProject = loaded && noProjects && !started
   const missing = readiness !== null && (step !== null || needsProject)
-  const showing = useShowing((state) => state.showing)
   useEffect(() => {
     if (missing) useShowing.setState({ showing: true })
   }, [missing])

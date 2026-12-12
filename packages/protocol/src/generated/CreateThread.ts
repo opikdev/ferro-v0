@@ -7,7 +7,11 @@ import type { ThreadKind } from "./ThreadKind";
 import type { WorkIn } from "./WorkIn";
 import type { Workflow } from "./Workflow";
 
-export type CreateThread = { project: ProjectId, 
+export type CreateThread = { 
+/**
+ * `None` starts it with no project, in a new folder of its own.
+ */
+project: ProjectId | null, 
 /**
  * The first message, which also names the thread.
  */

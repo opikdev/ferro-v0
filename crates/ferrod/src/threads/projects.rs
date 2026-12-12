@@ -65,6 +65,7 @@ impl Threads {
             trusted_setup: None,
             color: Some(color),
             letters: Some(letters),
+            scratch: false,
         };
         self.store.insert_project(&project)?;
         tracing::info!(project = %project.id, "added a project");
@@ -674,14 +675,16 @@ async fn plain_folder(path: &Path) -> Result<PathBuf, ThreadError> {
     }
 }
 
-async fn described(project: StoredProject) -> Project {
+pub(super) async fn described(project: StoredProject) -> Project {
     let trust = setup::trust(
         &setup::read(&project.path).await,
         project.trusted_setup.as_ref(),
     );
-    let missing = !tokio::fs::metadata(&project.path)
-        .await
-        .is_ok_and(|meta| meta.is_dir());
+    // "No project" makes its folder again when a thread starts in it.
+    let missing = !project.scratch
+        && !tokio::fs::metadata(&project.path)
+            .await
+            .is_ok_and(|meta| meta.is_dir());
     Project {
         id: project.id,
         letters: project
@@ -694,6 +697,7 @@ async fn described(project: StoredProject) -> Project {
         added_at: project.added_at,
         trust,
         missing,
+        scratch: project.scratch,
     }
 }
 

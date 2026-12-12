@@ -19,9 +19,9 @@ import { TerminalScreen } from '@/features/terminals/terminal-screen'
 import { cn } from '@/lib/utils'
 
 import { misfit } from './fit'
-import { checkSetup, useSetup } from './readiness'
+import { checkSetup } from './readiness'
 import { cancelStep, runStep, type StepRun, useSetupRuns } from './run'
-import { type SignInHints, useSignInHints } from './sign-in-hints'
+import { type SignInHints, signInHints, useStepOutput } from './sign-in-hints'
 
 /** The account people sign in with, which is what they know, not the tool behind it. */
 export const ACCOUNT_NAMES: Record<Provider, string> = {
@@ -56,13 +56,6 @@ const UPDATE: Record<Provider, SetupStep> = {
   claude: 'updateClaude',
   codex: 'updateCodex',
   antigravity: 'updateAntigravity',
-}
-
-/** Signs in once installing is done, unless the shared login already has it signed in. */
-function signInAfterInstall(id: Provider, project: ProjectId | null): void {
-  const now = useSetup.getState().readiness?.providers.find((each) => each.provider === id)
-  if (now?.version == null || now.signedIn === 'yes') return
-  void runStep(SIGN_IN[id], project)
 }
 
 /** The step a provider needs next: getting it, then a version that works, then signing in. */
@@ -101,8 +94,10 @@ export function ProviderRow({
   const step = nextStep(provider)
   const run = useSetupRuns((state) => state[step])
   const [details, setDetails] = useState(false)
-  const signingIn = step.startsWith('signIn') && run !== undefined && !run.failed
-  const hints = useSignInHints(signingIn ? run.terminal : null)
+  const running = run !== undefined && !run.failed
+  const output = useStepOutput(running ? run.terminal : null)
+  const signingIn = running && step.startsWith('signIn')
+  const hints = signInHints(output)
   const { status, action } = rowState(provider, step, run, project, primary, withVersion)
   const shown = withVersion && provider.version !== null
   // Signing in can stall on a code to paste, which only the terminal takes.
@@ -145,6 +140,9 @@ export function ProviderRow({
   )
 }
 
+/** Under the name while an install or update runs, which the action beside it already names. */
+const TAKES = 'Takes about a minute'
+
 /** What a row says and offers, from the check and the step it's running. */
 function rowState(
   provider: ProviderReadiness,
@@ -168,7 +166,7 @@ function rowState(
         ),
       }
     }
-    if (run !== undefined) return { status: 'Updating…', action: <Working>Updating</Working> }
+    if (run !== undefined) return { status: TAKES, action: <Working>Updating</Working> }
     return {
       status: detailed ? wrong : 'Needs an update',
       action: (
@@ -183,12 +181,11 @@ function rowState(
     return { status: who === '' ? 'Signed in' : who, action: <Connected /> }
   }
   const installed = provider.version !== null
-  // Connecting installs Ferro's copy, then signs in by itself.
-  const then = installed ? undefined : () => signInAfterInstall(provider.provider, project)
-  const start = () => void runStep(step, project, then)
+  // Installing runs the CLI's own installer; signing in is the user's next click.
+  const start = () => void runStep(step, project)
   if (run?.failed) {
     return {
-      status: installed ? "Couldn't sign in" : "Couldn't set up",
+      status: installed ? "Couldn't sign in" : "Couldn't install",
       action: (
         <Button variant={variant} onClick={start}>
           Try again
@@ -197,7 +194,7 @@ function rowState(
     }
   }
   if (run !== undefined && !installed) {
-    return { status: 'Setting up…', action: <Working>Setting up</Working> }
+    return { status: TAKES, action: <Working>Installing</Working> }
   }
   if (run !== undefined) {
     return {
@@ -222,10 +219,10 @@ function rowState(
     }
   }
   return {
-    status: installed ? 'Not signed in' : 'Not connected',
+    status: installed ? 'Not signed in' : 'Not installed',
     action: (
       <Button variant={variant} onClick={start}>
-        {installed ? 'Sign in' : 'Connect'}
+        {installed ? 'Sign in' : 'Install'}
       </Button>
     ),
   }
@@ -280,7 +277,7 @@ export function Working({ children }: { children: ReactNode }) {
   return (
     <span className="inline-flex items-center gap-2 text-[12.5px] text-subtle-foreground">
       <Icon icon={Loading03Icon} className="animate-spin motion-reduce:animate-none" />
-      {children}
+      <span className="shimmer motion-reduce:shimmer-none">{children}</span>
     </span>
   )
 }

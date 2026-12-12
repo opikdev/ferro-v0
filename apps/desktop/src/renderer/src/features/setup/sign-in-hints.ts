@@ -24,8 +24,8 @@ export function signInHints(output: string): SignInHints {
   }
 }
 
-/** What a running sign-in printed so far, read as hints; nothing while it hasn't started. */
-export function useSignInHints(terminal: TerminalId | null): SignInHints {
+/** What a running setup step printed so far; nothing while it hasn't started. */
+export function useStepOutput(terminal: TerminalId | null): string {
   const [output, setOutput] = useState('')
   useEffect(() => {
     if (terminal === null) return
@@ -42,11 +42,11 @@ export function useSignInHints(terminal: TerminalId | null): SignInHints {
     window.ferro
       .request('terminal.scrollback', { terminal })
       .then((scrollback) => take(scrollback.data))
-      .catch((error: unknown) => console.error(`could not read the sign-in's output:`, error))
+      .catch((error: unknown) => console.error(`could not read the setup step's output:`, error))
     return () => {
       stop()
       setOutput('')
     }
   }, [terminal])
-  return signInHints(output)
+  return output
 }

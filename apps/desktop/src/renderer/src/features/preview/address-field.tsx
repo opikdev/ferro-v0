@@ -2,6 +2,7 @@ import { Globe02Icon } from '@hugeicons/core-free-icons'
 import { type Ref, useImperativeHandle, useRef, useState } from 'react'
 
 import { Icon } from '@/components/icon'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { cn } from '@/lib/utils'
 
 import { readAddress, shownAddress } from '../../../../shared/preview'
@@ -41,14 +42,16 @@ export function AddressField({
   }))
 
   return (
-    <label
+    <InputGroup
       className={cn(
-        'flex h-6 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-card px-2.5 text-[12px] text-subtle-foreground transition-colors duration-500 focus-within:ring-1 focus-within:ring-ring',
-        flash && 'bg-progress-tint text-progress',
+        'h-6 w-auto min-w-0 flex-1 rounded-md border-0 bg-card text-[12px] text-subtle-foreground duration-500 focus-within:ring-1 focus-within:ring-ring dark:bg-card',
+        flash && 'bg-progress-tint text-progress dark:bg-progress-tint',
       )}
     >
-      <Icon icon={Globe02Icon} size="sm" className="text-muted-foreground" />
-      <input
+      <InputGroupAddon className="pl-2.5">
+        <Icon icon={Globe02Icon} size="sm" className="text-muted-foreground" />
+      </InputGroupAddon>
+      <InputGroupInput
         ref={field}
         aria-label="Address"
         placeholder="Search or type an address"
@@ -74,8 +77,8 @@ export function AddressField({
             onLeave()
           }
         }}
-        className="min-w-0 flex-1 truncate bg-transparent font-mono text-[12px] tracking-normal text-inherit outline-none"
+        className="h-auto truncate px-0 py-0 pr-2.5 font-mono text-[12px] tracking-normal text-inherit"
       />
-    </label>
+    </InputGroup>
   )
 }

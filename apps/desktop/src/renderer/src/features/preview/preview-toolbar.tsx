@@ -15,6 +15,7 @@ import {
 import type { ReactNode, Ref } from 'react'
 
 import { Icon, IconAction } from '@/components/icon'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -153,11 +154,13 @@ function ServerChip({ server }: { server: Terminal }) {
     <Tooltip>
       <TooltipTrigger
         render={
-          <button
-            type="button"
+          <Badge
+            // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- The kit part renders the content into this button.
+            render={<button type="button" />}
+            tone="progress"
             aria-label={`Show the dev server: ${server.command}`}
             onClick={() => useLayout.getState().show('devServer')}
-            className="inline-flex h-6 max-w-40 min-w-0 flex-none items-center gap-1.5 rounded-full bg-progress-tint px-2.5 text-[12px] text-progress hover:bg-progress-tint/80 @max-[420px]:hidden"
+            className="max-w-40 min-w-0 px-2.5 hover:bg-progress-tint/80 @max-[420px]:hidden"
           />
         }
       >

@@ -4,6 +4,14 @@ import { type ReactNode, type RefObject, useEffect, useEffectEvent, useRef, useS
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
 import { Kbd } from '@/components/ui/kbd'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useWorktreeVersion } from '@/features/files/use-worktree-version'
@@ -394,13 +402,15 @@ function Loading() {
 
 function Quiet({ title, hint, children }: { title: string; hint: string; children?: ReactNode }) {
   return (
-    <div className="grid flex-1 place-items-center p-5 text-center">
-      <div className="flex max-w-72 flex-col items-center gap-1">
-        <Icon icon={GitCompareIcon} className="mb-1.5 text-muted-foreground" />
-        <p className="text-subtle-foreground">{title}</p>
-        <p className="text-muted-foreground">{hint}</p>
-        {children && <div className="mt-2">{children}</div>}
-      </div>
-    </div>
+    <Empty className="text-wrap">
+      <EmptyHeader className="max-w-72">
+        <EmptyMedia className="text-muted-foreground">
+          <Icon icon={GitCompareIcon} />
+        </EmptyMedia>
+        <EmptyTitle className="text-subtle-foreground">{title}</EmptyTitle>
+        <EmptyDescription className="text-[13px]">{hint}</EmptyDescription>
+      </EmptyHeader>
+      {children && <EmptyContent className="mt-0">{children}</EmptyContent>}
+    </Empty>
   )
 }

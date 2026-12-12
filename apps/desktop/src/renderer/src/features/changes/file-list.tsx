@@ -4,6 +4,9 @@ import { type KeyboardEvent, useState } from 'react'
 
 import { ClearButton } from '@/components/clear-button'
 import { Icon } from '@/components/icon'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
+import { Item, ItemContent } from '@/components/ui/item'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { FileIcon } from '@/features/files/file-icon'
 import { cn } from '@/lib/utils'
 
@@ -33,36 +36,46 @@ export function FileList({ files, reviews, current, onPick, className }: FileLis
 
   return (
     <nav aria-label="Changed files" className={cn('flex min-h-0 flex-col', className)}>
-      <label className="mx-1.5 flex h-7 flex-none items-center gap-1.5 rounded-md bg-raised px-2 text-muted-foreground focus-within:ring-1 focus-within:ring-ring">
-        <Icon icon={Search01Icon} />
-        <input
+      <InputGroup className="mx-1.5 h-7 w-auto flex-none rounded-md border-0 bg-raised focus-within:ring-1 focus-within:ring-ring dark:bg-raised">
+        <InputGroupAddon>
+          <Icon icon={Search01Icon} />
+        </InputGroupAddon>
+        <InputGroupInput
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={onKeyDown}
           placeholder="Filter files"
           aria-label="Filter files"
-          className="min-w-0 flex-1 bg-transparent text-[12.5px] text-foreground outline-none placeholder:text-faint"
+          className="h-auto px-0 py-0 text-[12.5px]"
         />
-        {query !== '' && <ClearButton onClear={() => setQuery('')} className="-mr-1" />}
-      </label>
+        {query !== '' && (
+          <InputGroupAddon align="inline-end" className="py-0 has-[>button]:mr-[-0.25rem]">
+            <ClearButton onClear={() => setQuery('')} />
+          </InputGroupAddon>
+        )}
+      </InputGroup>
       <p className="flex-none px-3 pt-2 pb-1 text-[11.5px] text-faint tabular-nums">
         {viewed} of {files.length} viewed
       </p>
-      <ul className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5">
-        {shown.map((file) => (
-          <li key={file.path}>
-            <FileRow
-              file={file}
-              review={reviews.get(file.path) ?? 'unviewed'}
-              current={file.path === current}
-              onPick={() => onPick(file.path)}
-            />
-          </li>
-        ))}
-        {shown.length === 0 && (
-          <li className="px-1.5 py-2 text-[12px] text-faint">No file matches “{query.trim()}”.</li>
-        )}
-      </ul>
+      <ScrollArea className="flex-1">
+        <ul className="px-1.5 pb-1.5">
+          {shown.map((file) => (
+            <li key={file.path}>
+              <FileRow
+                file={file}
+                review={reviews.get(file.path) ?? 'unviewed'}
+                current={file.path === current}
+                onPick={() => onPick(file.path)}
+              />
+            </li>
+          ))}
+          {shown.length === 0 && (
+            <li className="px-1.5 py-2 text-[12px] text-faint">
+              No file matches “{query.trim()}”.
+            </li>
+          )}
+        </ul>
+      </ScrollArea>
     </nav>
   )
 }
@@ -80,13 +93,15 @@ function FileRow({
 }) {
   const slash = file.path.lastIndexOf('/')
   return (
-    <button
-      type="button"
+    <Item
+      // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- The kit part renders the content into this button.
+      render={<button type="button" />}
+      size="xs"
       aria-current={current}
       title={file.path}
       onClick={onPick}
       className={cn(
-        'flex h-7 w-full items-center gap-1.5 rounded-md px-1.5 text-left text-[12.5px] text-subtle-foreground hover:bg-hover',
+        'h-7 flex-nowrap gap-1.5 rounded-md border-0 px-1.5 py-0 text-left text-subtle-foreground hover:bg-hover',
         current && 'bg-raised text-foreground',
         review === 'viewed' && !current && 'text-faint',
       )}
@@ -96,14 +111,14 @@ function FileRow({
       ) : (
         <FileIcon name={file.path.slice(slash + 1)} />
       )}
-      <span className="min-w-0 flex-1 truncate">
+      <ItemContent className="block min-w-0 flex-1 truncate">
         <span className={cn(file.status === 'deleted' && 'line-through decoration-faint')}>
           {file.path.slice(slash + 1)}
         </span>
         {slash >= 0 && (
           <span className="ml-1.5 text-[11.5px] text-faint">{file.path.slice(0, slash)}</span>
         )}
-      </span>
+      </ItemContent>
       {review === 'changedSince' && (
         <span
           title="Changed since you viewed it"
@@ -116,6 +131,6 @@ function FileRow({
           <span className="text-destructive">−{file.removed}</span>
         </span>
       )}
-    </button>
+    </Item>
   )
 }

@@ -3,6 +3,9 @@ import { ArrowDown01Icon } from '@hugeicons/core-free-icons'
 import { type MouseEvent, useState } from 'react'
 
 import { Icon } from '@/components/icon'
+import { Button } from '@/components/ui/button'
+import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { Item, ItemDescription, ItemTitle } from '@/components/ui/item'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ago, when } from '@/features/threads/ago'
 import { cn } from '@/lib/utils'
@@ -52,10 +55,15 @@ export function CommitsPicker({ thread, chosen, onChoose }: CommitsPickerProps) 
       }}
     >
       <PopoverTrigger
-        className={cn(
-          'flex h-7 items-center gap-1 rounded-[7px] px-2 text-[12px] whitespace-nowrap text-faint hover:text-foreground aria-expanded:text-foreground',
-          chosen && 'bg-raised text-foreground',
-        )}
+        render={
+          <Button
+            variant="ghost"
+            className={cn(
+              'h-7 gap-1 rounded-[7px] px-2 text-[12px] font-normal text-faint hover:text-foreground aria-expanded:text-foreground',
+              chosen && 'bg-raised text-foreground',
+            )}
+          />
+        }
       >
         <span className="max-w-48 truncate">{label}</span>
         <Icon icon={ArrowDown01Icon} size="xs" />
@@ -121,28 +129,35 @@ function CommitRow({
   onClick: (event: MouseEvent) => void
 }) {
   return (
-    <button
-      type="button"
+    <Item
+      // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- The kit part renders the content into this button.
+      render={<button type="button" />}
       aria-pressed={picked}
       onClick={onClick}
       className={cn(
-        'grid w-full grid-cols-[1fr_auto] gap-x-2 rounded-md px-2 py-1.5 text-left hover:bg-hover',
+        'grid w-full grid-cols-[1fr_auto] gap-x-2 gap-y-0 rounded-md border-0 px-2 py-1.5 text-left text-[13px] hover:bg-hover',
         picked && 'bg-selected',
       )}
     >
-      <span className="truncate text-[12.5px] text-foreground">{commit.subject}</span>
+      <ItemTitle className="block w-auto truncate text-[12.5px] leading-normal font-normal text-foreground">
+        {commit.subject}
+      </ItemTitle>
       <span className="font-mono text-[11px] tracking-normal whitespace-nowrap">
         <span className="text-primary">+{commit.added}</span>{' '}
         <span className="text-destructive">−{commit.removed}</span>
       </span>
-      <span className="truncate text-[11.5px] text-faint">
+      <ItemDescription className="line-clamp-none truncate text-[11.5px] leading-normal text-faint">
         <span className="font-mono tracking-normal">{commit.sha.slice(0, SHORT_SHA)}</span> ·{' '}
         {commit.author} · <span title={when(commit.time)}>{ago(commit.time, now)}</span>
-      </span>
-    </button>
+      </ItemDescription>
+    </Item>
   )
 }
 
 function Quiet({ children }: { children: string }) {
-  return <p className="px-2 py-3 text-center text-[12.5px] text-muted-foreground">{children}</p>
+  return (
+    <Empty className="flex-none p-2 py-3">
+      <EmptyDescription>{children}</EmptyDescription>
+    </Empty>
+  )
 }

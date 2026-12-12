@@ -10,6 +10,7 @@ import {
 import { useState } from 'react'
 
 import { Icon } from '@/components/icon'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -19,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Toggle } from '@/components/ui/toggle'
 import { FileIcon } from '@/features/files/file-icon'
 import { FileMenuItems, useCloseThen } from '@/features/files/file-menu-items'
 import { revealFile } from '@/features/files/store'
@@ -69,13 +71,13 @@ export function FileHeader({
 
   return (
     <div className="flex h-8 w-full min-w-0 items-center gap-1.5 pr-1.5 pl-1 font-sans text-[12.5px] tracking-normal">
-      <button
-        type="button"
+      <Button
+        variant="ghost"
         aria-expanded={foldable ? !folded : undefined}
         aria-label={foldable ? `${folded ? 'Show' : 'Fold'} ${file.path}` : undefined}
         disabled={!foldable}
         onClick={() => onFold(!folded)}
-        className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md px-1 text-left enabled:hover:bg-hover"
+        className="h-7 min-w-0 flex-1 justify-start gap-1.5 px-1 text-left font-normal text-inherit hover:text-inherit disabled:opacity-100 disabled:hover:bg-transparent aria-expanded:text-inherit aria-expanded:not-hover:bg-transparent"
       >
         <span className="grid size-4 flex-none place-items-center text-faint">
           {foldable && <Icon icon={folded ? ArrowRight01Icon : ArrowDown01Icon} size="xs" />}
@@ -105,7 +107,7 @@ export function FileHeader({
             Changed since you viewed it
           </span>
         )}
-      </button>
+      </Button>
       {file.added + file.removed > 0 && (
         <span className="flex-none font-mono text-[11.5px] tracking-normal whitespace-nowrap">
           <span className="text-primary">+{file.added}</span>{' '}
@@ -113,37 +115,38 @@ export function FileHeader({
         </span>
       )}
       <FileComments thread={thread} file={file} comments={comments} />
-      <Button
-        variant="ghost"
-        aria-pressed={viewed}
-        onClick={() => onViewed(!viewed)}
-        className={cn('h-6.5 flex-none gap-1.5 px-1.5 text-[12px]', viewed && 'text-primary')}
+      <Toggle
+        pressed={viewed}
+        onPressedChange={onViewed}
+        className="h-6.5 flex-none gap-1.5 px-1.5 text-[12px] font-medium text-subtle-foreground aria-pressed:bg-transparent aria-pressed:text-primary aria-pressed:hover:bg-hover"
       >
         <Icon icon={viewed ? CheckmarkSquare02Icon : SquareIcon} />
         Viewed
-      </Button>
+      </Toggle>
       <FileMenu thread={thread} file={file} onRevert={onRevert} />
     </div>
   )
 }
 
 const CHIP_TONES = {
-  added: 'bg-progress-tint text-primary',
-  deleted: 'bg-destructive-tint text-destructive',
-  renamed: 'bg-info-tint text-info',
-  note: 'bg-hover text-subtle-foreground',
+  added: { tone: 'progress' },
+  deleted: { tone: 'destructive' },
+  renamed: { tone: 'info' },
+  note: { variant: 'secondary', className: 'text-subtle-foreground' },
 } as const
 
 function Chip({ tone, children }: { tone: keyof typeof CHIP_TONES; children: string }) {
+  const look = CHIP_TONES[tone]
   return (
-    <span
+    <Badge
+      {...look}
       className={cn(
-        'flex-none rounded-sm px-1.5 py-px text-[11px] whitespace-nowrap',
-        CHIP_TONES[tone],
+        'h-auto flex-none rounded-sm px-1.5 py-px text-[11px]',
+        'className' in look && look.className,
       )}
     >
       {children}
-    </span>
+    </Badge>
   )
 }
 
@@ -217,15 +220,20 @@ function FileComments({
   return (
     <Popover open={open} onOpenChange={show}>
       <PopoverTrigger
-        aria-label={
-          comments.length === 0
-            ? `Comment on ${file.path}`
-            : `${comments.length} comment${comments.length === 1 ? '' : 's'} on ${file.path}`
+        render={
+          <Button
+            variant="ghost"
+            aria-label={
+              comments.length === 0
+                ? `Comment on ${file.path}`
+                : `${comments.length} comment${comments.length === 1 ? '' : 's'} on ${file.path}`
+            }
+            className={cn(
+              'h-6.5 flex-none gap-1 px-1.5 text-[12px] font-normal hover:text-foreground aria-expanded:text-foreground aria-expanded:not-hover:bg-transparent',
+              comments.length === 0 ? 'text-faint' : 'text-foreground',
+            )}
+          />
         }
-        className={cn(
-          'flex h-6.5 flex-none items-center gap-1 rounded-md px-1.5 text-[12px] hover:bg-hover hover:text-foreground aria-expanded:text-foreground',
-          comments.length === 0 ? 'text-faint' : 'text-foreground',
-        )}
       >
         <Icon icon={Comment01Icon} />
         {comments.length > 0 && comments.length}

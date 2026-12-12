@@ -2,6 +2,11 @@ import type { FileStatus, Thread } from '@ferro/protocol'
 import { useEffect, useRef, useState } from 'react'
 
 import {
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
+} from '@/components/ui/context-menu'
+import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
@@ -37,6 +42,19 @@ export function useCloseThen(close: () => void) {
   }
 }
 
+const MENU_PARTS = {
+  dropdown: {
+    Item: DropdownMenuItem,
+    Separator: DropdownMenuSeparator,
+    Shortcut: DropdownMenuShortcut,
+  },
+  context: {
+    Item: ContextMenuItem,
+    Separator: ContextMenuSeparator,
+    Shortcut: ContextMenuShortcut,
+  },
+} as const
+
 export interface MenuTarget {
   path: string
   folder: boolean
@@ -50,6 +68,7 @@ export function FileMenuItems({
   line,
   onDone,
   inDiff = false,
+  menu = 'dropdown',
 }: {
   thread: Thread
   target: MenuTarget
@@ -59,7 +78,10 @@ export function FileMenuItems({
   onDone: (then?: () => void) => void
   /** The menu is in the file's diff already, so it doesn't offer to show it. */
   inDiff?: boolean
+  /** Which menu holds the items: the viewer's `⋯` (a dropdown) or the tree's right-click. */
+  menu?: keyof typeof MENU_PARTS
 }) {
+  const { Item, Separator, Shortcut } = MENU_PARTS[menu]
   const editors = useEditors()
   const [copied, setCopied] = useState<'path' | 'relative' | null>(null)
   useEffect(() => {
@@ -84,7 +106,7 @@ export function FileMenuItems({
     <>
       {target.status !== 'deleted' &&
         editors.map((editor) => (
-          <DropdownMenuItem
+          <Item
             key={editor}
             onClick={run(
               () => window.ferro.openInEditor(editor, full, line),
@@ -92,40 +114,32 @@ export function FileMenuItems({
             )}
           >
             Open in {EDITORS[editor].name}
-          </DropdownMenuItem>
+          </Item>
         ))}
       {!target.folder && target.status !== 'deleted' && (
-        <DropdownMenuItem
-          onClick={run(() => window.ferro.openPath(full), `Couldn't open “${name}”`)}
-        >
+        <Item onClick={run(() => window.ferro.openPath(full), `Couldn't open “${name}”`)}>
           Open in default app
-        </DropdownMenuItem>
+        </Item>
       )}
       {target.status !== 'deleted' && (
-        <DropdownMenuItem
-          onClick={run(() => window.ferro.revealPath(full), `Couldn't show “${name}”`)}
-        >
+        <Item onClick={run(() => window.ferro.revealPath(full), `Couldn't show “${name}”`)}>
           Reveal in Finder
-        </DropdownMenuItem>
+        </Item>
       )}
-      <DropdownMenuSeparator />
-      <DropdownMenuItem closeOnClick={false} onClick={() => copy('path', full)}>
+      <Separator />
+      <Item closeOnClick={false} onClick={() => copy('path', full)}>
         {copied === 'path' ? 'Copied' : 'Copy path'}
-      </DropdownMenuItem>
-      <DropdownMenuItem closeOnClick={false} onClick={() => copy('relative', target.path)}>
+      </Item>
+      <Item closeOnClick={false} onClick={() => copy('relative', target.path)}>
         {copied === 'relative' ? 'Copied' : 'Copy relative path'}
-        {relativeKeys && <DropdownMenuShortcut>{formatChord(relativeKeys)}</DropdownMenuShortcut>}
-      </DropdownMenuItem>
+        {relativeKeys && <Shortcut>{formatChord(relativeKeys)}</Shortcut>}
+      </Item>
       {!target.folder && (
         <>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={run(() => addToMessage(thread.id, target.path), '')}>
-            Add to message
-          </DropdownMenuItem>
+          <Separator />
+          <Item onClick={run(() => addToMessage(thread.id, target.path), '')}>Add to message</Item>
           {target.status !== null && !inDiff && (
-            <DropdownMenuItem onClick={run(() => showChange(thread.id, target.path), '')}>
-              Show diff
-            </DropdownMenuItem>
+            <Item onClick={run(() => showChange(thread.id, target.path), '')}>Show diff</Item>
           )}
         </>
       )}

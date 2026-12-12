@@ -3,6 +3,12 @@ import { type KeyboardEvent, useEffect, useRef } from 'react'
 
 import { ClearButton } from '@/components/clear-button'
 import { IconAction } from '@/components/icon'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from '@/components/ui/input-group'
 
 /**
  * The find bar over a card's top right: the query, "2 of 9", the steps between matches and
@@ -17,6 +23,7 @@ export function FindBar({
   onDown,
   enter = 'down',
   onClose,
+  mainField,
 }: {
   label: string
   text: string
@@ -29,6 +36,8 @@ export function FindBar({
   /** A terminal's newest output is at the bottom, so its Enter goes up. */
   enter?: 'up' | 'down'
   onClose: () => void
+  /** Marks the field for CodeMirror, which focuses its panel's main field when ⌘F asks again. */
+  mainField?: boolean
 }) {
   const field = useRef<HTMLInputElement>(null)
 
@@ -56,40 +65,45 @@ export function FindBar({
         : `${count.current === 0 ? '–' : count.current} of ${count.total}${count.more ? '+' : ''}`
 
   return (
-    <search className="absolute top-2 right-3 z-20 flex h-8 w-64 animate-in items-center gap-0.5 rounded-lg bg-raised pr-1 pl-2.5 font-sans shadow-popover ring-1 ring-border duration-120 fade-in-0 slide-in-from-top-1">
-      <input
-        ref={field}
-        aria-label={label}
-        placeholder={label}
-        value={text}
-        onChange={(event) => onText(event.currentTarget.value)}
-        onKeyDown={onKeyDown}
-        className="min-w-0 flex-1 bg-transparent text-[12.5px] outline-none placeholder:text-muted-foreground"
-      />
-      {text !== '' && <ClearButton onClear={() => onText('')} />}
-      <span
-        aria-live="polite"
-        className="shrink-0 px-1 text-[11.5px] text-muted-foreground tabular-nums"
-      >
-        {counted}
-      </span>
-      {count !== null && count.total > 1 && (
-        <>
-          <IconAction
-            icon={ArrowUp01Icon}
-            label="Previous match"
-            className="size-6"
-            onClick={onUp}
-          />
-          <IconAction
-            icon={ArrowDown01Icon}
-            label="Next match"
-            className="size-6"
-            onClick={onDown}
-          />
-        </>
-      )}
-      <IconAction icon={Cancel01Icon} label="Close" className="size-6" onClick={onClose} />
+    <search className="absolute top-2 right-3 z-20 w-64 animate-in font-sans duration-120 fade-in-0 slide-in-from-top-1">
+      <InputGroup className="h-8 gap-0.5 border-0 bg-raised pr-1 pl-2.5 shadow-popover ring-1 ring-border dark:bg-raised">
+        <InputGroupInput
+          ref={field}
+          main-field={mainField ? 'true' : undefined}
+          aria-label={label}
+          placeholder={label}
+          value={text}
+          onChange={(event) => onText(event.currentTarget.value)}
+          onKeyDown={onKeyDown}
+          className="h-auto px-0! py-0 text-[12.5px] text-inherit placeholder:text-muted-foreground"
+        />
+        <InputGroupAddon align="inline-end" className="mr-0! gap-0.5 p-0">
+          {text !== '' && <ClearButton onClear={() => onText('')} />}
+          <InputGroupText
+            aria-live="polite"
+            className="shrink-0 px-1 text-[11.5px] leading-normal font-normal tabular-nums"
+          >
+            {counted}
+          </InputGroupText>
+          {count !== null && count.total > 1 && (
+            <>
+              <IconAction
+                icon={ArrowUp01Icon}
+                label="Previous match"
+                className="size-6"
+                onClick={onUp}
+              />
+              <IconAction
+                icon={ArrowDown01Icon}
+                label="Next match"
+                className="size-6"
+                onClick={onDown}
+              />
+            </>
+          )}
+          <IconAction icon={Cancel01Icon} label="Close" className="size-6" onClick={onClose} />
+        </InputGroupAddon>
+      </InputGroup>
     </search>
   )
 }

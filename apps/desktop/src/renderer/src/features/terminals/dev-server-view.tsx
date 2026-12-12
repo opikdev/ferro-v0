@@ -10,8 +10,10 @@ import {
 import { type MouseEvent, useRef, useState } from 'react'
 
 import { Icon, IconAction } from '@/components/icon'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { Item, ItemActions, ItemContent, ItemTitle } from '@/components/ui/item'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useLayout } from '@/features/layout/store'
@@ -180,7 +182,10 @@ export function DevServerView({ thread }: { thread: Thread }) {
 
 function StateChip({ state, restarting }: { state: TerminalState; restarting: boolean }) {
   return (
-    <span className="inline-flex flex-none items-center gap-1.5 text-subtle-foreground">
+    <Badge
+      variant="ghost"
+      className="h-auto flex-none gap-1.5 overflow-visible rounded-none p-0 text-[length:inherit] text-subtle-foreground hover:bg-transparent hover:text-subtle-foreground"
+    >
       <span
         className={cn(
           'size-1.5 rounded-full',
@@ -191,7 +196,7 @@ function StateChip({ state, restarting }: { state: TerminalState; restarting: bo
         )}
       />
       {restarting ? 'Restarting…' : STATE_LABEL[state]}
-    </span>
+    </Badge>
   )
 }
 
@@ -202,13 +207,14 @@ function AddressChip({ url, own }: { url: string; own: boolean }) {
     else useLayout.getState().show('preview')
   }
   const chip = (
-    <button
-      type="button"
+    <Badge
+      // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- The kit part renders the content into this button.
+      render={<button type="button" />}
       onClick={open}
-      className="inline-flex h-5 flex-none items-center rounded-md bg-raised px-1.5 font-mono text-[11.5px] tracking-normal text-info hover:bg-hover"
+      className="h-5 rounded-md px-1.5 font-mono text-[11.5px] tracking-normal text-info hover:bg-hover"
     >
       :{portOf(url) ?? url}
-    </button>
+    </Badge>
   )
   if (!own) return chip
   return (
@@ -225,10 +231,11 @@ function MoreAddresses({ urls }: { urls: readonly string[] }) {
     <Popover>
       <PopoverTrigger
         render={
-          <button
-            type="button"
+          <Badge
+            // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- The kit part renders the content into this button.
+            render={<button type="button" />}
             aria-label={`${urls.length} more ${urls.length === 1 ? 'address' : 'addresses'}`}
-            className="inline-flex h-5 flex-none items-center rounded-md bg-raised px-1.5 text-[11.5px] text-muted-foreground hover:bg-hover hover:text-foreground"
+            className="h-5 rounded-md px-1.5 text-[11.5px] text-muted-foreground hover:bg-hover hover:text-foreground"
           />
         }
       >
@@ -236,16 +243,24 @@ function MoreAddresses({ urls }: { urls: readonly string[] }) {
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-1">
         {urls.map((url) => (
-          <div key={url} className="flex items-center gap-1 rounded-md py-0.5 pr-0.5 pl-2">
-            <span className="min-w-0 flex-1 truncate font-mono text-[12px] tracking-normal">
-              {url}
-            </span>
-            <IconAction
-              icon={LinkSquare02Icon}
-              label="Open in default browser"
-              onClick={() => window.open(url)}
-            />
-          </div>
+          <Item
+            key={url}
+            size="xs"
+            className="flex-nowrap gap-1 rounded-md border-0 py-0.5 pr-0.5 pl-2"
+          >
+            <ItemContent className="min-w-0 flex-1">
+              <ItemTitle className="block w-auto truncate font-mono text-[12px] font-normal tracking-normal">
+                {url}
+              </ItemTitle>
+            </ItemContent>
+            <ItemActions className="gap-0">
+              <IconAction
+                icon={LinkSquare02Icon}
+                label="Open in default browser"
+                onClick={() => window.open(url)}
+              />
+            </ItemActions>
+          </Item>
         ))}
       </PopoverContent>
     </Popover>

@@ -8,12 +8,14 @@ import { Terminal as XTerm } from '@xterm/xterm'
 import { type Ref, useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
 import {
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-} from '@/components/ui/dropdown-menu'
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuShortcut,
+  ContextMenuTrigger,
+} from '@/components/ui/context-menu'
 import { TERMINAL_THEME } from '@/features/code/theme'
 import { revealFile } from '@/features/files/store'
 
@@ -248,25 +250,25 @@ export function TerminalScreen({
       <ContextMenuContent>
         {picked && (
           <>
-            <DropdownMenuItem onClick={() => void window.ferro.copyText(picked.text)}>
+            <ContextMenuItem onClick={() => void window.ferro.copyText(picked.text)}>
               Copy
-              <DropdownMenuShortcut>⌘C</DropdownMenuShortcut>
-            </DropdownMenuItem>
+              <ContextMenuShortcut>⌘C</ContextMenuShortcut>
+            </ContextMenuItem>
             {canAsk && (
-              <DropdownMenuItem onClick={() => ask(picked.text)}>Ask about it</DropdownMenuItem>
+              <ContextMenuItem onClick={() => ask(picked.text)}>Ask about it</ContextMenuItem>
             )}
-            <DropdownMenuSeparator />
+            <ContextMenuSeparator />
           </>
         )}
-        <DropdownMenuItem onClick={() => xterm.current?.selectAll()}>Select all</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setFinding(true)}>
+        <ContextMenuItem onClick={() => xterm.current?.selectAll()}>Select all</ContextMenuItem>
+        <ContextMenuItem onClick={() => setFinding(true)}>
           Find
-          <DropdownMenuShortcut>⌘F</DropdownMenuShortcut>
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => xterm.current?.clear()}>
+          <ContextMenuShortcut>⌘F</ContextMenuShortcut>
+        </ContextMenuItem>
+        <ContextMenuItem onClick={() => xterm.current?.clear()}>
           Clear
-          <DropdownMenuShortcut>⌘K</DropdownMenuShortcut>
-        </DropdownMenuItem>
+          <ContextMenuShortcut>⌘K</ContextMenuShortcut>
+        </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
   )

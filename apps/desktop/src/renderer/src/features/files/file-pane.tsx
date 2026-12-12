@@ -3,14 +3,30 @@ import { ArrowLeft01Icon, MoreHorizontalIcon, TextWrapIcon } from '@hugeicons/co
 import { type ReactNode, useEffect, useState } from 'react'
 
 import { Icon, IconAction } from '@/components/icon'
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Segmented } from '@/components/ui/segmented'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Toggle } from '@/components/ui/toggle'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { showChange } from '@/features/changes/selection'
 import { useKeys } from '@/features/commands/use-keymap'
@@ -73,22 +89,29 @@ export function FilePane({ thread, file, place, version, onBack }: FilePaneProps
           className="@min-[560px]:hidden"
         />
         <span className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden px-1 text-muted-foreground">
-          {folders.length > 0 && (
-            <>
-              {/* Long paths give way from the left, keeping the folders nearest the file; a narrow card shows the name alone. */}
-              <span
-                title={folders.join('/')}
-                className="hidden min-w-0 shrink-[100] truncate [direction:rtl] @min-[400px]:inline"
-              >
-                <bdi>{folders.join(' / ')}</bdi>
-              </span>
-              <span className="hidden flex-none text-faint @min-[400px]:inline">/</span>
-            </>
-          )}
-          <span className="flex min-w-0 items-center gap-1.5 text-foreground">
-            <FileIcon name={name} className="size-3.5" />
-            <span className={cn('truncate', deleted && 'line-through')}>{name}</span>
-          </span>
+          <Breadcrumb className="min-w-0">
+            <BreadcrumbList className="flex-nowrap gap-1">
+              {folders.length > 0 && (
+                <>
+                  {/* Long paths give way from the left, keeping the folders nearest the file; a narrow card shows the name alone. */}
+                  <BreadcrumbItem className="hidden min-w-0 shrink-[100] @min-[400px]:inline-flex">
+                    <span title={folders.join('/')} className="truncate [direction:rtl]">
+                      <bdi>{folders.join(' / ')}</bdi>
+                    </span>
+                  </BreadcrumbItem>
+                  <BreadcrumbSeparator className="hidden flex-none text-faint @min-[400px]:inline [&>svg]:hidden">
+                    /
+                  </BreadcrumbSeparator>
+                </>
+              )}
+              <BreadcrumbItem className="min-w-0 gap-1.5">
+                <BreadcrumbPage className="flex min-w-0 items-center gap-1.5">
+                  <FileIcon name={name} className="size-3.5" />
+                  <span className={cn('truncate', deleted && 'line-through')}>{name}</span>
+                </BreadcrumbPage>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
           {file.status && (
             <span
               className={cn(
@@ -106,24 +129,31 @@ export function FilePane({ thread, file, place, version, onBack }: FilePaneProps
           </Button>
         )}
         {markdown && (
-          <Segmented
-            label="Show the Markdown as"
-            value={renderMarkdown ? 'preview' : 'code'}
-            options={VIEWS}
-            onChange={(view) => setRenderMarkdown(view === 'preview')}
-          />
+          <ToggleGroup
+            aria-label="Show the Markdown as"
+            value={[renderMarkdown ? 'preview' : 'code']}
+            onValueChange={(pressed) => {
+              // Pressing the chosen segment again would leave none chosen.
+              const next = VIEWS.find((view) => pressed.includes(view.value))
+              if (next) setRenderMarkdown(next.value === 'preview')
+            }}
+          >
+            {VIEWS.map((view) => (
+              <ToggleGroupItem key={view.value} value={view.value}>
+                {view.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
         )}
         {showsCode && (
           <Tooltip>
             <TooltipTrigger
               render={
-                <Button
-                  variant="ghost"
-                  size="icon"
+                <Toggle
                   aria-label="Wrap long lines"
-                  aria-pressed={wrap}
-                  onClick={toggleWrap}
-                  className={cn(wrap && 'bg-selected text-foreground')}
+                  pressed={wrap}
+                  onPressedChange={toggleWrap}
+                  className="size-7 min-w-0 px-0 font-normal text-faint aria-pressed:text-foreground"
                 />
               }
             >
@@ -299,12 +329,12 @@ function ImageView({
   const [size, setSize] = useState<{ width: number; height: number } | null>(null)
   return (
     <figure className="flex min-h-full flex-col items-center justify-center gap-3 p-6">
-      <button
-        type="button"
+      <Button
+        variant="ghost"
         aria-label={actual ? 'Fit to the pane' : 'Show at actual size'}
         onClick={() => setActual(!actual)}
         className={cn(
-          'bg-[conic-gradient(#1b1b1a_0_25%,#151514_0_50%,#1b1b1a_0_75%,#151514_0)] bg-size-[16px_16px]',
+          'h-auto rounded-none bg-[conic-gradient(#1b1b1a_0_25%,#151514_0_50%,#1b1b1a_0_75%,#151514_0)] bg-size-[16px_16px] p-0 hover:bg-transparent',
           actual ? 'cursor-zoom-out' : 'max-h-[calc(100%-2rem)] max-w-full cursor-zoom-in',
         )}
       >
@@ -319,7 +349,7 @@ function ImageView({
           }
           className={cn('block', !actual && 'max-h-[60vh] max-w-full object-contain')}
         />
-      </button>
+      </Button>
       <figcaption className="text-[12px] text-muted-foreground tabular-nums">
         {size && `${size.width} × ${size.height} · `}
         {bytes(image.size)}
@@ -359,11 +389,15 @@ function Note({
   action?: ReactNode
 }) {
   return (
-    <div className="flex min-h-full flex-col items-center justify-center gap-1 p-6 text-center">
-      {icon && <div className="mb-2">{icon}</div>}
-      <p className="text-foreground">{title}</p>
-      {detail && <p className="text-[12.5px] text-muted-foreground">{detail}</p>}
-      {action && <div className="mt-3 flex gap-1.5">{action}</div>}
-    </div>
+    <Empty className="min-h-full flex-none gap-1 p-6">
+      {icon && <EmptyMedia>{icon}</EmptyMedia>}
+      <EmptyHeader className="max-w-none gap-1">
+        <EmptyTitle>{title}</EmptyTitle>
+        {detail && <EmptyDescription>{detail}</EmptyDescription>}
+      </EmptyHeader>
+      {action && (
+        <EmptyContent className="mt-3 flex-none flex-nowrap gap-1.5">{action}</EmptyContent>
+      )}
+    </Empty>
   )
 }

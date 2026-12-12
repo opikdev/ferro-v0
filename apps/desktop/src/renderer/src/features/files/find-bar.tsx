@@ -8,11 +8,9 @@ import {
 } from '@codemirror/search'
 import type { EditorState } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
-import { ArrowDown01Icon, ArrowUp01Icon, Cancel01Icon } from '@hugeicons/core-free-icons'
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
-import { ClearButton } from '@/components/clear-button'
-import { IconAction } from '@/components/icon'
+import { FindBar as FindBarView } from '@/components/find-bar'
 
 /** Past this many matches the count stops, as counting a huge file on each key would lag. */
 const MAX_COUNTED = 9_999
@@ -37,14 +35,8 @@ function countMatches(state: EditorState): { count: number; index: number } {
  * capital, as in most editors' smart case.
  */
 export function FindBar({ view, state }: { view: EditorView; state: EditorState }) {
-  const field = useRef<HTMLInputElement>(null)
   const [text, setText] = useState(() => getSearchQuery(state).search)
   const { count, index } = countMatches(state)
-
-  useEffect(() => {
-    field.current?.focus()
-    field.current?.select()
-  }, [])
 
   const type = (next: string) => {
     setText(next)
@@ -69,60 +61,21 @@ export function FindBar({ view, state }: { view: EditorView; state: EditorState 
     closeSearchPanel(view)
     view.focus()
   }
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      close()
-    } else if (event.key === 'Enter') {
-      event.preventDefault()
-      if (event.shiftKey) findPrevious(view)
-      else findNext(view)
-    }
-  }
-  const counted =
-    text === ''
-      ? ''
-      : count === 0
-        ? 'No matches'
-        : `${index === -1 ? '–' : index + 1} of ${count === MAX_COUNTED ? `${MAX_COUNTED}+` : count}`
 
   return (
-    <search className="absolute top-2 right-3 z-20 flex h-8 w-64 items-center gap-0.5 rounded-lg bg-raised pr-1 pl-2.5 font-sans shadow-popover ring-1 ring-border">
-      <input
-        ref={field}
-        // CodeMirror focuses its panel's main field when ⌘F asks again.
-        main-field="true"
-        aria-label="Find in file"
-        placeholder="Find in file"
-        value={text}
-        onChange={(event) => type(event.currentTarget.value)}
-        onKeyDown={onKeyDown}
-        className="min-w-0 flex-1 bg-transparent text-[12.5px] outline-none placeholder:text-muted-foreground"
-      />
-      {text !== '' && <ClearButton onClear={() => type('')} />}
-      <span
-        aria-live="polite"
-        className="shrink-0 px-1 text-[11.5px] text-muted-foreground tabular-nums"
-      >
-        {counted}
-      </span>
-      {count > 1 && (
-        <>
-          <IconAction
-            icon={ArrowUp01Icon}
-            label="Previous match"
-            className="size-6"
-            onClick={() => findPrevious(view)}
-          />
-          <IconAction
-            icon={ArrowDown01Icon}
-            label="Next match"
-            className="size-6"
-            onClick={() => findNext(view)}
-          />
-        </>
-      )}
-      <IconAction icon={Cancel01Icon} label="Close" className="size-6" onClick={close} />
-    </search>
+    <FindBarView
+      mainField
+      label="Find in file"
+      text={text}
+      onText={type}
+      count={{
+        current: index === -1 ? 0 : index + 1,
+        total: count,
+        more: count === MAX_COUNTED,
+      }}
+      onUp={() => findPrevious(view)}
+      onDown={() => findNext(view)}
+      onClose={close}
+    />
   )
 }

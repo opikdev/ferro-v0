@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react'
 
+import { Button } from '@/components/ui/button'
 import {
   CodeBlock,
   CodeBlockActions,
@@ -150,13 +151,13 @@ function FoldButton({ fold }: { fold: Fold }): ReactNode {
       ? `Show ${fold.hidden} more ${noun}`
       : `Show ${fold.hidden} earlier ${noun}`
   const button = (
-    <button
-      type="button"
+    <Button
+      variant="link"
       onClick={fold.expand}
-      className="rounded-xs font-sans text-[11.5px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+      className="h-auto rounded-xs p-0 font-sans text-[11.5px] font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
     >
       {label}
-    </button>
+    </Button>
   )
   return fold.keep === 'start' ? (
     <CodeBlockFooter>{button}</CodeBlockFooter>

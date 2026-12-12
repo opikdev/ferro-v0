@@ -3,6 +3,7 @@ import type { IconSvgElement } from '@hugeicons/react'
 import type { ReactNode, RefObject } from 'react'
 
 import { Icon } from '@/components/icon'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -12,6 +13,14 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
 import { cn } from '@/lib/utils'
 
 import type { TerminalScreenHandle } from './terminal-screen'
@@ -29,24 +38,26 @@ export function Quiet({
   children?: ReactNode
 }) {
   return (
-    <div className="grid flex-1 place-items-center p-5 text-center">
-      <div className="flex max-w-72 flex-col items-center gap-1">
-        <Icon icon={icon} className="mb-1.5 text-muted-foreground" />
-        <p className="text-subtle-foreground">{title}</p>
-        <p className="text-muted-foreground">{hint}</p>
-        {children && <div className="mt-2.5 flex gap-2">{children}</div>}
-      </div>
-    </div>
+    <Empty className="gap-3.5 text-wrap">
+      <EmptyHeader className="max-w-72">
+        <EmptyMedia className="text-muted-foreground">
+          <Icon icon={icon} />
+        </EmptyMedia>
+        <EmptyTitle className="text-subtle-foreground">{title}</EmptyTitle>
+        <EmptyDescription className="text-[13px]">{hint}</EmptyDescription>
+      </EmptyHeader>
+      {children && <EmptyContent className="flex-none gap-2">{children}</EmptyContent>}
+    </Empty>
   )
 }
 
 /** One line over the bottom of an ended terminal: how it ended, and what to do next. */
 export function EndedBanner({ children, actions }: { children: ReactNode; actions: ReactNode }) {
   return (
-    <div className="mx-2 mb-2 flex flex-none animate-in items-center gap-2 rounded-lg bg-raised py-1.5 pr-1.5 pl-3 text-[12.5px] text-subtle-foreground duration-150 fade-in-0 slide-in-from-bottom-2">
-      <span className="min-w-0 flex-1">{children}</span>
-      {actions}
-    </div>
+    <Alert className="mx-2 mb-2 w-auto flex-none animate-in grid-cols-[1fr_auto] items-center gap-2 rounded-lg border-0 py-1.5 pr-1.5 pl-3 shadow-none duration-150 fade-in-0 slide-in-from-bottom-2">
+      <AlertDescription className="min-w-0 text-subtle-foreground">{children}</AlertDescription>
+      <div className="flex items-center gap-2">{actions}</div>
+    </Alert>
   )
 }
 

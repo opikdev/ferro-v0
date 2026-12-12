@@ -13,6 +13,9 @@ import {
 import { ClearButton } from '@/components/clear-button'
 import { Icon, IconAction } from '@/components/icon'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 
@@ -234,9 +237,11 @@ export function FileTreeView({ thread, files, place, note, onOpen, search }: Fil
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="mx-1.5 mb-1.5 flex flex-none items-center gap-0.5">
-        <label className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md bg-raised px-2 text-muted-foreground focus-within:ring-1 focus-within:ring-ring">
-          <Icon icon={Search01Icon} />
-          <input
+        <InputGroup className="h-7 min-w-0 flex-1 rounded-md border-0 bg-raised focus-within:ring-1 focus-within:ring-ring dark:bg-raised">
+          <InputGroupAddon>
+            <Icon icon={Search01Icon} />
+          </InputGroupAddon>
+          <InputGroupInput
             ref={search}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -244,10 +249,14 @@ export function FileTreeView({ thread, files, place, note, onOpen, search }: Fil
             placeholder="Find a file"
             aria-label="Find a file"
             aria-controls={`${id}-tree`}
-            className="min-w-0 flex-1 bg-transparent text-[12.5px] text-foreground outline-none placeholder:text-faint"
+            className="h-auto px-0 py-0 pr-2 text-[12.5px]"
           />
-          {query !== '' && <ClearButton onClear={() => setQuery('')} className="-mr-1" />}
-        </label>
+          {query !== '' && (
+            <InputGroupAddon align="inline-end" className="py-0 has-[>button]:mr-[-0.25rem]">
+              <ClearButton onClear={() => setQuery('')} />
+            </InputGroupAddon>
+          )}
+        </InputGroup>
         {!query && !place.changedOnly && open.size > 0 && (
           <IconAction
             icon={ChevronsDownUpIcon}
@@ -364,18 +373,22 @@ export function FileTreeView({ thread, files, place, note, onOpen, search }: Fil
           )}
         </ContextMenuTrigger>
         <ContextMenuContent>
-          {menu && <FileMenuItems thread={thread} target={menu} onDone={closing.done} />}
+          {menu && (
+            <FileMenuItems thread={thread} target={menu} onDone={closing.done} menu="context" />
+          )}
         </ContextMenuContent>
       </ContextMenu>
       {changed.length > 0 && (
-        <label className="mx-1.5 mb-1.5 flex h-7 flex-none items-center gap-2 rounded-md px-1.5 text-[12px] text-muted-foreground hover:bg-hover">
-          <Switch
-            checked={place.changedOnly}
-            onCheckedChange={(checked) => setChangedOnly(thread.id, checked)}
-          />
-          Changed only
-          <span className="ml-auto tabular-nums">{changed.length} changed</span>
-        </label>
+        <Field orientation="horizontal" className="mx-1.5 mb-1.5 w-auto flex-none">
+          <FieldLabel className="h-7 w-full items-center rounded-md px-1.5 text-[12px] font-normal text-muted-foreground hover:bg-hover">
+            <Switch
+              checked={place.changedOnly}
+              onCheckedChange={(checked) => setChangedOnly(thread.id, checked)}
+            />
+            Changed only
+            <span className="ml-auto tabular-nums">{changed.length} changed</span>
+          </FieldLabel>
+        </Field>
       )}
     </div>
   )
@@ -450,5 +463,9 @@ function useViewport(box: RefObject<HTMLElement | null>): { top: number; height:
 }
 
 function Quiet({ children }: { children: string }) {
-  return <p className="py-6 text-center text-muted-foreground">{children}</p>
+  return (
+    <Empty className="flex-none p-0 py-6">
+      <EmptyDescription className="text-[13px]">{children}</EmptyDescription>
+    </Empty>
+  )
 }

@@ -5,6 +5,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { Icon, IconAction } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
+import { Textarea } from '@/components/ui/textarea'
 import { toast } from '@/components/ui/toast'
 import { cn } from '@/lib/utils'
 
@@ -129,7 +130,7 @@ export function CommentForm({
         className,
       )}
     >
-      <textarea
+      <Textarea
         ref={input}
         value={text}
         rows={3}
@@ -137,7 +138,8 @@ export function CommentForm({
         onKeyDown={onKeyDown}
         aria-label="Comment"
         placeholder="What should change here?"
-        className="w-full resize-none bg-transparent leading-normal text-foreground outline-none placeholder:text-faint"
+        // Inline, so the baseline gap below it spaces off the buttons.
+        className="inline-block field-sizing-fixed min-h-0 resize-none rounded-none border-0 p-0 text-[12.5px] leading-normal text-foreground ring-0 placeholder:text-faint focus-visible:ring-0 md:text-[12.5px] dark:bg-transparent"
       />
       <div className="flex items-center justify-end gap-1.5">
         <Button variant="ghost" onClick={onCancel}>

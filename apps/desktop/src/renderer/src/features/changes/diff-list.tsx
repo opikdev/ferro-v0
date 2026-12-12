@@ -394,7 +394,7 @@ function HunkActions({ revealed, onRevert }: { revealed: boolean; onRevert: () =
           onClick={onRevert}
           className="h-5 gap-1 rounded-full px-2 font-sans text-[11.5px] font-normal tracking-normal shadow-sm"
         >
-          <Icon icon={ArrowTurnBackwardIcon} size="xs" />
+          <Icon icon={ArrowTurnBackwardIcon} />
           Revert
         </Button>
       </div>

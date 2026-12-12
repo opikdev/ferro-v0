@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Kbd } from '@/components/ui/kbd'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Segmented } from '@/components/ui/segmented'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 
 import { CommitsPicker } from './commits-picker'
 import type { ReviewState } from './file-header'
@@ -96,7 +96,21 @@ export function ChangesHeader({
 
   return (
     <div className="flex flex-none flex-wrap items-center gap-x-1 gap-y-1.5 px-1.5 pb-1.5">
-      <Segmented label="Changes to show" value={place.scope} options={SCOPES} onChange={onScope} />
+      <ToggleGroup
+        aria-label="Changes to show"
+        value={[place.scope]}
+        onValueChange={(pressed) => {
+          // Pressing the chosen segment again would leave none chosen.
+          const next = SCOPES.find((scope) => pressed.includes(scope.value))
+          if (next) onScope(next.value)
+        }}
+      >
+        {SCOPES.map((scope) => (
+          <ToggleGroupItem key={scope.value} value={scope.value}>
+            {scope.label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
       <CommitsPicker
         thread={thread.id}
         chosen={place.scope === 'commits' ? place.commits : null}
@@ -109,7 +123,7 @@ export function ChangesHeader({
             render={<Button variant="ghost" size="pick" className="text-subtle-foreground" />}
           >
             {files.length} files
-            <Icon icon={ArrowDown01Icon} size="xs" />
+            <Icon icon={ArrowDown01Icon} />
           </PopoverTrigger>
           <PopoverContent align="end" className="h-80 w-72 gap-0 px-0 pt-1.5 pb-0">
             <FileList files={files} reviews={reviews} current={current} onPick={onPick} />
@@ -126,12 +140,20 @@ export function ChangesHeader({
         <span className="text-[12px] whitespace-nowrap text-faint">{hidden} hidden</span>
       )}
       {canSplit && files.length > 0 && (
-        <Segmented
-          label="How diffs show"
-          value={prefs.diffStyle}
-          options={VIEWS}
-          onChange={(diffStyle) => setViewPrefs({ diffStyle })}
-        />
+        <ToggleGroup
+          aria-label="How diffs show"
+          value={[prefs.diffStyle]}
+          onValueChange={(pressed) => {
+            const next = VIEWS.find((view) => pressed.includes(view.value))
+            if (next) setViewPrefs({ diffStyle: next.value })
+          }}
+        >
+          {VIEWS.map((view) => (
+            <ToggleGroupItem key={view.value} value={view.value}>
+              {view.label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
       )}
       {files.length > 0 && (
         <IconAction

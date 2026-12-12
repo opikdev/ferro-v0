@@ -4,6 +4,8 @@ import { useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Item, ItemGroup } from '@/components/ui/item'
 import { AgentTile } from '@/features/agents/agent-tile'
 import { useRoster } from '@/features/agents/store'
 import { openThread, useThreads } from '@/features/threads/store'
@@ -23,14 +25,19 @@ export function GoalTasks({ goal }: { goal: Thread }) {
   const drafts = pieces.filter((piece) => piece.task.status === 'triage').length
 
   return (
-    <section aria-label="Tasks" className="mt-1 mb-3 rounded-xl bg-raised px-2 pt-2.5 pb-2">
+    <Card
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- The kit Card is a div.
+      role="region"
+      aria-label="Tasks"
+      className="mt-1 mb-3 gap-0 bg-raised px-2 pt-2.5 pb-2 text-[13px] shadow-none"
+    >
       <h2 className="flex items-center gap-2 px-1.5 pb-1 text-[12px] text-muted-foreground">
         <Icon icon={CheckListIcon} />
         Tasks · {pieces.length}
       </h2>
-      <ul>
+      <ItemGroup className="gap-0">
         {pieces.map((piece) => (
-          <li key={piece.task.id}>
+          <li key={piece.task.id} className="list-none">
             <PieceRow
               piece={piece}
               tasks={tasks}
@@ -39,7 +46,7 @@ export function GoalTasks({ goal }: { goal: Thread }) {
             />
           </li>
         ))}
-      </ul>
+      </ItemGroup>
       {drafts > 0 && (
         <div className="flex justify-end px-1.5 pt-2">
           <Button onClick={() => approveGoal(goal.id)}>
@@ -48,7 +55,7 @@ export function GoalTasks({ goal }: { goal: Thread }) {
           </Button>
         </div>
       )}
-    </section>
+    </Card>
   )
 }
 
@@ -69,11 +76,12 @@ function PieceRow({
 
   return (
     <>
-      <button
-        type="button"
+      <Item
+        // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- The kit part renders the content into this button.
+        render={<button type="button" />}
         aria-expanded={thread ? undefined : open}
         onClick={thread ? () => openThread(thread.id) : onToggle}
-        className="grid w-full grid-cols-[14px_1fr_auto_auto] items-center gap-2.5 rounded-md px-1.5 py-2 text-left hover:bg-hover"
+        className="grid grid-cols-[14px_1fr_auto_auto] flex-nowrap gap-2.5 rounded-md border-0 px-1.5 py-2 text-left text-[13px] hover:bg-hover"
       >
         <span className="flex justify-center">
           <StatusIcon column={status.column} />
@@ -95,7 +103,7 @@ function PieceRow({
         >
           {status.text}
         </span>
-      </button>
+      </Item>
       {open && !thread && <DraftDetail task={task} tasks={tasks} />}
     </>
   )

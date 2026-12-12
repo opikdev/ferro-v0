@@ -1,11 +1,15 @@
 import type { Line, Thread } from '@ferro/protocol'
-import { ArrowUp01Icon, Loading03Icon } from '@hugeicons/core-free-icons'
+import { ArrowUp01Icon } from '@hugeicons/core-free-icons'
 import { useState } from 'react'
 
 import { Icon } from '@/components/icon'
+import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { Item } from '@/components/ui/item'
 import { useMessageScroller } from '@/components/ui/message-scroller'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Spinner } from '@/components/ui/spinner'
 import { Switch } from '@/components/ui/switch'
 import { activity } from '@/features/threads/steps'
 import { interruptTurn, sendTurn } from '@/features/threads/store'
@@ -95,14 +99,16 @@ export function LineWidget({
       >
         <PopoverTrigger
           aria-label={`${workflow.name}: step ${at + 1} of ${status.stations.length}, ${status.title}. Show every step`}
-          className="flex h-7 min-w-0 flex-1 items-center gap-2.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          render={
+            <Button
+              variant="ghost"
+              className="h-7 min-w-0 flex-1 justify-start gap-2.5 px-0 text-left font-normal text-foreground outline-none hover:bg-transparent focus-visible:ring-2 focus-visible:ring-ring/50"
+            />
+          }
         >
           <MiniRail stations={status.stations} />
           {busy && status.tone === 'progress' && (
-            <Icon
-              icon={Loading03Icon}
-              className="size-3.5 flex-none animate-spin text-muted-foreground"
-            />
+            <Spinner className="size-3.5 flex-none text-muted-foreground" />
           )}
           <span className="min-w-0 flex-1 truncate">
             <span className={cn('font-medium', TONES[status.tone])}>{status.title}</span>
@@ -134,9 +140,11 @@ export function LineWidget({
       >
         <p className="px-2 pt-1 pb-2 text-[11.5px] text-muted-foreground">{workflow.name}</p>
         {line.gate?.type === 'stuck' && (
-          <p className="mx-2 mb-2 rounded-lg bg-attention-tint px-2.5 py-2 text-[12.5px] text-attention select-text">
-            {line.gate.reason}
-          </p>
+          <Alert className="mx-2 mb-2 w-auto bg-attention-tint text-attention shadow-none">
+            <AlertDescription className="col-span-full text-attention">
+              {line.gate.reason}
+            </AlertDescription>
+          </Alert>
         )}
         <ol>
           {stationReports(line, notes).map((report, index) => (
@@ -249,20 +257,28 @@ function Actions({
         return (
           <>
             {open}
-            <span className="inline-flex h-6 items-center gap-2 px-2 whitespace-nowrap text-subtle-foreground @max-[440px]:hidden">
-              <span id={`merge-when-green-${thread.id}`}>Merge when green</span>
+            <Field
+              orientation="horizontal"
+              className="h-6 w-auto gap-2 px-2 whitespace-nowrap text-subtle-foreground @max-[440px]:hidden"
+            >
+              <FieldLabel htmlFor={`merge-when-green-${thread.id}`} className="font-normal">
+                Merge when green
+              </FieldLabel>
               <Switch
-                aria-labelledby={`merge-when-green-${thread.id}`}
+                id={`merge-when-green-${thread.id}`}
                 checked={line.mergeWhenGreen}
                 onCheckedChange={(next) => setMergeWhenGreen(thread.id, next)}
               />
-            </span>
+            </Field>
           </>
         )
       }
       return null
   }
 }
+
+/** A station's row in the open widget: one line, flush with the popup's padding. */
+const ROW = 'h-8 flex-nowrap gap-2.5 rounded-md border-0 px-2 py-0'
 
 function StationRow({
   report,
@@ -306,18 +322,22 @@ function StationRow({
   return (
     <li>
       {turn ? (
-        <button
-          type="button"
+        <Item
+          // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- The kit part renders the content into this button.
+          render={<button type="button" />}
           onClick={() => {
             scrollToMessage(`${turn.id}:body`)
             onJump()
           }}
-          className="flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/50"
+          className={cn(
+            ROW,
+            'text-left outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/50',
+          )}
         >
           {head}
-        </button>
+        </Item>
       ) : (
-        <div className="flex h-8 items-center gap-2.5 px-2">{head}</div>
+        <Item className={ROW}>{head}</Item>
       )}
       {latestPlan && station !== 'done' && (
         <p className="pb-1.5 pl-[calc(--spacing(2)+--spacing(2.25)+--spacing(2.5))] text-[12px] text-muted-foreground">

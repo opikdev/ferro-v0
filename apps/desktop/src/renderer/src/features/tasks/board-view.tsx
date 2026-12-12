@@ -6,6 +6,7 @@ import { persist } from 'zustand/middleware'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useLayout } from '@/features/layout/store'
 import { resolve, useProviders } from '@/features/providers/store'
@@ -131,14 +132,14 @@ export function BoardView({ scope }: { scope: Thread }) {
         </Button>
       </div>
       {entries.length === 0 ? (
-        <div className="grid flex-1 place-items-center p-5 text-center">
-          <div className="flex max-w-64 flex-col items-center gap-1">
-            <p className="text-subtle-foreground">No tasks yet</p>
-            <p className="text-muted-foreground">
+        <Empty className="text-wrap">
+          <EmptyHeader className="max-w-64">
+            <EmptyTitle className="text-subtle-foreground">No tasks yet</EmptyTitle>
+            <EmptyDescription className="text-[13px]">
               Add what this project needs, or start a goal and the Planner splits it into tasks.
-            </p>
-          </div>
-        </div>
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : view === 'list' ? (
         <TaskList entries={entries} tasks={tasks} onOpen={open} />
       ) : (

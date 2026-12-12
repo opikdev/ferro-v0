@@ -1,12 +1,11 @@
 import { Cancel01Icon, WorkflowSquare06Icon } from '@hugeicons/core-free-icons'
 
 import { Icon } from '@/components/icon'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
-  DropdownMenuItemText,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -44,18 +43,21 @@ export function WorkflowPicker() {
             render={
               <DropdownMenuTrigger
                 aria-label={current ? `Workflow: ${current.name}` : 'Workflow'}
-                className={
-                  current
-                    ? cn(
-                        buttonVariants({ variant: 'ghost', size: 'pick' }),
-                        'pr-1 text-primary hover:bg-transparent hover:text-primary',
-                      )
-                    : buttonVariants({ variant: 'ghost', size: 'icon' })
+                render={
+                  <Button
+                    variant="ghost"
+                    size={current ? 'sm' : 'icon'}
+                    className={cn(
+                      current
+                        ? 'px-2 pr-1 text-primary hover:bg-transparent hover:text-primary'
+                        : 'text-subtle-foreground',
+                    )}
+                  />
                 }
               />
             }
           >
-            <Icon icon={current?.icon ?? WorkflowSquare06Icon} size={current ? undefined : 'md'} />
+            <Icon icon={current?.icon ?? WorkflowSquare06Icon} />
             {current?.name}
           </TooltipTrigger>
           <TooltipContent>
@@ -75,7 +77,7 @@ export function WorkflowPicker() {
                 />
               }
             >
-              <Icon icon={Cancel01Icon} size="xs" />
+              <Icon icon={Cancel01Icon} />
             </TooltipTrigger>
             <TooltipContent>The agent only builds; checking and shipping are yours</TooltipContent>
           </Tooltip>
@@ -110,7 +112,10 @@ function Option({ option }: { option: ApproachInfo }) {
       className="items-start"
     >
       <Icon icon={option.icon} className="mt-2" />
-      <DropdownMenuItemText title={option.name} description={option.detail} />
+      <span className="flex min-w-0 flex-1 flex-col py-1.75">
+        <span className="text-foreground">{option.name}</span>
+        <span className="text-[11.5px] leading-[1.4] text-muted-foreground">{option.detail}</span>
+      </span>
     </DropdownMenuRadioItem>
   )
 }

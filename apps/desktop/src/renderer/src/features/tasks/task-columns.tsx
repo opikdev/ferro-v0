@@ -1,5 +1,7 @@
 import type { Task, TaskId } from '@ferro/protocol'
 
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 
 import { type Entry, type Group, GROUPS } from './board'
@@ -54,13 +56,19 @@ function Column({
         <span className="text-muted-foreground tabular-nums">{inColumn.length}</span>
       </h2>
       {inColumn.map((entry) => (
-        <Card key={entry.task.id} entry={entry} entries={entries} tasks={tasks} onOpen={onOpen} />
+        <TaskCard
+          key={entry.task.id}
+          entry={entry}
+          entries={entries}
+          tasks={tasks}
+          onOpen={onOpen}
+        />
       ))}
     </section>
   )
 }
 
-function Card({
+function TaskCard({
   entry,
   entries,
   tasks,
@@ -75,12 +83,12 @@ function Card({
   const drop = useDropTarget(entries, group, task.id)
 
   return (
-    <div
+    <Card
       {...dragTask(entry)}
       {...drop.handlers}
       data-mine={entry.mine || undefined}
       className={cn(
-        'relative flex flex-col gap-2 rounded-lg bg-raised p-2.5 hover:bg-hover',
+        'relative gap-2 overflow-visible rounded-lg bg-raised p-2.5 text-[13px] shadow-none hover:bg-hover',
         entry.mine && 'bg-selected ring-1 ring-foreground/14',
         drop.over &&
           'before:absolute before:inset-x-1 before:-top-1 before:h-0.5 before:rounded-full before:bg-primary',
@@ -91,16 +99,16 @@ function Card({
         <Handle task={task} className="flex-1" />
         <DelegateIcon task={task} />
       </span>
-      <button
-        type="button"
+      <Button
+        variant="link"
         onClick={() => onOpen(task.id)}
-        className="line-clamp-2 text-left leading-4.5 after:absolute after:inset-0"
+        className="h-auto justify-start p-0 text-left font-normal whitespace-normal text-foreground after:absolute after:inset-0"
       >
-        {task.title}
-      </button>
+        <span className="line-clamp-2 leading-4.5">{task.title}</span>
+      </Button>
       <span className="relative flex min-w-0 flex-wrap">
         <TaskChips entry={entry} tasks={tasks} />
       </span>
-    </div>
+    </Card>
   )
 }

@@ -1,6 +1,7 @@
-import { Loading03Icon, Tick02Icon } from '@hugeicons/core-free-icons'
+import { Tick02Icon } from '@hugeicons/core-free-icons'
 
 import { Icon, type IconSize } from '@/components/icon'
+import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 
 import type { Column } from './progress'
@@ -28,10 +29,12 @@ export function StatusIcon({
       )
     case 'working':
       return (
-        <Icon
-          icon={Loading03Icon}
-          size={size}
-          className={cn('animate-spin text-subtle-foreground', className)}
+        <Spinner
+          className={cn(
+            size === 'xs' ? 'size-3' : 'size-3.5',
+            'flex-none text-subtle-foreground',
+            className,
+          )}
         />
       )
     case 'needsYou':

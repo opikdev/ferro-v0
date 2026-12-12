@@ -2,6 +2,7 @@ import type { Thread } from '@ferro/protocol'
 import { CheckListIcon } from '@hugeicons/core-free-icons'
 
 import { Icon } from '@/components/icon'
+import { Badge } from '@/components/ui/badge'
 import { useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
 
@@ -15,14 +16,9 @@ export function GoalChip({ goal }: { goal: Thread }) {
   const summary = goalSummary(piecesOf(goal, tasks, threads), tasks)
 
   return (
-    <span
-      className={cn(
-        'inline-flex h-6 max-w-[45%] items-center gap-1.5 rounded-full bg-raised px-2.25 text-[12px] text-subtle-foreground',
-        summary.column === 'needsYou' && 'text-attention',
-      )}
-    >
+    <Badge className={cn('max-w-[45%]', summary.column === 'needsYou' && 'text-attention')}>
       <Icon icon={CheckListIcon} />
       <span className="truncate">{goal.state === 'running' ? 'Planning' : summary.text}</span>
-    </span>
+    </Badge>
   )
 }

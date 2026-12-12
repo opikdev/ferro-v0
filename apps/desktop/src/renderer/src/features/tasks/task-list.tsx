@@ -4,6 +4,8 @@ import { type KeyboardEvent, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Item, ItemGroup } from '@/components/ui/item'
 import { cn } from '@/lib/utils'
 
 import { type Entry, FOLDED, type Group, GROUPS } from './board'
@@ -34,14 +36,14 @@ export function TaskList({ entries, tasks, onOpen }: ListProps) {
         if (inGroup.length === 0) return null
         const open = !folded.has(id)
         return (
-          <section key={id} aria-label={label} className="pt-1">
+          <Collapsible
+            key={id}
+            open={open}
+            onOpenChange={() => toggle(id)}
+            render={<section aria-label={label} className="pt-1" />}
+          >
             <h2 className="sticky top-0 z-10 flex h-8 items-center gap-2 rounded-md bg-card px-2 text-[12.5px] text-subtle-foreground">
-              <button
-                type="button"
-                aria-expanded={open}
-                onClick={() => toggle(id)}
-                className="flex min-w-0 flex-1 items-center gap-2 text-left"
-              >
+              <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-2 text-left">
                 <Icon
                   icon={open ? ArrowDown01Icon : ArrowRight01Icon}
                   size="xs"
@@ -50,7 +52,7 @@ export function TaskList({ entries, tasks, onOpen }: ListProps) {
                 <GroupIcon group={id} />
                 {label}
                 <span className="text-muted-foreground tabular-nums">{inGroup.length}</span>
-              </button>
+              </CollapsibleTrigger>
               {id === 'triage' && (
                 <Button
                   variant="ghost"
@@ -63,16 +65,20 @@ export function TaskList({ entries, tasks, onOpen }: ListProps) {
                 </Button>
               )}
             </h2>
-            {open && (
-              <ul>
+            <CollapsibleContent className="-m-px p-px">
+              <ItemGroup className="gap-0">
                 {inGroup.map((entry) => (
-                  <li key={entry.task.id}>
-                    <TaskRow entry={entry} entries={entries} tasks={tasks} onOpen={onOpen} />
-                  </li>
+                  <TaskRow
+                    key={entry.task.id}
+                    entry={entry}
+                    entries={entries}
+                    tasks={tasks}
+                    onOpen={onOpen}
+                  />
                 ))}
-              </ul>
-            )}
-          </section>
+              </ItemGroup>
+            </CollapsibleContent>
+          </Collapsible>
         )
       })}
     </div>
@@ -94,13 +100,14 @@ function TaskRow({
   const drop = useDropTarget(entries, group, task.id)
 
   return (
-    <div
+    <Item
+      render={<li />}
       {...dragTask(entry)}
       {...drop.handlers}
       data-mine={entry.mine || undefined}
       className={cn(
         entry.mine && 'bg-selected',
-        'group/row relative grid h-9 grid-cols-[16px_52px_16px_minmax(6rem,1fr)_minmax(0,auto)_16px] items-center gap-2.5 rounded-md px-2 hover:bg-hover has-[[data-task-open]:focus-visible]:bg-hover has-[[data-task-open]:focus-visible]:ring-1 has-[[data-task-open]:focus-visible]:ring-ring',
+        'group/row relative grid h-9 grid-cols-[16px_52px_16px_minmax(6rem,1fr)_minmax(0,auto)_16px] flex-nowrap gap-2.5 rounded-md border-0 px-2 py-0 text-[13px] transition-none hover:bg-hover has-[[data-task-open]:focus-visible]:bg-hover has-[[data-task-open]:focus-visible]:ring-1 has-[[data-task-open]:focus-visible]:ring-ring',
         drop.over &&
           'before:absolute before:inset-x-2 before:-top-px before:h-0.5 before:rounded-full before:bg-primary',
       )}
@@ -108,15 +115,15 @@ function TaskRow({
       <PriorityIcon priority={task.priority} />
       <Handle task={task} />
       <GroupIcon group={group} />
-      <button
-        type="button"
+      <Button
+        variant="link"
         data-task-open
         onClick={() => onOpen(task.id)}
         onKeyDown={moveFocus}
-        className="scroll-mt-9 truncate text-left outline-none after:absolute after:inset-0"
+        className="h-auto min-w-0 scroll-mt-9 justify-start p-0 text-left text-[length:inherit] font-normal text-foreground outline-none after:absolute after:inset-0"
       >
-        {task.title}
-      </button>
+        <span className="truncate">{task.title}</span>
+      </Button>
       <span className="relative flex min-w-0 items-center gap-1.5 overflow-hidden">
         {group === 'triage' && (
           <Button
@@ -130,7 +137,7 @@ function TaskRow({
         <TaskChips entry={entry} tasks={tasks} />
       </span>
       <DelegateIcon task={task} />
-    </div>
+    </Item>
   )
 }
 

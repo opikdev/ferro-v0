@@ -1,5 +1,6 @@
 import type { Agent } from '@ferro/protocol'
 
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { cn } from '@/lib/utils'
 
 import { colorOf } from './store'
@@ -13,15 +14,19 @@ export function AgentTile({
   small?: boolean
 }) {
   return (
-    <span
+    <Avatar
       aria-hidden
-      className={cn(
-        'grid flex-none place-items-center rounded-full font-semibold text-background',
-        small ? 'size-4 text-[9.5px]' : 'size-4.5 text-[10.5px]',
-      )}
+      className={cn('after:hidden', small ? 'size-4' : 'size-4.5')}
       style={{ background: colorOf(agent) }}
     >
-      {agent.name.charAt(0).toUpperCase()}
-    </span>
+      <AvatarFallback
+        className={cn(
+          'bg-transparent font-semibold text-background',
+          small ? 'text-[9.5px]' : 'text-[10.5px]',
+        )}
+      >
+        {agent.name.charAt(0).toUpperCase()}
+      </AvatarFallback>
+    </Avatar>
   )
 }

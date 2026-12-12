@@ -7,7 +7,6 @@ import {
   CircleDotIcon,
   CircleIcon,
   HierarchyIcon,
-  Loading03Icon,
   MoreHorizontalIcon,
   SignalHighIcon,
   SignalLowIcon,
@@ -18,6 +17,9 @@ import {
 import type { IconSvgElement } from '@hugeicons/react'
 
 import { Icon } from '@/components/icon'
+import { Badge } from '@/components/ui/badge'
+import { Spinner } from '@/components/ui/spinner'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { AgentTile } from '@/features/agents/agent-tile'
 import { useRoster } from '@/features/agents/store'
 import { StageBar } from '@/features/line/stage-bar'
@@ -60,7 +62,7 @@ export function GroupIcon({ group }: { group: Group }) {
     case 'todo':
       return <Icon icon={CircleIcon} className="text-muted-foreground" />
     case 'inProgress':
-      return <Icon icon={Loading03Icon} className="animate-spin text-subtle-foreground" />
+      return <Spinner className="size-3.5 flex-none text-subtle-foreground" />
     case 'inReview':
       return <Icon icon={CircleDotIcon} className="text-review" />
     case 'done':
@@ -76,15 +78,21 @@ export function DelegateIcon({ task }: { task: Task }) {
   if (!you && task.agent) {
     const found = roster.find((each) => each.name === task.agent)
     return (
-      <span title={found ? task.agent : `${task.agent} (missing)`} className="flex">
-        <AgentTile agent={found ?? { name: task.agent, color: null }} small />
-      </span>
+      <Tooltip>
+        <TooltipTrigger render={<span className="flex" />}>
+          <AgentTile agent={found ?? { name: task.agent, color: null }} small />
+        </TooltipTrigger>
+        <TooltipContent>{found ? task.agent : `${task.agent} (missing)`}</TooltipContent>
+      </Tooltip>
     )
   }
   return (
-    <span title={you ? 'Yours' : 'An agent does it'} className="flex">
-      <Icon icon={you ? UserIcon : BotIcon} className="text-muted-foreground" />
-    </span>
+    <Tooltip>
+      <TooltipTrigger render={<span className="flex" />}>
+        <Icon icon={you ? UserIcon : BotIcon} className="text-muted-foreground" />
+      </TooltipTrigger>
+      <TooltipContent>{you ? 'Yours' : 'An agent does it'}</TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -97,8 +105,7 @@ export function Handle({ task, className }: { task: Task; className?: string }) 
   )
 }
 
-const CHIP =
-  'inline-flex h-5 max-w-40 items-center gap-1 rounded-full bg-hover px-1.75 text-[11.5px]'
+const CHIP = 'h-5 max-w-40 gap-1 px-1.75 text-[11.5px] text-muted-foreground'
 
 /**
  * What a row says beside its title: what it needs, waits for or is part of, and how far its
@@ -122,21 +129,25 @@ export function TaskChips({ entry, tasks }: { entry: Entry; tasks: readonly Task
     <span className="flex min-w-0 flex-none items-center gap-1.5 text-muted-foreground">
       {group === 'needsYou' && thread && <NeedBadge need={needOf(thread)} />}
       {filedFrom !== undefined && (
-        <span className={cn(CHIP, 'text-subtle-foreground')}>
+        <Badge variant="secondary" className={cn(CHIP, 'text-subtle-foreground')}>
           {filedFrom ? `From ${handleOf(filedFrom, project)}` : 'From an agent'}
-        </span>
+        </Badge>
       )}
       {blocker && (
-        <span className={cn(CHIP, 'text-subtle-foreground')}>
+        <Badge variant="secondary" className={cn(CHIP, 'text-subtle-foreground')}>
           Waits for {handleOf(blocker, project)}
-        </span>
+        </Badge>
       )}
-      {parent && <span className={cn(CHIP, 'truncate')}>{parent.title}</span>}
+      {parent && (
+        <Badge variant="secondary" className={cn(CHIP, 'truncate')}>
+          {parent.title}
+        </Badge>
+      )}
       {progress.total > 0 && (
-        <span className={cn(CHIP, 'tabular-nums')}>
+        <Badge variant="secondary" className={cn(CHIP, 'tabular-nums [&>svg]:size-3!')}>
           <Icon icon={HierarchyIcon} size="xs" />
           {progress.done}/{progress.total}
-        </span>
+        </Badge>
       )}
       {pr && <span className="text-[12px] tabular-nums">#{pr.number}</span>}
       {thread?.line && (group === 'inProgress' || group === 'inReview') && (

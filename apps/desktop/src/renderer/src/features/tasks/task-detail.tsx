@@ -1,10 +1,10 @@
 import type { Task, TaskId, TaskStatus, Thread } from '@ferro/protocol'
 import { ArrowLeft01Icon, BotIcon, MoreHorizontalIcon, UserIcon } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
-import { type KeyboardEvent, type ReactNode, useState } from 'react'
+import { type KeyboardEvent, type ReactNode, useId, useState } from 'react'
 
 import { Icon } from '@/components/icon'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -14,6 +14,11 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Item, ItemGroup } from '@/components/ui/item'
+import { Textarea } from '@/components/ui/textarea'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { AgentTile } from '@/features/agents/agent-tile'
 import { choiceFor, useRoster } from '@/features/agents/store'
 import { useEscape } from '@/features/commands/escape'
@@ -138,7 +143,7 @@ function ShownTask({ task, project, tasks, onClose, onOpen }: DetailProps & { ta
           <DropdownMenu>
             <DropdownMenuTrigger
               aria-label="More"
-              className={buttonVariants({ variant: 'ghost', size: 'icon' })}
+              render={<Button variant="ghost" size="icon" className="text-subtle-foreground" />}
             >
               <Icon icon={MoreHorizontalIcon} />
             </DropdownMenuTrigger>
@@ -186,7 +191,7 @@ function ShownTask({ task, project, tasks, onClose, onOpen }: DetailProps & { ta
               onOpen={onOpen}
             />
           </div>
-          <dl className="flex flex-col gap-0.5 self-start text-[12.5px]">
+          <FieldGroup className="gap-0.5 self-start text-[12.5px]">
             <Property label="Status">
               <Choice
                 label="Status"
@@ -207,7 +212,7 @@ function ShownTask({ task, project, tasks, onClose, onOpen }: DetailProps & { ta
             <Property label="Made by">
               <MadeByText task={task} tasks={tasks} name={name} onOpen={onOpen} />
             </Property>
-          </dl>
+          </FieldGroup>
         </div>
       </div>
     </div>
@@ -253,7 +258,7 @@ function NewTask({ project, defaults, tasks, onClose }: DetailProps) {
               live
             />
           </div>
-          <dl className="flex flex-col gap-0.5 self-start text-[12.5px]">
+          <FieldGroup className="gap-0.5 self-start text-[12.5px]">
             <Property label="Status">
               <Choice
                 label="Status"
@@ -272,7 +277,7 @@ function NewTask({ project, defaults, tasks, onClose }: DetailProps) {
               editable
               onChange={change}
             />
-          </dl>
+          </FieldGroup>
         </div>
       </div>
     </div>
@@ -315,6 +320,7 @@ function Words({
   const [title, setTitle] = useState(fields.title)
   const [description, setDescription] = useState(fields.description)
   const [criteria, setCriteria] = useState(fields.criteria.join('\n'))
+  const criteriaId = useId()
   const saveTitle = () => {
     if (title.trim() === '') setTitle(fields.title)
     else if (title !== fields.title) onSave({ title })
@@ -348,10 +354,10 @@ function Words({
   }
 
   const field =
-    'w-full resize-none rounded-md bg-transparent px-2 py-1.5 outline-none placeholder:text-faint hover:bg-hover focus:bg-hover'
+    'resize-none rounded-md border-0 bg-transparent px-2 py-1.5 placeholder:text-faint hover:bg-hover focus-visible:bg-hover focus-visible:ring-0 dark:bg-transparent dark:hover:bg-hover dark:focus-visible:bg-hover'
   return (
-    <div className="flex flex-col gap-2">
-      <input
+    <FieldGroup className="gap-2">
+      <Input
         aria-label="Title"
         placeholder="Task title"
         ref={(input) => {
@@ -364,9 +370,9 @@ function Words({
           if (live) onSave({ title: event.target.value })
         }}
         onBlur={live ? undefined : saveTitle}
-        className={cn(field, '-mx-2 text-[17px] leading-6 font-medium')}
+        className={cn(field, '-mx-2 h-auto text-[17px] leading-6 font-medium')}
       />
-      <textarea
+      <Textarea
         aria-label="Description"
         onKeyDown={onKeyDown}
         placeholder="What the agent should do. It reads this with no other context."
@@ -379,11 +385,14 @@ function Words({
         onBlur={
           live || description === fields.description ? undefined : () => onSave({ description })
         }
-        className={cn(field, '-mx-2 field-sizing-content min-h-18 text-subtle-foreground')}
+        className={cn(field, '-mx-2 min-h-18 text-[13px] text-subtle-foreground md:text-[13px]')}
       />
-      <label className="flex flex-col gap-1">
-        <span className="text-[12px] text-muted-foreground">Done when · one per line</span>
-        <textarea
+      <Field className="gap-1">
+        <FieldLabel htmlFor={criteriaId} className="text-[12px] font-normal text-muted-foreground">
+          Done when · one per line
+        </FieldLabel>
+        <Textarea
+          id={criteriaId}
           placeholder="The tests for search pass"
           onKeyDown={onKeyDown}
           value={criteria}
@@ -393,20 +402,21 @@ function Words({
             if (live) onSave({ criteria: toLines(event.target.value) })
           }}
           onBlur={live ? undefined : saveCriteria}
-          className={cn(field, '-mx-2 field-sizing-content min-h-12 text-subtle-foreground')}
+          className={cn(field, '-mx-2 min-h-12 text-[13px] text-subtle-foreground md:text-[13px]')}
         />
-      </label>
-    </div>
+      </Field>
+    </FieldGroup>
   )
 }
 
 function ThreadLine({ thread }: { thread: Thread }) {
   const status = threadStatus(thread)
   return (
-    <button
-      type="button"
+    <Item
+      // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- The kit part renders the content into this button.
+      render={<button type="button" />}
       onClick={() => openThread(thread.id)}
-      className="-mx-2 flex items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-hover"
+      className="-mx-2 w-auto flex-nowrap gap-2 rounded-md border-0 px-2 py-1.5 text-left text-[13px] hover:bg-hover"
     >
       <span className="text-[12px] text-muted-foreground">Thread</span>
       <span className="min-w-0 flex-1 truncate">{thread.title}</span>
@@ -420,7 +430,7 @@ function ThreadLine({ thread }: { thread: Thread }) {
           {status.text}
         </span>
       )}
-    </button>
+    </Item>
   )
 }
 
@@ -442,14 +452,20 @@ function MadeByText({
       {source && (
         <>
           , on{' '}
-          <button
-            type="button"
-            title={source.title}
-            onClick={() => onOpen(source.id)}
-            className="cursor-pointer tabular-nums underline decoration-faint underline-offset-2 hover:text-foreground hover:decoration-current"
-          >
-            {name(source)}
-          </button>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="link"
+                  onClick={() => onOpen(source.id)}
+                  className="inline h-auto p-0 font-normal text-subtle-foreground tabular-nums underline decoration-faint underline-offset-2 hover:decoration-current"
+                />
+              }
+            >
+              {name(source)}
+            </TooltipTrigger>
+            <TooltipContent>{source.title}</TooltipContent>
+          </Tooltip>
         </>
       )}
     </span>
@@ -471,23 +487,24 @@ function Related({
   return (
     <section>
       <h2 className="pb-1 text-[12px] text-muted-foreground">{label}</h2>
-      <ul>
+      <ItemGroup className="gap-0">
         {list.map((each) => (
-          <li key={each.id}>
-            <button
-              type="button"
+          <li key={each.id} className="list-none">
+            <Item
+              // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- The kit part renders the content into this button.
+              render={<button type="button" />}
               onClick={() => onOpen(each.id)}
-              className="-mx-2 grid w-full grid-cols-[16px_52px_minmax(0,1fr)] items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-hover"
+              className="-mx-2 grid w-auto grid-cols-[16px_52px_minmax(0,1fr)] flex-nowrap gap-2 rounded-md border-0 px-2 py-1.5 text-left text-[13px] hover:bg-hover"
             >
               <PriorityIcon priority={each.priority} />
               <span className="text-[12px] text-muted-foreground tabular-nums">{name(each)}</span>
               <span className={cn('truncate', each.status === 'done' && 'text-muted-foreground')}>
                 {each.title}
               </span>
-            </button>
+            </Item>
           </li>
         ))}
-      </ul>
+      </ItemGroup>
     </section>
   )
 }
@@ -596,7 +613,7 @@ function Fields({
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label="Waits for"
-                className={cn(buttonVariants({ variant: 'ghost', size: 'pick' }), 'max-w-full')}
+                render={<Button variant="ghost" size="pick" className="max-w-full" />}
               >
                 <span className="truncate">
                   {waits.length > 0 ? waits.map(name).join(', ') : 'Nothing'}
@@ -676,7 +693,7 @@ function DoneBy({
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Who does it"
-        className={cn(buttonVariants({ variant: 'ghost', size: 'pick' }), 'max-w-full')}
+        render={<Button variant="ghost" size="pick" className="max-w-full" />}
       >
         {current}
       </DropdownMenuTrigger>
@@ -719,10 +736,12 @@ function ReadOnly({ text }: { text: string }) {
 
 function Property({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid min-h-8 grid-cols-[80px_minmax(0,1fr)] items-center gap-1">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0">{children}</dd>
-    </div>
+    <Field orientation="horizontal" className="min-h-8 gap-1 *:data-[slot=field-label]:flex-none!">
+      <FieldLabel className="w-20 text-[length:inherit] font-normal text-muted-foreground">
+        {label}
+      </FieldLabel>
+      <div className="min-w-0 flex-1">{children}</div>
+    </Field>
   )
 }
 
@@ -746,7 +765,7 @@ function Choice<V extends string>({
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={label}
-        className={cn(buttonVariants({ variant: 'ghost', size: 'pick' }), 'max-w-full')}
+        render={<Button variant="ghost" size="pick" className="max-w-full" />}
       >
         {icon}
         <span className="truncate">{current}</span>

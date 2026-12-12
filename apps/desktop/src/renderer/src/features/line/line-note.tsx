@@ -14,6 +14,12 @@ import type { IconSvgElement } from '@hugeicons/react'
 import type { ReactNode } from 'react'
 
 import { Icon } from '@/components/icon'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { CodeBlock, CodeBlockContent } from '@/components/ui/code-block'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { clock } from '@/features/threads/durations'
 import { useClock } from '@/features/threads/now'
 import type { LineNote, SetupNote } from '@/features/threads/transcript'
@@ -79,13 +85,9 @@ export function SetupNoteView({ note, onReview }: { note: SetupNote; onReview: (
           this project's setup
         </Detail>
         <Chips>
-          <button
-            type="button"
-            onClick={onReview}
-            className={cn(CHIP, chipTone(undefined), 'hover:brightness-125')}
-          >
+          <Button variant="secondary" size="xs" className={CHIP} onClick={onReview}>
             Review setup
-          </button>
+          </Button>
         </Chips>
       </Note>
     )
@@ -101,16 +103,7 @@ export function SetupNoteView({ note, onReview }: { note: SetupNote; onReview: (
         <code className="font-mono text-[11.5px]">{result.command}</code>
         {!result.passed && ' · the agent was told to fix it first'}
       </Detail>
-      {!result.passed && (
-        <details className="mt-2 text-[12px]">
-          <summary className="cursor-default text-muted-foreground hover:text-subtle-foreground">
-            What setup printed
-          </summary>
-          <pre className="mt-1.5 max-h-60 overflow-auto rounded-md bg-card p-2.5 font-mono text-[11.5px] leading-[1.5] whitespace-pre-wrap text-subtle-foreground">
-            {result.output}
-          </pre>
-        </details>
-      )}
+      {!result.passed && <Output label="What setup printed" output={result.output} />}
     </Note>
   )
 }
@@ -151,14 +144,7 @@ function ChecksNote({
         </>
       )}
       {failed.map((result) => (
-        <details key={result.name} className="mt-2 text-[12px]">
-          <summary className="cursor-default text-muted-foreground hover:text-subtle-foreground">
-            What {result.name} printed
-          </summary>
-          <pre className="mt-1.5 max-h-60 overflow-auto rounded-md bg-card p-2.5 font-mono text-[11.5px] leading-[1.5] whitespace-pre-wrap text-subtle-foreground">
-            {result.output}
-          </pre>
-        </details>
+        <Output key={result.name} label={`What ${result.name} printed`} output={result.output} />
       ))}
     </Note>
   )
@@ -240,13 +226,9 @@ export function SetupProgress({
       )}
       {onSkip && (
         <Chips>
-          <button
-            type="button"
-            onClick={onSkip}
-            className={cn(CHIP, chipTone(undefined), 'hover:brightness-125')}
-          >
+          <Button variant="secondary" size="xs" className={CHIP} onClick={onSkip}>
             Skip setup
-          </button>
+          </Button>
         </Chips>
       )}
     </Note>
@@ -268,46 +250,62 @@ function Note({
   children?: ReactNode
 }) {
   return (
-    <div
+    <Alert
+      // A transcript row, not an interruption: `alert` would read every one out.
+      role="note"
       className={cn(
-        'my-3 grid grid-cols-[auto_1fr] items-start gap-2.5 rounded-xl px-3.5 py-2.75',
+        'my-3 w-auto gap-x-2.5 rounded-xl px-3.5 py-2.75 shadow-none [&>svg]:mt-0 [&>svg]:size-4.5',
         TONES[tone],
       )}
     >
       <Icon icon={icon} size="lg" className="text-subtle-foreground" />
-      <div className="min-w-0">
-        <div
+      <div className="col-span-2 min-w-0">
+        <AlertTitle
           className={cn(
             'note-title text-[13px] font-medium',
             live && 'w-fit shimmer motion-reduce:shimmer-none',
           )}
         >
           {title}
-        </div>
+        </AlertTitle>
         {children}
       </div>
-    </div>
+    </Alert>
   )
 }
 
 function Detail({ children }: { children: ReactNode }) {
   return (
-    <div className="mt-1.5 text-[12px] break-words whitespace-pre-wrap text-muted-foreground">
+    <AlertDescription className="mt-1.5 text-[12px] whitespace-pre-wrap text-muted-foreground">
       {children}
-    </div>
+    </AlertDescription>
+  )
+}
+
+/** A quiet pill for the one action a note offers. */
+const CHIP =
+  'rounded-full bg-card px-2.25 font-normal text-subtle-foreground hover:bg-card hover:text-subtle-foreground hover:brightness-125'
+
+/** A failed step's printout, folded away until the user wants it. */
+function Output({ label, output }: { label: string; output: string }) {
+  return (
+    <Collapsible className="mt-2 text-[12px]">
+      <CollapsibleTrigger className="text-muted-foreground hover:text-subtle-foreground">
+        {label}
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <CodeBlock size="sm" className="mt-1.5 bg-card">
+          <CodeBlockContent wrap className="max-h-60 text-subtle-foreground">
+            {output}
+          </CodeBlockContent>
+        </CodeBlock>
+      </CollapsibleContent>
+    </Collapsible>
   )
 }
 
 function Chips({ children }: { children: ReactNode }) {
   return <div className="mt-1.5 flex flex-wrap gap-1.5">{children}</div>
-}
-
-const CHIP =
-  'inline-flex h-6 items-center gap-1.5 rounded-full px-2.25 text-[12px] whitespace-nowrap'
-
-function chipTone(passed: boolean | undefined): string {
-  if (passed === undefined) return 'bg-card text-subtle-foreground'
-  return passed ? 'bg-progress-tint text-progress' : 'bg-destructive-tint text-destructive'
 }
 
 function Chip({
@@ -319,11 +317,18 @@ function Chip({
   title?: string
   children: ReactNode
 }) {
-  return (
-    <span title={title} className={cn(CHIP, chipTone(passed))}>
+  const badge = (
+    <Badge tone={passed ? 'progress' : 'destructive'}>
       <Icon icon={passed ? Tick02Icon : Cancel01Icon} />
       {children}
-    </span>
+    </Badge>
+  )
+  if (!title) return badge
+  return (
+    <Tooltip>
+      <TooltipTrigger render={badge} />
+      <TooltipContent>{title}</TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -337,14 +342,15 @@ function LinkChip({
   children: ReactNode
 }) {
   return (
-    <button
-      type="button"
-      onClick={() => window.open(href)}
-      className={cn(CHIP, chipTone(passed), 'hover:brightness-125')}
+    <Badge
+      // oxlint-disable-next-line jsx-a11y/control-has-associated-label -- The kit part renders the content into this button.
+      render={<button type="button" onClick={() => window.open(href)} />}
+      tone={passed === undefined ? undefined : passed ? 'progress' : 'destructive'}
+      className={cn('hover:brightness-125', passed === undefined && 'bg-card')}
     >
       {passed !== undefined && <Icon icon={passed ? Tick02Icon : Cancel01Icon} />}
       {children}
-    </button>
+    </Badge>
   )
 }
 

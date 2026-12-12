@@ -27,8 +27,8 @@ describe('kindApplies', () => {
     expect(kindApplies('board', goal, projects)).toBe(true)
   })
 
-  it('gives the new-thread screen only the Board', () => {
-    expect(kindApplies('board', null, projects)).toBe(true)
+  it('gives the new-thread screen no tools', () => {
+    expect(kindApplies('board', null, projects)).toBe(false)
     expect(kindApplies('changes', null, projects)).toBe(false)
     expect(kindApplies('preview', null, projects)).toBe(false)
   })

@@ -39,7 +39,7 @@ export function kindApplies(
   thread: Pick<Thread, 'kind' | 'project'> | null,
   projects: readonly Project[],
 ): boolean {
-  if (thread === null) return kind === 'board'
+  if (thread === null) return false
   if (thread.kind === 'goal' && WORKTREE_KINDS.has(kind)) return false
   const plain = projects.find((project) => project.id === thread.project)?.defaultBranch === null
   return !(plain && kind === 'changes')

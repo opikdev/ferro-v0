@@ -19,15 +19,8 @@ export type StoredLayout = Omit<Layout, 'maximized'>
 /** Bump when `StoredLayout` changes shape, and teach `migrateLayout` the old one. */
 export const STORAGE_VERSION = 4
 
-export function storedLayout({
-  columns,
-  focused,
-  split,
-  tools,
-  nextTabId,
-  newView,
-}: Layout): StoredLayout {
-  return { columns, focused, split, tools, nextTabId, newView }
+export function storedLayout({ columns, focused, split, tools, nextTabId }: Layout): StoredLayout {
+  return { columns, focused, split, tools, nextTabId }
 }
 
 /**
@@ -123,7 +116,6 @@ export function restoreLayout(stored: unknown): Layout {
     tools,
     maximized: null,
     nextTabId,
-    newView: stored.newView === 'board' ? 'board' : 'compose',
   }
 }
 

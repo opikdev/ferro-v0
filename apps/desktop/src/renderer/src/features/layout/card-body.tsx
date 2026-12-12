@@ -80,7 +80,7 @@ export function ToolBody({
   let body: ReactNode
   if (tab.kind === null)
     body = <ToolPicker slot={slot} card={card} tab={tab} thread={thread ?? null} />
-  else if (id === null) body = tab.kind === 'board' ? <BoardView scope={null} /> : null
+  else if (id === null) body = null
   else if (!thread) body = loaded ? <EmptyCard kind={tab.kind} /> : <Loading />
   else
     body = (

@@ -64,10 +64,7 @@ export interface Layout {
   readonly maximized: { slot: Slot; card: CardId } | null
   readonly nextTabId: number
   /** What the new-thread screen shows: the composer or every project's Board, never both. */
-  readonly newView: NewView
 }
-
-export type NewView = 'compose' | 'board'
 
 /** The new-thread screen's tools, kept apart from any thread's. */
 const NEW_SCREEN = ''
@@ -93,7 +90,6 @@ export function createLayout(): Layout {
     tools: {},
     maximized: null,
     nextTabId: 1,
-    newView: 'compose',
   }
 }
 
@@ -233,7 +229,6 @@ export function openNewScreen(layout: Layout, now = Date.now()): Layout {
     ...withColumns(touch(layout, now), [{ thread: null, card: THREAD_CARD }]),
     focused: 0,
     maximized: null,
-    newView: 'compose',
   }
 }
 
@@ -246,11 +241,6 @@ export function restoreColumns(
 ): Layout {
   const next = withColumns(touch(layout, now), columns)
   return { ...next, focused: next.columns[focused] ? focused : 0, maximized: null }
-}
-
-/** Switches the new-thread screen between the composer and the Board. */
-export function setNewView(layout: Layout, view: NewView): Layout {
-  return layout.newView === view ? layout : { ...layout, newView: view }
 }
 
 /** The new-thread screen became `thread`: its column now shows it. Else `thread` opens. */
@@ -343,9 +333,8 @@ export function showTool(
 ): Layout {
   const column = columnAt(layout, slot)
   if (!column) return layout
-  // The new-thread screen has no tool cards: its Board is a view of its own.
-  if (column.thread === null)
-    return kind === 'board' && !auto ? setNewView(layout, 'board') : layout
+  // The new-thread screen has no tool cards.
+  if (column.thread === null) return layout
   const tools = toolsAt(layout, slot)
   const open = findKind(tools, kind)
   if (open) {

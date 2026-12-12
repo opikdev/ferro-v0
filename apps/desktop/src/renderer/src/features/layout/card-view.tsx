@@ -19,7 +19,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useKeymap } from '@/features/commands/use-keymap'
-import { BoardView } from '@/features/tasks/board-view'
 import { useThread } from '@/features/threads/store'
 import { ThreadHeader } from '@/features/threads/thread-header'
 import { cn } from '@/lib/utils'
@@ -32,7 +31,6 @@ import { ThreadDropTarget, ToolDropTarget, useThreadCardDrag } from './drop-targ
 import { canSplitHere, type LayoutStore, useLayout } from './store'
 import { TabStripView } from './tab-strip-view'
 import { activeTab, type Tab, type TabId, type TabStrip, type ToolKind } from './tabs'
-import { TasksAction } from './tasks-action'
 import { type CardId, cardIds } from './tree'
 
 /** Kinds that hold a page or a terminal: only the latest few stay loaded in the background. */
@@ -96,7 +94,6 @@ export function ThreadCard({ slot, thread }: { slot: Slot; thread: ThreadId | nu
   const info = useThread(thread)
   const lights = useCornerLights(slot, THREAD_CARD)
   const drag = useThreadCardDrag(slot)
-  const newView = useLayout((layout) => layout.newView)
   const actions = useCardActions(slot, THREAD_CARD)
   // Floating over the thread, they show only while the pointer is on the card.
   const buttons = <CardActions slot={slot} actions={actions} shown={focused && !two} />
@@ -108,15 +105,7 @@ export function ThreadCard({ slot, thread }: { slot: Slot; thread: ThreadId | nu
         <div className="absolute top-1.5 right-1.5 z-10 rounded-lg bg-card/90">{buttons}</div>
       ) : (
         <header className={cn('flex h-10 flex-none items-center gap-2 px-2 drag-region', lights)}>
-          {thread === null ? (
-            <>
-              <span className="min-w-3 flex-1 self-stretch" />
-              <span className="flex flex-none items-center no-drag-region">
-                <TasksAction />
-              </span>
-              {buttons}
-            </>
-          ) : info ? (
+          {thread !== null && info ? (
             <ThreadHeader thread={info} after={buttons} onTitleDrag={drag} />
           ) : (
             <>
@@ -126,13 +115,9 @@ export function ThreadCard({ slot, thread }: { slot: Slot; thread: ThreadId | nu
           )}
         </header>
       )}
-      {thread === null && newView === 'board' ? (
-        <BoardView scope={null} />
-      ) : (
-        <ThreadDropTarget slot={slot}>
-          <ThreadBody slot={slot} thread={thread} />
-        </ThreadDropTarget>
-      )}
+      <ThreadDropTarget slot={slot}>
+        <ThreadBody slot={slot} thread={thread} />
+      </ThreadDropTarget>
     </CardFrame>
   )
 }

@@ -107,10 +107,6 @@ function general({ threads, updatable }: ActionContext): Item[] {
   const all: (Item | false)[] = [
     command('newThread', PencilEdit02Icon, () => newThread()),
     waiting && command('nextNeedsYou', Notification01Icon, openNextWaiting),
-    {
-      ...command('showBoard', KIND_INFO.board.icon, () => useLayout.getState().show('board')),
-      id: 'board',
-    },
     plainAction('project', 'Add a project', FolderAddIcon, () => openAddProject()),
     command('toggleSidebar', LayoutLeftIcon, toggleSidebar),
     // The menu's "Settings…" promises a window; here it's just where to go.
@@ -129,7 +125,7 @@ function cards({ cardCommands, anchor, projects }: ActionContext): Item[] {
     command(each.command, each.icon),
   )
   const kinds = TOOL_KINDS.filter(
-    (kind) => kind !== 'board' && anchor !== undefined && kindApplies(kind, anchor, projects),
+    (kind) => anchor !== undefined && kindApplies(kind, anchor, projects),
   ).map((kind) =>
     command(SHOW_COMMAND[kind], KIND_INFO[kind].icon, () => useLayout.getState().show(kind)),
   )

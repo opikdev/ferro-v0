@@ -94,7 +94,7 @@ describe('stored layout', () => {
     expect(restoreLayout(migrateLayout(storedLayout(layout), STORAGE_VERSION))).toEqual(layout)
   })
 
-  it('keeps the new-thread view and lets go of tools the new-thread screen once had', () => {
+  it('lets go of tools the new-thread screen once had', () => {
     const layout = showTool(createLayout(), 0, 'board', 'card')
     const stored = storedLayout(layout)
     const old = {
@@ -102,7 +102,6 @@ describe('stored layout', () => {
       tools: { '': toolsAt(showTool(openThread(layout, 'a'), 0, 'board', 'card'), 0) },
     }
 
-    expect(restoreLayout(migrateLayout(stored, STORAGE_VERSION)).newView).toBe('board')
     expect(restoreLayout(old).tools).toEqual({})
   })
 

@@ -124,7 +124,7 @@ const api: FerroApi = {
     },
     devtools: (guest, panel) => ipcRenderer.invoke(IpcChannel.previewDevtools, guest, panel),
     capture: (guest) => ipcRenderer.invoke(IpcChannel.previewCapture, guest),
-    clearSiteData: (partition) => ipcRenderer.invoke(IpcChannel.previewClearData, partition),
+    clearSiteData: () => ipcRenderer.invoke(IpcChannel.previewClearData),
   },
 }
 

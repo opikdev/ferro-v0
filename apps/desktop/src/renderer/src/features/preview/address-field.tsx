@@ -5,6 +5,7 @@ import { Icon } from '@/components/icon'
 import { cn } from '@/lib/utils'
 
 import { readAddress, shownAddress } from '../../../../shared/preview'
+import { useBrowserPrefs } from './prefs'
 
 export interface AddressFieldHandle {
   /** Focuses the field with its text selected, as ⌘L does in a browser. */
@@ -13,7 +14,7 @@ export interface AddressFieldHandle {
 
 /**
  * The page's address, as `localhost:5173/login`. Click or ⌘L to type another: a path stays on
- * the same site, and a bare host gets its scheme.
+ * the same site, a bare host gets its scheme, and words are searched for.
  */
 export function AddressField({
   url,
@@ -50,7 +51,7 @@ export function AddressField({
       <input
         ref={field}
         aria-label="Address"
-        placeholder="Type an address"
+        placeholder="Search or type an address"
         spellCheck={false}
         value={typed ?? (url === null ? '' : shownAddress(url))}
         onFocus={(event) => {
@@ -65,7 +66,7 @@ export function AddressField({
             setTyped(null)
             onLeave()
           } else if (event.key === 'Enter' && typed !== null) {
-            const address = readAddress(typed, url)
+            const address = readAddress(typed, url, useBrowserPrefs.getState().searchEngine)
             if (!address) return
             event.preventDefault()
             onGo(address)

@@ -12,6 +12,7 @@ export type SettingsPage =
   | 'namedAgents'
   | 'budgets'
   | 'notifications'
+  | 'browser'
   | 'dictation'
   | 'keyboard'
 

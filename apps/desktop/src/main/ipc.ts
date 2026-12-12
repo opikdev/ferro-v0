@@ -245,10 +245,9 @@ export function registerIpc(daemon: Daemon, updates: Updates): void {
     trusted(event)
     unwatchFolder(event.sender, absolutePath(path))
   })
-  ipcMain.handle(IpcChannel.previewClearData, (event, partition: unknown) => {
+  ipcMain.handle(IpcChannel.previewClearData, (event) => {
     trusted(event)
-    if (typeof partition !== 'string') throw new Error('a partition is text')
-    return clearSiteData(partition)
+    return clearSiteData()
   })
   updates.onStatus((status) => broadcast(IpcChannel.updateStatusChanged, status))
   daemon.onStatus((status) => {

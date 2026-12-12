@@ -31,7 +31,7 @@ export function createMainWindow(): BrowserWindow {
       sandbox: true,
       nodeIntegration: false,
       webSecurity: true,
-      // Preview shows the dev server in a <webview>; `allowWebview` decides what it may be.
+      // Browser shows a web page in a <webview>; `allowWebview` decides what it may be.
       webviewTag: true,
     },
   })

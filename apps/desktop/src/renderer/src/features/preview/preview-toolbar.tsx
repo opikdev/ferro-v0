@@ -47,7 +47,6 @@ export interface PageActions {
   screenshot: () => void
   resetZoom: () => void
   devtools: () => void
-  clearSiteData: () => void
 }
 
 /** Preview's chrome: history, reload, the address, the server it shows, the screen, more. */
@@ -230,7 +229,6 @@ function MoreMenu({ actions }: { actions: PageActions }) {
         <Item onClick={actions.devtools} keys="alt+mod+i">
           Developer tools
         </Item>
-        <Item onClick={actions.clearSiteData}>Clear cookies and storage</Item>
       </DropdownMenuContent>
     </DropdownMenu>
   )

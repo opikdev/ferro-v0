@@ -12,10 +12,15 @@ import { Button } from '@/components/ui/button'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { useLayout } from '@/features/layout/store'
 import { usePlaceCommand } from '@/features/layout/use-place-command'
-import { showInfo } from '@/features/notices/show'
+import { goToSetting } from '@/features/settings/store'
 import { Quiet } from '@/features/terminals/terminal-parts'
 
-import { BLANK_PAGE, previewPartition, shownAddress } from '../../../../shared/preview'
+import {
+  BLANK_PAGE,
+  BROWSER_PARTITION,
+  searchEngineOf,
+  shownAddress,
+} from '../../../../shared/preview'
 import type { AddressFieldHandle } from './address-field'
 import { DEVICES, fitDevice, RESPONSIVE } from './devices'
 import { PageFind } from './page-find'
@@ -190,12 +195,6 @@ export function Browser({
       if (devtools !== null) closeDevtools()
       else setDevtools((opened) => (opened ?? 0) + 1)
     },
-    clearSiteData: () =>
-      void window.ferro.preview.clearSiteData(previewPartition(thread.project)).then(() => {
-        showInfo('Cleared the preview’s cookies and storage')
-        page?.reload()
-        return undefined
-      }),
   }
   usePlaceCommand('refresh', root, actions.reload, () => ready)
   usePlaceCommand('hardRefresh', root, actions.hardReload, () => ready)
@@ -256,7 +255,7 @@ export function Browser({
               <webview
                 ref={attach}
                 src={firstUrl}
-                partition={previewPartition(thread.project)}
+                partition={BROWSER_PARTITION}
                 // Popups go through main's window-open handler: local pages load here, others leave.
                 {...POPUPS}
                 style={fitted ? { width: fitted.width, height: fitted.height } : undefined}
@@ -267,29 +266,11 @@ export function Browser({
                 }
               />
               {unreachable && (
-                <Overlay>
-                  <Quiet
-                    icon={WifiDisconnected02Icon}
-                    title={`Couldn’t reach ${URL.parse(unreachable.url)?.host ?? unreachable.url}`}
-                    hint={
-                      failedOnServer
-                        ? 'The server may have stopped or moved to another port.'
-                        : 'Check the address and your connection.'
-                    }
-                  >
-                    <Button variant="secondary" onClick={actions.reload}>
-                      Reload
-                    </Button>
-                    {failedOnServer && (
-                      <Button
-                        variant="secondary"
-                        onClick={() => useLayout.getState().show('devServer')}
-                      >
-                        Show the dev server
-                      </Button>
-                    )}
-                  </Quiet>
-                </Overlay>
+                <Unreachable
+                  url={unreachable.url}
+                  onServer={failedOnServer}
+                  reload={actions.reload}
+                />
               )}
               {blank && !state.failure && !state.gone && <Overlay>{empty}</Overlay>}
               {starting && state.failure && (
@@ -331,7 +312,6 @@ export function Browser({
               <ResizablePanel id="devtools" defaultSize={DEVTOOLS_SIZE} minSize={PANEL_MIN}>
                 <DevtoolsPanel
                   key={devtools}
-                  partition={previewPartition(thread.project)}
                   onReady={(panel) => {
                     if (state.guest !== null) void window.ferro.preview.devtools(state.guest, panel)
                   }}
@@ -349,13 +329,7 @@ export function Browser({
  * A blank page in the preview's session for the page's developer tools to load into: main
  * docks them here once it's ready. It must not navigate anywhere first.
  */
-function DevtoolsPanel({
-  partition,
-  onReady,
-}: {
-  partition: string
-  onReady: (panel: number) => void
-}) {
+function DevtoolsPanel({ onReady }: { onReady: (panel: number) => void }) {
   const [panel, setPanel] = useState<WebviewTag | null>(null)
   const ready = useEffectEvent(onReady)
   useEffect(() => {
@@ -375,9 +349,55 @@ function DevtoolsPanel({
     <webview
       ref={(element: HTMLElement | null) => setPanel(isWebview(element) ? element : null)}
       src="about:blank"
-      partition={partition}
+      partition={BROWSER_PARTITION}
       className="h-full w-full bg-card"
     />
+  )
+}
+
+/**
+ * The page didn't load. On the dev server it may have stopped or moved; a page of search results
+ * may be one the network blocks, so another engine is a click away.
+ */
+function Unreachable({
+  url,
+  onServer,
+  reload,
+}: {
+  url: string
+  onServer: boolean
+  reload: () => void
+}) {
+  const engine = searchEngineOf(url)
+  const host = URL.parse(url)?.host ?? url
+  return (
+    <Overlay>
+      <Quiet
+        icon={WifiDisconnected02Icon}
+        title={engine ? `Couldn’t load results from ${engine.name}` : `Couldn’t reach ${host}`}
+        hint={
+          engine
+            ? 'Your network may block it. Another search engine may work.'
+            : onServer
+              ? 'The server may have stopped or moved to another port.'
+              : 'Check the address and your connection.'
+        }
+      >
+        <Button variant="secondary" onClick={reload}>
+          Reload
+        </Button>
+        {engine && (
+          <Button variant="secondary" onClick={() => goToSetting('browser', 'search-engine')}>
+            Change search engine
+          </Button>
+        )}
+        {onServer && (
+          <Button variant="secondary" onClick={() => useLayout.getState().show('devServer')}>
+            Show the dev server
+          </Button>
+        )}
+      </Quiet>
+    </Overlay>
   )
 }
 

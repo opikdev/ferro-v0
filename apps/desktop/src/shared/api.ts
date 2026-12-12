@@ -233,7 +233,8 @@ export interface FerroApi {
     devtools(guest: number, panel: number | null): Promise<void>
     /** The page as a base64 PNG. */
     capture(guest: number): Promise<string>
-    clearSiteData(partition: string): Promise<void>
+    /** Forgets every site's cookies, storage and cache in the Browser. */
+    clearSiteData(): Promise<void>
   }
 }
 

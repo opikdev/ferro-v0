@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  isWebAddress,
-  previewPartition,
-  PREVIEW_PARTITION,
-  readAddress,
-  shownAddress,
-} from './preview'
+import { isWebAddress, readAddress, searchEngineOf, shownAddress } from './preview'
 
 const CURRENT = 'http://localhost:5173/settings?tab=theme'
+
+function read(typed: string, current: string | null = CURRENT) {
+  return readAddress(typed, current, 'duckduckgo')
+}
 
 describe('preview addresses', () => {
   it('shows web pages only', () => {
@@ -20,20 +18,40 @@ describe('preview addresses', () => {
     expect(isWebAddress('not a url')).toBe(false)
   })
 
-  it('reads what the user typed', () => {
-    expect(readAddress('/login', CURRENT)).toBe('http://localhost:5173/login')
-    expect(readAddress('/login', null)).toBeNull()
-    expect(readAddress('/login', 'about:blank')).toBeNull()
-    expect(readAddress('localhost:3000/a', CURRENT)).toBe('http://localhost:3000/a')
-    expect(readAddress('127.0.0.1:8000', CURRENT)).toBe('http://127.0.0.1:8000/')
-    expect(readAddress('https://localhost:8443', CURRENT)).toBe('https://localhost:8443/')
-    expect(readAddress('example.com', CURRENT)).toBe('https://example.com/')
-    expect(readAddress('http://example.com', CURRENT)).toBe('http://example.com/')
-    expect(readAddress('https://docs.rs/x', CURRENT)).toBe('https://docs.rs/x')
-    expect(readAddress('javascript:alert(1)', CURRENT)).toBeNull()
-    expect(readAddress('file:///etc/hosts', CURRENT)).toBeNull()
-    expect(readAddress('just words', CURRENT)).toBeNull()
-    expect(readAddress('  ', CURRENT)).toBeNull()
+  it('opens what the user typed as an address', () => {
+    expect(read('/login')).toBe('http://localhost:5173/login')
+    expect(read('/login', null)).toBeNull()
+    expect(read('/login', 'about:blank')).toBeNull()
+    expect(read('localhost:3000/a')).toBe('http://localhost:3000/a')
+    expect(read('localhost')).toBe('http://localhost/')
+    expect(read('app.localhost:5173')).toBe('http://app.localhost:5173/')
+    expect(read('127.0.0.1:8000')).toBe('http://127.0.0.1:8000/')
+    expect(read('192.168.1.5:3000')).toBe('https://192.168.1.5:3000/')
+    expect(read('devbox:8080')).toBe('https://devbox:8080/')
+    expect(read('https://localhost:8443')).toBe('https://localhost:8443/')
+    expect(read('example.com')).toBe('https://example.com/')
+    expect(read('http://example.com')).toBe('http://example.com/')
+    expect(read('https://docs.rs/x')).toBe('https://docs.rs/x')
+    expect(read('file:///etc/hosts')).toBeNull()
+    expect(read('  ')).toBeNull()
+  })
+
+  it('searches for words', () => {
+    expect(readAddress('react docs', null, 'duckduckgo')).toBe(
+      'https://duckduckgo.com/?q=react%20docs',
+    )
+    expect(readAddress('weather', null, 'google')).toBe('https://www.google.com/search?q=weather')
+    expect(readAddress('what is cnn.com', null, 'kagi')).toBe(
+      'https://kagi.com/search?q=what%20is%20cnn.com',
+    )
+    expect(readAddress('a&b=c', null, 'bing')).toBe('https://www.bing.com/search?q=a%26b%3Dc')
+  })
+
+  it('knows a page of search results', () => {
+    expect(searchEngineOf('https://duckduckgo.com/?q=react%20docs')?.name).toBe('DuckDuckGo')
+    expect(searchEngineOf('https://www.google.com/search?q=x')?.name).toBe('Google')
+    expect(searchEngineOf('https://duckduckgo.com/about')).toBeNull()
+    expect(searchEngineOf('http://localhost:5173/?q=x')).toBeNull()
   })
 
   it('shows addresses without the scheme', () => {
@@ -41,12 +59,5 @@ describe('preview addresses', () => {
     expect(shownAddress('http://localhost:5173/')).toBe('localhost:5173')
     expect(shownAddress('https://example.com/a')).toBe('example.com/a')
     expect(shownAddress('about:blank')).toBe('')
-  })
-
-  it('keeps each project in a partition of its own', () => {
-    expect(previewPartition('p-ferro')).toBe('persist:ferro-preview-p-ferro')
-    expect(previewPartition('a/b c')).toBe('persist:ferro-preview-a_b_c')
-    expect(PREVIEW_PARTITION.test(previewPartition('a/b c'))).toBe(true)
-    expect(PREVIEW_PARTITION.test('persist:other')).toBe(false)
   })
 })

@@ -10,21 +10,21 @@ import {
 
 import { IpcChannel } from '../shared/api'
 import { shortcutFor } from '../shared/chords'
-import { isWebAddress, PREVIEW_PARTITION } from '../shared/preview'
+import { BROWSER_PARTITION, isWebAddress } from '../shared/preview'
 import { openExternally } from './external'
 
 const MAC = process.platform === 'darwin'
 
-/** Partitions set up so far; each project's preview keeps its own cookies and storage. */
-const prepared = new Set<string>()
+/** Whether the Browser's session is set up; it is on first use. */
+let prepared = false
 
 /**
- * Lets the window's Preview `<webview>` attach, on the app's terms whatever the element asked
- * for: its own partition, no preload, no Node, sandboxed. Anything else is refused.
+ * Lets the window's Browser `<webview>` attach, on the app's terms whatever the element asked
+ * for: the Browser's own session, no preload, no Node, sandboxed. Anything else is refused.
  */
 export function allowWebview(preferences: WebPreferences, params: Record<string, string>): boolean {
   const { partition } = params
-  if (partition === undefined || !PREVIEW_PARTITION.test(partition)) return false
+  if (partition !== BROWSER_PARTITION) return false
   delete preferences.preload
   preferences.sandbox = true
   preferences.nodeIntegration = false
@@ -32,7 +32,7 @@ export function allowWebview(preferences: WebPreferences, params: Record<string,
   preferences.contextIsolation = true
   preferences.webSecurity = true
   preferences.disableHtmlFullscreenWindowResize = true
-  prepare(partition)
+  prepare()
   return true
 }
 
@@ -91,10 +91,9 @@ export async function capturePage(sender: WebContents, guest: number): Promise<s
   return image.toPNG().toString('base64')
 }
 
-/** Forgets a project's preview cookies, storage and cache. */
-export async function clearSiteData(partition: string): Promise<void> {
-  if (!PREVIEW_PARTITION.test(partition)) throw new Error(`not a preview partition: ${partition}`)
-  const site = session.fromPartition(partition)
+/** Forgets every site's cookies, storage and cache in the Browser, signing out of them all. */
+export async function clearSiteData(): Promise<void> {
+  const site = session.fromPartition(BROWSER_PARTITION)
   await Promise.all([site.clearStorageData(), site.clearCache()])
 }
 
@@ -106,10 +105,10 @@ function ownGuest(sender: WebContents, guest: number): WebContents {
   return page
 }
 
-function prepare(partition: string): void {
-  if (prepared.has(partition)) return
-  prepared.add(partition)
-  const site = session.fromPartition(partition)
+function prepare(): void {
+  if (prepared) return
+  prepared = true
+  const site = session.fromPartition(BROWSER_PARTITION)
   // No page gets the camera, location or notifications: Ferro grants none of them.
   site.setPermissionRequestHandler((_contents, _permission, callback) => callback(false))
   site.setPermissionCheckHandler(() => false)

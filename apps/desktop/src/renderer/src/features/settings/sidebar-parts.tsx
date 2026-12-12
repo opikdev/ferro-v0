@@ -5,6 +5,7 @@ import {
   Coins01Icon,
   CommandIcon,
   Folder01Icon,
+  Globe02Icon,
   Mic01Icon,
   Notification01Icon,
   Settings01Icon,
@@ -29,6 +30,7 @@ export const PAGES: readonly { page: SettingsPage; label: string; icon: IconSvgE
   { page: 'namedAgents', label: 'Named agents', icon: UserGroupIcon },
   { page: 'budgets', label: 'Budgets', icon: Wallet01Icon },
   { page: 'notifications', label: 'Notifications', icon: Notification01Icon },
+  { page: 'browser', label: 'Browser', icon: Globe02Icon },
   { page: 'dictation', label: 'Dictation', icon: Mic01Icon },
   { page: 'keyboard', label: 'Keyboard', icon: CommandIcon },
 ]

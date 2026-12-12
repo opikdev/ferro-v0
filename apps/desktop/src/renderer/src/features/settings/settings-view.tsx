@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 
 import { AgentsPage } from './agents-page'
+import { BrowserPage } from './browser-page'
 import { BudgetsPage } from './budgets-page'
 import { DictationPage } from './dictation-page'
 import { KeyboardPage } from './keyboard-page'
@@ -31,6 +32,7 @@ export function SettingsView({ page }: { page: SettingsPage }) {
       {page === 'namedAgents' && <NamedAgentsPage />}
       {page === 'budgets' && <BudgetsPage />}
       {page === 'notifications' && <NotificationsPage />}
+      {page === 'browser' && <BrowserPage />}
       {page === 'dictation' && <DictationPage />}
       {page === 'keyboard' && <KeyboardPage />}
     </main>

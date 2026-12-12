@@ -4,13 +4,6 @@ import { useEffect, useState } from 'react'
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
   muteForAnHour,
   NOTE_KINDS,
   playTone,
@@ -21,7 +14,7 @@ import {
 } from '@/features/notifications/store'
 
 import { DELIVERIES, type Delivery, isMuted, TONES, type Tone } from '../../../../shared/notes'
-import { Page, Row, Section } from './parts'
+import { Choice, Page, Row, Section } from './parts'
 
 /** The tones are macOS system sounds; elsewhere a banner keeps the system's own. */
 const SOUNDS = navigator.userAgent.includes('Mac')
@@ -69,40 +62,6 @@ export function NotificationsPage() {
         </Section>
       )}
     </Page>
-  )
-}
-
-function Choice<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string
-  value: T
-  options: readonly { value: T; label: string }[]
-  onChange: (value: T) => void
-}) {
-  return (
-    <Select
-      value={value}
-      items={options}
-      onValueChange={(next) => {
-        const chosen = options.find((option) => option.value === next)
-        if (chosen) onChange(chosen.value)
-      }}
-    >
-      <SelectTrigger aria-label={label}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent align="end" alignItemWithTrigger={false}>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   )
 }
 

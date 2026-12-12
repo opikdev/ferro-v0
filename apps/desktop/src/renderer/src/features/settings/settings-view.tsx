@@ -4,6 +4,7 @@ import { AgentsPage } from './agents-page'
 import { BrowserPage } from './browser-page'
 import { BudgetsPage } from './budgets-page'
 import { DictationPage } from './dictation-page'
+import { GitHubPage } from './github-page'
 import { KeyboardPage } from './keyboard-page'
 import { NotificationsPage } from './notifications-page'
 import { ProjectsPage } from './projects-page'
@@ -30,6 +31,7 @@ export function SettingsView({ page }: { page: SettingsPage }) {
       {page === 'projects' && <ProjectsPage />}
       {page === 'providers' && <ProvidersPage />}
       {page === 'agents' && <AgentsPage />}
+      {page === 'github' && <GitHubPage />}
       {page === 'budgets' && <BudgetsPage />}
       {page === 'notifications' && <NotificationsPage />}
       {page === 'browser' && <BrowserPage />}

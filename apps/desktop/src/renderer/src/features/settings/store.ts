@@ -10,6 +10,7 @@ export type SettingsPage =
   | 'projects'
   | 'providers'
   | 'agents'
+  | 'github'
   | 'budgets'
   | 'notifications'
   | 'browser'

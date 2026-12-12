@@ -82,9 +82,8 @@ fn options(dir: &Path) -> Options {
 
 /// Stops the daemon as a crash would, and starts it again on the same home.
 async fn restart(running: Running) -> Running {
-    running.task.abort();
     let Running { dir, home, task } = running;
-    assert!(task.await.expect_err("aborted").is_cancelled());
+    task.crash().await;
     let options = options(dir.path());
     spawn(dir, home, options).await
 }

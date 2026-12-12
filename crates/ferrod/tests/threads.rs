@@ -454,9 +454,8 @@ async fn turns_a_crashed_daemon_left_running_end_when_it_restarts() {
     let project = add_project(&mut client, running.dir.path()).await;
     let thread = create(&mut client, &project, "Work").await;
 
-    running.task.abort();
     let Running { dir, home, task } = running;
-    assert!(task.await.expect_err("aborted").is_cancelled());
+    task.crash().await;
 
     let running = spawn(
         dir,

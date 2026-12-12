@@ -410,9 +410,8 @@ async fn a_change_waiting_to_ship_still_waits_after_a_restart() {
     let thread = create_on(&mut client, &project, "Add the calculator", Some("ship")).await;
     reaches(&mut client, &thread, |line| line.gate == Some(Gate::Ship)).await;
 
-    running.task.abort();
     let Running { dir, home, task } = running;
-    assert!(task.await.expect_err("aborted").is_cancelled());
+    task.crash().await;
     let claude = dir.path().join("claude");
     let options = Options {
         idle_timeout: LONG_IDLE,

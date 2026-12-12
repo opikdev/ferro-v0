@@ -7,6 +7,8 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use ferro_protocol::{
@@ -19,7 +21,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::net::UnixStream;
-use tokio::task::JoinHandle;
+use tokio::sync::oneshot;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::{WebSocketStream, client_async};
 
@@ -27,11 +29,74 @@ pub const LONG_IDLE: Duration = Duration::from_secs(60);
 pub const SHORT_IDLE: Duration = Duration::from_millis(100);
 pub const WAIT: Duration = Duration::from_secs(10);
 const POLL: Duration = Duration::from_millis(10);
+const DAEMON_WORKERS: usize = 2;
 
 pub struct Running {
     pub dir: TempDir,
     pub home: Home,
-    pub task: JoinHandle<Result<(), RunError>>,
+    pub task: Task,
+}
+
+/// A daemon on a runtime of its own, so that crashing it takes every task it spawned along.
+/// Aborting only `run`'s future would leave the old daemon's connections, turns and schedulers
+/// alive in the test process, writing to the home the restarted daemon is recovering.
+pub struct Task {
+    crash: oneshot::Sender<()>,
+    ended: oneshot::Receiver<Result<(), RunError>>,
+    exited: Arc<AtomicBool>,
+    thread: std::thread::JoinHandle<()>,
+}
+
+impl Task {
+    fn start(home: Home, options: Options) -> Self {
+        let (crash, crashed) = oneshot::channel();
+        let (report, ended) = oneshot::channel();
+        let exited = Arc::new(AtomicBool::new(false));
+        let thread = std::thread::spawn({
+            let exited = Arc::clone(&exited);
+            move || {
+                let runtime = tokio::runtime::Builder::new_multi_thread()
+                    .worker_threads(DAEMON_WORKERS)
+                    .enable_all()
+                    .build()
+                    .expect("a runtime for the daemon");
+                let outcome = runtime.block_on(async {
+                    tokio::select! {
+                        outcome = ferrod::run(&home, options) => Some(outcome),
+                        _ = crashed => None,
+                    }
+                });
+                exited.store(true, Ordering::SeqCst);
+                if let Some(outcome) = outcome {
+                    let _ = report.send(outcome);
+                }
+                runtime.shutdown_background();
+            }
+        });
+        Self {
+            crash,
+            ended,
+            exited,
+            thread,
+        }
+    }
+
+    pub fn is_finished(&self) -> bool {
+        self.exited.load(Ordering::SeqCst)
+    }
+
+    /// Stops the daemon as a crash would, and returns once nothing of it is left running.
+    pub async fn crash(self) {
+        let _ = self.crash.send(());
+        tokio::task::spawn_blocking(move || self.thread.join().expect("daemon thread"))
+            .await
+            .expect("joining the daemon thread");
+    }
+
+    /// Waits for the daemon to end by itself.
+    pub async fn ended(self) -> Result<(), RunError> {
+        self.ended.await.expect("the daemon reports how it ended")
+    }
 }
 
 /// A daemon with Claude Code replaced by `claude`, a shell script, when given.
@@ -214,13 +279,10 @@ pub async fn spawn(dir: TempDir, home: Home, options: Options) -> Running {
     Running { dir, home, task }
 }
 
-async fn listening(home: &Home, options: &Options) -> JoinHandle<Result<(), RunError>> {
+async fn listening(home: &Home, options: &Options) -> Task {
     loop {
         remove_stale_socket(home);
-        let task = tokio::spawn({
-            let (home, options) = (home.clone(), options.clone());
-            async move { ferrod::run(&home, options).await }
-        });
+        let task = Task::start(home.clone(), options.clone());
         while !task.is_finished() {
             if UnixStream::connect(home.socket()).await.is_ok() {
                 return task;
@@ -229,7 +291,7 @@ async fn listening(home: &Home, options: &Options) -> JoinHandle<Result<(), RunE
         }
         // Tests run many daemons in one process: a child another test is forking holds
         // copies of this daemon's lock and socket until it execs. Production runs one.
-        match task.await.expect("daemon task") {
+        match task.ended().await {
             Err(RunError::AlreadyRunning { .. }) => tokio::time::sleep(POLL).await,
             ended => panic!("daemon ended before listening: {ended:?}"),
         }
@@ -247,10 +309,9 @@ fn remove_stale_socket(home: &Home) {
 }
 
 pub async fn stopped(running: Running) -> (TempDir, Home) {
-    let outcome = tokio::time::timeout(WAIT, running.task)
+    let outcome = tokio::time::timeout(WAIT, running.task.ended())
         .await
-        .expect("daemon stops in time")
-        .expect("daemon task");
+        .expect("daemon stops in time");
     outcome.expect("daemon exits cleanly");
     (running.dir, running.home)
 }

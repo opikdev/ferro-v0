@@ -244,9 +244,8 @@ async fn a_queue_a_stopped_daemon_left_waits_to_be_resumed() {
     send(&mut client, &thread, "Later", "queue").await;
     queued(&mut client, &thread, &["Later"]).await;
 
-    running.task.abort();
     let Running { dir, home, task } = running;
-    assert!(task.await.expect_err("aborted").is_cancelled());
+    task.crash().await;
     let running = spawn(
         dir,
         home,

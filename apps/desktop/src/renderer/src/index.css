@@ -256,6 +256,28 @@ li[data-selected] + li[data-selected] > [data-row] {
   }
 }
 
+/* The first run's ƒ: connected providers circle it, upright, and each new one fades in. */
+.orbit {
+  animation: orbit 28s linear infinite;
+}
+.orbit-upright {
+  animation: orbit 28s linear infinite reverse;
+}
+.orbit-join {
+  animation: orbit-join 500ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes orbit {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes orbit-join {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+
 /*
  * The effort slider: each level its own hue, cool to hot, eased between as the level changes. The
  * light streaming along the fill is drawn on a canvas (effort-sparks.ts); here the fill deepens

@@ -51,6 +51,23 @@ export async function addFolder(path: string): Promise<Project | undefined> {
   return project
 }
 
+/**
+ * Adds several folders, as picked from the first run's suggestions; the first one added becomes
+ * the one new threads start in.
+ */
+export async function addFolders(paths: readonly string[]): Promise<void> {
+  let first = true
+  for (const path of paths) {
+    // One at a time: each new tile is picked to differ from those already added.
+    // oxlint-disable-next-line no-await-in-loop
+    const project = await attempt(() => window.ferro.request('project.add', { path }))
+    if (!project) continue
+    keepProject(project)
+    if (first) chooseComposeProject(project.id)
+    first = false
+  }
+}
+
 /** A folder outside git works as it is; git gives its threads worktrees of their own. */
 function offerGit(project: Project): void {
   showInfo(

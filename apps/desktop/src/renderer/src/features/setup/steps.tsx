@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 
-import { ProviderRow, Connected, offered, Working } from './provider-row'
+import { CLI_NAMES, ProviderRow, Connected, offered, Working } from './provider-row'
 import { isReady, setGitHubLater, useSetup } from './readiness'
 import { cancelStep, runStep, useSetupRuns } from './run'
 
@@ -22,51 +22,67 @@ export function useSteps(): Step[] | null {
   return steps
 }
 
-/** One step, with what fixes it. */
-export function StepView({ step, project }: { step: Step; project: ProjectId | null }) {
-  switch (step) {
-    case 'git':
-      return <GitStep project={project} />
-    case 'provider':
-      return <ProviderStep project={project} />
-  }
-}
-
-/** The providers, each with where it's at and the one thing to do next. */
-function ProviderStep({ project }: { project: ProjectId | null }) {
-  const providers = useSetup((state) => state.readiness?.providers ?? [])
+/**
+ * The providers: one line once one is connected, else each with where it's at and the one thing
+ * to do next.
+ */
+export function ProviderSection({ project }: { project: ProjectId | null }) {
+  const providers = useSetup((state) => state.readiness?.providers) ?? []
   const github = useSetup((state) => state.readiness?.github ?? null)
   const shown = offered(providers)
+  const ready = shown.filter(isReady)
+  const [first] = ready
+  if (first) {
+    const names = ready.map((provider) => CLI_NAMES[provider.provider])
+    const who = [first.account, first.plan].filter(Boolean).join(' · ')
+    return (
+      <DoneLine detail={ready.length === 1 ? who : null}>
+        {names.length === 1
+          ? `${names[0]} is connected`
+          : `${names.slice(0, -1).join(', ')} and ${names.at(-1)} are connected`}
+      </DoneLine>
+    )
+  }
   const firstToDo = shown.find((provider) => provider.signedIn !== 'yes')
-  const ready = providers.some(isReady)
   return (
-    <>
-      <StepBody
-        title="Connect a provider"
-        detail="Its agents do the work you ask for. One is enough."
-      />
-      <ul className="mt-5 flex flex-col gap-1 text-left">
+    <section aria-label="Providers" className="mt-5.5 text-left">
+      <div className="flex items-baseline gap-2 px-1 pb-1.5 text-[12px] text-faint">
+        <span className="font-medium text-subtle-foreground">Providers</span>
+        <span>one is enough</span>
+      </div>
+      <ul className="flex flex-col gap-1">
         {shown.map((provider) => (
           <ProviderRow
             key={provider.provider}
             provider={provider}
             project={project}
-            primary={!ready && provider === firstToDo}
+            primary={provider === firstToDo}
           />
         ))}
       </ul>
       {github?.signedIn === 'yes' && github.account !== null && (
-        <p className="mt-3 inline-flex items-center justify-center gap-1.5 text-[12px] text-muted-foreground">
+        <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-muted-foreground">
           <Icon icon={CheckmarkCircle02Icon} size="sm" className="text-progress" />
           GitHub connected as {github.account}
         </p>
       )}
-    </>
+    </section>
+  )
+}
+
+/** A step that's done: a tick, what's in place, and who or what it is. */
+export function DoneLine({ children, detail }: { children: ReactNode; detail: string | null }) {
+  return (
+    <p className="mt-5.5 flex items-center gap-2 rounded-xl bg-raised px-3 py-2.5 text-left text-[12.5px] text-subtle-foreground">
+      <Icon icon={CheckmarkCircle02Icon} className="flex-none text-progress" />
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {detail && <span className="flex-none text-faint">{detail}</span>}
+    </p>
   )
 }
 
 /** Apple's developer tools, which bring git; macOS asks in a window of its own. */
-function GitStep({ project }: { project: ProjectId | null }) {
+export function GitStep({ project }: { project: ProjectId | null }) {
   const installed = useSetup((state) => state.readiness?.git.installed ?? false)
   const run = useSetupRuns((state) => state.installGit)
   return (

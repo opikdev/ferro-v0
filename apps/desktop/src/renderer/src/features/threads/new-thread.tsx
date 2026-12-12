@@ -15,8 +15,6 @@ import { ModelPicker } from '@/features/providers/model-picker'
 import { choose, resolve, useProviders } from '@/features/providers/store'
 import { GitHubOffer } from '@/features/setup/github-offer'
 import { blockerOf, useSetup } from '@/features/setup/readiness'
-import { SetupScreen } from '@/features/setup/setup-screen'
-import { useSteps } from '@/features/setup/steps'
 
 import { BranchChip } from './branch-chip'
 import type { BranchPick } from './branch-sections'
@@ -24,6 +22,7 @@ import { commandSuggest, useCommands } from './command-suggest'
 import { Composer } from './composer'
 import { type DraftKey, rememberFirstPrompt, useDrafts } from './drafts'
 import { fileSuggest } from './file-suggest'
+import { Starters } from './starters'
 import { chooseComposeAgent, closeNewThread, createThread, useThreads } from './store'
 import { FolderChip, useWorkIn } from './work-in-picker'
 
@@ -50,10 +49,7 @@ export function NewThread() {
     projects.find((each) => each.id === lastUsed) ??
     projects.at(0)
   const readiness = useSetup((state) => state.readiness)
-  const [step = null] = useSteps() ?? []
-  // Once setup shows, it stays until the user moves on from it.
-  const [settingUp, setSettingUp] = useState(false)
-  if (step !== null && !settingUp) setSettingUp(true)
+  const noThreads = useThreads((state) => state.threads.length === 0)
   const blocked = project?.missing
     ? "Locate the project's folder first"
     : blockerOf(readiness, project !== undefined)
@@ -109,21 +105,6 @@ export function NewThread() {
     )
     if (started) setPicked(null)
     return started
-  }
-
-  if (settingUp) {
-    return (
-      <section
-        aria-label="Setup"
-        className="flex min-w-0 flex-1 flex-col items-center justify-center-safe overflow-auto p-6"
-      >
-        <SetupScreen
-          step={step}
-          project={project?.id ?? null}
-          onContinue={() => setSettingUp(false)}
-        />
-      </section>
-    )
   }
 
   return (
@@ -192,6 +173,7 @@ export function NewThread() {
           </div>
         </Composer>
       </div>
+      {noThreads && blocked === null && <Starters draft={NEW_DRAFT} />}
     </section>
   )
 }

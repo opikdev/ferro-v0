@@ -1,6 +1,9 @@
+import { useCallback, useState } from 'react'
+
 import { ErrorBoundary } from '@/components/error-boundary'
 import { Toaster } from '@/components/ui/toast'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
 
 import { DaemonNotice } from './features/daemon/daemon-notice'
 import { Workspace } from './features/layout/workspace'
@@ -10,7 +13,10 @@ import { FolderDrop } from './features/projects/folder-drop'
 import { SettingsView } from './features/settings/settings-view'
 import { type SettingsPage, useSettings } from './features/settings/store'
 import { useSetupChecks } from './features/setup/checks'
+import { useFirstRun } from './features/setup/first-run'
+import { SetupScreen } from './features/setup/setup-screen'
 import { Sidebar, SidebarToggle } from './features/sidebar/sidebar'
+import { useThreads } from './features/threads/store'
 import { WhatsNewDialog } from './features/updates/whats-new'
 
 /** How long a pointer rests on a control before its tooltip shows. */
@@ -32,11 +38,49 @@ export function App() {
   )
 }
 
-/** The app itself: sidebar, cards and the palette. */
+/** The app itself: sidebar, cards and the palette; on first run, only what's missing. */
 function Workbench({ settingsPage }: { settingsPage: SettingsPage | null }) {
+  const firstRun = useFirstRun()
+  const composeProject = useThreads((state) => state.composeProject)
+  // Coming from the first run, the workspace slides in rather than appearing.
+  const [arrived, setArrived] = useState(false)
+  const { leave } = firstRun
+  const leaveFirstRun = useCallback(() => {
+    leave()
+    setArrived(true)
+  }, [leave])
+
+  if (firstRun.showing) {
+    return (
+      <div className="flex h-full flex-col">
+        <div className="h-10 flex-none drag-region" />
+        <DaemonNotice />
+        <main
+          aria-label="Setup"
+          className="flex min-h-0 flex-1 flex-col items-center justify-center-safe overflow-auto p-6"
+        >
+          <ErrorBoundary what="Setup">
+            <SetupScreen
+              step={firstRun.step}
+              needsProject={firstRun.needsProject}
+              project={composeProject}
+              onDone={leaveFirstRun}
+            />
+          </ErrorBoundary>
+        </main>
+        <PaletteView />
+      </div>
+    )
+  }
+
   return (
     <>
-      <div className="flex h-full p-1.5">
+      <div
+        className={cn(
+          'flex h-full p-1.5',
+          arrived && 'animate-in duration-500 fade-in-0 slide-in-from-bottom-2',
+        )}
+      >
         <ErrorBoundary what="The sidebar">
           <Sidebar />
         </ErrorBoundary>

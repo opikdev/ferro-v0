@@ -1,9 +1,8 @@
-import type { Attachment, Issue, SendMode } from '@ferro/protocol'
+import type { Attachment, SendMode } from '@ferro/protocol'
 import { GitBranchIcon } from '@hugeicons/core-free-icons'
 import { useMemo, useState } from 'react'
 
 import { Icon } from '@/components/icon'
-import { Button } from '@/components/ui/button'
 import { choiceFor, useRoster } from '@/features/agents/store'
 import { useEscape } from '@/features/commands/escape'
 import { useFetched } from '@/features/daemon/use-fetched'
@@ -18,44 +17,17 @@ import { GitHubOffer } from '@/features/setup/github-offer'
 import { blockerOf, useSetup } from '@/features/setup/readiness'
 import { SetupScreen } from '@/features/setup/setup-screen'
 import { useSteps } from '@/features/setup/steps'
-import { issuePrompt } from '@/features/tasks/issue-list'
-import { ReadyList } from '@/features/tasks/ready-list'
 
 import { BranchPicker } from './branch-picker'
 import { commandSuggest, useCommands } from './command-suggest'
 import { Composer } from './composer'
-import { type DraftKey, draftOf, rememberFirstPrompt, setDraft, useDrafts } from './drafts'
+import { type DraftKey, rememberFirstPrompt, useDrafts } from './drafts'
 import { fileSuggest } from './file-suggest'
 import { chooseComposeAgent, closeNewThread, createThread, useThreads } from './store'
 import { FolderChip, useWorkIn, WorkInPicker } from './work-in-picker'
 
 const DEFAULT_AGENT = { provider: 'claude', model: null, effort: null } as const
 const NEW_DRAFT: DraftKey = 'new'
-
-/** Asks before an issue replaces what you'd already typed. */
-function IssueOffer({
-  issue,
-  onReplace,
-  onKeep,
-}: {
-  issue: Issue
-  onReplace: () => void
-  onKeep: () => void
-}) {
-  return (
-    <div className="mb-2 flex items-center gap-2 rounded-lg bg-hover py-1 pr-1 pl-2.5 text-[12.5px]">
-      <span className="min-w-0 flex-1 truncate text-subtle-foreground">
-        Replace your text with issue #{issue.number}?
-      </span>
-      <Button size="pick" variant="ghost" onClick={onKeep}>
-        Keep mine
-      </Button>
-      <Button size="pick" variant="secondary" onClick={onReplace}>
-        Replace
-      </Button>
-    </div>
-  )
-}
 
 /** Starts a thread: what to do, and in which project. */
 export function NewThread() {
@@ -68,13 +40,7 @@ export function NewThread() {
   const modelChoice = providers ? resolve(providers, storedChoice) : storedChoice
   const approach = useLineChoice((state) => state.approach)
   const chosen = useThreads((state) => state.composeProject)
-  // An issue picked over text you'd typed waits for you to say which to keep.
-  const [offered, setOffered] = useState<Issue | null>(null)
   const firstPrompts = useDrafts((state) => state.firstPrompts)
-  const pick = (issue: Issue) => {
-    if (draftOf(NEW_DRAFT).trim() === '') setDraft(NEW_DRAFT, issuePrompt(issue))
-    else setOffered(issue)
-  }
   // A branch picked in one project means nothing in the next.
   const [picked, setPicked] = useState<{ project: string; branch: string } | null>(null)
   const project =
@@ -166,18 +132,6 @@ export function NewThread() {
           draft={NEW_DRAFT}
           suggest={suggest}
           history={firstPrompts}
-          attachments={
-            offered && (
-              <IssueOffer
-                issue={offered}
-                onReplace={() => {
-                  setDraft(NEW_DRAFT, issuePrompt(offered))
-                  setOffered(null)
-                }}
-                onKeep={() => setOffered(null)}
-              />
-            )
-          }
           placeholder={
             effective === 'goal'
               ? 'Describe the goal…'
@@ -238,13 +192,6 @@ export function NewThread() {
           </div>
         </Composer>
       </div>
-      {project && !project.missing && blocked === null && (
-        <ReadyList
-          project={project}
-          provider={(modelChoice ?? DEFAULT_AGENT).provider}
-          onPick={pick}
-        />
-      )}
     </section>
   )
 }

@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::sync::{Mutex, MutexGuard};
 
+use ferro_agents::Resume;
 use ferro_protocol::{
     Ask, Effort, EventBody, Line, Millis, ProjectColor, ProjectId, ProjectSetup, TaskId, Thread,
     ThreadEvent, ThreadId, ThreadState, TurnId, Worktree,
@@ -21,7 +22,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 /// Applied in order; append new ones, never edit one that has shipped.
-const MIGRATIONS: [&str; 17] = [
+const MIGRATIONS: [&str; 18] = [
     include_str!("store/001-threads.sql"),
     include_str!("store/002-runtimes.sql"),
     include_str!("store/003-snapshots.sql"),
@@ -39,6 +40,7 @@ const MIGRATIONS: [&str; 17] = [
     include_str!("store/015-project-identity.sql"),
     include_str!("store/016-providers.sql"),
     include_str!("store/017-scratch.sql"),
+    include_str!("store/018-forks.sql"),
 ];
 const THREAD_COLUMNS: &str = "id, project, title, state, worktree_path, branch, base, created_at, \
                               updated_at, provider, model, effort, line, kind, goal, archived_at, \
@@ -415,14 +417,50 @@ impl Store {
     }
 
     pub(crate) fn agent_session(&self, id: ThreadId) -> rusqlite::Result<Option<String>> {
+        Ok(self.resume(id)?.map(|resume| match resume {
+            Resume::Continue(session) | Resume::Fork(session) => session,
+        }))
+    }
+
+    /// The agent session the thread's next start carries on, or copies when it's a fork's.
+    pub(crate) fn resume(&self, id: ThreadId) -> rusqlite::Result<Option<Resume>> {
         self.db()
             .query_row(
-                "SELECT agent_session FROM threads WHERE id = ?1",
+                "SELECT agent_session, fork_session FROM threads WHERE id = ?1",
                 [id.to_string()],
-                |row| row.get(0),
+                |row| {
+                    let session: Option<String> = row.get(0)?;
+                    let fork: bool = row.get(1)?;
+                    Ok(session.map(|session| {
+                        if fork {
+                            Resume::Fork(session)
+                        } else {
+                            Resume::Continue(session)
+                        }
+                    }))
+                },
             )
             .optional()
             .map(Option::flatten)
+    }
+
+    /// Forks not yet started that would copy `session` start over instead.
+    pub(crate) fn drop_forks_of(&self, session: &str) -> rusqlite::Result<()> {
+        self.db().execute(
+            "UPDATE threads SET agent_session = NULL, fork_session = 0 \
+             WHERE fork_session = 1 AND agent_session = ?1",
+            [session],
+        )?;
+        Ok(())
+    }
+
+    /// Has the fork's first start copy `session`.
+    pub(crate) fn set_fork_session(&self, id: ThreadId, session: &str) -> rusqlite::Result<()> {
+        self.db().execute(
+            "UPDATE threads SET agent_session = ?2, fork_session = 1 WHERE id = ?1",
+            params![id.to_string(), session],
+        )?;
+        Ok(())
     }
 
     pub(crate) fn set_turn_start(
@@ -442,6 +480,21 @@ impl Store {
         self.db().execute(
             "UPDATE snapshots SET end = ?2 WHERE turn = ?1",
             params![turn.to_string(), commit],
+        )?;
+        Ok(())
+    }
+
+    /// Records snapshots a turn copied from another thread already has.
+    pub(crate) fn copy_turn_snapshots(
+        &self,
+        thread: ThreadId,
+        turn: TurnId,
+        start: &str,
+        end: Option<&str>,
+    ) -> rusqlite::Result<()> {
+        self.db().execute(
+            "INSERT INTO snapshots (turn, thread, start, end) VALUES (?1, ?2, ?3, ?4)",
+            params![turn.to_string(), thread.to_string(), start, end],
         )?;
         Ok(())
     }
@@ -467,7 +520,7 @@ impl Store {
         session: Option<&str>,
     ) -> rusqlite::Result<()> {
         self.db().execute(
-            "UPDATE threads SET agent_session = ?2 WHERE id = ?1",
+            "UPDATE threads SET agent_session = ?2, fork_session = 0 WHERE id = ?1",
             params![id.to_string(), session],
         )?;
         Ok(())

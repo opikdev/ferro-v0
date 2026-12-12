@@ -16,7 +16,7 @@ use tokio::sync::mpsc;
 use self::parse::{Output, Parser, PendingKind, PendingRequest};
 use crate::catalog;
 use crate::process::{Process, json_lines, lock};
-use crate::{AgentEvent, Mode, SessionError, SessionParams, ToolServer, stderr};
+use crate::{AgentEvent, Mode, Resume, SessionError, SessionParams, ToolServer, stderr};
 
 const CLIENT_NAME: &str = "ferro";
 const CLIENT_TITLE: &str = "Ferro";
@@ -57,6 +57,7 @@ enum Purpose {
     Initialize,
     StartThread,
     ResumeThread,
+    ForkThread,
     StartTurn,
     Steer,
     Other,
@@ -250,6 +251,21 @@ impl State {
         self.rpc
             .request(Purpose::StartThread, "thread/start", &params)
     }
+
+    /// Copies `thread` as a new one, which answers as `thread/start` does.
+    fn fork_thread(&mut self, thread: &str) -> Result<(), SessionError> {
+        let (approval, sandbox, _) = permissions(self.mode);
+        let params = json!({
+            "threadId": thread,
+            "cwd": self.cwd,
+            "model": self.model,
+            "approvalPolicy": approval,
+            "sandbox": sandbox,
+            "developerInstructions": self.instructions,
+        });
+        self.rpc
+            .request(Purpose::ForkThread, "thread/fork", &params)
+    }
 }
 
 /// Reads Codex's messages and acts on them.
@@ -257,7 +273,7 @@ struct Reader {
     state: Arc<Mutex<State>>,
     events: mpsc::UnboundedSender<AgentEvent>,
     parser: Parser,
-    resume: Option<String>,
+    resume: Option<Resume>,
 }
 
 impl Reader {
@@ -335,7 +351,7 @@ impl Reader {
                 .rpc
                 .write(json!({ "method": "initialized", "params": {} }))
                 .and_then(|()| match self.resume.take() {
-                    Some(thread) => {
+                    Some(Resume::Continue(thread)) => {
                         let params = json!({
                             "threadId": thread,
                             "cwd": state.cwd,
@@ -345,18 +361,19 @@ impl Reader {
                             .rpc
                             .request(Purpose::ResumeThread, "thread/resume", &params)
                     }
+                    Some(Resume::Fork(thread)) => state.fork_thread(&thread),
                     None => state.start_thread(),
                 })
                 .map_err(|error| error.to_string()),
             // A thread Codex no longer has starts over rather than failing the turn.
-            (Purpose::ResumeThread, Some(_)) => {
+            (Purpose::ResumeThread | Purpose::ForkThread, Some(_)) => {
                 drop(state);
                 self.emit(AgentEvent::SessionLost);
                 lock(&self.state)
                     .start_thread()
                     .map_err(|error| error.to_string())
             }
-            (Purpose::StartThread | Purpose::ResumeThread, None) => {
+            (Purpose::StartThread | Purpose::ResumeThread | Purpose::ForkThread, None) => {
                 let thread = message["result"]["thread"]["id"]
                     .as_str()
                     .map(str::to_owned);

@@ -18,5 +18,6 @@ pub use discovery::{find, find_all, user_path};
 pub use event::AgentEvent;
 pub use mode::Mode;
 pub use session::{
-    Session, SessionError, SessionParams, ToolServer, Untrusted, commands, models, program, steers,
+    Resume, Session, SessionError, SessionParams, ToolServer, Untrusted, commands, models, program,
+    steers,
 };

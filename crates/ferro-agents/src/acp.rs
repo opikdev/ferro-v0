@@ -14,7 +14,7 @@ use tokio::sync::mpsc;
 use self::parse::{OptionKind, Output, Parser, PendingRequest};
 use crate::catalog;
 use crate::process::{Process, json_lines, lock};
-use crate::{AgentEvent, Mode, SessionError, SessionParams, ToolServer, stderr};
+use crate::{AgentEvent, Mode, Resume, SessionError, SessionParams, ToolServer, stderr};
 
 const PROTOCOL_VERSION: u64 = 1;
 const CLIENT_NAME: &str = "ferro";
@@ -131,7 +131,10 @@ impl AcpSession {
                 state: Arc::clone(&state),
                 events,
                 parser: Parser::default(),
-                resume: params.resume,
+                resume: match params.resume {
+                    Some(Resume::Continue(id)) => Some(id),
+                    Some(Resume::Fork(_)) | None => None,
+                },
             }
             .run(pipes.stdout, stderr::tail(pipes.stderr)),
         );

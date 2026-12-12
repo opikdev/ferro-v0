@@ -4,6 +4,7 @@ import {
   ArrowRight01Icon,
   Cancel01Icon,
   CheckListIcon,
+  GitBranchIcon,
   HandPointingRight01Icon,
   Loading03Icon,
   RepeatIcon,
@@ -27,7 +28,7 @@ import { promptHolder } from './search'
 import { answerStart, type Block, blockItemIds, blocks, failures } from './steps'
 import { HelperBlock, StepsBlock, ThinkingRow, type TraceContext, WorkFold } from './trace-steps'
 import { type Steer, steerParts, type Transcript, type Turn } from './transcript'
-import { CopyText, type MessageActions, UserMessage } from './user-message'
+import { CopyText, type MessageActions, MessageTime, UserMessage } from './user-message'
 
 const DAY = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
 const DAY_MS = 86_400_000
@@ -44,6 +45,10 @@ interface TranscriptProps {
   rewind: TurnRewind | null
   /** Opens the project's setup, for a setup command that waits for the user's trust. */
   reviewSetup: () => void
+  /** Starts a new thread from a finished turn; missing where the thread can't be forked. */
+  fork: ((turn: Turn) => void) | null
+  /** Opens the thread this one was forked from, while it's still there. */
+  openOrigin: (() => void) | null
 }
 
 export interface TurnRewind {
@@ -59,6 +64,8 @@ export function TranscriptView({
   onContinue,
   rewind,
   reviewSetup,
+  fork,
+  openOrigin,
 }: TranscriptProps) {
   const { turns } = transcript
   return turns.map((turn, index) => {
@@ -67,25 +74,55 @@ export function TranscriptView({
     const day = dayLabel(turn.startedAt, previous?.startedAt ?? null)
     const last = index === turns.length - 1
     return (
-      <TurnView
-        key={turn.id}
-        turn={turn}
-        day={day}
-        last={last}
-        agent={agent}
-        root={root}
-        onContinue={last ? onContinue : null}
-        reviewSetup={reviewSetup}
-        actions={
-          rewind && {
-            later,
-            rewind: () => rewind.rewind(turn),
-            resend: (prompt, attachments) => rewind.resend(turn, prompt, attachments),
+      <Fragment key={turn.id}>
+        <TurnView
+          turn={turn}
+          day={day}
+          last={last}
+          agent={agent}
+          root={root}
+          onContinue={last ? onContinue : null}
+          reviewSetup={reviewSetup}
+          onFork={fork && (() => fork(turn))}
+          actions={
+            rewind && {
+              later,
+              rewind: () => rewind.rewind(turn),
+              resend: (prompt, attachments) => rewind.resend(turn, prompt, attachments),
+            }
           }
-        }
-      />
+        />
+        {transcript.fork?.turn === turn.id && (
+          <ForkedMarker title={transcript.fork.title} onOpen={openOrigin} />
+        )}
+      </Fragment>
     )
   })
+}
+
+/** Where a fork split off; the turns above it came from the thread it names. */
+function ForkedMarker({ title, onOpen }: { title: string; onOpen: (() => void) | null }) {
+  return (
+    <Marker variant="separator" className="mt-5 mb-2 text-[11.5px]">
+      <MarkerIcon>
+        <Icon icon={GitBranchIcon} />
+      </MarkerIcon>
+      <MarkerContent>
+        Forked from{' '}
+        {onOpen ? (
+          <button
+            type="button"
+            onClick={onOpen}
+            className="underline-offset-2 hover:text-foreground hover:underline"
+          >
+            {title}
+          </button>
+        ) : (
+          title
+        )}
+      </MarkerContent>
+    </Marker>
+  )
 }
 
 function TurnView({
@@ -96,6 +133,7 @@ function TurnView({
   root,
   onContinue,
   reviewSetup,
+  onFork,
   actions,
 }: {
   turn: Turn
@@ -105,6 +143,7 @@ function TurnView({
   root: string
   onContinue: (() => void) | null
   reviewSetup: () => void
+  onFork: (() => void) | null
   actions: MessageActions | null
 }) {
   const running = turn.status === 'running'
@@ -203,6 +242,8 @@ function TurnView({
           !waiting && <LoneThinking since={lastEnd} />}
         <TurnEnd
           turn={turn}
+          reply={replyText(answer)}
+          onFork={onFork}
           onContinue={onContinue}
           // Trying again only makes sense for the latest turn, with the user's own words.
           onRetry={
@@ -392,12 +433,28 @@ function answered({ kind, answer }: AgentRequest): string {
 }
 
 /** How the turn ended: an error to read, a stop to pick up from, or a way to ask again. */
+/** The reply's words as the agent wrote them, Markdown and all, without its steps. */
+function replyText(answer: readonly Block[]): string {
+  return answer
+    .flatMap((block) =>
+      block.type === 'item' && block.item.kind.type === 'assistantMessage'
+        ? [block.item.kind.text]
+        : [],
+    )
+    .join('\n\n')
+    .trim()
+}
+
 function TurnEnd({
   turn,
+  reply,
+  onFork,
   onContinue,
   onRetry,
 }: {
   turn: Turn
+  reply: string
+  onFork: (() => void) | null
   onContinue: (() => void) | null
   onRetry: (() => void) | null
 }) {
@@ -425,16 +482,27 @@ function TurnEnd({
         </Marker>
       )
     case 'completed':
-      // Model and cost aren't shown per turn; only a way to ask again stays, on hover.
-      if (!onRetry) return null
+      // Model and cost aren't shown per turn; what the user can do with the reply shows on hover.
       return (
-        <div className="mt-2 mb-1 flex h-6 items-center">
-          <IconAction
-            icon={RepeatIcon}
-            label="Try again"
-            className="size-6 opacity-0 transition-opacity duration-(--duration-base) group-hover/turn:opacity-100 focus-visible:opacity-100"
-            onClick={onRetry}
-          />
+        <div className="mt-2 mb-1 flex h-6 items-center gap-0.5 opacity-0 transition-opacity duration-(--duration-base) group-focus-within/turn:opacity-100 group-hover/turn:opacity-100">
+          {reply && <CopyText text={reply} label="Copy reply" />}
+          {onFork && (
+            <IconAction
+              icon={GitBranchIcon}
+              label="Fork from here"
+              className="-my-1 size-6"
+              onClick={onFork}
+            />
+          )}
+          {onRetry && (
+            <IconAction
+              icon={RepeatIcon}
+              label="Try again"
+              className="-my-1 size-6"
+              onClick={onRetry}
+            />
+          )}
+          {turn.endedAt !== null && <MessageTime at={turn.endedAt} className="ml-1" />}
         </div>
       )
   }

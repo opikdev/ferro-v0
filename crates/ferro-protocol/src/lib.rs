@@ -45,8 +45,8 @@ pub use line::{
 pub use methods::{Handler, dispatch};
 pub use notifications::Notice;
 pub use params::{
-    AddProject, AnswerRequest, CreateThread, DeleteThread, GoalTasks, InterruptTurn, PinThread,
-    RenameThread, RewindTurn, SendTurn, SetModel, ThreadEvents, ThreadRef,
+    AddProject, AnswerRequest, CreateThread, DeleteThread, ForkTurn, GoalTasks, InterruptTurn,
+    PinThread, RenameThread, RewindTurn, SendTurn, SetModel, ThreadEvents, ThreadRef,
 };
 pub use project::{
     AgentFile, Branch, Branches, CloneProgress, CloneProject, CloneRef, CommandKind, CreateProject,

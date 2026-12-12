@@ -7,6 +7,7 @@ import type {
   Millis,
   PromptSource,
   ThreadEvent,
+  ThreadId,
   TurnId,
   TurnStatus,
 } from '@ferro/protocol'
@@ -22,6 +23,7 @@ export type LineNote = Exclude<
       | 'context'
       | 'turnEnded'
       | 'turnsRewound'
+      | 'forked'
       | 'setupStarted'
       | 'setupSkipped'
       | 'setupRan'
@@ -83,6 +85,13 @@ export interface TurnTotals {
 
 const NO_TOTALS: TurnTotals = { durationMs: null, costMicros: null, model: null }
 
+/** Where a fork split off from the thread it copied: after `turn`. */
+export interface ForkPoint {
+  from: ThreadId
+  title: string
+  turn: TurnId
+}
+
 /** A thread's log folded into turns, as far as `seq`. */
 export interface Transcript {
   seq: number
@@ -90,9 +99,16 @@ export interface Transcript {
   context: ContextUsage | null
   /** A setup that ran with no turn after it yet; the next turn takes it. */
   setup: SetupNote | null
+  fork: ForkPoint | null
 }
 
-export const EMPTY_TRANSCRIPT: Transcript = { seq: 0, turns: [], context: null, setup: null }
+export const EMPTY_TRANSCRIPT: Transcript = {
+  seq: 0,
+  turns: [],
+  context: null,
+  setup: null,
+  fork: null,
+}
 
 /** `gap` means events were missed and the log must be fetched again from `seq`. */
 export type Applied = { transcript: Transcript } | 'gap' | 'seen'
@@ -165,6 +181,11 @@ export function applyEvent(transcript: Transcript, event: ThreadEvent): Applied 
       }
     case 'context':
       return { transcript: { ...next, context: body.usage } }
+    case 'forked': {
+      const turn = transcript.turns.at(-1)
+      const fork = turn ? { from: body.from, title: body.title, turn: turn.id } : null
+      return { transcript: { ...next, fork } }
+    }
     case 'turnsRewound': {
       const at = transcript.turns.findIndex((turn) => turn.id === body.from)
       return { transcript: at < 0 ? next : { ...next, turns: transcript.turns.slice(0, at) } }

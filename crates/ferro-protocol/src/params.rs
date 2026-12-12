@@ -77,6 +77,14 @@ pub struct RewindTurn {
     pub turn: TurnId,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct ForkTurn {
+    pub thread: ThreadId,
+    /// The last turn the fork keeps; it and every earlier one carry over.
+    pub turn: TurnId,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AnswerRequest {

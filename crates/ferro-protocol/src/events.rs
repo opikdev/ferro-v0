@@ -113,6 +113,12 @@ pub enum EventBody {
     TurnsRewound {
         from: TurnId,
     },
+    /// The events before this are `from`'s, up to the turn it was forked at; the files are as
+    /// that turn left them.
+    Forked {
+        from: ThreadId,
+        title: String,
+    },
 }
 
 /// The latest line a running setup printed. Never logged: only the result is.

@@ -35,13 +35,14 @@ import { commandSuggest, useCommands } from './command-suggest'
 import { Composer } from './composer'
 import { recalled, threadDraft } from './drafts'
 import { fileSuggest } from './file-suggest'
+import { forkFrom } from './fork'
 import { MessageNav } from './message-nav'
 import { QueueBand } from './queue-band'
 import { RequestDock } from './request-dock'
 import { resend, rewindTo } from './rewind'
 import { SearchFocus } from './search-focus'
 import { SetupRow } from './setup-row'
-import { interruptTurn, projectOf, sendTurn, useThreads } from './store'
+import { interruptTurn, openThread, projectOf, sendTurn, useThreads } from './store'
 import { ThreadFilesProvider, useThreadFiles } from './thread-files'
 import { SearchBar, useThreadSearch } from './thread-search'
 import { landmarks, type LineNote, type Transcript } from './transcript'
@@ -92,6 +93,11 @@ export function ThreadView({ thread }: { thread: Thread }) {
   // Outside git there are no snapshots to go back to.
   const plain = project?.defaultBranch === null
   const rewindable = !running && !goal && !shipped && !plain && thread.archivedAt === null
+  // A fork copies finished turns, so the thread may still be working on a later one.
+  const forkable = !goal && !plain && thread.archivedAt === null
+  const origin = useThreads((state) =>
+    transcript?.fork ? state.threads.find((each) => each.id === transcript.fork?.from) : undefined,
+  )
 
   const history = useMemo(
     () =>
@@ -128,6 +134,8 @@ export function ThreadView({ thread }: { thread: Thread }) {
                       agent={agent}
                       root={thread.worktree.path}
                       reviewSetup={() => showProject(thread.project)}
+                      fork={forkable ? (turn) => void forkFrom(thread.id, turn.id) : null}
+                      openOrigin={origin ? () => openThread(origin.id, 'beside') : null}
                       onContinue={canContinue ? () => void send(CONTINUE_PROMPT, 'now', []) : null}
                       rewind={
                         rewindable

@@ -6,7 +6,7 @@ use crate::{
     AddAttachment, AddProject, Agent, AgentCommand, AgentRef, AnswerRequest, Attachment, BoardFile,
     BoardSearch, BoardTask, BranchCommit, Branches, CheckSetup, CloneProject, CloneRef,
     CreateProject, CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued, EditTask,
-    FileChange, FileContent, FileSides, GetChanges, GetFileSides, GitIdentity, GoalRef,
+    FileChange, FileContent, FileSides, ForkTurn, GetChanges, GetFileSides, GitIdentity, GoalRef,
     InterruptTurn, Issue, LineAction, ListCommands, ListFiles, ListTerminals, LocateProject,
     MoveTask, NewTask, OpenTerminal, PinThread, Project, ProjectConfigView, ProjectRef,
     ProjectSetup, ProjectSuggestion, ProviderInfo, QueuedRef, ReadFile, Readiness, RenameThread,
@@ -161,6 +161,9 @@ methods! {
     /// starting a new session that hears what came before. Refused while the thread works and
     /// once its change has shipped.
     turn_rewind: "turn.rewind" (RewindTurn) -> Thread;
+    /// Starts a new thread from a finished turn: its conversation up to that turn, and its files as
+    /// the turn left them, on a branch of its own. The thread forked from stays as it is.
+    turn_fork: "turn.fork" (ForkTurn) -> Thread;
     request_answer: "request.answer" (AnswerRequest) -> ();
     /// A thread's diff, file by file.
     changes_get: "changes.get" (GetChanges) -> Vec<FileChange>;
@@ -463,6 +466,10 @@ mod tests {
         }
 
         fn turn_rewind(&self, _: RewindTurn) -> impl Future<Output = Result<Thread, RpcError>> {
+            ready(Err(unused()))
+        }
+
+        fn turn_fork(&self, _: ForkTurn) -> impl Future<Output = Result<Thread, RpcError>> {
             ready(Err(unused()))
         }
 

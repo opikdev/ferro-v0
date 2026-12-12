@@ -115,6 +115,7 @@ export const WINDOW_METHODS = [
   'queue.sendNow',
   'queue.resume',
   'turn.rewind',
+  'turn.fork',
   'turn.interrupt',
   'request.answer',
   'changes.get',

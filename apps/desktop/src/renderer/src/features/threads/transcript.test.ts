@@ -45,6 +45,7 @@ describe('applyEvent', () => {
       seq: 5,
       context: { used: 100, window: 1000 },
       setup: null,
+      fork: null,
       turns: [
         {
           id: TURN,
@@ -243,5 +244,19 @@ describe('turnsRewound', () => {
 
     expect(transcript.turns.map((turn) => turn.prompt)).toEqual(['Say hi'])
     expect(transcript.seq).toBe(6)
+  })
+})
+
+describe('forked', () => {
+  it('marks where a fork split off: after the last turn it copied', () => {
+    const transcript = fold([
+      started,
+      event(2, { type: 'turnEnded', turn: TURN, status: 'completed', error: null }),
+      event(3, { type: 'forked', from: 'thread-0', title: 'Say hi' }),
+      event(4, { type: 'turnStarted', turn: 'turn-2', prompt: 'Now in blue', source: 'user' }),
+    ])
+
+    expect(transcript.fork).toEqual({ from: 'thread-0', title: 'Say hi', turn: TURN })
+    expect(transcript.turns.map((turn) => turn.prompt)).toEqual(['Say hi', 'Now in blue'])
   })
 })

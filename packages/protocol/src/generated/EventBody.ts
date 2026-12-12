@@ -6,6 +6,7 @@ import type { ContextUsage } from "./ContextUsage";
 import type { Item } from "./Item";
 import type { PromptSource } from "./PromptSource";
 import type { PullRequest } from "./PullRequest";
+import type { ThreadId } from "./ThreadId";
 import type { TurnId } from "./TurnId";
 import type { TurnStatus } from "./TurnStatus";
 import type { Verdict } from "./Verdict";
@@ -22,4 +23,4 @@ costMicros?: number,
 /**
  * The model that answered, as the agent names it.
  */
-model?: string, } | { "type": "setupStarted", command: string, } | { "type": "setupSkipped", command: string, } | { "type": "setupRan", result: CheckResult, } | { "type": "setupUntrusted", command: string, } | { "type": "checksRan", round: number, results: Array<CheckResult>, } | { "type": "reviewed", verdict: Verdict, } | { "type": "shipped", commit: string, pr: PullRequest | null, } | { "type": "ciFinished", head: string, checks: Array<CiCheck>, } | { "type": "merged", into: string, } | { "type": "lineStopped", reason: string, } | { "type": "turnsRewound", from: TurnId, };
+model?: string, } | { "type": "setupStarted", command: string, } | { "type": "setupSkipped", command: string, } | { "type": "setupRan", result: CheckResult, } | { "type": "setupUntrusted", command: string, } | { "type": "checksRan", round: number, results: Array<CheckResult>, } | { "type": "reviewed", verdict: Verdict, } | { "type": "shipped", commit: string, pr: PullRequest | null, } | { "type": "ciFinished", head: string, checks: Array<CiCheck>, } | { "type": "merged", into: string, } | { "type": "lineStopped", reason: string, } | { "type": "turnsRewound", from: TurnId, } | { "type": "forked", from: ThreadId, title: string, };

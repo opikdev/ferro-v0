@@ -247,6 +247,7 @@ fn describe(body: &EventBody) -> String {
         }
         EventBody::Merged { into } => format!("merged into {into}"),
         EventBody::LineStopped { reason } => format!("stopped: {reason}"),
+        EventBody::Forked { title, .. } => format!("forked from {title}"),
     }
 }
 

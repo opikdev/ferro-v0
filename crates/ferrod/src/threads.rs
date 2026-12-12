@@ -1,6 +1,7 @@
 mod agents;
 mod board;
 mod config;
+mod fork;
 mod goals;
 mod line;
 mod manage;
@@ -183,6 +184,8 @@ pub(crate) enum ThreadError {
     TooBig(String),
     #[error("the thread can't be rewound: {0}")]
     NotRewindable(&'static str),
+    #[error("the thread can't be forked: {0}")]
+    NotForkable(&'static str),
     #[error(transparent)]
     NotInstalled(#[from] NotInstalled),
     #[error(transparent)]
@@ -761,6 +764,7 @@ impl Threads {
         } else {
             self.recap_for(thread)?
         };
+        self.session_moves_on(thread)?;
         self.append(
             thread,
             EventBody::TurnStarted {
@@ -882,7 +886,7 @@ impl Threads {
             mode: mode(self.store.settings()?.access),
             model: thread.model.clone(),
             effort: thread.effort,
-            resume: self.store.agent_session(thread.id)?,
+            resume: self.store.resume(thread.id)?,
             untrusted: self
                 .untrusted(thread.project, &thread.worktree.path)
                 .await?,

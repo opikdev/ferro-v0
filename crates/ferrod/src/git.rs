@@ -372,6 +372,12 @@ pub(crate) async fn restore(worktree: &Path, snapshot: &str) -> Result<(), GitEr
     Ok(())
 }
 
+/// Points ref `name` at `commit`, which keeps it from git's cleanup.
+pub(crate) async fn keep_ref(repo: &Path, name: &str, commit: &str) -> Result<(), GitError> {
+    git(repo, ["update-ref", name, commit]).await?;
+    Ok(())
+}
+
 /// Records the worktree as it is now, untracked files included, as a commit on no branch. With
 /// `keep_as`, a ref of that name keeps it from git's cleanup.
 pub(crate) async fn snapshot(worktree: &Path, keep_as: Option<&str>) -> Result<String, GitError> {

@@ -5,9 +5,9 @@ use ferro_protocol::{
     AddAttachment, AddProject, Agent, AgentCommand, AgentRef, AnswerRequest, Attachment, BoardFile,
     BoardSearch, BoardTask, BranchCommit, Branches, CheckSetup, CloneProject, CloneRef,
     CreateProject, CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued, EditTask,
-    FileChange, FileContent, FileSides, GetChanges, GetFileSides, GitIdentity, GoalRef, Handler,
-    InterruptTurn, Issue, LineAction, ListCommands, ListFiles, ListTerminals, LocateProject,
-    MoveTask, NewTask, Notice, OpenTerminal, PROTOCOL_VERSION, PinThread, Project,
+    FileChange, FileContent, FileSides, ForkTurn, GetChanges, GetFileSides, GitIdentity, GoalRef,
+    Handler, InterruptTurn, Issue, LineAction, ListCommands, ListFiles, ListTerminals,
+    LocateProject, MoveTask, NewTask, Notice, OpenTerminal, PROTOCOL_VERSION, PinThread, Project,
     ProjectConfigView, ProjectRef, ProjectSetup, ProjectSuggestion, ProviderInfo, QueuedRef,
     ReadFile, Readiness, RenameThread, ResizeTerminal, RevertChange, RevertUndo, RewindTurn,
     RpcError, RunSetup, SaveAgent, SendTurn, SetCommitter, SetMergeWhenGreen, SetModel,
@@ -571,6 +571,10 @@ impl Handler for Daemon {
 
     async fn turn_rewind(&self, params: RewindTurn) -> Result<Thread, RpcError> {
         Ok(self.threads.rewind(params.thread, params.turn).await?)
+    }
+
+    async fn turn_fork(&self, params: ForkTurn) -> Result<Thread, RpcError> {
+        Ok(self.threads.fork(params.thread, params.turn).await?)
     }
 
     async fn request_answer(&self, params: AnswerRequest) -> Result<(), RpcError> {

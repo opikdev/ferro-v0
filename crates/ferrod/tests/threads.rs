@@ -118,6 +118,23 @@ while IFS= read -r line; do
 done
 "#;
 
+/// Like `HEARS`, and notes beside the worktrees how each session started.
+const HEARS_ARGS: &str = r#"#!/bin/sh
+case "$*" in *--no-session-persistence*) exit 1 ;; esac
+echo "$*" >> ../args
+while IFS= read -r line; do
+  case "$line" in
+    *'"type":"user"'*)
+      echo note >> notes.txt
+      printf '%s\n' "$line" >> ../heard
+      echo '{"type":"system","subtype":"init","session_id":"s-1"}'
+      echo '{"type":"assistant","message":{"id":"m1","model":"claude-sonnet-5-5","content":[{"type":"text","text":"noted"}]}}'
+      echo '{"type":"result","subtype":"success","is_error":false,"result":"noted","session_id":"s-1"}'
+      ;;
+  esac
+done
+"#;
+
 /// Takes a message and works on it until stopped.
 const WORKS: &str = r"#!/bin/sh
 while IFS= read -r line; do :; done
@@ -1080,4 +1097,167 @@ async fn a_name_the_user_gave_is_kept() {
     assert_eq!(now.title, "My own name");
     assert!(now.worktree.branch.starts_with("ferro/"));
     assert_ne!(now.worktree.branch, "ferro/greet-user");
+}
+
+async fn fork(client: &mut Client, thread: &Thread, turn: TurnId) -> Thread {
+    client
+        .result("turn.fork", json!({ "thread": thread.id, "turn": turn }))
+        .await
+}
+
+async fn say(client: &mut Client, thread: &Thread, prompt: &str) {
+    client
+        .result::<()>(
+            "turn.send",
+            json!({ "thread": thread.id, "prompt": prompt }),
+        )
+        .await;
+    settled(client, thread, ThreadState::Running).await;
+    settled(client, thread, ThreadState::Idle).await;
+}
+
+/// The last line `name` beside the worktrees has.
+fn last_line(thread: &Thread, name: &str) -> String {
+    let text = std::fs::read_to_string(thread.worktree.path.with_file_name(name)).expect(name);
+    text.lines().last().expect("a line").to_owned()
+}
+
+#[tokio::test]
+async fn a_fork_from_an_earlier_turn_has_its_files_and_conversation_on_a_branch_of_its_own() {
+    let running = daemon(Some(HEARS_ARGS), LONG_IDLE).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    let thread = create(&mut client, &project, "First").await;
+    settled(&mut client, &thread, ThreadState::Idle).await;
+    say(&mut client, &thread, "Second").await;
+    let [first, _] = turns(&mut client, &thread).await[..] else {
+        panic!("two turns");
+    };
+
+    let forked = fork(&mut client, &thread, first).await;
+
+    assert_eq!(forked.title, "Fork of First");
+    assert_eq!(forked.state, ThreadState::Idle);
+    let branch = format!("{}-2", thread.worktree.branch);
+    assert_eq!(forked.worktree.branch, branch);
+    assert_eq!(
+        git(&forked.worktree.path, &["branch", "--show-current"]),
+        branch
+    );
+    assert_eq!(
+        (
+            forked.worktree.base.as_str(),
+            forked.worktree.target.as_str()
+        ),
+        (
+            thread.worktree.base.as_str(),
+            thread.worktree.target.as_str()
+        )
+    );
+    let notes = |thread: &Thread| std::fs::read_to_string(thread.worktree.path.join("notes.txt"));
+    assert_eq!(notes(&forked).expect("notes"), "note\n");
+    assert_eq!(
+        notes(&thread).expect("notes"),
+        "note\nnote\n",
+        "the original stays"
+    );
+    assert_eq!(turns(&mut client, &forked).await.len(), 1);
+    assert_eq!(
+        log(&mut client, &forked).await.last().map(String::as_str),
+        Some("forked from First")
+    );
+
+    // The session holds the second turn too, so the fork's starts over and hears the first.
+    say(&mut client, &forked, "Third").await;
+    assert!(!last_line(&forked, "args").contains("--resume"));
+    let heard = last_line(&forked, "heard");
+    assert!(
+        heard.contains("User: First") && heard.contains("Third"),
+        "{heard}"
+    );
+    assert!(!heard.contains("Second"), "{heard}");
+
+    // Its copied turn keeps what it changed, so it can be rewound.
+    let copied = turns(&mut client, &forked).await[0];
+    let _: Thread = client
+        .result(
+            "turn.rewind",
+            json!({ "thread": forked.id, "turn": copied }),
+        )
+        .await;
+    assert!(
+        notes(&forked).is_err(),
+        "before the first turn there were no notes"
+    );
+    assert_eq!(notes(&thread).expect("notes"), "note\nnote\n");
+}
+
+#[tokio::test]
+async fn a_fork_of_the_latest_turn_copies_the_agents_session() {
+    let running = daemon(Some(HEARS_ARGS), LONG_IDLE).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    let thread = create(&mut client, &project, "First").await;
+    settled(&mut client, &thread, ThreadState::Idle).await;
+    let [first] = turns(&mut client, &thread).await[..] else {
+        panic!("one turn");
+    };
+
+    let forked = fork(&mut client, &thread, first).await;
+    say(&mut client, &forked, "Again").await;
+
+    let args = last_line(&forked, "args");
+    assert!(
+        args.contains("--resume s-1 --fork-session --session-id"),
+        "{args}"
+    );
+    assert!(
+        !last_line(&forked, "heard").contains("User: First"),
+        "no recap"
+    );
+}
+
+#[tokio::test]
+async fn a_fork_not_yet_started_hears_a_recap_once_the_original_carries_on() {
+    let running = daemon(Some(HEARS_ARGS), LONG_IDLE).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    let thread = create(&mut client, &project, "First").await;
+    settled(&mut client, &thread, ThreadState::Idle).await;
+    let [first] = turns(&mut client, &thread).await[..] else {
+        panic!("one turn");
+    };
+    let forked = fork(&mut client, &thread, first).await;
+
+    say(&mut client, &thread, "Second").await;
+    say(&mut client, &forked, "Again").await;
+
+    assert!(!last_line(&forked, "args").contains("--fork-session"));
+    let heard = last_line(&forked, "heard");
+    assert!(
+        heard.contains("User: First") && !heard.contains("Second"),
+        "{heard}"
+    );
+}
+
+#[tokio::test]
+async fn an_unfinished_turn_cant_be_forked() {
+    let running = daemon(Some(WORKS), LONG_IDLE).await;
+    let mut client = Client::connect(&running.home).await;
+    let project = add_project(&mut client, running.dir.path()).await;
+    let thread = create(&mut client, &project, "Work").await;
+    let [turn] = turns(&mut client, &thread).await[..] else {
+        panic!("one turn");
+    };
+
+    let message = refusal(
+        client
+            .call("turn.fork", json!({ "thread": thread.id, "turn": turn }))
+            .await,
+    );
+
+    assert_eq!(
+        message,
+        "the thread can't be forked: that turn hasn't finished"
+    );
 }

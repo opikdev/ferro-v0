@@ -24,6 +24,7 @@ import type { EditTask } from "./EditTask";
 import type { FileChange } from "./FileChange";
 import type { FileContent } from "./FileContent";
 import type { FileSides } from "./FileSides";
+import type { ForkTurn } from "./ForkTurn";
 import type { GetChanges } from "./GetChanges";
 import type { GetFileSides } from "./GetFileSides";
 import type { GitIdentity } from "./GitIdentity";
@@ -81,7 +82,7 @@ import type { VersionInfo } from "./VersionInfo";
 import type { WorktreeFile } from "./WorktreeFile";
 import type { WriteTerminal } from "./WriteTerminal";
 
-export const PROTOCOL_VERSION = 34;
+export const PROTOCOL_VERSION = 35;
 
 export interface Methods {
   "daemon.version": { params: null; result: VersionInfo };
@@ -141,6 +142,7 @@ export interface Methods {
   "queue.resume": { params: ThreadRef; result: null };
   "turn.interrupt": { params: InterruptTurn; result: null };
   "turn.rewind": { params: RewindTurn; result: Thread };
+  "turn.fork": { params: ForkTurn; result: Thread };
   "request.answer": { params: AnswerRequest; result: null };
   "changes.get": { params: GetChanges; result: Array<FileChange> };
   "changes.commits": { params: ThreadRef; result: Array<BranchCommit> };

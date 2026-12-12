@@ -21,7 +21,7 @@ use self::parse::{Output, Parser, PendingRequest};
 use self::steering::{Steering, TurnEnd};
 use crate::catalog;
 use crate::process::{Process, json_lines, lock};
-use crate::{AgentEvent, Mode, SessionError, SessionParams, ToolServer, Untrusted, stderr};
+use crate::{AgentEvent, Mode, Resume, SessionError, SessionParams, ToolServer, Untrusted, stderr};
 
 /// Set by a Claude Code that runs Ferro, which would make the agent's `claude` think it's nested.
 const HOST_VARIABLES: [&str; 2] = ["CLAUDECODE", "CLAUDE_CODE_SESSION_ID"];
@@ -54,10 +54,11 @@ impl ClaudeSession {
         params: SessionParams,
         events: mpsc::UnboundedSender<AgentEvent>,
     ) -> Result<Self, SessionError> {
-        let session_id = params
-            .resume
-            .clone()
-            .unwrap_or_else(|| Uuid::new_v4().to_string());
+        // A fork gets its own id now, so the messages sent before Claude says it are right.
+        let session_id = match &params.resume {
+            Some(Resume::Continue(id)) => id.clone(),
+            Some(Resume::Fork(_)) | None => Uuid::new_v4().to_string(),
+        };
 
         let mut command = Command::new(&params.program);
         command
@@ -99,7 +100,14 @@ impl ClaudeSession {
             command.arg(format!("--allowedTools={}", allowed_tools(tools).join(",")));
         }
         match &params.resume {
-            Some(id) => command.args(["--resume", id]),
+            Some(Resume::Continue(id)) => command.args(["--resume", id]),
+            Some(Resume::Fork(id)) => command.args([
+                "--resume",
+                id,
+                "--fork-session",
+                "--session-id",
+                &session_id,
+            ]),
             None => command.args(["--session-id", &session_id]),
         };
         for variable in HOST_VARIABLES {

@@ -128,6 +128,34 @@ impl Attachments {
         }
     }
 
+    /// Copies `from`'s files for `to`, a fork of it. The folders copied from and to, when
+    /// `from` has any files.
+    pub(crate) async fn copy_thread(
+        &self,
+        from: ThreadId,
+        to: ThreadId,
+    ) -> io::Result<Option<(String, String)>> {
+        let source = self.thread_folder(from);
+        if !source.is_dir() {
+            return Ok(None);
+        }
+        let target = self.thread_folder(to);
+        // Each file sits alone in a folder named for its id.
+        let mut ids = fs::read_dir(&source).await?;
+        while let Some(id) = ids.next_entry().await? {
+            let folder = target.join(id.file_name());
+            fs::create_dir_all(&folder).await?;
+            let mut files = fs::read_dir(id.path()).await?;
+            while let Some(file) = files.next_entry().await? {
+                fs::copy(file.path(), folder.join(file.file_name())).await?;
+            }
+        }
+        Ok(Some((
+            source.to_string_lossy().into_owned(),
+            target.to_string_lossy().into_owned(),
+        )))
+    }
+
     fn thread_folder(&self, thread: ThreadId) -> PathBuf {
         self.root.join(thread.to_string())
     }

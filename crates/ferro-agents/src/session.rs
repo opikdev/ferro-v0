@@ -16,8 +16,8 @@ pub struct SessionParams {
     /// The agent's default when `None`.
     pub model: Option<String>,
     pub effort: Option<Effort>,
-    /// The agent's session to carry on, from an earlier `AgentEvent::Session`.
-    pub resume: Option<String>,
+    /// An earlier session to carry on or copy, from an `AgentEvent::Session`.
+    pub resume: Option<Resume>,
     /// What the project configures that the user hasn't trusted, so the agent must not load it.
     /// Only Claude Code takes it: Codex loads a project's config only for folders it trusts.
     pub untrusted: Option<Untrusted>,
@@ -28,6 +28,15 @@ pub struct SessionParams {
     pub tools: Option<ToolServer>,
     /// Added to what the session is told, never in place of it: the instructions of the agent it works as.
     pub instructions: Option<String>,
+}
+
+/// What to do with an agent's earlier session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Resume {
+    /// Carry on in it.
+    Continue(String),
+    /// Carry on in a copy, leaving it as it is. Antigravity can't copy one, so it starts over.
+    Fork(String),
 }
 
 /// An MCP server the agent starts on stdio, whose tools it may use without asking.

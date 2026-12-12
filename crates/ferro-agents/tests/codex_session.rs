@@ -5,7 +5,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::time::Duration;
 
-use ferro_agents::{AgentEvent, CodexSession, Mode, SessionParams};
+use ferro_agents::{AgentEvent, CodexSession, Mode, Resume, SessionParams};
 use ferro_protocol::ItemKind;
 use serde_json::Value;
 use tempfile::TempDir;
@@ -24,6 +24,7 @@ while IFS= read -r line; do
   case "$line" in
     *'"method":"initialize"'*) echo "{\"id\":$id,\"result\":{}}" ;;
     *'"method":"thread/start"'*) echo "{\"id\":$id,\"result\":{\"thread\":{\"id\":\"t-1\"}}}" ;;
+    *'"method":"thread/fork"'*) echo "{\"id\":$id,\"result\":{\"thread\":{\"id\":\"t-2\"}}}" ;;
     *'"method":"turn/start"'*)
       echo "{\"id\":$id,\"result\":{}}"
       while [ ! -e go ]; do sleep 0.02; done
@@ -36,12 +37,13 @@ done
 "#;
 
 async fn start(dir: &Path) -> (CodexSession, mpsc::UnboundedReceiver<AgentEvent>) {
-    start_with(dir, None).await
+    start_with(dir, None, None).await
 }
 
 async fn start_with(
     dir: &Path,
     instructions: Option<&str>,
+    resume: Option<Resume>,
 ) -> (CodexSession, mpsc::UnboundedReceiver<AgentEvent>) {
     let program = dir.join("codex");
     fs::write(&program, APP_SERVER).expect("writes the script");
@@ -53,7 +55,7 @@ async fn start_with(
         mode: Mode::AcceptEdits,
         model: None,
         effort: None,
-        resume: None,
+        resume,
         untrusted: None,
         readable: Vec::new(),
         tools: None,
@@ -150,12 +152,36 @@ async fn a_message_codex_refuses_is_reported_without_ending_the_turn() {
 #[tokio::test]
 async fn a_named_agents_instructions_go_to_codex_as_developer_instructions() {
     let dir = TempDir::new().expect("temp dir");
-    let (mut session, _events) = start_with(dir.path(), Some("Use sentence case.")).await;
+    let (mut session, _events) = start_with(dir.path(), Some("Use sentence case."), None).await;
     session.send("first").expect("sends");
 
     let started = requests(dir.path(), "thread/start", 1).await;
     assert_eq!(
         started[0]["params"]["developerInstructions"],
         "Use sentence case."
+    );
+}
+
+#[tokio::test]
+async fn a_forked_session_copies_codexs_thread_and_carries_on_in_the_copy() {
+    let dir = TempDir::new().expect("temp dir");
+    let (_session, mut events) =
+        start_with(dir.path(), None, Some(Resume::Fork("t-1".into()))).await;
+
+    let forks = requests(dir.path(), "thread/fork", 1).await;
+    assert_eq!(forks[0]["params"]["threadId"], "t-1");
+    let session = timeout(WAIT, async {
+        loop {
+            if let AgentEvent::Session(id) = events.recv().await.expect("still reporting") {
+                return id;
+            }
+        }
+    })
+    .await
+    .expect("the copy in time");
+    assert_eq!(session, "t-2");
+    assert_eq!(
+        requests(dir.path(), "thread/resume", 0).await,
+        Vec::<Value>::new()
     );
 }

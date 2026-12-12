@@ -11,6 +11,7 @@ import { Icon, IconAction } from '@/components/icon'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { cn } from '@/lib/utils'
 
 import { when } from './ago'
 import { AttachmentChips } from './attachment-chips'
@@ -76,15 +77,7 @@ export function UserMessage({
       </div>
       {/* In the flow: the scroller's items clip what's drawn outside them. */}
       <div className="mt-0.5 flex h-6 items-center gap-0.5 opacity-0 transition-opacity duration-(--duration-base) group-focus-within/message:opacity-100 group-hover/message:opacity-100 has-data-popup-open:opacity-100">
-        {at !== null && (
-          <time
-            dateTime={new Date(at).toISOString()}
-            title={when(at)}
-            className="mr-1 text-[11.5px] text-muted-foreground tabular-nums"
-          >
-            {TIME.format(at)}
-          </time>
-        )}
+        {at !== null && <MessageTime at={at} className="mr-1" />}
         <CopyText text={text} label="Copy message" />
         {actions && (
           <>
@@ -211,6 +204,19 @@ function EditMessage({
         </Button>
       </div>
     </div>
+  )
+}
+
+/** When a message was sent, as a time of day; the full date on hover. */
+export function MessageTime({ at, className }: { at: number; className?: string }) {
+  return (
+    <time
+      dateTime={new Date(at).toISOString()}
+      title={when(at)}
+      className={cn('text-[11.5px] text-muted-foreground tabular-nums', className)}
+    >
+      {TIME.format(at)}
+    </time>
   )
 }
 

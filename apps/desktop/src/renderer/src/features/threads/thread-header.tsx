@@ -103,13 +103,16 @@ export function ThreadHeader({
       <span className="min-w-3 flex-1 self-stretch" />
       <div className="flex flex-none items-center gap-0.5 no-drag-region">
         {tools}
-        <MoreMenu
-          thread={thread}
-          transcript={transcript}
-          agent={agent}
-          menu={menu}
-          onRename={() => setRenaming(true)}
-        />
+        {/* Like the card's own buttons, it shows while the pointer is over the card. */}
+        <span className="flex opacity-0 transition-opacity duration-120 group-hover/card:opacity-100 group-hover/header:opacity-100 group-has-focus-visible/card:opacity-100 focus-within:opacity-100 has-aria-expanded:opacity-100">
+          <MoreMenu
+            thread={thread}
+            transcript={transcript}
+            agent={agent}
+            menu={menu}
+            onRename={() => setRenaming(true)}
+          />
+        </span>
         {after}
       </div>
     </>

@@ -1,6 +1,6 @@
 import type { Task, TaskId } from '@ferro/protocol'
 import { ArrowDown01Icon, ArrowRight01Icon } from '@hugeicons/core-free-icons'
-import { useState } from 'react'
+import { type KeyboardEvent, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
@@ -28,7 +28,7 @@ export function TaskList({ entries, tasks, onOpen }: ListProps) {
     })
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-3">
+    <div data-task-list className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-3">
       {GROUPS.map(({ id, label }) => {
         const inGroup = entries.filter((entry) => entry.group === id)
         if (inGroup.length === 0) return null
@@ -100,7 +100,7 @@ function TaskRow({
       data-mine={entry.mine || undefined}
       className={cn(
         entry.mine && 'bg-selected',
-        'group/row relative grid h-9 grid-cols-[16px_52px_16px_minmax(6rem,1fr)_minmax(0,auto)_16px] items-center gap-2.5 rounded-md px-2 hover:bg-hover',
+        'group/row relative grid h-9 grid-cols-[16px_52px_16px_minmax(6rem,1fr)_minmax(0,auto)_16px] items-center gap-2.5 rounded-md px-2 hover:bg-hover has-[[data-task-open]:focus-visible]:bg-hover has-[[data-task-open]:focus-visible]:ring-1 has-[[data-task-open]:focus-visible]:ring-ring',
         drop.over &&
           'before:absolute before:inset-x-2 before:-top-px before:h-0.5 before:rounded-full before:bg-primary',
       )}
@@ -110,8 +110,10 @@ function TaskRow({
       <GroupIcon group={group} />
       <button
         type="button"
+        data-task-open
         onClick={() => onOpen(task.id)}
-        className="truncate text-left after:absolute after:inset-0"
+        onKeyDown={moveFocus}
+        className="scroll-mt-9 truncate text-left outline-none after:absolute after:inset-0"
       >
         {task.title}
       </button>
@@ -130,4 +132,23 @@ function TaskRow({
       <DelegateIcon task={task} />
     </div>
   )
+}
+
+const STEPS: Partial<Record<string, 1 | -1>> = { ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 }
+
+/** ↑↓ (or j and k) move between tasks, Home and End to the ends; Enter opens one. */
+function moveFocus(event: KeyboardEvent<HTMLButtonElement>): void {
+  if (event.metaKey || event.ctrlKey || event.altKey) return
+  const list = event.currentTarget.closest('[data-task-list]')
+  const rows = [...(list?.querySelectorAll<HTMLElement>('[data-task-open]') ?? [])]
+  const at = rows.indexOf(event.currentTarget)
+  const step = STEPS[event.key]
+  let next: HTMLElement | undefined
+  if (step !== undefined) next = rows[at + step]
+  else if (event.key === 'Home') next = rows[0]
+  else if (event.key === 'End') next = rows.at(-1)
+  else return
+  event.preventDefault()
+  next?.focus()
+  next?.scrollIntoView({ block: 'nearest' })
 }

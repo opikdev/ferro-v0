@@ -48,7 +48,7 @@ export function ChangesView({ thread }: { thread: Thread }) {
   const lastTurn = transcript?.turns.at(-1)
   const place = useChangesPlace(thread.id)
   const [refreshes, setRefreshes] = useState(0)
-  const version = useWorktreeVersion(thread.id) + refreshes
+  const version = useWorktreeVersion(thread) + refreshes
   const scope = toScope(place, lastTurn?.id)
   const hideWhitespace = useViewPrefs((prefs) => prefs.hideWhitespace)
   const changes = useChanges(thread.id, place, lastTurn?.id, version, hideWhitespace)

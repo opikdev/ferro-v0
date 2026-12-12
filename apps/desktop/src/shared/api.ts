@@ -44,6 +44,9 @@ export const IpcChannel = {
   previewDevtools: 'preview:devtools',
   previewCapture: 'preview:capture',
   previewClearData: 'preview:clear-data',
+  watchFolder: 'folder:watch',
+  unwatchFolder: 'folder:unwatch',
+  folderChanged: 'folder:changed',
 } as const
 
 /** Code editors Ferro can open a worktree in, by the URL scheme each registers. */
@@ -222,6 +225,8 @@ export interface FerroApi {
   openInEditor(editor: EditorId, path: string, line?: number): Promise<void>
   /** Opens a file with the app macOS picks for it. */
   openPath(path: string): Promise<void>
+  /** Calls `onChange` soon after anything under the folder changes, until the returned stop. */
+  watchFolder(path: string, onChange: () => void): () => void
   preview: {
     /** Called when a Preview page tried to leave for an address that isn't local. */
     onBlocked(listener: (blocked: PreviewBlocked) => void): () => void

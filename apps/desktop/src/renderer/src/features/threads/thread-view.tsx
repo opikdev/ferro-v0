@@ -104,7 +104,7 @@ export function ThreadView({ thread }: { thread: Thread }) {
   )
 
   const panel = useRef<HTMLDivElement>(null)
-  const worktreeVersion = useWorktreeVersion(thread.id)
+  const worktreeVersion = useWorktreeVersion(thread)
   const search = useThreadSearch(transcript, thread.worktree.path)
   usePlaceCommand('find', panel, search.summon)
 

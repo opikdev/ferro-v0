@@ -13,6 +13,30 @@ import {
 import { type CommandId, isCommandId } from '../shared/commands'
 import type { NotePrefs } from '../shared/notes'
 
+/** Who listens to each watched folder; main watches a folder once for all of them. */
+const folderListeners = new Map<string, Set<() => void>>()
+ipcRenderer.on(IpcChannel.folderChanged, (_event, path: string) => {
+  for (const listener of folderListeners.get(path) ?? []) listener()
+})
+
+function watchFolder(path: string, onChange: () => void): () => void {
+  let listeners = folderListeners.get(path)
+  if (!listeners) {
+    listeners = new Set()
+    folderListeners.set(path, listeners)
+    void ipcRenderer.invoke(IpcChannel.watchFolder, path)
+  }
+  // Each call gets its own entry, even with the same function.
+  const listener = () => onChange()
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+    if (listeners.size > 0) return
+    folderListeners.delete(path)
+    void ipcRenderer.invoke(IpcChannel.unwatchFolder, path)
+  }
+}
+
 const api: FerroApi = {
   daemon: {
     status: () => ipcRenderer.invoke(IpcChannel.daemonStatus),
@@ -92,6 +116,7 @@ const api: FerroApi = {
   openInEditor: (editor, path, line) =>
     ipcRenderer.invoke(IpcChannel.openInEditor, editor, path, line),
   openPath: (path) => ipcRenderer.invoke(IpcChannel.openPath, path),
+  watchFolder,
   preview: {
     onBlocked(listener) {
       const forward = (_event: IpcRendererEvent, blocked: PreviewBlocked) => listener(blocked)

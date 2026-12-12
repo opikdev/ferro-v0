@@ -35,6 +35,7 @@ import { callSampleTerminal, isSampleTerminalCall, startSampleTerminals } from '
 import { callSample, isSampleMethod, startSamples } from './samples'
 import { isTrustedSender } from './security'
 import type { Updates } from './updates'
+import { unwatchFolder, watchFolder } from './watch'
 import { clearWhatsNew, readWhatsNew } from './whats-new'
 import { createMainWindow } from './window'
 
@@ -235,6 +236,14 @@ export function registerIpc(daemon: Daemon, updates: Updates): void {
   ipcMain.handle(IpcChannel.previewCapture, (event, guest: unknown) => {
     trusted(event)
     return capturePage(event.sender, guestId(guest))
+  })
+  ipcMain.handle(IpcChannel.watchFolder, (event, path: unknown) => {
+    trusted(event)
+    watchFolder(event.sender, absolutePath(path))
+  })
+  ipcMain.handle(IpcChannel.unwatchFolder, (event, path: unknown) => {
+    trusted(event)
+    unwatchFolder(event.sender, absolutePath(path))
   })
   ipcMain.handle(IpcChannel.previewClearData, (event, partition: unknown) => {
     trusted(event)

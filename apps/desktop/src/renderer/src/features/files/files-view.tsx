@@ -18,7 +18,7 @@ import { useWorktreeVersion } from './use-worktree-version'
 /** A Files card's body: the thread's worktree as a tree, and the file you open. */
 export function FilesView({ thread }: { thread: Thread }) {
   const [refreshes, setRefreshes] = useState(0)
-  const version = useWorktreeVersion(thread.id) + refreshes
+  const version = useWorktreeVersion(thread) + refreshes
   const files = useFileList(thread.id, version)
   const place = useFilesPlace(thread.id)
   const list = files.state === 'ready' ? files.value : []

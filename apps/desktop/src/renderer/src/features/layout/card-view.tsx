@@ -19,13 +19,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useKeymap } from '@/features/commands/use-keymap'
+import { BoardView } from '@/features/tasks/board-view'
 import { useThread } from '@/features/threads/store'
 import { ThreadHeader } from '@/features/threads/thread-header'
 import { cn } from '@/lib/utils'
 
 import { type CommandId, formatChord } from '../../../../shared/commands'
 import { ThreadBody, ToolBody } from './card-body'
-import { useLights } from './column-header'
+import { NewViewSwitch, useLights } from './column-header'
 import { type Slot, THREAD_CARD, toolsAt } from './columns'
 import { ThreadDropTarget, ToolDropTarget, useThreadCardDrag } from './drop-target'
 import { canSplitHere, type LayoutStore, useLayout } from './store'
@@ -94,6 +95,7 @@ export function ThreadCard({ slot, thread }: { slot: Slot; thread: ThreadId | nu
   const info = useThread(thread)
   const lights = useCornerLights(slot, THREAD_CARD)
   const drag = useThreadCardDrag(slot)
+  const newView = useLayout((layout) => layout.newView)
   const actions = useCardActions(slot, THREAD_CARD)
   // Floating over the thread, they show only while the pointer is on the card.
   const buttons = <CardActions slot={slot} actions={actions} shown={focused && !two} />
@@ -105,33 +107,29 @@ export function ThreadCard({ slot, thread }: { slot: Slot; thread: ThreadId | nu
         <div className="absolute top-1.5 right-1.5 z-10 rounded-lg bg-card/90">{buttons}</div>
       ) : (
         <header className={cn('flex h-10 flex-none items-center gap-2 px-2 drag-region', lights)}>
-          {info ? (
+          {thread === null ? (
+            <>
+              <span className="flex-1 self-stretch" />
+              <NewViewSwitch />
+              <span className="flex flex-1 justify-end self-stretch">{buttons}</span>
+            </>
+          ) : info ? (
             <ThreadHeader thread={info} after={buttons} onTitleDrag={drag} />
           ) : (
             <>
-              <h1 className="min-w-0 truncate text-[13.5px] leading-5.5 font-medium tracking-[-0.01em]">
-                <button
-                  type="button"
-                  draggable={drag !== undefined}
-                  onDragStart={drag}
-                  title={drag && 'Drag to move the card'}
-                  className={cn(
-                    'block max-w-full cursor-default truncate',
-                    drag && 'no-drag-region',
-                  )}
-                >
-                  {thread === null ? 'New thread' : ''}
-                </button>
-              </h1>
               <span className="min-w-3 flex-1 self-stretch" />
               {buttons}
             </>
           )}
         </header>
       )}
-      <ThreadDropTarget slot={slot}>
-        <ThreadBody slot={slot} thread={thread} />
-      </ThreadDropTarget>
+      {thread === null && newView === 'board' ? (
+        <BoardView scope={null} />
+      ) : (
+        <ThreadDropTarget slot={slot}>
+          <ThreadBody slot={slot} thread={thread} />
+        </ThreadDropTarget>
+      )}
     </CardFrame>
   )
 }

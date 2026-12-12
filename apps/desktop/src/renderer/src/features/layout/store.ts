@@ -18,6 +18,7 @@ import {
   focusedColumn,
   focusSlot,
   type Layout,
+  type NewView,
   layOutTools,
   moveTab,
   moveTabBeside,
@@ -34,6 +35,7 @@ import {
   type Slot,
   addPickerTab,
   pickTool,
+  setNewView,
   splitCard,
   THREAD_CARD,
   toggleMaximized,
@@ -112,6 +114,7 @@ interface LayoutActions {
   show: (kind: ToolKind | null, options?: { slot?: Slot; auto?: boolean }) => void
   /** Opens a card beside `card` to pick a tool in. */
   splitCard: (slot: Slot, card: CardId, axis: Axis) => void
+  setNewView: (view: NewView) => void
   /** Adds a tab to `card` to pick a tool in. */
   addPickerTab: (slot: Slot, card: CardId) => void
   pickTool: (slot: Slot, tab: TabId, kind: ToolKind) => void
@@ -394,6 +397,7 @@ export const useLayout = create<LayoutStore>()(
           const shown = cardAndTab(get(), slot, kind)
           if (shown) reveal(slot, shown.tab)
         },
+        setNewView: (view) => update((layout) => setNewView(layout, view)),
         splitCard: (slot, card, axis) => {
           update((layout) => splitCard(layout, slot, card, axis))
           const shown = cardAndTab(get(), slot, null)
@@ -550,7 +554,9 @@ function cardAndTab(
  * Whether `card` can split along `axis`: the thread card only to its right, and a new card at
  * the side must keep its room beside the thread. A split down shares the card's own width.
  */
+/** Whether `card` can split along `axis` now; the new-thread screen has no tool cards to open. */
 export function canSplitHere(state: LayoutStore, slot: Slot, card: CardId, axis: Axis): boolean {
+  if (state.columns[slot]?.thread === null) return false
   return axis === 'column' || fitsNewCard(toolsAt(state, slot), null, state.widths[slot] ?? null)
 }
 

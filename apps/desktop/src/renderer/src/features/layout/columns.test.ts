@@ -277,3 +277,24 @@ describe('moving the thread card', () => {
     expect(moveThreadCard(layout, 0, THREAD_CARD, 'row', 'after')).toBe(layout)
   })
 })
+
+describe('the new-thread screen', () => {
+  it('shows the Board as a view of its own, never as a card', () => {
+    const layout = createLayout()
+    const board = showTool(layout, 0, 'board', 'card')
+
+    expect(board.newView).toBe('board')
+    expect(toolCards(toolsAt(board, 0))).toEqual([])
+    expect(showTool(layout, 0, 'changes', 'card')).toBe(layout)
+    expect(splitCard(layout, 0, THREAD_CARD, 'row')).toBe(layout)
+  })
+
+  it('opens on the composer', () => {
+    const board = showTool(openThread(createLayout(), 'a'), 0, 'board', 'card')
+    const onNew = showTool(openNewScreen(board), 0, 'board', 'card')
+
+    expect(board.newView).toBe('compose')
+    expect(onNew.newView).toBe('board')
+    expect(openNewScreen(onNew).newView).toBe('compose')
+  })
+})

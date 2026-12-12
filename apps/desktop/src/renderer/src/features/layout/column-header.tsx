@@ -50,21 +50,17 @@ export function ColumnHeader({ slot }: { slot: Slot }) {
     >
       {stacked && <ColumnSwitcher />}
       {!stacked && thread && <ThreadHeader thread={thread} after={close} onTitleDrag={drag} />}
-      {(stacked || !thread) && (
+      {!stacked && id === null && (
         <>
-          {!stacked && (
-            <h1 className="min-w-0 truncate text-[13.5px] leading-5.5 font-medium tracking-[-0.01em]">
-              <button
-                type="button"
-                draggable={drag !== undefined}
-                onDragStart={drag}
-                title={drag && 'Drag to move the card'}
-                className={cn('block max-w-full cursor-default truncate', drag && 'no-drag-region')}
-              >
-                {id === null ? 'New thread' : ''}
-              </button>
-            </h1>
-          )}
+          <span className="flex-1 self-stretch" />
+          <NewViewSwitch />
+          <span className="flex flex-1 items-center justify-end self-stretch">
+            <span className="no-drag-region">{close}</span>
+          </span>
+        </>
+      )}
+      {(stacked || (id !== null && !thread)) && (
+        <>
           <span className="min-w-3 flex-1 self-stretch" />
           <div className="flex flex-none items-center no-drag-region">{close}</div>
         </>
@@ -83,6 +79,27 @@ export function useLights(slot: Slot): string | false {
   const update = useUpdates((state) => needsAction(state.status))
   if (sidebarShown || !leftmost) return false
   return update ? 'pl-[calc(var(--lights-width)+134px)]' : 'pl-[calc(var(--lights-width)+104px)]'
+}
+
+/** The new-thread screen's two views, as a pill in the middle of its header. */
+export function NewViewSwitch() {
+  const view = useLayout((layout) => layout.newView)
+  const setNewView = useLayout((layout) => layout.setNewView)
+
+  return (
+    <ToggleGroup
+      aria-label="New thread or Board"
+      value={[view]}
+      onValueChange={(pressed) => {
+        const next = pressed.at(-1)
+        if (next === 'compose' || next === 'board') setNewView(next)
+      }}
+      className="flex-none no-drag-region"
+    >
+      <ToggleGroupItem value="compose">New thread</ToggleGroupItem>
+      <ToggleGroupItem value="board">Board</ToggleGroupItem>
+    </ToggleGroup>
+  )
 }
 
 /** With room for one column, the two threads as a switch: the one shown and the other. */

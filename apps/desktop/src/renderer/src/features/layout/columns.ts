@@ -63,7 +63,11 @@ export interface Layout {
   readonly tools: Readonly<Partial<Record<string, Tools>>>
   readonly maximized: { slot: Slot; card: CardId } | null
   readonly nextTabId: number
+  /** What the new-thread screen shows: the composer or every project's Board, never both. */
+  readonly newView: NewView
 }
+
+export type NewView = 'compose' | 'board'
 
 /** The new-thread screen's tools, kept apart from any thread's. */
 const NEW_SCREEN = ''
@@ -89,6 +93,7 @@ export function createLayout(): Layout {
     tools: {},
     maximized: null,
     nextTabId: 1,
+    newView: 'compose',
   }
 }
 
@@ -223,12 +228,18 @@ export function focusSlot(layout: Layout, slot: Slot): Layout {
 /** Opens the new-thread screen: the one already open, else in the focused column. */
 export function openNewScreen(layout: Layout, now = Date.now()): Layout {
   const shown = slotOf(layout, null)
-  if (shown !== undefined) return focusSlot(layout, shown)
+  if (shown !== undefined) return { ...focusSlot(layout, shown), newView: 'compose' }
   const left = touch(layout, now)
   return {
     ...setColumn(left, left.focused, { thread: null, card: THREAD_CARD }),
     maximized: null,
+    newView: 'compose',
   }
+}
+
+/** Switches the new-thread screen between the composer and the Board. */
+export function setNewView(layout: Layout, view: NewView): Layout {
+  return layout.newView === view ? layout : { ...layout, newView: view }
 }
 
 /** The new-thread screen became `thread`: its column now shows it. Else `thread` opens. */
@@ -316,6 +327,9 @@ export function showTool(
 ): Layout {
   const column = columnAt(layout, slot)
   if (!column) return layout
+  // The new-thread screen has no tool cards: its Board is a view of its own.
+  if (column.thread === null)
+    return kind === 'board' && !auto ? setNewView(layout, 'board') : layout
   const tools = toolsAt(layout, slot)
   const open = findKind(tools, kind)
   if (open) {
@@ -521,6 +535,7 @@ export function moveThreadCard(
  * right it comes after the thread's whole unit, so the thread keeps its width.
  */
 export function splitCard(layout: Layout, slot: Slot, card: CardId, axis: Axis): Layout {
+  if (columnAt(layout, slot)?.thread === null) return layout
   const { tree } = toolsAt(layout, slot)
   const split =
     card === THREAD_CARD && axis === 'row'

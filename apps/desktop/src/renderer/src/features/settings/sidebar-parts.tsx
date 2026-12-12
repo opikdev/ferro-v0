@@ -62,7 +62,7 @@ export function SettingsNav() {
 
 /** Today's spend, and a way into Settings, at the foot of the sidebar. */
 /**
- * The sidebar's last card. It may be taller than its items, taking up space the groups above
+ * The sidebar's last section. It may be taller than its items, taking up space the groups above
  * leave; the items stay at its foot. `contentRef` measures the items alone.
  */
 export function SidebarFoot({
@@ -73,7 +73,7 @@ export function SidebarFoot({
   contentRef?: Ref<HTMLDivElement>
 }) {
   return (
-    <div className={cn('flex flex-none flex-col justify-end rounded-xl bg-card p-1.5', className)}>
+    <div className={cn('flex flex-none flex-col justify-end p-1.5', className)}>
       <div ref={contentRef} className="flex flex-col gap-px">
         <UpdatePill />
         <TrustReview />

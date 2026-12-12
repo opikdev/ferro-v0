@@ -32,7 +32,6 @@ import { cn } from '@/lib/utils'
 
 import { archive, setUnread, setVisibleOrder } from './act'
 import { BulkBar } from './bulk-bar'
-import { SIDEBAR_CARD } from './card'
 import { FilterNote } from './filter-menu'
 import { frozenOrder, type Group, GROUPS, grouped, isFiltered } from './order'
 import { SCROLLER, useRowMotion } from './row-motion'
@@ -46,25 +45,28 @@ const REVEAL_MS = 600
 const SKELETON_DELAY_MS = 300
 const SKELETON_WIDTHS = ['72%', '55%', '80%', '62%'] as const
 
-/** A folded card is its header alone: the label row and the card's padding. */
+/** A folded section is its header alone: the label row and the section's padding. */
 const FOLDED_PX = 38
-/** An open card shows at least its header and one row; dragged smaller, it folds. */
+/** An open section shows at least its header and one row; dragged smaller, it folds. */
 const MIN_OPEN_PX = 88
-/** The nav card's height before it's first measured. */
+/** The nav's height before it's first measured. */
 const NAV_PX = 84
-/** Where the cards' sizes are kept between launches, one layout per set of cards shown. */
+/**
+ * Where the sections' sizes are kept between launches, one layout per set of sections shown.
+ * Named for the cards they once were, so saved sizes carry over.
+ */
 const LAYOUT_ID = 'ferro.sidebar.cards'
 const NAV_PANEL = 'nav'
 /**
- * Where an open card starts, and returns to on a double-click of the gap under it. The last
- * open card has no default: it takes what the others leave.
+ * Where an open section starts, and returns to on a double-click of the gap under it. The last
+ * open section has no default: it takes what the others leave.
  */
 const DEFAULT_SIZE: Record<Group, string> = { needsYou: '45%', working: '35%', done: '35%' }
 
 /**
- * Threads by what they need from the user, a card per group, with the nav card under them.
- * Drag the gap under a card to resize it; double-click it for the default size; drag a card
- * small to fold it. Space the cards don't use goes to the nav card. An empty list says
+ * Threads by what they need from the user, a section per group, with the nav under them.
+ * Drag the gap under a section to resize it; double-click it for the default size; drag a section
+ * small to fold it. Space the sections don't use goes to the nav. An empty list says
  * nothing: there is nothing to act on.
  */
 export function ThreadList() {
@@ -101,15 +103,15 @@ export function ThreadList() {
     >
       {isFiltered(filter) && <FilterNote />}
       {!loaded && <Placeholders />}
-      {/* A new set of cards starts from the layout saved for that set. */}
+      {/* A new set of sections starts from the layout saved for that set. */}
       <Cards key={shown.join(' ')} shown={shown} groups={groups} tabStop={tabStop} />
     </div>
   )
 }
 
 /**
- * The group cards and the nav card, resizable, their sizes kept between launches. Defaults are
- * read once, on mount: the last open card has none and takes what the others leave.
+ * The group sections and the nav, resizable, their sizes kept between launches. Defaults are
+ * read once, on mount: the last open section has none and takes what the others leave.
  */
 function Cards({
   shown,
@@ -139,8 +141,8 @@ function Cards({
   const navContent = useHeight(setNavPx)
   // Which panels are at header height right now, apart from what the folds ask for.
   const [collapsed, setCollapsed] = useState(() => ({ ...folded }))
-  // The nav card may grow while every card is folded or about to be. It gives the height back
-  // only once a card has actually opened, so the height never lands in a card nobody opened.
+  // The nav may grow while every section is folded or about to be. It gives the height back
+  // only once a section has actually opened, so the height never lands in a section nobody opened.
   const navGrows = shown.every((id) => folded[id] || collapsed[id])
 
   return (
@@ -165,7 +167,7 @@ function Cards({
       <ResizablePanel
         id={NAV_PANEL}
         minSize={navPx}
-        // Only with every card folded does the nav card take the height they leave.
+        // Only with every section folded does the nav take the height they leave.
         maxSize={navGrows ? undefined : navPx}
         defaultSize={navPx}
         className="relative"
@@ -182,7 +184,7 @@ function Cards({
 
 /**
  * Measures an element's height, padding included, as it changes; returns the ref to put on it.
- * The nav card can't be dragged smaller than its items.
+ * The nav can't be dragged smaller than its items.
  */
 function useHeight(onHeight: (px: number) => void): (element: HTMLDivElement | null) => void {
   return (element) => {
@@ -207,7 +209,7 @@ function Placeholders() {
   }, [])
   if (!late) return null
   return (
-    <div aria-busy className={cn(SIDEBAR_CARD, 'flex-none p-1.5')}>
+    <div aria-busy className="flex-none p-1.5">
       <span className="sr-only">Loading threads</span>
       {SKELETON_WIDTHS.map((width) => (
         <SidebarMenuSkeleton key={width} width={width} />
@@ -217,7 +219,7 @@ function Placeholders() {
 }
 
 /**
- * A group's card in its panel. Folding it from its header or dragging it small are the same:
+ * A group's section in its panel. Folding it from its header or dragging it small are the same:
  * the panel shrinks to the header and the fold is remembered.
  */
 function GroupPanel({
@@ -230,7 +232,7 @@ function GroupPanel({
   group: Group
   threads: readonly Thread[]
   tabStop: ThreadId | undefined
-  /** Left out, the card takes whatever height the others leave. */
+  /** Left out, the section takes whatever height the others leave. */
   defaultSize: string | number | undefined
   onCollapse: (collapsed: boolean) => void
 }) {
@@ -247,8 +249,8 @@ function GroupPanel({
     const handle = panel.current
     if (handle === null || handle.isCollapsed() === folded) return
     if (folded) {
-      // A frame later, when the nav card has taken in that it may grow: folding the last open
-      // card before then would push its height into another card.
+      // A frame later, when the nav has taken in that it may grow: folding the last open
+      // section before then would push its height into another section.
       const frame = requestAnimationFrame(() => handle.collapse())
       return () => cancelAnimationFrame(frame)
     }
@@ -259,7 +261,7 @@ function GroupPanel({
     const alone = [...others].every(
       (other) => other.getBoundingClientRect().height <= FOLDED_PX + 1,
     )
-    // The only open card takes the height the nav card gave up; a card folded since it first
+    // The only open section takes the height the nav gave up; a section folded since it first
     // appeared has no earlier size to go back to.
     if (alone) handle.resize('100%')
     else if (handle.getSize().inPixels <= MIN_OPEN_PX + 1) handle.resize(DEFAULT_SIZE[group])
@@ -284,8 +286,8 @@ function GroupPanel({
       <Collapsible
         open={!folded}
         onOpenChange={(open) => setFolded(group, !open)}
-        // A flex column all the way down, so the rows scroll in whatever height the card gets.
-        className={cn(SIDEBAR_CARD, 'flex h-full min-h-0 flex-col overflow-hidden px-1.5 py-1.5')}
+        // A flex column all the way down, so the rows scroll in whatever height the section gets.
+        className="flex h-full min-h-0 flex-col overflow-hidden px-1.5 py-1.5"
       >
         <SidebarGroup className="group/head min-h-0 flex-1">
           <SidebarGroupLabel

@@ -18,7 +18,6 @@ import { cn } from '@/lib/utils'
 
 import { ArchivedList } from './archived-list'
 import { BulkBar } from './bulk-bar'
-import { SIDEBAR_CARD } from './card'
 import { DeleteDialog } from './delete-dialog'
 import { FilterMenu } from './filter-menu'
 import { toggleSidebar, useSidebarShown, useSidebarUi } from './store'
@@ -82,13 +81,12 @@ function SidebarPanel() {
   const view = useSidebarUi((ui) => ui.view)
 
   return (
-    <nav aria-label="Sidebar" className="flex min-w-0 flex-1 flex-col gap-1.5">
-      <SidebarHeader
-        className={cn(
-          SIDEBAR_CARD,
-          'h-10 flex-none flex-row items-center justify-end gap-0.5 py-0 drag-region',
-        )}
-      >
+    // One card, its sections apart by their headers and the space between them.
+    <nav
+      aria-label="Sidebar"
+      className="flex min-w-0 flex-1 flex-col gap-1.5 overflow-hidden rounded-xl bg-card"
+    >
+      <SidebarHeader className="h-10 flex-none flex-row items-center justify-end gap-0.5 py-0 drag-region">
         {!settingsOpen && (
           <div className="flex gap-0.5 no-drag-region">
             <FilterMenu />
@@ -106,17 +104,12 @@ function SidebarPanel() {
         {view === 'archived' ? <ArchivedList /> : <ThreadList />}
       </div>
       {settingsOpen && (
-        <div
-          className={cn(
-            SIDEBAR_CARD,
-            'flex min-h-0 flex-1 flex-col justify-between overflow-auto p-2',
-          )}
-        >
+        <div className="flex min-h-0 flex-1 flex-col justify-between overflow-auto p-2">
           <SettingsNav />
           <UpdatePill />
         </div>
       )}
-      {/* The thread list holds its own nav card, so it can grow into space the groups leave. */}
+      {/* The thread list holds its own nav, so it can grow into space the groups leave. */}
       {!settingsOpen && view === 'archived' && <BulkBar />}
       {!settingsOpen && view === 'archived' && <SidebarFoot className="flex-1" />}
     </nav>

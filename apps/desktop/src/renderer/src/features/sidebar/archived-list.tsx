@@ -18,10 +18,8 @@ import { unarchiveThreads } from '@/features/threads/manage'
 import { useNow } from '@/features/threads/now'
 import { ProjectTile } from '@/features/threads/project-tile'
 import { openThread, projectOf, useThreads } from '@/features/threads/store'
-import { cn } from '@/lib/utils'
 
 import { askDelete } from './act'
-import { SIDEBAR_CARD } from './card'
 import { showView, useSidebarUi } from './store'
 import { oneLine } from './truncated-title'
 
@@ -52,7 +50,7 @@ export function ArchivedList() {
   const buckets = Map.groupBy(archived ?? [], (thread) => bucketOf(thread.archivedAt ?? 0, now))
 
   return (
-    <ScrollArea fade className={cn(SIDEBAR_CARD, 'flex-[0_1_auto]')}>
+    <ScrollArea fade className="flex-[0_1_auto]">
       <div className="p-1.5">
         <p className="flex items-center gap-1 px-2 pb-1 text-[12px] text-faint">
           Archived

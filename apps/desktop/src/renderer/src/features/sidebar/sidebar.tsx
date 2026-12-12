@@ -98,7 +98,11 @@ function SidebarPanel() {
         )}
       </SidebarHeader>
       {/* Kept mounted under Settings, so its scroll and focus are there on the way back. */}
-      <div hidden={settingsOpen} className="flex min-h-0 flex-1 flex-col">
+      <div
+        hidden={settingsOpen}
+        // The archive is as tall as its rows, so the foot below fills the rest.
+        className={cn('flex min-h-0 flex-col', view === 'archived' ? 'flex-[0_1_auto]' : 'flex-1')}
+      >
         {view === 'archived' ? <ArchivedList /> : <ThreadList />}
       </div>
       {settingsOpen && (

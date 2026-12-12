@@ -23,6 +23,7 @@ import {
   THREAD_CARD,
   TOOLS_KEPT_MS,
   toolCards,
+  toggleMaximized,
   toolsAt,
 } from './columns'
 import { tabId } from './tabs'
@@ -287,6 +288,7 @@ describe('the new-thread screen', () => {
     expect(toolCards(toolsAt(board, 0))).toEqual([])
     expect(showTool(layout, 0, 'changes', 'card')).toBe(layout)
     expect(splitCard(layout, 0, THREAD_CARD, 'row')).toBe(layout)
+    expect(toggleMaximized(layout, 0, THREAD_CARD)).toBe(layout)
   })
 
   it('opens on the composer', () => {

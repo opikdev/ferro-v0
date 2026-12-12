@@ -626,6 +626,7 @@ export function resizeColumns(layout: Layout, share: number, min: number): Layou
 export function toggleMaximized(layout: Layout, slot: Slot, card: CardId): Layout {
   const { maximized } = layout
   if (maximized?.slot === slot && maximized.card === card) return { ...layout, maximized: null }
+  if (columnAt(layout, slot)?.thread === null) return layout
   const focused = focusCard(layout, slot, card)
   return { ...focused, maximized: { slot, card } }
 }

@@ -210,6 +210,8 @@ function useCardActions(slot: Slot, card: CardId): Action[] {
   const maximized = useLayout(
     (layout) => layout.maximized?.slot === slot && layout.maximized.card === card,
   )
+  // The new-thread screen is one card already; there's nothing to maximize it over.
+  const newScreen = useLayout((layout) => layout.columns[slot]?.thread === null)
   const splitCard = useLayout((layout) => layout.splitCard)
   const close = useLayout((layout) => layout.closeCard)
   const toggleMaximized = useLayout((layout) => layout.toggleMaximized)
@@ -227,7 +229,7 @@ function useCardActions(slot: Slot, card: CardId): Action[] {
       command: 'splitDown' as const,
       run: () => splitCard(slot, card, 'column'),
     },
-    {
+    (!newScreen || maximized) && {
       label: maximized ? 'Restore' : 'Maximize',
       icon: maximized ? CollapseIcon : ExpandIcon,
       command: 'maximizeCard' as const,

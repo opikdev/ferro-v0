@@ -1,13 +1,12 @@
-import type { ThreadId } from '@ferro/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { createLayout } from './layout'
+import { createLayout, openThread, showTool, toolCards, toolsAt } from './columns'
 import { migrateLayout, restoreLayout, STORAGE_VERSION, storedLayout } from './persisted'
 import { cardId } from './tree'
 
-const A: ThreadId = 'a'
+const NOW = 5
 
-const V2 = {
+const V3 = {
   tree: {
     root: {
       kind: 'split',
@@ -15,67 +14,79 @@ const V2 = {
       children: [
         { kind: 'card', id: 0 },
         { kind: 'card', id: 1 },
+        { kind: 'card', id: 2 },
       ],
-      sizes: [0.5, 0.5],
+      sizes: [0.4, 0.3, 0.3],
     },
-    nextId: 2,
+    nextId: 3,
   },
   strips: {
-    0: { tabs: [{ id: 0, kind: 'thread' }], active: 0 },
+    0: { tabs: [{ id: 0, kind: 'thread', ref: { thread: 'a' } }], active: 0 },
     1: {
       tabs: [
-        { id: 1, kind: 'thread' },
-        { id: 2, kind: 'changes' },
-        { id: 3, kind: null },
+        { id: 1, kind: 'changes', ref: 'follow' },
+        { id: 2, kind: 'shell', ref: 'follow' },
+        { id: 3, kind: 'files', ref: { thread: 'z' } },
       ],
       active: 1,
     },
+    2: {
+      tabs: [
+        { id: 4, kind: 'thread', ref: { thread: 'b' } },
+        { id: 5, kind: 'changes', ref: 'follow' },
+      ],
+      active: 0,
+    },
   },
+  anchor: 'a',
   maximized: 1,
-  nextTabId: 4,
+  nextTabId: 6,
 }
 
 describe('stored layout', () => {
-  it('binds the old global thread to the first Thread tab and lets companions follow', () => {
-    const layout = restoreLayout(migrateLayout(V2, 2, A))
+  it('turns the old free layout into the thread column with its tools, and one beside', () => {
+    const layout = restoreLayout(migrateLayout(V3, 3, NOW))
+    const tools = toolsAt(layout, 0)
 
-    expect(layout.strips[cardId(0)]?.tabs).toEqual([
-      { id: 0, kind: 'thread', ref: { thread: 'a' } },
-    ])
-    expect(layout.strips[cardId(1)]?.tabs).toEqual([
-      { id: 1, kind: null, ref: null },
-      { id: 2, kind: 'changes', ref: 'follow' },
-      { id: 3, kind: null, ref: null },
-    ])
-    expect(layout.anchor).toBe('a')
-    expect(layout.focused).toBe(0)
-  })
-
-  it('makes the first Thread tab a draft when no thread was open', () => {
-    const layout = restoreLayout(migrateLayout(V2, 2, null))
-
-    expect(layout.strips[cardId(0)]?.tabs[0]).toEqual({ id: 0, kind: 'thread', ref: null })
-  })
-
-  it('always opens restored', () => {
-    const layout = restoreLayout(migrateLayout(V2, 2, A))
-
+    expect(layout.columns.map((column) => column.thread)).toEqual(['a', 'b'])
+    expect(toolCards(tools)).toEqual([cardId(1)])
+    expect(tools.strips[cardId(1)]).toEqual({
+      tabs: [
+        { id: 1, kind: 'changes' },
+        { id: 2, kind: 'shell' },
+      ],
+      active: 1,
+    })
+    expect(tools.arranged).toBe(true)
     expect(layout.maximized).toBeNull()
   })
 
+  it('starts fresh from a layout older than the free one', () => {
+    expect(restoreLayout(migrateLayout(V3, 2, NOW))).toEqual(createLayout())
+  })
+
   it('keeps a current layout as stored', () => {
-    const layout = { ...createLayout(), anchor: A }
+    const layout = showTool(openThread(createLayout(), 'a', 'focused', NOW), 0, 'changes', 'card')
 
     expect(restoreLayout(migrateLayout(storedLayout(layout), STORAGE_VERSION))).toEqual(layout)
   })
 
   it('starts fresh from anything malformed', () => {
-    const broken = { ...storedLayout(createLayout()), strips: {} }
     const fresh = createLayout()
+    const stored = storedLayout(fresh)
 
     expect(restoreLayout('garbage')).toEqual(fresh)
     expect(restoreLayout(null)).toEqual(fresh)
-    expect(restoreLayout(broken)).toEqual(fresh)
-    expect(restoreLayout({ ...storedLayout(fresh), focused: 9 })).toEqual(fresh)
+    expect(restoreLayout({ ...stored, columns: [] })).toEqual(fresh)
+    expect(restoreLayout({ ...stored, focused: 9 })).toEqual(fresh)
+  })
+
+  it("drops a thread's tools that lost their thread card", () => {
+    const layout = showTool(openThread(createLayout(), 'a', 'focused', NOW), 0, 'changes', 'card')
+    const stored = storedLayout(layout)
+    const tools = stored.tools.a
+    const broken = tools && { ...tools, tree: { root: { kind: 'card', id: 1 }, nextId: 2 } }
+
+    expect(restoreLayout({ ...stored, tools: { a: broken } }).tools.a).toBeUndefined()
   })
 })

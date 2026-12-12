@@ -30,6 +30,13 @@ export const KEY_GROUPS: readonly { title: string; ids: readonly CommandId[] }[]
   {
     title: 'Cards and tabs',
     ids: [
+      'toggleBeside',
+      'showChanges',
+      'showFiles',
+      'showShell',
+      'showDevServer',
+      'showPreview',
+      'showBoard',
       'newTab',
       'closeTab',
       'reopenTab',
@@ -38,6 +45,7 @@ export const KEY_GROUPS: readonly { title: string; ids: readonly CommandId[] }[]
       'lastUsedTab',
       'lastTab',
       'closeCard',
+      'closeAllTools',
       'splitRight',
       'splitDown',
       'maximizeCard',

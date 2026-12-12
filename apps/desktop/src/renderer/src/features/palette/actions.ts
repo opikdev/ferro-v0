@@ -32,7 +32,8 @@ import {
 import type { IconSvgElement } from '@hugeicons/react'
 
 import { runCommand } from '@/features/commands/registry'
-import { CARD_KINDS, KIND_INFO, kindApplies, WORKTREE_KINDS } from '@/features/layout/kinds'
+import { SHOW_COMMAND } from '@/features/layout/column-header'
+import { KIND_INFO, kindApplies, TOOL_KINDS } from '@/features/layout/kinds'
 import { PRESET_IDS, PRESETS } from '@/features/layout/presets'
 import { useLayout } from '@/features/layout/store'
 import { merge, ship } from '@/features/line/store'
@@ -65,7 +66,9 @@ export interface ActionContext {
 
 /** The card and tab commands the palette can offer, each only while it can run. */
 const CARD_ACTIONS: readonly { command: CommandId; icon: IconSvgElement }[] = [
+  { command: 'toggleBeside', icon: LayoutTwoColumnIcon },
   { command: 'newTab', icon: PlusSignIcon },
+  { command: 'closeAllTools', icon: Cancel01Icon },
   { command: 'splitRight', icon: LayoutTwoColumnIcon },
   { command: 'splitDown', icon: LayoutTwoRowIcon },
   { command: 'maximizeCard', icon: ExpandIcon },
@@ -102,9 +105,10 @@ function general({ threads, updatable }: ActionContext): Item[] {
   const all: (Item | false)[] = [
     command('newThread', PencilEdit02Icon, () => newThread()),
     waiting && command('nextNeedsYou', Notification01Icon, openNextWaiting),
-    plainAction('board', 'Open the board', KIND_INFO.board.icon, () =>
-      useLayout.getState().show('board'),
-    ),
+    {
+      ...command('showBoard', KIND_INFO.board.icon, () => useLayout.getState().show('board')),
+      id: 'board',
+    },
     plainAction('project', 'Add a project', FolderAddIcon, () => openAddProject()),
     command('toggleSidebar', LayoutLeftIcon, toggleSidebar),
     // The menu's "Settings…" promises a window; here it's just where to go.
@@ -119,17 +123,10 @@ function cards({ cardCommands, anchor, projects }: ActionContext): Item[] {
   const commands = CARD_ACTIONS.filter((each) => cardCommands.includes(each.command)).map((each) =>
     command(each.command, each.icon),
   )
-  const kinds = CARD_KINDS.filter(
-    (kind) =>
-      kind !== 'thread' &&
-      kind !== 'board' &&
-      anchor !== undefined &&
-      WORKTREE_KINDS.has(kind) &&
-      kindApplies(kind, anchor, projects),
+  const kinds = TOOL_KINDS.filter(
+    (kind) => kind !== 'board' && anchor !== undefined && kindApplies(kind, anchor, projects),
   ).map((kind) =>
-    plainAction(`show:${kind}`, `Open ${KIND_INFO[kind].label}`, KIND_INFO[kind].icon, () =>
-      useLayout.getState().show(kind),
-    ),
+    command(SHOW_COMMAND[kind], KIND_INFO[kind].icon, () => useLayout.getState().show(kind)),
   )
   const presets = PRESET_IDS.filter(
     (preset) =>
@@ -139,9 +136,7 @@ function cards({ cardCommands, anchor, projects }: ActionContext): Item[] {
     group: 'Actions',
     label: PRESETS[preset].label,
     lead: { type: 'icon', icon: DashboardSquare01Icon },
-    aside: ['thread' as const, ...PRESETS[preset].kinds]
-      .map((kind) => KIND_INFO[kind].label)
-      .join(' · '),
+    aside: ['Thread', ...PRESETS[preset].kinds.map((kind) => KIND_INFO[kind].label)].join(' · '),
     run: () => useLayout.getState().applyPreset(preset),
   }))
   return [...commands, ...kinds, ...presets]

@@ -5,12 +5,11 @@ import {
   FileDiffIcon,
   FolderTreeIcon,
   KanbanIcon,
-  Message01Icon,
   ServerStack01Icon,
 } from '@hugeicons/core-free-icons'
 import type { IconSvgElement } from '@hugeicons/react'
 
-import type { CardKind } from './tabs'
+import type { ToolKind } from './tabs'
 
 interface KindInfo {
   label: string
@@ -21,7 +20,7 @@ interface KindInfo {
 }
 
 /** Kinds that show a thread's worktree, which a goal doesn't have: its tasks each do. */
-export const WORKTREE_KINDS: ReadonlySet<CardKind> = new Set([
+export const WORKTREE_KINDS: ReadonlySet<ToolKind> = new Set([
   'changes',
   'files',
   'shell',
@@ -29,45 +28,47 @@ export const WORKTREE_KINDS: ReadonlySet<CardKind> = new Set([
   'preview',
 ])
 
-/** Whether `kind` can show anything for `thread`: a goal has no worktree, a plain folder no changes. */
+/**
+ * Whether `kind` can show anything for `thread`: a goal has no worktree, a plain folder no
+ * changes, and the new-thread screen (`null`) has only the Board.
+ */
 export function kindApplies(
-  kind: CardKind,
-  thread: Pick<Thread, 'kind' | 'project'>,
+  kind: ToolKind,
+  thread: Pick<Thread, 'kind' | 'project'> | null,
   projects: readonly Project[],
 ): boolean {
+  if (thread === null) return kind === 'board'
   if (thread.kind === 'goal' && WORKTREE_KINDS.has(kind)) return false
   const plain = projects.find((project) => project.id === thread.project)?.defaultBranch === null
   return !(plain && kind === 'changes')
 }
 
-export const CARD_KINDS: readonly CardKind[] = [
-  'thread',
-  'board',
+/** In header and ⌘⌥1–6 order: review first, then the worktree, then the project's tasks. */
+export const TOOL_KINDS: readonly ToolKind[] = [
   'changes',
   'files',
   'shell',
   'devServer',
   'preview',
+  'board',
 ]
 
-export const KIND_INFO: Readonly<Record<CardKind, KindInfo>> = {
-  thread: {
-    label: 'Thread',
-    icon: Message01Icon,
-    purpose: 'Talk to your agents',
-    empty: { title: 'No thread open', hint: 'Threads you start or open show here.' },
-  },
+export function isToolKind(value: unknown): value is ToolKind {
+  return TOOL_KINDS.some((kind) => kind === value)
+}
+
+export const KIND_INFO: Readonly<Record<ToolKind, KindInfo>> = {
   board: {
     label: 'Board',
     icon: KanbanIcon,
-    purpose: "Follow a goal's tasks, or a project's work",
-    empty: { title: 'Nothing on the board', hint: "A thread's goal or project shows here." },
+    purpose: "Follow the project's tasks",
+    empty: { title: 'Nothing on the board', hint: "The thread's project shows here." },
   },
   changes: {
     label: 'Changes',
     icon: FileDiffIcon,
     purpose: 'Review edits turn by turn',
-    empty: { title: 'No changes yet', hint: "Edits from this card's thread show here." },
+    empty: { title: 'No changes yet', hint: "The thread's edits show here." },
   },
   files: {
     label: 'Files',

@@ -15,8 +15,8 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
 import { useDaemonStatus } from '@/features/daemon/status'
-import { shownThreads, type Placement } from '@/features/layout/layout'
-import { useLayout } from '@/features/layout/store'
+import type { Placement } from '@/features/layout/columns'
+import { useLayout, visibleThreads } from '@/features/layout/store'
 import { showError } from '@/features/notices/show'
 
 import { dropThreadDraft } from './drafts'
@@ -80,7 +80,7 @@ export function syncThreads(): () => void {
   })
   if (useDaemonStatus.getState().state === 'connected') void attempt(refresh)
   const stopShown = useLayout.subscribe((layout, previous) => {
-    if (layout.strips !== previous.strips || layout.tree !== previous.tree) look()
+    if (layout.columns !== previous.columns || layout.shown !== previous.shown) look()
   })
   look()
   return () => {
@@ -90,12 +90,12 @@ export function syncThreads(): () => void {
   }
 }
 
-/** The threads Thread tabs showed last time the layout changed. */
+/** The threads the columns showed last time the layout changed. */
 let lastShown: readonly ThreadId[] = []
 
 /** Marks threads that came on screen seen, and loads any whose transcript isn't here yet. */
 function look(): void {
-  const shown = shownThreads(useLayout.getState())
+  const shown = visibleThreads(useLayout.getState())
   const arrived = shown.filter((id) => !lastShown.includes(id))
   lastShown = shown
   const { seen, transcripts, threads, loaded } = useThreads.getState()
@@ -119,7 +119,7 @@ function look(): void {
  */
 export function newThread(project?: ProjectId, agent?: string): void {
   useThreads.setState({ composeProject: project ?? null, composeAgent: agent ?? null })
-  useLayout.getState().newDraft()
+  useLayout.getState().newScreen()
 }
 
 export function chooseComposeAgent(agent: string | null): void {
@@ -131,10 +131,10 @@ export function chooseComposeProject(project: ProjectId): void {
 }
 
 export function closeNewThread(): void {
-  useLayout.getState().closeDraft()
+  useLayout.getState().closeNewScreen()
 }
 
-/** Shows thread `id`, by default in place of the thread the user is in. */
+/** Shows thread `id`, by default in place of the thread the user is in, or `'beside'` it. */
 export function openThread(id: ThreadId, where?: Placement): void {
   useThreads.setState((state) => ({ seen: { ...state.seen, [id]: Date.now() } }))
   useLayout.getState().openThread(id, where)
@@ -159,7 +159,7 @@ export async function createThread(
   )
   if (!thread) return false
   upsertThread(thread)
-  useLayout.getState().bindDraft(thread.id)
+  useLayout.getState().bindNewScreen(thread.id)
   return true
 }
 
@@ -212,7 +212,7 @@ async function refresh(): Promise<void> {
     window.ferro.request('thread.list', null),
   ])
   // Transcripts off screen may have missed events while disconnected; they reload when shown.
-  const shown = shownThreads(useLayout.getState()).filter((id) =>
+  const shown = visibleThreads(useLayout.getState()).filter((id) =>
     threads.some((thread) => thread.id === id),
   )
   useThreads.setState((state) => ({
@@ -230,6 +230,8 @@ async function refresh(): Promise<void> {
       }),
     ),
   }))
+  // Tools kept for threads that are gone, or long unopened, go.
+  useLayout.getState().pruneTools((id) => threads.some((thread) => thread.id === id))
   await Promise.all(shown.map((id) => loadEvents(id)))
 }
 
@@ -311,7 +313,7 @@ export function upsertThread(thread: Thread): void {
   }
   useThreads.setState((state) => {
     // A thread joining the list (new, or restored from the archive) isn't news until it changes.
-    const shown = shownThreads(useLayout.getState()).includes(thread.id)
+    const shown = visibleThreads(useLayout.getState()).includes(thread.id)
     const looked = shown || state.seen[thread.id] === undefined
     const seen = looked ? { ...state.seen, [thread.id]: thread.updatedAt } : state.seen
     const others = state.threads.filter((each) => each.id !== thread.id)

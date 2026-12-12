@@ -1,9 +1,3 @@
-/**
- * A ceiling for speed, far above what a screen fits: how many cards open is up to the room
- * each keeps, so a wide display holds more than a laptop.
- */
-export const MAX_CARDS = 16
-
 export type CardId = number & { readonly brand: 'CardId' }
 export type Axis = 'row' | 'column'
 /** Where a new card goes beside the one it splits: right or below, else left or above. */
@@ -34,10 +28,9 @@ export function cardIds(node: LayoutNode): CardId[] {
   return node.kind === 'card' ? [node.id] : node.children.flatMap(cardIds)
 }
 
-/** Whether `target` is open and fewer than `MAX_CARDS` are. Room on screen is the layout's call. */
+/** Whether `target` is open; room on screen is the layout's call. */
 export function canSplit(tree: CardTree, target: CardId): boolean {
-  const ids = cardIds(tree.root)
-  return ids.length < MAX_CARDS && ids.includes(target)
+  return cardIds(tree.root).includes(target)
 }
 
 /** Opens a new card beside `target`: on the `row` or `column` axis, after it unless `side` says. */
@@ -53,6 +46,27 @@ export function splitCard(
     tree: { root: split(tree.root, target, axis, added, side), nextId: tree.nextId + 1 },
     card: added,
   }
+}
+
+/**
+ * Opens a new card at the end of the root's row, taking an even share: each card keeps its
+ * proportion of the rest.
+ */
+export function appendCard(tree: CardTree): { tree: CardTree; card: CardId } {
+  const added = cardId(tree.nextId)
+  const { root } = tree
+  const next: LayoutNode =
+    root.kind === 'split' && root.axis === 'row'
+      ? {
+          ...root,
+          children: [...root.children, card(added)],
+          sizes: [
+            ...root.sizes.map((size) => (size * root.children.length) / (root.children.length + 1)),
+            1 / (root.children.length + 1),
+          ],
+        }
+      : { kind: 'split', axis: 'row', children: [root, card(added)], sizes: [0.5, 0.5] }
+  return { tree: { root: next, nextId: tree.nextId + 1 }, card: added }
 }
 
 /** Closes `target`, unless it is the last card or isn't open. */

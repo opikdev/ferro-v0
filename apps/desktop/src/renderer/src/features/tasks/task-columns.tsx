@@ -78,8 +78,10 @@ function Card({
     <div
       {...dragTask(entry)}
       {...drop.handlers}
+      data-mine={entry.mine || undefined}
       className={cn(
         'relative flex flex-col gap-2 rounded-lg bg-raised p-2.5 hover:bg-hover',
+        entry.mine && 'bg-selected ring-1 ring-foreground/14',
         drop.over &&
           'before:absolute before:inset-x-1 before:-top-1 before:h-0.5 before:rounded-full before:bg-primary',
       )}

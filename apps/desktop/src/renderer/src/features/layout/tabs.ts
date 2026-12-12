@@ -1,44 +1,14 @@
-import type { ThreadId } from '@ferro/protocol'
-
 export type TabId = number & { readonly brand: 'TabId' }
-export type CardKind = 'thread' | 'board' | 'changes' | 'files' | 'shell' | 'devServer' | 'preview'
+export type CardKind = 'thread' | ToolKind
+/** What a tool card's tab shows, always for its column's thread. */
+export type ToolKind = 'changes' | 'files' | 'shell' | 'devServer' | 'preview' | 'board'
 
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the one place a number becomes a TabId
 export const tabId = (id: number) => id as TabId
 
-/**
- * Which thread a tab shows: its own, or `'follow'` for whichever thread the user is in. A Thread
- * tab with `null` is a draft, the new-thread composer; a picker has `null` too.
- */
-export type TabRef = { readonly thread: ThreadId } | 'follow' | null
-
-/** What a tab shows, without its id. */
-export interface TabContent {
-  /** `null` while the tab still offers the picker. */
-  readonly kind: CardKind | null
-  readonly ref: TabRef
-}
-
-export interface Tab extends TabContent {
+export interface Tab {
   readonly id: TabId
-}
-
-export const PICKER: TabContent = { kind: null, ref: null }
-export const DRAFT: TabContent = { kind: 'thread', ref: null }
-
-export function threadContent(thread: ThreadId): TabContent {
-  return { kind: 'thread', ref: { thread } }
-}
-
-/** The thread a Thread tab is bound to; drafts, pickers and companions have none. */
-export function boundThread(tab: TabContent): ThreadId | undefined {
-  return tab.kind === 'thread' && tab.ref !== null && tab.ref !== 'follow'
-    ? tab.ref.thread
-    : undefined
-}
-
-export function isDraft(tab: TabContent): boolean {
-  return tab.kind === 'thread' && tab.ref === null
+  readonly kind: ToolKind
 }
 
 /** One card's tabs: there is always at least one, and exactly one is active. */
@@ -79,14 +49,6 @@ export function moveTab(strip: TabStrip, id: TabId, index: number): TabStrip {
 export function selectTab(strip: TabStrip, id: TabId): TabStrip {
   const index = indexOfTab(strip, id)
   return index === undefined ? strip : { ...strip, active: index }
-}
-
-/** Gives tab `id` new content, keeping its place and id. */
-export function setTabContent(strip: TabStrip, id: TabId, content: TabContent): TabStrip {
-  const index = indexOfTab(strip, id)
-  if (index === undefined) return strip
-  const tabs = strip.tabs.with(index, { id, kind: content.kind, ref: content.ref })
-  return { ...strip, tabs: withFirst(tabs, strip.tabs[0]) }
 }
 
 /**

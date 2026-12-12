@@ -1,4 +1,4 @@
-import { ArrowDown01Icon, Cancel01Icon, PlusSignIcon } from '@hugeicons/core-free-icons'
+import { ArrowDown01Icon, Cancel01Icon, FoldHorizontalIcon } from '@hugeicons/core-free-icons'
 import {
   type CSSProperties,
   type DragEvent,
@@ -9,7 +9,7 @@ import {
   useState,
 } from 'react'
 
-import { Icon, IconAction } from '@/components/icon'
+import { Icon } from '@/components/icon'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
 import {
   DropdownMenu,
@@ -18,16 +18,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
 
+import { type Slot, toolsKey } from './columns'
 import { draggedOver, startDrag } from './drag'
 import { KIND_INFO } from './kinds'
-import { canCloseTab, openThreads } from './layout'
 import { useLayout } from './store'
 import { TabMenuItems } from './tab-menu'
-import { type TabTitle, tabTitle } from './tab-title'
-import { activeTab, type Tab, type TabStrip } from './tabs'
+import { activeTab, type Tab, type TabId, type TabStrip } from './tabs'
 import type { CardId } from './tree'
 
 /** How far from an edge the strip fades the tabs it scrolls past. */
@@ -40,36 +38,31 @@ function slotAt(event: DragEvent, index: number): number {
   return event.clientX < rect.left + rect.width / 2 ? index : index + 1
 }
 
-/** Each tab's title, kept in step with the threads it names. */
-function useTitles(strip: TabStrip): TabTitle[] {
-  const threads = useThreads((state) => state.threads)
-  const loaded = useThreads((state) => state.loaded)
-  const anchor = useLayout((layout) => layout.anchor)
-  const several = useLayout((layout) => openThreads(layout).length > 1)
-  return strip.tabs.map((tab) => tabTitle(tab, { threads, anchor, loaded, several }))
-}
-
 interface TabStripViewProps {
+  slot: Slot
+  /** The card drawing the strip; `SHEET_CARD` for the sheet. */
   card: CardId
   strip: TabStrip
+  /** Tabs of cards with no room to show, drawn here until there is. */
+  folded: ReadonlySet<TabId>
   /** Idle labels step back in cards the user isn't in. */
   focused: boolean
 }
 
 /**
- * The card's tabs, then + for a new one. When they don't fit they scroll, and a list of them all
- * shows at the end. Drag a tab to reorder it or onto another card's tabs to move it there.
+ * A tool card's tabs. When they don't fit they scroll, and a list of them all shows at the end.
+ * Drag a tab to reorder it, or onto another tool card of the column to move it there.
  */
-export function TabStripView({ card, strip, focused }: TabStripViewProps) {
+export function TabStripView({ slot, card, strip, folded, focused }: TabStripViewProps) {
   const moveTab = useLayout((layout) => layout.moveTab)
-  const openThread = useLayout((layout) => layout.openThread)
-  const openTab = useLayout((layout) => layout.openTab)
   const selectTab = useLayout((layout) => layout.selectTab)
+  const column = useLayout((layout) => toolsKey(layout.columns[slot]?.thread ?? null))
   const [dropIndex, setDropIndex] = useState<number | null>(null)
   const [fade, setFade] = useState({ start: false, end: false })
   const scroller = useRef<HTMLDivElement>(null)
-  const titles = useTitles(strip)
   const active = activeTab(strip).id
+  // Folded tabs come after the card's own; a drop lands among the own ones.
+  const own = strip.tabs.filter((tab) => !folded.has(tab.id)).length
 
   const measure = () => {
     const element = scroller.current
@@ -96,20 +89,25 @@ export function TabStripView({ card, strip, focused }: TabStripViewProps) {
       ?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' })
   }, [active])
 
+  const ours = (event: DragEvent) => {
+    const dragged = draggedOver(event)
+    return dragged && 'tab' in dragged && dragged.column === column ? dragged : null
+  }
+
   const allowDrop = (event: DragEvent, index: number) => {
-    if (!draggedOver(event)) return
+    if (!ours(event)) return
     event.preventDefault()
     event.dataTransfer.dropEffect = 'move'
-    setDropIndex(index)
+    setDropIndex(Math.min(index, own))
   }
 
   const drop = (event: DragEvent, index: number) => {
+    const dragged = ours(event)
+    setDropIndex(null)
+    if (!dragged) return
     event.preventDefault()
     event.stopPropagation()
-    setDropIndex(null)
-    const dragged = draggedOver(event)
-    if (dragged && 'thread' in dragged) openThread(dragged.thread, { card, index })
-    else if (dragged) moveTab(dragged.tab, card, index)
+    moveTab(slot, dragged.tab, card, Math.min(index, own))
   }
 
   // A roving tablist: arrows move focus, Enter or Space opens, Delete closes.
@@ -128,7 +126,7 @@ export function TabStripView({ card, strip, focused }: TabStripViewProps) {
       tabs[(target + tabs.length) % tabs.length]?.focus()
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       const tab = strip.tabs[at]
-      if (tab) useLayout.getState().closeTab(card, tab.id)
+      if (tab) useLayout.getState().closeTab(slot, tab.id)
     } else return
     event.preventDefault()
   }
@@ -141,14 +139,14 @@ export function TabStripView({ card, strip, focused }: TabStripViewProps) {
   return (
     <div
       className="flex min-w-0 flex-1 items-center gap-0.5"
-      onDragOver={(event) => allowDrop(event, strip.tabs.length)}
+      onDragOver={(event) => allowDrop(event, own)}
       onDragLeave={() => setDropIndex(null)}
-      onDrop={(event) => drop(event, strip.tabs.length)}
+      onDrop={(event) => drop(event, own)}
     >
       <div
         ref={scroller}
         role="tablist"
-        aria-label="Card tabs"
+        aria-label="Tools"
         tabIndex={-1}
         onKeyDown={onKeyDown}
         onScroll={measure}
@@ -158,10 +156,12 @@ export function TabStripView({ card, strip, focused }: TabStripViewProps) {
         {strip.tabs.map((tab, index) => (
           <TabButton
             key={tab.id}
+            slot={slot}
             card={card}
             tab={tab}
-            title={titles[index] ?? tabTitle(tab, { threads: [], anchor: null, loaded: false })}
+            column={column}
             selected={tab.id === active}
+            folded={folded.has(tab.id)}
             dim={!focused}
             dropBefore={dropIndex === index}
             onDragOver={(event) => {
@@ -173,13 +173,6 @@ export function TabStripView({ card, strip, focused }: TabStripViewProps) {
         ))}
         {dropIndex === strip.tabs.length && <InsertLine />}
       </div>
-      <IconAction
-        icon={PlusSignIcon}
-        label="New tab"
-        command="newTab"
-        onClick={() => openTab(card)}
-        className="flex-none no-drag-region"
-      />
       {(fade.start || fade.end) && (
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -189,10 +182,10 @@ export function TabStripView({ card, strip, focused }: TabStripViewProps) {
             <Icon icon={ArrowDown01Icon} />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {strip.tabs.map((tab, index) => (
-              <DropdownMenuItem key={tab.id} onClick={() => selectTab(card, tab.id)}>
-                <Icon icon={tab.kind ? KIND_INFO[tab.kind].icon : PlusSignIcon} />
-                <span className="min-w-0 flex-1 truncate">{titles[index]?.label}</span>
+            {strip.tabs.map((tab) => (
+              <DropdownMenuItem key={tab.id} onClick={() => selectTab(slot, card, tab.id)}>
+                <Icon icon={KIND_INFO[tab.kind].icon} />
+                <span className="min-w-0 flex-1 truncate">{KIND_INFO[tab.kind].label}</span>
                 {tab.id === active && (
                   <span className="size-1.5 flex-none rounded-full bg-foreground">
                     <span className="sr-only">Showing</span>
@@ -213,10 +206,12 @@ function InsertLine() {
 }
 
 interface TabButtonProps {
+  slot: Slot
   card: CardId
   tab: Tab
-  title: TabTitle
+  column: string
   selected: boolean
+  folded: boolean
   dim: boolean
   dropBefore: boolean
   onDragOver: (event: DragEvent<HTMLDivElement>) => void
@@ -224,10 +219,12 @@ interface TabButtonProps {
 }
 
 function TabButton({
+  slot,
   card,
   tab,
-  title,
+  column,
   selected,
+  folded,
   dim,
   dropBefore,
   onDragOver,
@@ -235,9 +232,8 @@ function TabButton({
 }: TabButtonProps) {
   const selectTab = useLayout((layout) => layout.selectTab)
   const closeTab = useLayout((layout) => layout.closeTab)
-  const closable = useLayout((layout) => canCloseTab(layout, card, tab.id))
   const [menuOpen, setMenuOpen] = useState(false)
-  const info = tab.kind ? KIND_INFO[tab.kind] : undefined
+  const info = KIND_INFO[tab.kind]
   const idle = dim ? 'text-faint' : 'text-muted-foreground'
 
   return (
@@ -251,11 +247,10 @@ function TabButton({
               onDragOver={onDragOver}
               onDrop={onDrop}
               className={cn(
-                'group/tab relative flex h-7 max-w-50 min-w-30 shrink items-center rounded-md no-drag-region',
+                'group/tab relative flex h-7 max-w-44 min-w-24 shrink items-center rounded-md no-drag-region',
                 selected
                   ? 'bg-raised text-foreground'
                   : cn('hover:bg-hover hover:text-subtle-foreground', idle),
-                title.muted && 'text-faint',
               )}
             />
           }
@@ -266,72 +261,49 @@ function TabButton({
                 <button
                   type="button"
                   role="tab"
-                  aria-label={
-                    title.mark ? `${title.label}, ${MARK_WORDS[title.mark]}` : title.label
-                  }
+                  aria-label={folded ? `${info.label}, folded here for room` : info.label}
                   aria-selected={selected}
                   tabIndex={selected ? 0 : -1}
-                  draggable
-                  onDragStart={(event) => startDrag(event, { tab: tab.id, kind: tab.kind })}
-                  onClick={() => selectTab(card, tab.id)}
+                  draggable={!folded}
+                  onDragStart={(event) => startDrag(event, { tab: tab.id, column })}
+                  onClick={() => selectTab(slot, card, tab.id)}
                   // The middle button closes, as in a browser; holding it down mustn't autoscroll.
                   onMouseDown={(event) => {
                     if (event.button === 1) event.preventDefault()
                   }}
                   onAuxClick={(event) => {
-                    if (event.button === 1 && closable) closeTab(card, tab.id)
+                    if (event.button === 1) closeTab(slot, tab.id)
                   }}
                   // Room for × always, so a tab keeps its width when hovering shows it.
-                  className={cn(
-                    'flex h-full min-w-0 flex-1 items-center gap-1.5 px-2.5',
-                    closable && 'pr-6.5',
-                  )}
+                  className="flex h-full min-w-0 flex-1 items-center gap-1.5 px-2.5 pr-6.5"
                 />
               }
             >
-              <Icon icon={info?.icon ?? PlusSignIcon} />
-              <span className="min-w-0 truncate">{title.label}</span>
-              {title.mark && <Mark mark={title.mark} />}
+              <Icon icon={info.icon} />
+              <span className="min-w-0 truncate">{info.label}</span>
+              {folded && <Icon icon={FoldHorizontalIcon} size="xs" className="text-faint" />}
             </TooltipTrigger>
-            <TooltipContent>{title.hint}</TooltipContent>
+            <TooltipContent>
+              {folded ? `${info.purpose}. Its card returns when there's room.` : info.purpose}
+            </TooltipContent>
           </Tooltip>
-          {closable && (
-            <button
-              type="button"
-              aria-label={`Close ${title.label}`}
-              tabIndex={-1}
-              onClick={() => closeTab(card, tab.id)}
-              className={cn(
-                'absolute right-1 grid size-5 place-items-center rounded-xs text-subtle-foreground group-hover/tab:opacity-100 hover:text-foreground',
-                selected ? 'opacity-100' : 'opacity-0',
-              )}
-            >
-              <Icon icon={Cancel01Icon} className="size-3" />
-            </button>
-          )}
+          <button
+            type="button"
+            aria-label={`Close ${info.label}`}
+            tabIndex={-1}
+            onClick={() => closeTab(slot, tab.id)}
+            className={cn(
+              'absolute right-1 grid size-5 place-items-center rounded-xs text-subtle-foreground group-hover/tab:opacity-100 hover:text-foreground',
+              selected ? 'opacity-100' : 'opacity-0',
+            )}
+          >
+            <Icon icon={Cancel01Icon} className="size-3" />
+          </button>
         </ContextMenuTrigger>
         <ContextMenuContent>
-          <TabMenuItems card={card} tab={tab} onDone={() => setMenuOpen(false)} />
+          <TabMenuItems slot={slot} card={card} tab={tab} onDone={() => setMenuOpen(false)} />
         </ContextMenuContent>
       </ContextMenu>
     </>
-  )
-}
-
-const MARK_WORDS: Readonly<Record<NonNullable<TabTitle['mark']>, string>> = {
-  needsYou: 'needs you',
-  working: 'working',
-}
-
-/** A thread that needs the user, or is working; the tab's name says it in words. */
-function Mark({ mark }: { mark: NonNullable<TabTitle['mark']> }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        'size-1.5 flex-none rounded-full',
-        mark === 'needsYou' ? 'bg-attention' : 'bg-progress',
-      )}
-    />
   )
 }

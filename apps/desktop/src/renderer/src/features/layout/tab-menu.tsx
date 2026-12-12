@@ -7,15 +7,13 @@ import {
   DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useKeys } from '@/features/commands/use-keymap'
-import { useThread, useThreads } from '@/features/threads/store'
 
 import { type CommandId, formatChord } from '../../../../shared/commands'
-import { canCloseTab, openThreads, stripOf } from './layout'
-import { canSplitCard } from './room'
+import { cardOfTab, type Slot, toolCards, toolsAt, toolsKey } from './columns'
+import { KIND_INFO } from './kinds'
 import { useLayout } from './store'
-import { shorten, tabTitle } from './tab-title'
 import { activeTab, type Tab } from './tabs'
-import { type CardId, cardIds } from './tree'
+import type { CardId } from './tree'
 
 function Keys({ command }: { command: CommandId }) {
   const [keys] = useKeys(command)
@@ -23,25 +21,26 @@ function Keys({ command }: { command: CommandId }) {
 }
 
 interface TabMenuItemsProps {
+  slot: Slot
+  /** The card the tab is drawn in, which a folded tab isn't its own. */
   card: CardId
   tab: Tab
   onDone: () => void
 }
 
-/** What a tab offers on right-click; items that can't run here are left out. */
-export function TabMenuItems({ card, tab, onDone }: TabMenuItemsProps) {
+/** What a tool tab offers on right-click; items that can't run here are left out. */
+export function TabMenuItems({ slot, tab, onDone }: TabMenuItemsProps) {
   const layout = useLayout()
-  const threads = useThreads((state) => state.threads)
-  const loaded = useThreads((state) => state.loaded)
-  const anchor = useThread(layout.anchor)
-  const tabs = stripOf(layout, card)?.tabs ?? []
+  const tools = toolsAt(layout, slot)
+  const owner = cardOfTab(tools, tab.id)
+  const drawn = layout.views[slot]
+  const own = owner !== undefined && drawn?.sheet === null && !drawn.folded.has(tab.id)
+  const tabs = (owner === undefined ? undefined : tools.strips[owner]?.tabs) ?? []
   const at = tabs.findIndex((each) => each.id === tab.id)
   const several = tabs.length > 1
-  const others = cardIds(layout.tree.root).filter((each) => each !== card)
-  const splits = (axis: 'row' | 'column') =>
-    several && canSplitCard(layout, card, axis, layout.area, tab.kind)
-  const companion = tab.kind !== null && tab.kind !== 'thread'
-  const pinned = tab.ref !== null && tab.ref !== 'follow'
+  const others = own ? toolCards(tools).filter((each) => each !== owner && drawn.strips[each]) : []
+  const key = toolsKey(layout.columns[slot]?.thread ?? null)
+  const reopens = layout.closed.some((entry) => entry.key === key)
   const run = (action: () => void) => () => {
     action()
     onDone()
@@ -49,30 +48,28 @@ export function TabMenuItems({ card, tab, onDone }: TabMenuItemsProps) {
 
   return (
     <>
-      {canCloseTab(layout, card, tab.id) && (
-        <DropdownMenuItem onClick={run(() => layout.closeTab(card, tab.id))}>
-          Close
-          <Keys command="closeTab" />
-        </DropdownMenuItem>
-      )}
-      {several && (
-        <DropdownMenuItem onClick={run(() => layout.closeOthers(card, tab.id))}>
+      <DropdownMenuItem onClick={run(() => layout.closeTab(slot, tab.id))}>
+        Close
+        <Keys command="closeTab" />
+      </DropdownMenuItem>
+      {own && several && (
+        <DropdownMenuItem onClick={run(() => layout.closeOthers(slot, owner, tab.id))}>
           Close others
         </DropdownMenuItem>
       )}
-      {at >= 0 && at < tabs.length - 1 && (
-        <DropdownMenuItem onClick={run(() => layout.closeAfter(card, tab.id))}>
+      {own && at >= 0 && at < tabs.length - 1 && (
+        <DropdownMenuItem onClick={run(() => layout.closeAfter(slot, owner, tab.id))}>
           Close to the right
         </DropdownMenuItem>
       )}
-      {(splits('row') || splits('column') || others.length > 0) && <DropdownMenuSeparator />}
-      {splits('row') && (
-        <DropdownMenuItem onClick={run(() => layout.moveTabBeside(tab.id, card, 'row'))}>
+      {own && (several || others.length > 0) && <DropdownMenuSeparator />}
+      {own && several && (
+        <DropdownMenuItem onClick={run(() => layout.moveTabBeside(slot, tab.id, owner, 'row'))}>
           Split right
         </DropdownMenuItem>
       )}
-      {splits('column') && (
-        <DropdownMenuItem onClick={run(() => layout.moveTabBeside(tab.id, card, 'column'))}>
+      {own && several && (
+        <DropdownMenuItem onClick={run(() => layout.moveTabBeside(slot, tab.id, owner, 'column'))}>
           Split down
         </DropdownMenuItem>
       )}
@@ -81,46 +78,21 @@ export function TabMenuItems({ card, tab, onDone }: TabMenuItemsProps) {
           <DropdownMenuSubTrigger>Move to card</DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
             {others.map((other) => {
-              const strip = stripOf(layout, other)
+              const strip = tools.strips[other]
               const shown = strip && activeTab(strip)
-              const label = shown
-                ? tabTitle(shown, {
-                    threads,
-                    anchor: layout.anchor,
-                    loaded,
-                    several: openThreads(layout).length > 1,
-                  }).label
-                : 'Card'
               return (
                 <DropdownMenuItem
                   key={other}
-                  onClick={run(() => layout.moveTab(tab.id, other, Number.POSITIVE_INFINITY))}
+                  onClick={run(() => layout.moveTab(slot, tab.id, other, Number.POSITIVE_INFINITY))}
                 >
-                  {label}
+                  {shown ? KIND_INFO[shown.kind].label : 'Card'}
                 </DropdownMenuItem>
               )
             })}
           </DropdownMenuSubContent>
         </DropdownMenuSub>
       )}
-      {companion && (pinned || anchor) && <DropdownMenuSeparator />}
-      {companion && !pinned && anchor && (
-        <DropdownMenuItem
-          onClick={run(() =>
-            layout.setTab(card, tab.id, { kind: tab.kind, ref: { thread: anchor.id } }),
-          )}
-        >
-          Pin to {shorten(anchor.title)}
-        </DropdownMenuItem>
-      )}
-      {companion && pinned && (
-        <DropdownMenuItem
-          onClick={run(() => layout.setTab(card, tab.id, { kind: tab.kind, ref: 'follow' }))}
-        >
-          Follow the thread you’re in
-        </DropdownMenuItem>
-      )}
-      {layout.closed.length > 0 && (
+      {reopens && (
         <>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={run(layout.reopenClosed)}>

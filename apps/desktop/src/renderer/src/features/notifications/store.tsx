@@ -2,8 +2,7 @@ import type { Answer, BudgetWarned, Notice, Thread, ThreadId, ThreadState } from
 import { create } from 'zustand'
 
 import { type ToastAction, toast } from '@/components/ui/toast'
-import { shownThreads } from '@/features/layout/layout'
-import { useLayout } from '@/features/layout/store'
+import { useLayout, visibleThreads } from '@/features/layout/store'
 import { openSettings } from '@/features/settings/store'
 import { openThread, useThreads } from '@/features/threads/store'
 
@@ -193,7 +192,7 @@ export function startNotifications(): () => void {
     const note = noteFor(states.get(thread.id), thread)
     states.set(thread.id, thread.state)
     if (!note || !inWindow(note.kind)) return
-    if (!shownThreads(useLayout.getState()).includes(thread.id)) showToast(thread, note)
+    if (!visibleThreads(useLayout.getState()).includes(thread.id)) showToast(thread, note)
   })
   // A click can come before the threads have loaded, in a window it just opened.
   let pending: ThreadId | null = null
@@ -210,7 +209,7 @@ export function startNotifications(): () => void {
   const stopShown = useThreads.subscribe(({ threads }) => {
     remember(threads)
     if (pending !== null && threads.some((each) => each.id === pending)) open(pending)
-    for (const shown of shownThreads(useLayout.getState())) toast.close(toastId(shown))
+    for (const shown of visibleThreads(useLayout.getState())) toast.close(toastId(shown))
   })
 
   return () => {

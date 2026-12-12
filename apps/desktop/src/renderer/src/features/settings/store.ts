@@ -2,7 +2,7 @@ import type { Notice, ProjectId, Settings } from '@ferro/protocol'
 import { create } from 'zustand'
 
 import { useDaemonStatus } from '@/features/daemon/status'
-import { findDraft } from '@/features/layout/layout'
+import { focusedColumn } from '@/features/layout/columns'
 import { useLayout } from '@/features/layout/store'
 import { attempt, useThreads } from '@/features/threads/store'
 
@@ -79,8 +79,8 @@ export function syncSettings(): () => void {
   })
   // So does starting a new one.
   const stopDraft = useLayout.subscribe((layout, previous) => {
-    const draft = findDraft(layout)
-    if (draft && draft.tab.id !== findDraft(previous)?.tab.id) closeSettings()
+    const composing = focusedColumn(layout).thread === null
+    if (composing && focusedColumn(previous) !== focusedColumn(layout)) closeSettings()
   })
   return () => {
     stopNotices()

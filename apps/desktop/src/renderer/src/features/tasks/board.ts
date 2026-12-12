@@ -1,6 +1,6 @@
-import type { EditTask, Priority, Project, Task, TaskStatus, Thread } from '@ferro/protocol'
+import type { EditTask, Priority, Project, Task, TaskId, TaskStatus, Thread } from '@ferro/protocol'
 
-import { isClosed } from './progress'
+import { goalTaskOf, isClosed } from './progress'
 
 /** What the user can change on a task that hasn't started, as ferrod takes them. */
 export type TaskFields = Omit<EditTask, 'task'>
@@ -150,19 +150,34 @@ export interface Entry {
   task: Task
   thread: Thread | undefined
   group: Group
+  /** One of the tasks of the thread the Board is beside, which it marks. */
+  mine: boolean
 }
 
-/** The project's tasks, most urgent first. */
+/** The tasks a thread works on: its own, and for a goal, the pieces it was split into. */
+export function threadTasks(thread: Thread, tasks: readonly Task[]): ReadonlySet<TaskId> {
+  const goal = thread.kind === 'goal' ? goalTaskOf(thread, tasks) : undefined
+  return new Set(
+    tasks
+      .filter(
+        (task) => task.thread === thread.id || (goal !== undefined && task.parent === goal.id),
+      )
+      .map((task) => task.id),
+  )
+}
+
+/** The tasks of `project`, or of every project when `null`, most urgent first. */
 export function entriesOf(
-  project: string,
+  project: string | null,
   tasks: readonly Task[],
   threads: readonly Thread[],
+  mine: ReadonlySet<TaskId> = new Set(),
 ): Entry[] {
   return tasks
-    .filter((task) => task.project === project)
+    .filter((task) => project === null || task.project === project)
     .toSorted(byPriority)
     .map((task) => {
       const thread = threads.find((each) => each.id === task.thread)
-      return { task, thread, group: groupOf(task, thread) }
+      return { task, thread, group: groupOf(task, thread), mine: mine.has(task.id) }
     })
 }

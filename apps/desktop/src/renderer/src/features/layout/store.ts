@@ -1,38 +1,43 @@
 import type { ThreadId } from '@ferro/protocol'
 import { create } from 'zustand'
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
-import { useShallow } from 'zustand/react/shallow'
 
 import {
-  allTabs,
-  bindDraft,
-  canCloseCard,
-  canCloseTab,
+  bindNewScreen,
+  cardOfTab,
+  closeAllTools,
   closeCard,
+  closeColumn,
   closeOtherTabs,
   closeTab,
   closeTabsAfter,
+  columnAt,
   createLayout,
   evenSplit,
   focusCard,
-  focusedTab,
+  focusedColumn,
+  focusSlot,
   type Layout,
+  layOutTools,
   moveTab,
   moveTabBeside,
-  newDraft,
-  openTab,
+  openNewScreen,
   openThread,
-  openThreads,
   type Placement,
+  pruneTools,
   releaseThreads,
+  resizeColumns,
   resizeSplit,
   selectTab,
-  setTab,
-  showKind,
-  splitCard,
-  stripOf,
+  showTool,
+  type Slot,
+  splitFocused,
+  THREAD_CARD,
   toggleMaximized,
-} from './layout'
+  toolCards,
+  toolsAt,
+  toolsKey,
+} from './columns'
 import { MOTION_MS } from './motion'
 import {
   migrateLayout,
@@ -41,13 +46,22 @@ import {
   type StoredLayout,
   storedLayout,
 } from './persisted'
-import { applyPreset, type Preset } from './presets'
-import { type Area, canSplitCard } from './room'
-import { activeTab, boundThread, type CardKind, isDraft, type TabContent, type TabId } from './tabs'
-import { type Axis, type CardId, cardIds, type Side } from './tree'
+import { PRESETS, type Preset } from './presets'
+import {
+  type Area,
+  type ColumnView,
+  COLUMN_MIN_PX,
+  columnView,
+  columnWidths,
+  fitsNewCard,
+  fitsTwoColumns,
+  GAP_PX,
+} from './room'
+import { activeTab, type TabId, type ToolKind } from './tabs'
+import { type Axis, type CardId, cardId, cardIds, type Side } from './tree'
 
 /** A card easing in or out; a closing card stays in the tree until its motion ends. */
-type Motion = { kind: 'open' | 'close'; card: CardId } | null
+type Motion = { kind: 'open' | 'close'; key: string; card: CardId } | null
 
 /** How many closed tabs ⇧⌘T can bring back. */
 const CLOSED_KEPT = 10
@@ -56,48 +70,76 @@ interface LayoutView {
   motion: Motion
   /** Set while a divider is dragged, so cards follow the pointer without easing. */
   resizing: boolean
-  /** Closed tabs, newest last, with the card each was in. */
-  closed: readonly { card: CardId; content: TabContent }[]
-  /** The workspace's size, which decides whether a card has room to split. */
+  /** Closed tool tabs, newest last, with the column (by `toolsKey`) each was in. */
+  closed: readonly { key: string; kind: ToolKind }[]
+  /** The workspace's size, which decides what fits. */
   area: Area | null
   /** Tabs by when they were last on screen, latest last, so the heavy ones can be let go. */
   recent: readonly TabId[]
+  /** A folded tab the user chose, by column. */
+  picked: Readonly<Partial<Record<string, TabId>>>
+  /** The column whose tools show in a sheet over its thread. */
+  sheet: string | null
+  /** The column whose Open tool menu is open, from ⌘T. */
+  toolMenu: Slot | null
+  /** Where the user was before the new-thread screen took the column, to go back on Esc. */
+  returnTo: ThreadId | null
+  /** Derived: each column's width as it lays out, whether it shows, and what it draws. */
+  widths: readonly (number | null)[]
+  shown: readonly boolean[]
+  views: readonly ColumnView[]
 }
 
 interface LayoutActions {
-  split: (card: CardId, axis: Axis, content?: TabContent, side?: Side) => void
-  close: (card: CardId) => void
-  toggleMaximized: (card: CardId) => void
-  openTab: (card: CardId, content?: TabContent) => void
-  selectTab: (card: CardId, tab: TabId) => void
-  closeTab: (card: CardId, tab: TabId) => void
-  closeOthers: (card: CardId, tab: TabId) => void
-  closeAfter: (card: CardId, tab: TabId) => void
+  focus: (slot: Slot, card: CardId) => void
+  focusSlot: (slot: Slot) => void
+  /** Shows `thread` in the focused column, or beside it when two thread cards fit. */
+  openThread: (thread: ThreadId, where?: Placement) => void
+  /** Shows `thread` in the column at `slot`, or beside the one there is. */
+  openThreadAt: (thread: ThreadId, where: Slot | 'beside') => void
+  /** Whether two thread cards fit side by side. */
+  fitsBeside: () => boolean
+  newScreen: () => void
+  bindNewScreen: (thread: ThreadId) => void
+  /** Leaves the new-thread screen the user is in, for where they were, unless it is all there is. */
+  closeNewScreen: () => void
+  closeColumn: (slot: Slot) => void
+  releaseThreads: (threads: readonly ThreadId[]) => void
+  /** Lets go of tools kept for threads that are gone or long unseen. */
+  pruneTools: (exists: (thread: ThreadId) => boolean) => void
+  /** Brings a tool of `kind` up in the focused column, or `slot`; `auto` respects the user's arrangement. */
+  show: (kind: ToolKind, options?: { slot?: Slot; auto?: boolean }) => void
+  selectTab: (slot: Slot, card: CardId, tab: TabId) => void
+  closeTab: (slot: Slot, tab: TabId) => void
+  closeOthers: (slot: Slot, card: CardId, tab: TabId) => void
+  closeAfter: (slot: Slot, card: CardId, tab: TabId) => void
+  closeCard: (slot: Slot, card: CardId) => void
+  closeAllTools: (slot: Slot) => void
+  moveTab: (slot: Slot, tab: TabId, target: CardId, index: number) => void
+  moveTabBeside: (slot: Slot, tab: TabId, beside: CardId, axis: Axis, side?: Side) => void
+  splitFocused: (axis: Axis) => void
   reopenClosed: () => void
-  setTab: (card: CardId, tab: TabId, content: TabContent) => void
-  moveTab: (tab: TabId, target: CardId, index: number) => void
-  moveTabBeside: (tab: TabId, beside: CardId, axis: Axis, side?: Side) => void
-  resize: (path: readonly number[], divider: number, boundary: number, min: number) => void
-  even: (path: readonly number[], divider: number) => void
+  /** ⌘W: the focused tool tab, or the focused thread's column when there are two. */
+  closeFocusedTab: () => void
+  resize: (
+    slot: Slot,
+    path: readonly number[],
+    divider: number,
+    boundary: number,
+    min: number,
+  ) => void
+  even: (slot: Slot, path: readonly number[], divider: number) => void
+  resizeColumns: (share: number) => void
+  evenColumns: () => void
   setResizing: (resizing: boolean) => void
   setArea: (area: Area) => void
-  /** Whether `card` has room to split along `axis` for a card showing `adding`. */
-  fits: (card: CardId, axis: Axis, adding?: CardKind | null) => boolean
-  focus: (card: CardId) => void
-  /** Closes the focused card's active tab; the card goes with its last one. */
-  closeFocusedTab: () => void
-  /** Brings a card of `kind` on screen beside the focused card, opening one if needed. */
-  show: (kind: CardKind) => void
-  openThread: (thread: ThreadId, where?: Placement) => void
-  newDraft: () => void
-  bindDraft: (thread: ThreadId) => void
-  /** Closes the draft the user is in, unless it is all there is. */
-  closeDraft: () => void
-  releaseThreads: (threads: readonly ThreadId[], next?: ThreadId) => void
+  toggleMaximized: (slot: Slot, card: CardId) => void
   applyPreset: (preset: Preset) => void
+  setSheet: (slot: Slot, open: boolean) => void
+  setToolMenu: (slot: Slot | null) => void
 }
 
-type LayoutStore = Layout & LayoutView & LayoutActions
+export type LayoutStore = Layout & LayoutView & LayoutActions
 
 function reducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -136,12 +178,43 @@ const debouncedStorage: StateStorage = {
 /** How many tabs `recent` remembers. */
 const RECENT_KEPT = 50
 
-/** `recent` with the tabs on screen in `layout` moved to the end. */
-function seen(layout: Layout, recent: readonly TabId[]): readonly TabId[] {
-  const shown = cardIds(layout.tree.root).flatMap((card) => {
-    const strip = stripOf(layout, card)
-    return strip ? [activeTab(strip).id] : []
+/** The tool sheet, as a card for focus and places. */
+export const SHEET_CARD = cardId(-1)
+
+/** What each column draws at the workspace's size. */
+function derive(
+  state: Layout & Pick<LayoutView, 'area' | 'picked'>,
+): Pick<LayoutView, 'widths' | 'shown' | 'views'> {
+  const { widths, shown } = columnWidths(state, state.area)
+  const views = state.columns.map((column, index) => {
+    const slot: Slot = index === 1 ? 1 : 0
+    const key = toolsKey(column.thread)
+    return columnView(
+      toolsAt(state, slot),
+      widths[index] ?? null,
+      state.picked[key] ?? null,
+      column.card,
+    )
   })
+  return { widths, shown, views }
+}
+
+/** The tab a card shows now, as drawn: folded tabs included, the sheet as its own card. */
+export function shownTab(state: LayoutStore, slot: Slot, card: CardId): TabId | undefined {
+  const view = state.views[slot]
+  const strip = card === SHEET_CARD ? view?.sheet : view?.strips[card]
+  return strip ? activeTab(strip).id : undefined
+}
+
+/** `recent` with the tabs on screen moved to the end. */
+function seen(state: LayoutStore): readonly TabId[] {
+  const shown = state.views.flatMap((view, index) => {
+    if (!state.shown[index]) return []
+    const tabs = Object.values(view.strips).flatMap((strip) => (strip ? [activeTab(strip).id] : []))
+    const key = toolsKey(state.columns[index]?.thread ?? null)
+    return view.sheet && state.sheet === key ? [...tabs, activeTab(view.sheet).id] : tabs
+  })
+  const { recent } = state
   if (shown.every((tab, index) => recent.at(index - shown.length) === tab)) return recent
   return [...recent.filter((tab) => !shown.includes(tab)), ...shown].slice(-RECENT_KEPT)
 }
@@ -151,68 +224,81 @@ export const useLayout = create<LayoutStore>()(
     (set, get) => {
       let closing: ReturnType<typeof setTimeout> | undefined
 
+      /** Sets state and what follows from it: each column's view, and the tabs seen. */
+      const commit = (partial: Partial<LayoutStore>) => {
+        const next = { ...get(), ...partial }
+        const derived = derive(next)
+        set({ ...partial, ...derived, recent: seen({ ...next, ...derived }) })
+      }
+
       /** Finishes a running motion at once, so every action starts from the final layout. */
       const settleMotion = () => {
         clearTimeout(closing)
         const { motion } = get()
-        if (motion?.kind === 'close')
-          set((layout) => ({ ...closeCard(layout, motion.card), motion: null }))
-        else if (motion) set({ motion: null })
+        if (!motion) return
+        if (motion.kind === 'close') {
+          const slot = slotOfKey(get(), motion.key)
+          commit({
+            ...(slot === undefined ? {} : closeCard(get(), slot, motion.card)),
+            motion: null,
+          })
+        } else commit({ motion: null })
       }
 
-      const fits = (card: CardId, axis: Axis, adding: CardKind | null = null) =>
-        canSplitCard(get(), card, axis, get().area, adding)
-
       /** Applies a change; a card it adds eases in from nothing. */
-      const update = (change: (layout: Layout) => Layout) => {
+      const update = (change: (layout: Layout) => Layout, extra: Partial<LayoutView> = {}) => {
         settleMotion()
         const layout = get()
         const next = change(layout)
-        if (next === layout) return
-        const before = cardIds(layout.tree.root)
-        const added = cardIds(next.tree.root).find((card) => !before.includes(card))
-        const recent = seen(next, get().recent)
+        if (next === layout && Object.keys(extra).length === 0) return
+        const added = addedCard(layout, next)
         if (added === undefined || reducedMotion()) {
-          set({ ...next, recent })
+          commit({ ...next, ...extra })
           return
         }
-        set({ ...next, recent, motion: { kind: 'open', card: added } })
+        commit({ ...next, ...extra, motion: { kind: 'open', ...added } })
         afterPaint(() => {
-          if (get().motion?.card === added) set({ motion: null })
+          const motion = get().motion
+          if (motion?.card === added.card && motion.key === added.key) commit({ motion: null })
         })
       }
 
-      const remember = (card: CardId, tab: TabId) => {
-        const gone = stripOf(get(), card)?.tabs.find((each) => each.id === tab)
-        if (!gone || gone.kind === null) return
-        const entry = { card, content: { kind: gone.kind, ref: gone.ref } }
-        set(({ closed }) => ({ closed: [...closed, entry].slice(-CLOSED_KEPT) }))
-      }
+      const remember = (key: string, kind: ToolKind) =>
+        set(({ closed }) => ({ closed: [...closed, { key, kind }].slice(-CLOSED_KEPT) }))
 
-      const close = (card: CardId) => {
+      const keyAt = (slot: Slot) => toolsKey(columnAt(get(), slot)?.thread ?? null)
+
+      const close = (slot: Slot, card: CardId) => {
         settleMotion()
         const layout = get()
-        if (!canCloseCard(layout, card)) return
-        for (const tab of stripOf(layout, card)?.tabs ?? []) remember(card, tab.id)
-        if (reducedMotion()) {
-          set(closeCard(layout, card))
+        const tools = toolsAt(layout, slot)
+        if (card === THREAD_CARD || !toolCards(tools).includes(card)) return
+        for (const tab of tools.strips[card]?.tabs ?? []) remember(keyAt(slot), tab.kind)
+        if (reducedMotion() || !get().shown[slot]) {
+          commit(closeCard(layout, slot, card))
           return
         }
-        set({ motion: { kind: 'close', card } })
+        commit({ motion: { kind: 'close', key: keyAt(slot), card } })
         closing = setTimeout(settleMotion, MOTION_MS)
       }
 
-      const closeOne = (card: CardId, tab: TabId) => {
+      const closeOne = (slot: Slot, tab: TabId) => {
         const layout = get()
-        if (!canCloseTab(layout, card, tab)) return
-        // Closing a card's last tab closes the card, which eases out like any other.
-        if (stripOf(layout, card)?.tabs.length === 1 && canCloseCard(layout, card)) {
-          close(card)
+        const tools = toolsAt(layout, slot)
+        const card = cardOfTab(tools, tab)
+        const strip = card === undefined ? undefined : tools.strips[card]
+        const leaving = strip?.tabs.find((each) => each.id === tab)
+        if (card === undefined || !strip || !leaving) return
+        // A card's last tab closes the card, which eases out like any other.
+        if (strip.tabs.length === 1) {
+          close(slot, card)
           return
         }
-        remember(card, tab)
-        update((current) => closeTab(current, card, tab))
+        remember(keyAt(slot), leaving.kind)
+        update((current) => closeTab(current, slot, card, tab))
       }
+
+      const widthAt = (slot: Slot) => get().widths[slot] ?? null
 
       return {
         ...createLayout(),
@@ -221,85 +307,171 @@ export const useLayout = create<LayoutStore>()(
         closed: [],
         area: null,
         recent: [],
-        split: (card, axis, content, side) => {
-          if (fits(card, axis, content?.kind ?? null))
-            update((layout) => splitCard(layout, card, axis, content, side))
+        picked: {},
+        sheet: null,
+        toolMenu: null,
+        returnTo: null,
+        widths: [null],
+        shown: [true],
+        views: [],
+        focus: (slot, card) => {
+          const layout = get()
+          if (card === SHEET_CARD) {
+            if (layout.focused !== slot) commit(focusSlot(layout, slot))
+            return
+          }
+          const next = focusCard(layout, slot, card)
+          if (next !== layout) commit(next)
         },
-        close,
-        toggleMaximized: (card) => update((layout) => toggleMaximized(layout, card)),
-        openTab: (card, content) => update((layout) => openTab(layout, card, content)),
-        selectTab: (card, tab) => update((layout) => selectTab(layout, card, tab)),
-        closeTab: closeOne,
-        closeOthers: (card, keep) => {
-          for (const tab of stripOf(get(), card)?.tabs ?? [])
-            if (tab.id !== keep) remember(card, tab.id)
-          update((layout) => closeOtherTabs(layout, card, keep))
+        focusSlot: (slot) => update((layout) => focusSlot(layout, slot)),
+        openThread: (thread, where) => {
+          const place = where === 'beside' && !fitsTwoColumns(get().area) ? 'focused' : where
+          update((layout) => openThread(layout, thread, place))
         },
-        closeAfter: (card, after) => {
-          const tabs = stripOf(get(), card)?.tabs ?? []
-          const at = tabs.findIndex((each) => each.id === after)
-          for (const tab of tabs.slice(at + 1)) remember(card, tab.id)
-          update((layout) => closeTabsAfter(layout, card, after))
+        openThreadAt: (thread, where) => {
+          if (where === 'beside') get().openThread(thread, 'beside')
+          else update((layout) => openThread(focusSlot(layout, where), thread))
         },
-        reopenClosed: () => {
-          const last = get().closed.at(-1)
-          if (!last) return
-          set(({ closed }) => ({ closed: closed.slice(0, -1) }))
-          const thread = boundThread(last.content)
-          update((layout) => {
-            if (thread !== undefined) return openThread(layout, thread, 'tab')
-            const card = stripOf(layout, last.card) ? last.card : layout.focused
-            return openTab(layout, card, last.content)
+        fitsBeside: () => fitsTwoColumns(get().area),
+        newScreen: () => {
+          const from = focusedColumn(get()).thread
+          update(openNewScreen, from === null ? {} : { returnTo: from })
+        },
+        bindNewScreen: (thread) =>
+          update((layout) => bindNewScreen(layout, thread), { returnTo: null }),
+        closeNewScreen: () => {
+          const layout = get()
+          if (focusedColumn(layout).thread !== null) return
+          if (layout.columns.length > 1) {
+            update((current) => closeColumn(current, current.focused))
+            return
+          }
+          const back = get().returnTo
+          if (back !== null) update((current) => openThread(current, back), { returnTo: null })
+        },
+        closeColumn: (slot) => update((layout) => closeColumn(layout, slot)),
+        releaseThreads: (threads) => {
+          const back = get().returnTo
+          update((layout) => releaseThreads(layout, threads), {
+            returnTo: back !== null && threads.includes(back) ? null : back,
+            closed: get().closed.filter((entry) => !threads.includes(entry.key)),
           })
         },
-        setTab: (card, tab, content) => update((layout) => setTab(layout, card, tab, content)),
-        moveTab: (tab, target, index) => update((layout) => moveTab(layout, tab, target, index)),
-        moveTabBeside: (tab, beside, axis, side) => {
-          const kind = allTabs(get()).find((each) => each.tab.id === tab)?.tab.kind ?? null
-          if (fits(beside, axis, kind))
-            update((layout) => moveTabBeside(layout, tab, beside, axis, side))
+        pruneTools: (exists) => {
+          const layout = get()
+          const next = pruneTools(layout, exists)
+          if (next !== layout) commit(next)
         },
-        resize: (path, divider, boundary, min) =>
-          set((layout) => resizeSplit(layout, path, divider, boundary, min)),
-        even: (path, divider) => update((layout) => evenSplit(layout, path, divider)),
+        show: (kind, { slot = get().focused, auto = false } = {}) => {
+          const tools = toolsAt(get(), slot)
+          const place = fitsNewCard(tools, kind, widthAt(slot)) ? 'card' : 'tab'
+          update((layout) => showTool(layout, slot, kind, place, auto))
+          if (auto) return
+          const view = get().views[slot]
+          const shown = cardAndTab(get(), slot, kind)
+          if (!view || !shown) return
+          const key = keyAt(slot)
+          const picked = { ...get().picked, [key]: shown.tab }
+          // Out of room beside the thread, it shows in the sheet; folded, on the card hosting it.
+          if (view.sheet) {
+            commit({ picked, sheet: key })
+            return
+          }
+          const host = Object.entries(view.strips).find(([, strip]) =>
+            strip?.tabs.some((tab) => tab.id === shown.tab),
+          )?.[0]
+          if (view.folded.has(shown.tab) && host !== undefined)
+            commit({ picked, ...focusCard(get(), slot, cardId(Number(host))) })
+        },
+        selectTab: (slot, card, tab) => {
+          const layout = get()
+          const tools = toolsAt(layout, slot)
+          const owner = cardOfTab(tools, tab)
+          if (owner === undefined) return
+          const key = keyAt(slot)
+          const { [key]: _picked, ...others } = get().picked
+          const away = owner !== card
+          update((current) => selectTab(current, slot, owner, tab), {
+            picked: away ? { ...others, [key]: tab } : others,
+          })
+          // The tab's own card is out of sight, so the card it shows in keeps focus.
+          if (away && card !== SHEET_CARD) commit(focusCard(get(), slot, card))
+        },
+        closeTab: closeOne,
+        closeOthers: (slot, card, keep) => {
+          const strip = toolsAt(get(), slot).strips[card]
+          for (const tab of strip?.tabs ?? []) if (tab.id !== keep) remember(keyAt(slot), tab.kind)
+          update((layout) => closeOtherTabs(layout, slot, card, keep))
+        },
+        closeAfter: (slot, card, after) => {
+          const tabs = toolsAt(get(), slot).strips[card]?.tabs ?? []
+          const at = tabs.findIndex((each) => each.id === after)
+          for (const tab of tabs.slice(at + 1)) remember(keyAt(slot), tab.kind)
+          update((layout) => closeTabsAfter(layout, slot, card, after))
+        },
+        closeCard: close,
+        closeAllTools: (slot) => {
+          for (const { kind } of Object.values(toolsAt(get(), slot).strips).flatMap(
+            (strip) => strip?.tabs ?? [],
+          ))
+            remember(keyAt(slot), kind)
+          update((layout) => closeAllTools(layout, slot), { sheet: null })
+        },
+        moveTab: (slot, tab, target, index) =>
+          update((layout) => moveTab(layout, slot, tab, target, index)),
+        moveTabBeside: (slot, tab, beside, axis, side) =>
+          update((layout) => moveTabBeside(layout, slot, tab, beside, axis, side)),
+        splitFocused: (axis) => update((layout) => splitFocused(layout, axis)),
+        reopenClosed: () => {
+          const key = keyAt(get().focused)
+          const at = get().closed.findLastIndex((entry) => entry.key === key)
+          const last = get().closed[at]
+          if (!last) return
+          set(({ closed }) => ({ closed: closed.toSpliced(at, 1) }))
+          get().show(last.kind)
+        },
+        closeFocusedTab: () => {
+          const state = get()
+          const slot = state.focused
+          const column = focusedColumn(state)
+          const sheetOpen = state.sheet === keyAt(slot) && state.views[slot]?.sheet
+          if (sheetOpen) {
+            closeOne(slot, activeTab(sheetOpen).id)
+            return
+          }
+          if (column.card === THREAD_CARD) {
+            if (state.columns.length > 1) update((layout) => closeColumn(layout, slot))
+            return
+          }
+          const tab = shownTab(state, slot, column.card)
+          if (tab !== undefined) closeOne(slot, tab)
+        },
+        resize: (slot, path, divider, boundary, min) =>
+          commit(resizeSplit(get(), slot, path, divider, boundary, min)),
+        even: (slot, path, divider) => update((layout) => evenSplit(layout, slot, path, divider)),
+        resizeColumns: (share) => {
+          const width = get().area?.width
+          const min = width ? COLUMN_MIN_PX / (width - GAP_PX) : 0
+          const layout = get()
+          const next = resizeColumns(layout, share, min)
+          if (next !== layout) commit(next)
+        },
+        evenColumns: () => update((layout) => resizeColumns(layout, 0.5, 0)),
         setResizing: (resizing) => set({ resizing }),
         setArea: (area) => {
           const current = get().area
-          if (current?.width !== area.width || current.height !== area.height) set({ area })
+          if (current?.width !== area.width || current.height !== area.height) commit({ area })
         },
-        fits,
-        focus: (card) => {
-          const layout = get()
-          const next = focusCard(layout, card)
-          if (next !== layout) set(next)
+        toggleMaximized: (slot, card) => update((layout) => toggleMaximized(layout, slot, card)),
+        applyPreset: (preset) =>
+          update((layout) => layOutTools(layout, layout.focused, PRESETS[preset].kinds)),
+        setToolMenu: (toolMenu) => set({ toolMenu }),
+        setSheet: (slot, open) => {
+          const key = keyAt(slot)
+          if (open) commit({ sheet: key, ...focusSlot(get(), slot) })
+          else if (get().sheet === key)
+            commit({ sheet: null, ...focusCard(get(), slot, THREAD_CARD) })
         },
-        show: (kind) =>
-          update((layout) => showKind(layout, kind, (card, axis) => fits(card, axis, kind)).layout),
-        closeFocusedTab: () => {
-          const tab = focusedTab(get())
-          if (tab) closeOne(get().focused, tab.id)
-        },
-        openThread: (thread, where) => {
-          // A thread that has no room beside opens as a tab instead.
-          const room =
-            typeof where === 'object' && 'beside' in where
-              ? fits(where.beside, where.axis, 'thread')
-              : true
-          update((layout) => openThread(layout, thread, room ? where : 'tab'))
-        },
-        newDraft: () => update(newDraft),
-        bindDraft: (thread) => update((layout) => bindDraft(layout, thread)),
-        closeDraft: () => {
-          const layout = get()
-          const tab = focusedTab(layout)
-          const lone =
-            cardIds(layout.tree.root).length === 1 &&
-            stripOf(layout, layout.focused)?.tabs.length === 1
-          if (tab && isDraft(tab) && !lone) closeOne(layout.focused, tab.id)
-        },
-        releaseThreads: (threads, next) =>
-          update((layout) => releaseThreads(layout, threads, next)),
-        applyPreset: (preset) => update((layout) => applyPreset(layout, preset)),
       }
     },
     {
@@ -308,20 +480,63 @@ export const useLayout = create<LayoutStore>()(
       storage: createJSONStorage(() => debouncedStorage),
       partialize: (layout): StoredLayout => storedLayout(layout),
       migrate: (stored, version) => migrateLayout(stored, version),
-      merge: (stored, current) => ({ ...current, ...restoreLayout(stored) }),
+      merge: (stored, current) => {
+        const restored = { ...current, ...restoreLayout(stored) }
+        return { ...restored, ...derive(restored) }
+      },
     },
   ),
 )
 
-/** The thread the sidebar marks as the one the user is in; none while they draft a new one. */
-export function useSelectedThread(): ThreadId | null {
-  return useLayout((layout) => {
-    const tab = focusedTab(layout)
-    return tab && isDraft(tab) ? null : layout.anchor
-  })
+function slotOfKey(layout: Layout, key: string): Slot | undefined {
+  const at = layout.columns.findIndex((column) => toolsKey(column.thread) === key)
+  return at === 0 || at === 1 ? at : undefined
 }
 
-/** Threads with a Thread tab somewhere. */
-export function useOpenThreads(): readonly ThreadId[] {
-  return useLayout(useShallow(openThreads))
+/** The tool card a change added, in whichever column it was. */
+function addedCard(before: Layout, after: Layout): { key: string; card: CardId } | undefined {
+  for (const [index, column] of after.columns.entries()) {
+    const slot: Slot = index === 1 ? 1 : 0
+    const key = toolsKey(column.thread)
+    const was = before.tools[key]
+    if (!was) continue
+    const old = cardIds(was.tree.root)
+    const card = cardIds(toolsAt(after, slot).tree.root).find((each) => !old.includes(each))
+    if (card !== undefined) return { key, card }
+  }
+  return undefined
+}
+
+function cardAndTab(
+  layout: Layout,
+  slot: Slot,
+  kind: ToolKind,
+): { card: CardId; tab: TabId } | undefined {
+  const tools = toolsAt(layout, slot)
+  for (const card of toolCards(tools)) {
+    const tab = tools.strips[card]?.tabs.find((each) => each.kind === kind)
+    if (tab) return { card, tab: tab.id }
+  }
+  return undefined
+}
+
+/** The thread the sidebar marks as the one the user is in; none on the new-thread screen. */
+export function useSelectedThread(): ThreadId | null {
+  return useLayout((layout) => focusedColumn(layout).thread)
+}
+
+/** The thread in the column the user isn't in, when there are two. */
+export function useBesideThread(): ThreadId | null {
+  return useLayout((layout) =>
+    layout.columns.length > 1
+      ? (layout.columns[layout.focused === 0 ? 1 : 0]?.thread ?? null)
+      : null,
+  )
+}
+
+/** The threads on screen now: a column too narrow to show is left out. */
+export function visibleThreads(state: LayoutStore): ThreadId[] {
+  return state.columns.flatMap((column, index) =>
+    !state.shown[index] || column.thread === null ? [] : [column.thread],
+  )
 }

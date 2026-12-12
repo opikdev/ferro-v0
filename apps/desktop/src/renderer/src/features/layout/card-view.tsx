@@ -1,13 +1,13 @@
+import type { ThreadId } from '@ferro/protocol'
 import {
   Cancel01Icon,
   CollapseIcon,
-  DashboardSquare01Icon,
   ExpandIcon,
   LayoutTwoColumnIcon,
   LayoutTwoRowIcon,
   MoreHorizontalIcon,
 } from '@hugeicons/core-free-icons'
-import { useShallow } from 'zustand/react/shallow'
+import type { ReactNode } from 'react'
 
 import { Icon, IconAction } from '@/components/icon'
 import {
@@ -18,66 +18,57 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useKeymap } from '@/features/commands/use-keymap'
-import { useSidebarShown } from '@/features/sidebar/store'
-import { useThreads } from '@/features/threads/store'
-import { needsAction, useUpdates } from '@/features/updates/store'
 import { cn } from '@/lib/utils'
 
 import { type CommandId, formatChord } from '../../../../shared/commands'
-import { CardBody } from './card-body'
-import { DropTarget } from './drop-target'
-import { canCloseCard, openThreads } from './layout'
-import { canSplitCard, isCramped, soleCard } from './room'
-import { useLayout } from './store'
+import { ThreadBody, ToolBody } from './card-body'
+import { type Slot, THREAD_CARD, toolsAt } from './columns'
+import { ToolDropTarget } from './drop-target'
+import { type LayoutStore, useLayout } from './store'
 import { TabStripView } from './tab-strip-view'
-import { tabTitle } from './tab-title'
-import { activeTab, type CardKind, type Tab, type TabId, type TabStrip } from './tabs'
+import { activeTab, type Tab, type TabId, type TabStrip, type ToolKind } from './tabs'
 import { type CardId, cardIds } from './tree'
 
 /** Kinds that hold a page or a terminal: only the latest few stay loaded in the background. */
-const HEAVY: ReadonlySet<CardKind> = new Set(['preview', 'shell', 'devServer'])
+const HEAVY: ReadonlySet<ToolKind> = new Set(['preview', 'shell', 'devServer'])
 const HEAVY_KEPT = 6
 
-export function CardView({ card }: { card: CardId }) {
-  const strip = useLayout((layout) => layout.strips[card])
-  const first = useLayout((layout) => cardIds(layout.tree.root)[0])
-  // A card shown alone, maximized or in a small window, needs no ring to say it's the one.
-  const many = useLayout(
-    (layout) => cardIds(layout.tree.root).length > 1 && soleCard(layout, layout.area) === null,
+/** Whether more than one card is on screen, so the focused one needs a ring to say so. */
+function manyCards(state: LayoutStore): boolean {
+  const count = state.views.reduce(
+    (sum, view, index) => sum + (state.shown[index] ? cardIds(view.root).length : 0),
+    0,
   )
-  const focused = useLayout((layout) => layout.focused === card)
-  const sole = useLayout((layout) => soleCard(layout, layout.area))
-  const focus = useLayout((layout) => layout.focus)
-  const sidebarShown = useSidebarShown()
-  const update = useUpdates((state) => needsAction(state.status))
-  if (!strip) return null
+  return count > 1 && state.maximized === null
+}
 
-  // With the sidebar hidden, the top-left card's header makes room for the lights and the
-  // toggle, Search and New thread beside them.
-  const firstInRow = !sidebarShown && card === (sole ?? first)
+/** A card's frame: focus follows the pointer and the keyboard into it, with a ring when needed. */
+export function CardFrame({
+  slot,
+  card,
+  label,
+  children,
+}: {
+  slot: Slot
+  card: CardId
+  label: string
+  children: ReactNode
+}) {
+  const focused = useLayout(
+    (layout) => layout.focused === slot && layout.columns[slot]?.card === card,
+  )
+  const many = useLayout(manyCards)
+  const focus = useLayout((layout) => layout.focus)
 
   return (
     <section
-      aria-label="Card"
-      data-card={card}
-      onPointerDownCapture={() => focus(card)}
-      onFocusCapture={() => focus(card)}
+      aria-label={label}
+      data-card={`${slot}:${card}`}
+      onPointerDownCapture={() => focus(slot, card)}
+      onFocusCapture={() => focus(slot, card)}
       className="group/card @container/card relative flex size-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl bg-card"
     >
-      <header
-        className={cn(
-          'flex h-10 flex-none items-center gap-0.5 px-1.5 drag-region',
-          firstInRow && 'pl-[calc(var(--lights-width)+104px)]',
-          // The update's button joins the toggle, Search and New thread there.
-          firstInRow && update && 'pl-[calc(var(--lights-width)+134px)]',
-        )}
-      >
-        <TabStripView card={card} strip={strip} focused={focused || !many} />
-        <CardActions card={card} shown={focused} />
-      </header>
-      <DropTarget card={card}>
-        <CardTabs card={card} strip={strip} />
-      </DropTarget>
+      {children}
       {many && focused && (
         // Over the content, so no tab's own background hides it.
         <div
@@ -86,6 +77,38 @@ export function CardView({ card }: { card: CardId }) {
         />
       )}
     </section>
+  )
+}
+
+/** The column's thread, or the new-thread composer: no tabs, and it never closes. */
+export function ThreadCard({ slot, thread }: { slot: Slot; thread: ThreadId | null }) {
+  return (
+    <CardFrame slot={slot} card={THREAD_CARD} label={thread === null ? 'New thread' : 'Thread'}>
+      <ThreadBody slot={slot} thread={thread} />
+    </CardFrame>
+  )
+}
+
+/** A tool card: its tabs, and what the active one shows. */
+export function ToolCard({ slot, card }: { slot: Slot; card: CardId }) {
+  const strip = useLayout((layout) => layout.views[slot]?.strips[card])
+  const folded = useLayout((layout) => layout.views[slot]?.folded)
+  const thread = useLayout((layout) => layout.columns[slot]?.thread ?? null)
+  const focused = useLayout(
+    (layout) => layout.focused === slot && layout.columns[slot]?.card === card,
+  )
+  if (!strip || !folded) return null
+
+  return (
+    <CardFrame slot={slot} card={card} label="Tools">
+      <header className="flex h-10 flex-none items-center gap-0.5 px-1.5">
+        <TabStripView slot={slot} card={card} strip={strip} folded={folded} focused={focused} />
+        <CardActions slot={slot} card={card} shown={focused} />
+      </header>
+      <ToolDropTarget slot={slot} card={card}>
+        <CardTabs slot={slot} card={card} strip={strip} thread={thread} />
+      </ToolDropTarget>
+    </CardFrame>
   )
 }
 
@@ -100,54 +123,55 @@ interface Action {
  * Split, maximize and close. They show while the card is the one the user is in, or the pointer
  * is over it; a narrow card folds them into one menu so its tabs keep their room.
  */
-function CardActions({ card, shown }: { card: CardId; shown: boolean }) {
+function CardActions({ slot, card, shown }: { slot: Slot; card: CardId; shown: boolean }) {
   const keysOf = useKeymap()
-  const splitsRight = useLayout((layout) => canSplitCard(layout, card, 'row', layout.area))
-  const splitsDown = useLayout((layout) => canSplitCard(layout, card, 'column', layout.area))
-  const closable = useLayout((layout) => canCloseCard(layout, card))
-  const maximized = useLayout((layout) => layout.maximized === card)
-  const cramped = useLayout((layout) => isCramped(layout, layout.area))
-  const split = useLayout((layout) => layout.split)
-  const close = useLayout((layout) => layout.close)
+  // Splitting moves the active tab beside, so a card needs a second tab of its own.
+  const splits = useLayout((layout) => (toolsAt(layout, slot).strips[card]?.tabs.length ?? 0) > 1)
+  const maximized = useLayout(
+    (layout) => layout.maximized?.slot === slot && layout.maximized.card === card,
+  )
+  const moveTabBeside = useLayout((layout) => layout.moveTabBeside)
+  const close = useLayout((layout) => layout.closeCard)
   const toggleMaximized = useLayout((layout) => layout.toggleMaximized)
+  const splitBeside = (axis: 'row' | 'column') => {
+    const strip = toolsAt(useLayout.getState(), slot).strips[card]
+    if (strip) moveTabBeside(slot, activeTab(strip).id, card, axis)
+  }
 
   const actions: Action[] = [
-    splitsRight && {
+    splits && {
       label: 'Split right',
       icon: LayoutTwoColumnIcon,
       command: 'splitRight' as const,
-      run: () => split(card, 'row'),
+      run: () => splitBeside('row'),
     },
-    splitsDown && {
+    splits && {
       label: 'Split down',
       icon: LayoutTwoRowIcon,
       command: 'splitDown' as const,
-      run: () => split(card, 'column'),
+      run: () => splitBeside('column'),
     },
-    !cramped &&
-      (closable || maximized) && {
-        label: maximized ? 'Restore' : 'Maximize',
-        icon: maximized ? CollapseIcon : ExpandIcon,
-        command: 'maximizeCard' as const,
-        run: () => toggleMaximized(card),
-      },
-    closable && {
+    {
+      label: maximized ? 'Restore' : 'Maximize',
+      icon: maximized ? CollapseIcon : ExpandIcon,
+      command: 'maximizeCard' as const,
+      run: () => toggleMaximized(slot, card),
+    },
+    {
       label: 'Close card',
       icon: Cancel01Icon,
       command: 'closeCard' as const,
-      run: () => close(card),
+      run: () => close(slot, card),
     },
   ].filter((action) => action !== false)
-  if (actions.length === 0 && !cramped) return null
 
   return (
     <div
       className={cn(
-        'flex flex-none gap-px transition-opacity duration-120 no-drag-region group-hover/card:opacity-100 group-has-focus-visible/card:opacity-100 has-aria-expanded:opacity-100',
+        'flex flex-none gap-px transition-opacity duration-120 group-hover/card:opacity-100 group-has-focus-visible/card:opacity-100 has-aria-expanded:opacity-100',
         shown ? 'opacity-100' : 'opacity-0',
       )}
     >
-      {cramped && <CardSwitcher />}
       <div className="hidden gap-px @min-[360px]/card:flex">
         {actions.map((action) => (
           <IconAction
@@ -159,74 +183,27 @@ function CardActions({ card, shown }: { card: CardId; shown: boolean }) {
           />
         ))}
       </div>
-      {actions.length > 0 && (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            aria-label="Card actions"
-            className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground @min-[360px]/card:hidden"
-          >
-            <Icon icon={MoreHorizontalIcon} />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {actions.map((action) => {
-              const [keys] = keysOf(action.command)
-              return (
-                <DropdownMenuItem key={action.command} onClick={action.run}>
-                  <Icon icon={action.icon} />
-                  {action.label}
-                  {keys && <DropdownMenuShortcut>{formatChord(keys)}</DropdownMenuShortcut>}
-                </DropdownMenuItem>
-              )
-            })}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label="Card actions"
+          className="grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground @min-[360px]/card:hidden"
+        >
+          <Icon icon={MoreHorizontalIcon} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {actions.map((action) => {
+            const [keys] = keysOf(action.command)
+            return (
+              <DropdownMenuItem key={action.command} onClick={action.run}>
+                <Icon icon={action.icon} />
+                {action.label}
+                {keys && <DropdownMenuShortcut>{formatChord(keys)}</DropdownMenuShortcut>}
+              </DropdownMenuItem>
+            )
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
-  )
-}
-
-/** With the window too small for them all, the other cards are a pick away. */
-function CardSwitcher() {
-  const cards = useLayout(useShallow((layout) => cardIds(layout.tree.root)))
-  const focused = useLayout((layout) => layout.focused)
-  const strips = useLayout((layout) => layout.strips)
-  const anchor = useLayout((layout) => layout.anchor)
-  const threads = useThreads((state) => state.threads)
-  const loaded = useThreads((state) => state.loaded)
-  const several = useLayout((layout) => openThreads(layout).length > 1)
-  const focus = useLayout((layout) => layout.focus)
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={`Cards: ${cards.length}`}
-        className="flex h-7 items-center gap-1 rounded-md px-1.5 text-muted-foreground hover:bg-hover hover:text-foreground"
-      >
-        <Icon icon={DashboardSquare01Icon} />
-        <span className="text-xs tabular-nums">{cards.length}</span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {cards.map((each) => {
-          const strip = strips[each]
-          const title = strip && tabTitle(activeTab(strip), { threads, anchor, loaded, several })
-          return (
-            <DropdownMenuItem key={each} onClick={() => focus(each)}>
-              <span className="min-w-0 flex-1 truncate">{title?.label ?? 'Card'}</span>
-              {strip && strip.tabs.length > 1 && (
-                <span className="text-[11.5px] text-faint tabular-nums">
-                  {strip.tabs.length} tabs
-                </span>
-              )}
-              {each === focused && (
-                <span className="size-1.5 flex-none rounded-full bg-foreground">
-                  <span className="sr-only">Showing</span>
-                </span>
-              )}
-            </DropdownMenuItem>
-          )
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
   )
 }
 
@@ -234,14 +211,20 @@ function CardSwitcher() {
  * Every tab the user has been to stays mounted behind the active one, so switching back keeps
  * its scroll, its half-typed text and its page; heavy ones beyond the latest few are let go.
  */
-function CardTabs({ card, strip }: { card: CardId; strip: TabStrip }) {
+export function CardTabs({
+  slot,
+  card,
+  strip,
+  thread,
+}: {
+  slot: Slot
+  card: CardId
+  strip: TabStrip
+  thread: ThreadId | null
+}) {
   const recent = useLayout((layout) => layout.recent)
   // Joined, so the selector's answer compares equal while the kept tabs stay the same.
-  const heavy = new Set(
-    useLayout((layout) => heavyKept(layout.strips, layout.recent))
-      .split(',')
-      .map(Number),
-  )
+  const heavy = new Set(useLayout(heavyKept).split(',').map(Number))
   const active = activeTab(strip).id
 
   return strip.tabs.map((tab) => {
@@ -254,27 +237,25 @@ function CardTabs({ card, strip }: { card: CardId; strip: TabStrip }) {
         inert={!shown}
         className={cn('min-h-0 flex-1 flex-col', shown ? 'flex' : 'hidden')}
       >
-        <CardBody card={card} tab={tab} />
+        <ToolBody slot={slot} card={card} tab={tab} thread={thread} />
       </div>
     )
   })
 }
 
 function isHeavy(tab: Tab): boolean {
-  return tab.kind !== null && HEAVY.has(tab.kind)
+  return HEAVY.has(tab.kind)
 }
 
 /** The heavy tabs that stay loaded: the latest few the user was on. */
-function heavyKept(
-  strips: Readonly<Partial<Record<CardId, TabStrip>>>,
-  recent: readonly TabId[],
-): string {
-  const heavy = new Set(
-    Object.values(strips).flatMap(
-      (strip) => strip?.tabs.filter(isHeavy).map((tab) => tab.id) ?? [],
-    ),
-  )
-  return recent
+function heavyKept(state: LayoutStore): string {
+  const heavy = new Set<TabId>()
+  state.columns.forEach((_, index) => {
+    const tools = toolsAt(state, index === 1 ? 1 : 0)
+    for (const strip of Object.values(tools.strips))
+      for (const tab of strip?.tabs ?? []) if (isHeavy(tab)) heavy.add(tab.id)
+  })
+  return state.recent
     .filter((tab) => heavy.has(tab))
     .slice(-HEAVY_KEPT)
     .join(',')

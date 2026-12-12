@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  bindNewScreen,
+  closeAllTools,
+  closeColumn,
+  closeTab,
+  createLayout,
+  findKind,
+  type Layout,
+  layOutTools,
+  moveTabBeside,
+  openNewScreen,
+  openThread,
+  pruneTools,
+  releaseThreads,
+  showTool,
+  THREAD_CARD,
+  TOOLS_KEPT_MS,
+  toolCards,
+  toolsAt,
+} from './columns'
+import { tabId } from './tabs'
+import { cardId } from './tree'
+
+const NOW = 1_000_000
+
+function threads(layout: Layout) {
+  return layout.columns.map((column) => column.thread)
+}
+
+describe('openThread', () => {
+  it('replaces the focused column, opens beside, and focuses a thread already shown', () => {
+    const one = openThread(createLayout(), 'a', 'focused', NOW)
+    const two = openThread(one, 'b', 'beside', NOW)
+    const swapped = openThread(two, 'c', 'beside', NOW)
+    const back = openThread(swapped, 'a', 'focused', NOW)
+
+    expect(threads(one)).toEqual(['a'])
+    expect(threads(two)).toEqual(['a', 'b'])
+    expect(two.focused).toBe(1)
+    expect(threads(swapped)).toEqual(['c', 'b'])
+    expect(swapped.focused).toBe(0)
+    expect(threads(back)).toEqual(['a', 'b'])
+    expect(openThread(two, 'a', 'beside', NOW).focused).toBe(0)
+  })
+
+  it('keeps each thread its own tools while it is off screen', () => {
+    const a = showTool(openThread(createLayout(), 'a', 'focused', NOW), 0, 'changes', 'card')
+    const b = openThread(a, 'b', 'focused', NOW)
+    const again = openThread(b, 'a', 'focused', NOW)
+
+    expect(toolCards(toolsAt(b, 0))).toEqual([])
+    expect(findKind(toolsAt(again, 0), 'changes')?.tab.kind).toBe('changes')
+  })
+})
+
+describe('the new-thread screen', () => {
+  it('becomes the thread it starts, in its own column', () => {
+    const two = openNewScreen(openThread(openThread(createLayout(), 'a'), 'b', 'beside'))
+    const bound = bindNewScreen(two, 'c', NOW)
+
+    expect(threads(two)).toEqual(['a', null])
+    expect(threads(bound)).toEqual(['a', 'c'])
+    expect(bound.focused).toBe(1)
+  })
+})
+
+describe('showTool', () => {
+  it('opens a kind once, as a card or as a tab of the focused tool card', () => {
+    const layout = openThread(createLayout(), 'a')
+    const card = showTool(layout, 0, 'changes', 'card')
+    const tab = showTool(card, 0, 'shell', 'tab')
+    const again = showTool(tab, 0, 'changes', 'card')
+
+    expect(toolCards(toolsAt(card, 0))).toEqual([cardId(1)])
+    expect(toolsAt(tab, 0).strips[cardId(1)]?.tabs.map((each) => each.kind)).toEqual([
+      'changes',
+      'shell',
+    ])
+    expect(toolCards(toolsAt(again, 0))).toEqual([cardId(1)])
+    expect(toolsAt(again, 0).strips[cardId(1)]?.active).toBe(0)
+  })
+
+  it('opens by itself only until the user arranges the tools', () => {
+    const layout = openThread(createLayout(), 'a')
+    const auto = showTool(layout, 0, 'preview', 'card', true)
+    const arranged = showTool(auto, 0, 'changes', 'card')
+    const closed = closeTab(arranged, 0, cardId(1), tabId(1))
+    const ignored = showTool(closed, 0, 'preview', 'card', true)
+
+    expect(toolsAt(auto, 0).arranged).toBe(false)
+    expect(auto.columns[0].card).toBe(THREAD_CARD)
+    expect(toolsAt(arranged, 0).arranged).toBe(true)
+    expect(findKind(toolsAt(ignored, 0), 'preview')).toBeUndefined()
+  })
+})
+
+describe('closing tools', () => {
+  it('closes a card with its last tab, and all tools at once', () => {
+    const layout = showTool(
+      showTool(openThread(createLayout(), 'a'), 0, 'changes', 'card'),
+      0,
+      'shell',
+      'card',
+    )
+    const one = closeTab(layout, 0, cardId(2), tabId(2))
+    const none = closeAllTools(layout, 0)
+
+    expect(toolCards(toolsAt(one, 0))).toEqual([cardId(1)])
+    expect(one.columns[0].card).toBe(cardId(1))
+    expect(toolCards(toolsAt(none, 0))).toEqual([])
+    expect(none.columns[0].card).toBe(THREAD_CARD)
+  })
+
+  it('never puts a tab beside the thread card', () => {
+    const layout = showTool(
+      showTool(openThread(createLayout(), 'a'), 0, 'changes', 'card'),
+      0,
+      'shell',
+      'tab',
+    )
+
+    expect(moveTabBeside(layout, 0, tabId(2), THREAD_CARD, 'row')).toBe(layout)
+    expect(toolCards(toolsAt(moveTabBeside(layout, 0, tabId(2), cardId(1), 'row'), 0))).toEqual([
+      cardId(1),
+      cardId(2),
+    ])
+  })
+})
+
+describe('layOutTools', () => {
+  it('lays the named kinds beside the thread and keeps the other tabs', () => {
+    const layout = showTool(openThread(createLayout(), 'a'), 0, 'files', 'card')
+    const laid = layOutTools(layout, 0, ['changes', 'shell'])
+    const tools = toolsAt(laid, 0)
+
+    expect(toolCards(tools)).toEqual([cardId(1), cardId(2)])
+    expect(tools.strips[cardId(1)]?.tabs.map((tab) => tab.kind)).toEqual(['changes', 'files'])
+    expect(tools.strips[cardId(2)]?.tabs.map((tab) => tab.kind)).toEqual(['shell'])
+  })
+})
+
+describe('letting threads go', () => {
+  it('closes the column of an archived thread, or shows the new-thread screen', () => {
+    const two = showTool(
+      openThread(openThread(createLayout(), 'a'), 'b', 'beside'),
+      1,
+      'changes',
+      'card',
+    )
+    const one = releaseThreads(two, ['b'])
+    const none = releaseThreads(one, ['a'])
+
+    expect(threads(one)).toEqual(['a'])
+    expect(one.tools.b).toBeUndefined()
+    expect(threads(none)).toEqual([null])
+  })
+
+  it('forgets tools of threads gone or unseen for long, never of one on screen', () => {
+    let layout = showTool(openThread(createLayout(), 'old', 'focused', 0), 0, 'changes', 'card')
+    layout = showTool(openThread(layout, 'gone', 'focused', 0), 0, 'changes', 'card')
+    layout = showTool(openThread(layout, 'kept', 'focused', NOW), 0, 'changes', 'card')
+    layout = showTool(openThread(layout, 'shown', 'focused', NOW), 0, 'changes', 'card')
+    const pruned = pruneTools(layout, (thread) => thread !== 'gone', NOW + TOOLS_KEPT_MS)
+
+    expect(Object.keys(pruned.tools).toSorted()).toEqual(['kept', 'shown'])
+    expect(closeColumn(pruned, 0)).toBe(pruned)
+  })
+})

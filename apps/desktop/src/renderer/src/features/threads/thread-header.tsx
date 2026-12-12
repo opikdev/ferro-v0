@@ -1,6 +1,6 @@
 import type { Project, Thread } from '@ferro/protocol'
 import { GitBranchIcon, MoreHorizontalIcon } from '@hugeicons/core-free-icons'
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 
 import { Icon } from '@/components/icon'
 import { Button } from '@/components/ui/button'
@@ -14,15 +14,19 @@ import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { AgentTile } from '@/features/agents/agent-tile'
 import { useRoster } from '@/features/agents/named'
+import { AGENT_ROLE, PLANNER_ROLE } from '@/features/agents/names'
 import { groupOf } from '@/features/sidebar/order'
 import { ThreadMenuItems } from '@/features/sidebar/thread-menu'
 import { GoalChip } from '@/features/tasks/goal-chip'
+import { NeedBadge } from '@/features/tasks/need-badge'
+import { needOf, threadStatus } from '@/features/tasks/progress'
+import { StatusIcon } from '@/features/tasks/status-icon'
 import { useTasks } from '@/features/tasks/store'
 
 import { renameThread } from './manage'
 import { ProjectTile } from './project-tile'
 import { takeRenameRequest, useRenameRequest } from './rename-request'
-import { newThread, openThread, useThreads } from './store'
+import { newThread, openThread, projectOf, useThreads } from './store'
 import { conversationText, type Transcript } from './transcript'
 
 /** How long a copy button says "Copied". */
@@ -32,59 +36,87 @@ const MENU_COPIED_MS = 700
 /** ferrod's limit; typing simply stops there. */
 const MAX_TITLE_CHARS = 120
 
-/** The thread's name, where it lives, and everything else it offers, in its `⋯` menu. */
+/**
+ * The thread's name, where it lives, its state and branch on the left; `tools`, its `⋯` menu
+ * (with `menu` added) and `after` on the right. Drawn in the column header, which holds them.
+ */
 export function ThreadHeader({
   thread,
-  project,
-  transcript,
-  agent,
+  tools,
+  menu,
+  after,
 }: {
   thread: Thread
-  project: Project | undefined
-  transcript: Transcript | undefined
-  agent: string
+  tools?: ReactNode
+  menu?: ReactNode
+  after?: ReactNode
 }) {
   const [renaming, setRenaming] = useState(false)
+  const project = useThreads((state) => projectOf(state.projects, thread.project))
+  const transcript = useThreads((state) => state.transcripts[thread.id])
   const goal = useThreads((state) => state.threads.find((each) => each.id === thread.goal))
   const asked = useRenameRequest((state) => state.thread === thread.id)
+  const agent = thread.kind === 'goal' ? PLANNER_ROLE : AGENT_ROLE
   if (asked && !renaming) setRenaming(true)
   useEffect(() => {
     if (asked) takeRenameRequest()
   }, [asked])
 
   return (
-    // One row, since it stays on screen above the whole thread.
-    <header className="@container flex h-11 items-center gap-2.5">
-      <div className="flex min-w-0 flex-1 items-center gap-1.5">
-        {(project || goal) && <Crumbs project={project} goal={goal} />}
-        {renaming ? (
-          <TitleField thread={thread} onDone={() => setRenaming(false)} />
+    <>
+      <div className="flex min-w-0 shrink items-center gap-2 no-drag-region">
+        <div className="flex min-w-0 shrink items-center gap-1.5">
+          {(project || goal) && <Crumbs project={project} goal={goal} />}
+          {renaming ? (
+            <TitleField thread={thread} onDone={() => setRenaming(false)} />
+          ) : (
+            <h1 className="min-w-0 text-[13.5px] leading-5.5 font-medium tracking-[-0.01em]">
+              <button
+                type="button"
+                title="Double-click to rename"
+                onDoubleClick={() => setRenaming(true)}
+                className="block max-w-full cursor-default truncate rounded-xs text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              >
+                {thread.title}
+              </button>
+            </h1>
+          )}
+        </div>
+        <StateChip thread={thread} />
+        {thread.agent && <NamedAgentChip thread={thread} name={thread.agent} />}
+        {thread.kind === 'goal' ? (
+          <GoalChip goal={thread} />
         ) : (
-          <h1 className="min-w-0 flex-1 text-[13.5px] leading-5.5 font-medium tracking-[-0.01em]">
-            <button
-              type="button"
-              title="Double-click to rename"
-              onDoubleClick={() => setRenaming(true)}
-              className="block max-w-full cursor-default truncate rounded-xs text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-            >
-              {thread.title}
-            </button>
-          </h1>
+          project?.defaultBranch !== null && <BranchChip thread={thread} />
         )}
       </div>
-      {thread.agent && <NamedAgentChip thread={thread} name={thread.agent} />}
-      {thread.kind === 'goal' ? (
-        <GoalChip goal={thread} />
-      ) : (
-        project?.defaultBranch !== null && <BranchChip thread={thread} />
-      )}
-      <MoreMenu
-        thread={thread}
-        transcript={transcript}
-        agent={agent}
-        onRename={() => setRenaming(true)}
-      />
-    </header>
+      {/* The gap is the window's to drag. */}
+      <span className="min-w-3 flex-1 self-stretch" />
+      <div className="flex flex-none items-center gap-0.5 no-drag-region">
+        {tools}
+        <MoreMenu
+          thread={thread}
+          transcript={transcript}
+          agent={agent}
+          menu={menu}
+          onRename={() => setRenaming(true)}
+        />
+        {after}
+      </div>
+    </>
+  )
+}
+
+/** What the thread is doing, in the sidebar's words and colours; nothing once it's simply done. */
+function StateChip({ thread }: { thread: Thread }) {
+  const status = threadStatus(thread)
+  if (status.column === 'needsYou') return <NeedBadge need={needOf(thread)} />
+  if (!status.text) return null
+  return (
+    <span className="inline-flex flex-none items-center gap-1 text-[12px] whitespace-nowrap text-muted-foreground">
+      {status.column === 'working' && <StatusIcon column="working" size="xs" />}
+      {status.text}
+    </span>
   )
 }
 
@@ -234,11 +266,13 @@ function MoreMenu({
   thread,
   transcript,
   agent,
+  menu,
   onRename,
 }: {
   thread: Thread
   transcript: Transcript | undefined
   agent: string
+  menu: ReactNode
   onRename: () => void
 }) {
   const [open, setOpen] = useState(false)
@@ -257,7 +291,7 @@ function MoreMenu({
                   variant="ghost"
                   size="icon"
                   aria-label="More"
-                  className="size-6 text-muted-foreground"
+                  className="size-7 text-faint hover:text-foreground aria-expanded:text-foreground"
                 />
               }
             />
@@ -285,6 +319,7 @@ function MoreMenu({
           onDone={() => setOpen(false)}
           onRename={onRename}
         />
+        {menu}
       </DropdownMenuContent>
     </DropdownMenu>
   )

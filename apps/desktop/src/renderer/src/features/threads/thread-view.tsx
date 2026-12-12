@@ -20,7 +20,7 @@ import {
   useMessageScrollerScrollable,
 } from '@/components/ui/message-scroller'
 import { Skeleton } from '@/components/ui/skeleton'
-import { AGENT_ROLE } from '@/features/agents/names'
+import { AGENT_ROLE, PLANNER_ROLE } from '@/features/agents/names'
 import { useAgents } from '@/features/agents/store'
 import { ThreadModelPicker } from '@/features/agents/thread-model-picker'
 import { CommentChips } from '@/features/changes/comment-chips'
@@ -43,7 +43,6 @@ import { SearchFocus } from './search-focus'
 import { SetupRow } from './setup-row'
 import { interruptTurn, projectOf, sendTurn, useThreads } from './store'
 import { ThreadFilesProvider, useThreadFiles } from './thread-files'
-import { ThreadHeader } from './thread-header'
 import { SearchBar, useThreadSearch } from './thread-search'
 import { landmarks, type LineNote, type Transcript } from './transcript'
 import { TranscriptView } from './transcript-view'
@@ -72,7 +71,7 @@ export function ThreadView({ thread }: { thread: Thread }) {
   const { line } = thread
   const merged = line?.stage === 'done' && transcript?.turns.at(-1)?.after.some(isMerge)
   const goal = thread.kind === 'goal'
-  const agent = goal ? PLANNER : AGENT_ROLE
+  const agent = goal ? PLANNER_ROLE : AGENT_ROLE
   const comments = useComments(thread.id)
   const steers = useAgents(
     (state) =>
@@ -117,21 +116,10 @@ export function ThreadView({ thread }: { thread: Thread }) {
         scrollPreviousItemPeek={PREVIOUS_PEEK_PX}
       >
         <div ref={panel} role="tabpanel" className="flex min-h-0 flex-1 flex-col">
-          {/* Stays put while the thread scrolls, so its actions are always in reach. */}
-          <div className="flex-none px-4">
-            <div className="mx-auto max-w-190">
-              <ThreadHeader
-                thread={thread}
-                project={project}
-                transcript={transcript}
-                agent={agent}
-              />
-            </div>
-          </div>
           <MessageScroller className="flex-1">
             <FadedViewport>
               {/* The composer's gap and width, so the thread and its composer share edges. */}
-              <MessageScrollerContent className="mx-auto w-full max-w-198 px-4 pt-1 pb-6 select-text">
+              <MessageScrollerContent className="mx-auto w-full max-w-198 px-4 pt-4 pb-6 select-text">
                 {transcript ? (
                   <SearchFocus value={search.current?.holder ?? null}>
                     <TranscriptView
@@ -301,9 +289,6 @@ function Loading() {
     </div>
   )
 }
-
-/** Who answers on a goal: Ferro's read-only Planner, on the goal's agent. */
-const PLANNER = 'Planner'
 
 function isMerge(note: LineNote): boolean {
   return note.type === 'merged'

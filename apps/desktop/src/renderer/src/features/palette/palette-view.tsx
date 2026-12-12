@@ -17,6 +17,7 @@ import { canRun } from '@/features/commands/registry'
 import { useDaemonStatus } from '@/features/daemon/status'
 import { useFetched } from '@/features/daemon/use-fetched'
 import { FileIcon } from '@/features/files/file-icon'
+import { focusedColumn } from '@/features/layout/columns'
 import { useLayout } from '@/features/layout/store'
 import { groupOf } from '@/features/sidebar/order'
 import { NeedBadge } from '@/features/tasks/need-badge'
@@ -98,7 +99,7 @@ function Palette({ input }: { input: RefObject<HTMLInputElement | null> }) {
   const [cardCommands] = useState(() => CARD_COMMANDS.filter(canRun))
   const [recent] = useState(recentPicks)
   const [now] = useState(Date.now)
-  const anchor = useThread(useLayout((layout) => layout.anchor))
+  const anchor = useThread(useLayout((layout) => focusedColumn(layout).thread))
   const named = useRoster(anchor?.project)
   const { mode, prefix, words } = modeOf(query)
   const files = useFiles(

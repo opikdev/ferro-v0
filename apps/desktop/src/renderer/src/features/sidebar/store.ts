@@ -79,7 +79,7 @@ export function toggleSidebar(): void {
   }
   const { maximized, toggleMaximized } = useLayout.getState()
   if (maximized !== null) {
-    toggleMaximized(maximized)
+    toggleMaximized(maximized.slot, maximized.card)
     useSidebar.setState({ open: true })
     return
   }

@@ -1,7 +1,6 @@
-import { type Layout, stripOf } from './layout'
-import { layoutFrames } from './rects'
-import type { CardKind } from './tabs'
-import { type Axis, type CardId, canSplit } from './tree'
+import { type Layout, type Slot, THREAD_CARD, type Tools, toolCards } from './columns'
+import { activeTab, type CardKind, type TabId, type TabStrip, type ToolKind } from './tabs'
+import { type Axis, type CardId, cardIds, type LayoutNode } from './tree'
 
 /** The workspace's size in pixels. */
 export interface Area {
@@ -12,87 +11,194 @@ export interface Area {
 /** The space between two cards, which a divider sits in. */
 export const GAP_PX = 6
 
-interface Size {
-  width: number
-  height: number
+/** The least width each kind stays readable in: a thread's text and composer, a diff, a shell's lines. */
+const READABLE_WIDTH: Readonly<Record<CardKind, number>> = {
+  thread: 420,
+  changes: 400,
+  shell: 360,
+  devServer: 360,
+  preview: 360,
+  files: 320,
+  board: 320,
 }
 
-/** The least room each kind stays readable in: a thread's text and composer, a diff, a shell's lines. */
-const READABLE: Record<CardKind, Size> = {
-  thread: { width: 420, height: 240 },
-  changes: { width: 400, height: 200 },
-  shell: { width: 360, height: 160 },
-  devServer: { width: 360, height: 160 },
-  preview: { width: 360, height: 200 },
-  files: { width: 320, height: 200 },
-  board: { width: 320, height: 200 },
-}
-
-/** A card still choosing what to show, and the least any card may be dragged down to. */
-const FLOOR: Size = { width: 280, height: 160 }
-
-/** Below this a card is unusable, so the window shows one card at a time; under `FLOOR` so a
- * layout made before the floor rose still shows whole. */
-const CRAMPED: Size = { width: 240, height: 160 }
-
-/** The room a card needs to show any of its tabs well. */
-export function minSize(kinds: readonly (CardKind | null)[]): Size {
-  return kinds.reduce<Size>((most, kind) => {
-    const need = kind ? READABLE[kind] : FLOOR
-    return { width: Math.max(most.width, need.width), height: Math.max(most.height, need.height) }
-  }, FLOOR)
-}
+/** The least any card may be dragged down to. */
+const FLOOR: Readonly<Record<Axis, number>> = { row: 280, column: 160 }
 
 /** The smallest a card may be dragged to along `axis`. */
 export function minLength(axis: Axis): number {
-  return axis === 'row' ? FLOOR.width : FLOOR.height
+  return FLOOR[axis]
+}
+
+/** The least width for two columns: two thread cards side by side. */
+export const TWO_COLUMNS_PX = 2 * READABLE_WIDTH.thread + GAP_PX
+
+/** The least width a column may be dragged down to. */
+export const COLUMN_MIN_PX = READABLE_WIDTH.thread
+
+/** Whether two columns fit side by side; before the workspace is measured, they do. */
+export function fitsTwoColumns(area: Area | null): boolean {
+  return area === null || area.width >= TWO_COLUMNS_PX
+}
+
+/** What a column draws: the cards that fit, and the rest folded onto them or into a sheet. */
+export interface ColumnView {
+  /** The tree as drawn: folded cards left out, shares stretched so each card stays readable. */
+  readonly root: LayoutNode
+  /** Each drawn tool card's tabs, with folded ones after the host card's own. */
+  readonly strips: Readonly<Partial<Record<CardId, TabStrip>>>
+  /** Tabs drawn on a card that isn't theirs. */
+  readonly folded: ReadonlySet<TabId>
+  /** With no room for a tool card beside the thread: every tool tab, shown in a sheet. */
+  readonly sheet: TabStrip | null
+}
+
+const NONE: ReadonlySet<TabId> = new Set()
+
+function cardMin(tools: Tools, card: CardId): number {
+  if (card === THREAD_CARD) return READABLE_WIDTH.thread
+  const tabs = tools.strips[card]?.tabs ?? []
+  return tabs.reduce((most, tab) => Math.max(most, READABLE_WIDTH[tab.kind]), FLOOR.row)
+}
+
+/** The least width `node` needs: side by side its cards add up, stacked the widest counts. */
+function nodeMin(tools: Tools, node: LayoutNode): number {
+  if (node.kind === 'card') return cardMin(tools, node.id)
+  const mins = node.children.map((child) => nodeMin(tools, child))
+  return node.axis === 'row'
+    ? mins.reduce((sum, min) => sum + min, 0) + GAP_PX * (mins.length - 1)
+    : Math.max(...mins)
 }
 
 /**
- * Whether `card` can split along `axis` into two cards that each keep their minimum size, the
- * new one showing `adding`. With the workspace not measured yet, only the card count limits it.
+ * Stretches `sizes` so each child gets at least its `mins` of `width` pixels, taking the room
+ * from the others in proportion. When even the minimums don't fit, the shares stay.
  */
-export function canSplitCard(
-  layout: Layout,
-  card: CardId,
-  axis: Axis,
-  area: Area | null,
-  adding: CardKind | null = null,
-): boolean {
-  if (!canSplit(layout.tree, card)) return false
-  if (!area) return true
-  const frame = layoutFrames(layout.tree.root, { hidden: null, maximized: null }).cards.find(
-    (each) => each.card === card,
-  )
-  if (!frame) return false
-  const width = frame.rect.w * area.width
-  const height = frame.rect.h * area.height
-  const kept = minSize(stripOf(layout, card)?.tabs.map((tab) => tab.kind) ?? [])
-  const added = minSize([adding])
-  if (axis === 'row') {
-    const half = (width - GAP_PX) / 2
-    return half >= Math.max(kept.width, added.width) && height >= added.height
+export function fitShares(
+  sizes: readonly number[],
+  mins: readonly number[],
+  width: number,
+): number[] {
+  const free = width - GAP_PX * (sizes.length - 1)
+  const least = mins.map((min) => min / free)
+  if (free <= 0 || least.reduce((sum, share) => sum + share, 0) > 1) return [...sizes]
+  const fixed = sizes.map(() => false)
+  let result = [...sizes]
+  for (;;) {
+    const short = result.findIndex(
+      (size, index) => !fixed[index] && size < (least[index] ?? 0) - 1e-9,
+    )
+    if (short < 0) return result
+    fixed[short] = true
+    const held = least.reduce((sum, share, index) => sum + (fixed[index] ? share : 0), 0)
+    const loose = sizes.reduce((sum, size, index) => sum + (fixed[index] ? 0 : size), 0)
+    result = sizes.map((size, index) => {
+      if (fixed[index]) return least[index] ?? 0
+      return loose > 0 ? (size / loose) * (1 - held) : 0
+    })
   }
-  const half = (height - GAP_PX) / 2
-  return half >= Math.max(kept.height, added.height) && width >= added.width
 }
 
-/** The card that fills the workspace: the maximized one, else the focused one when cramped. */
-export function soleCard(layout: Layout, area: Area | null): CardId | null {
-  return layout.maximized ?? (isCramped(layout, area) ? layout.focused : null)
+/** How many tool units (the root row's children after the thread) fit in `width` pixels. */
+function unitsThatFit(tools: Tools, units: readonly LayoutNode[], width: number): number {
+  let used = READABLE_WIDTH.thread
+  let fit = 0
+  for (const unit of units) {
+    used += GAP_PX + nodeMin(tools, unit)
+    if (used > width) break
+    fit++
+  }
+  return fit
+}
+
+/** Whether a new card of `kind` at the right of the column fits beside the cards there. */
+export function fitsNewCard(tools: Tools, kind: ToolKind, width: number | null): boolean {
+  if (width === null) return true
+  const { root } = tools.tree
+  const units = root.kind === 'split' ? root.children.slice(1) : []
+  const used = units.reduce((sum, unit) => sum + GAP_PX + nodeMin(tools, unit), 0)
+  return READABLE_WIDTH.thread + used + GAP_PX + READABLE_WIDTH[kind] <= width
 }
 
 /**
- * Whether the window is too small for every card to keep the least room any card needs. Then
- * only the card the user is in shows, and the others wait behind a menu.
+ * What the column at `width` pixels draws of `tools`. Tool cards fit left to right after the
+ * thread's readable width; those that don't fold their tabs onto the last card that fits, and
+ * with none fitting the tools wait in a sheet. `picked` is a folded tab the user chose, which
+ * its host card or the sheet shows. With no width measured yet, everything shows.
  */
-export function isCramped(layout: Layout, area: Area | null): boolean {
-  if (!area) return false
-  const { cards } = layoutFrames(layout.tree.root, { hidden: null, maximized: null })
-  if (cards.length < 2) return false
-  return cards.some(
-    ({ rect }) =>
-      rect.w * area.width - GAP_PX < CRAMPED.width ||
-      rect.h * area.height - GAP_PX < CRAMPED.height,
+export function columnView(
+  tools: Tools,
+  width: number | null,
+  picked: TabId | null = null,
+  focused: CardId = THREAD_CARD,
+): ColumnView {
+  const { root } = tools.tree
+  const whole = { root, strips: tools.strips, folded: NONE, sheet: null }
+  if (root.kind === 'card' || width === null) return whole
+  const [thread, ...units] = root.children
+  if (!thread) return whole
+  const fit = unitsThatFit(tools, units, width)
+
+  if (fit === 0) {
+    const cards = toolCards(tools)
+    const [first, ...rest] = cards.flatMap((card) => tools.strips[card]?.tabs ?? [])
+    if (!first) return { root: thread, strips: {}, folded: NONE, sheet: null }
+    const tabs: TabStrip['tabs'] = [first, ...rest]
+    const shown = tools.strips[focused] ?? tools.strips[cards[0] ?? THREAD_CARD]
+    const preferred = picked ?? (shown && activeTab(shown).id)
+    const active = Math.max(
+      tabs.findIndex((tab) => tab.id === preferred),
+      0,
+    )
+    return { root: thread, strips: {}, folded: NONE, sheet: { tabs, active } }
+  }
+
+  const visible = units.slice(0, fit)
+  const kept = root.sizes.slice(0, fit + 1)
+  const sum = kept.reduce((total, size) => total + size, 0)
+  const sizes = fitShares(
+    kept.map((size) => size / sum),
+    [thread, ...visible].map((node) => nodeMin(tools, node)),
+    width,
   )
+  const drawn: LayoutNode = { ...root, children: [thread, ...visible], sizes }
+  const away = units
+    .slice(fit)
+    .flatMap(cardIds)
+    .flatMap((card) => tools.strips[card]?.tabs ?? [])
+  const host = cardIds(visible.at(-1) ?? thread).at(-1)
+  const own = host === undefined ? undefined : tools.strips[host]
+  if (away.length === 0 || host === undefined || !own) return { ...whole, root: drawn }
+
+  const tabs: TabStrip['tabs'] = [own.tabs[0], ...own.tabs.slice(1), ...away]
+  const at = picked === null ? -1 : tabs.findIndex((tab) => tab.id === picked)
+  return {
+    root: drawn,
+    strips: { ...tools.strips, [host]: { tabs, active: at >= 0 ? at : own.active } },
+    folded: new Set(away.map((tab) => tab.id)),
+    sheet: null,
+  }
+}
+
+/**
+ * Each column's width in pixels as it lays out, and whether it shows. Two columns share the
+ * workspace; with no room for two, each lays out at the full width and only the focused one
+ * shows; a maximized card's column alone shows. Unmeasured, the widths are `null`.
+ */
+export function columnWidths(
+  layout: Layout,
+  area: Area | null,
+): { widths: (number | null)[]; shown: boolean[] } {
+  const { columns, maximized, focused, split } = layout
+  const only = (slot: Slot) => columns.map((_, index) => index === slot)
+  const shown = maximized
+    ? only(maximized.slot)
+    : columns.length === 1 || fitsTwoColumns(area)
+      ? columns.map(() => true)
+      : only(focused)
+  if (!area) return { widths: columns.map(() => null), shown }
+  if (columns.length === 1 || !fitsTwoColumns(area))
+    return { widths: columns.map(() => area.width), shown }
+  const free = area.width - GAP_PX
+  return { widths: [split * free, (1 - split) * free], shown }
 }

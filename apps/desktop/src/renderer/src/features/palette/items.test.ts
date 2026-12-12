@@ -47,7 +47,7 @@ describe('search', () => {
       Actions: [
         'New thread',
         'Next thread that needs you',
-        'Open the board',
+        'Show Board',
         'Add a project',
         'Toggle sidebar',
       ],

@@ -1,27 +1,28 @@
-import { useEffect, useRef } from 'react'
+import { type CSSProperties, useEffect, useRef } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 
 import { cn } from '@/lib/utils'
 
-import { CardView } from './card-view'
-import { boxStyle } from './frame-style'
-import { Gutter } from './gutter'
-import { layoutFrames } from './rects'
-import { soleCard } from './room'
+import { ColumnBody } from './column'
+import { ColumnHeader } from './column-header'
+import { type Slot, toolsKey } from './columns'
+import { ColumnGutter } from './gutter'
+import { GAP_PX } from './room'
 import { useLayout } from './store'
 
 const EASE =
-  'transition-[left,top,width,height,opacity] duration-200 ease-out-quint motion-reduce:transition-none'
+  'transition-[left,width,opacity] duration-200 ease-out-quint motion-reduce:transition-none'
 
 /**
- * Every open card, drawn side by side rather than nested, so splitting, closing or maximizing
- * moves a card without remounting what it shows. A maximized card fills the space while the others
- * shrink away.
+ * One or two thread columns side by side, each a header over its thread and tool cards. A column
+ * that doesn't show (no room for two, or a card maximized) stays mounted out of sight.
  */
 export function Workspace() {
-  const root = useLayout((layout) => layout.tree.root)
-  const hidden = useLayout((layout) => layout.motion?.card ?? null)
-  // A window too small for every card shows the one the user is in, as if maximized.
-  const maximized = useLayout((layout) => soleCard(layout, layout.area))
+  const keys = useLayout(
+    useShallow((layout) => layout.columns.map((column) => toolsKey(column.thread))),
+  )
+  const shown = useLayout(useShallow((layout) => [...layout.shown]))
+  const split = useLayout((layout) => layout.split)
   const resizing = useLayout((layout) => layout.resizing)
   const setArea = useLayout((layout) => layout.setArea)
   const ref = useRef<HTMLElement>(null)
@@ -36,29 +37,41 @@ export function Workspace() {
     return () => observer.disconnect()
   }, [setArea])
 
-  const frames = layoutFrames(root, { hidden, maximized })
-  // Drawn in the order cards were made, so a card's place in the page never changes.
-  const cards = frames.cards.toSorted((a, b) => a.card - b.card)
+  const both = shown.length > 1 && shown.every(Boolean)
+  const half = GAP_PX / 2
+  const boxes: CSSProperties[] = keys.map((_, index) => {
+    if (!both) return { left: 0, width: '100%' }
+    return index === 0
+      ? { left: 0, width: `calc(${split * 100}% - ${half}px)` }
+      : {
+          left: `calc(${split * 100}% + ${half}px)`,
+          width: `calc(${(1 - split) * 100}% - ${half}px)`,
+        }
+  })
 
   return (
     <main ref={ref} className="relative min-h-0 min-w-0 flex-1">
-      {cards.map(({ card, rect, shown }) => (
-        <div
-          key={card}
-          inert={!shown}
-          className={cn('absolute flex', !resizing && EASE, !shown && 'opacity-0')}
-          style={boxStyle(rect)}
-        >
-          <CardView card={card} />
-        </div>
-      ))}
-      {frames.gutters.map((gutter) => (
-        <Gutter
-          key={`${gutter.path.join('.')}:${gutter.divider}`}
-          frame={gutter}
-          workspace={() => ref.current}
-        />
-      ))}
+      {keys.map((key, index) => {
+        const slot: Slot = index === 1 ? 1 : 0
+        const visible = shown[index] ?? true
+        return (
+          <div
+            key={key}
+            data-column={slot}
+            inert={!visible}
+            className={cn(
+              'absolute inset-y-0 flex flex-col',
+              !resizing && EASE,
+              !visible && 'invisible opacity-0',
+            )}
+            style={boxes[index]}
+          >
+            <ColumnHeader slot={slot} />
+            <ColumnBody slot={slot} />
+          </div>
+        )
+      })}
+      {both && <ColumnGutter split={split} workspace={() => ref.current} />}
     </main>
   )
 }

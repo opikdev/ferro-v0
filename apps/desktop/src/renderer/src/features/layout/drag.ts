@@ -1,11 +1,14 @@
 import type { ThreadId } from '@ferro/protocol'
 import type { DragEvent } from 'react'
 
-import type { CardKind, TabId } from './tabs'
+import type { TabId } from './tabs'
 import type { Axis, Side } from './tree'
 
-/** What is being dragged onto cards: one of their tabs, or a thread from the sidebar. */
-export type Dragged = { tab: TabId; kind: CardKind | null } | { thread: ThreadId }
+/**
+ * What is being dragged: a tool tab, which stays in its column (by `toolsKey`), or a thread from
+ * the sidebar.
+ */
+export type Dragged = { tab: TabId; column: string } | { thread: ThreadId }
 
 /** Where on a card a drop lands: in its tabs, or in a new card on one side. */
 export type Zone = 'center' | 'left' | 'right' | 'top' | 'bottom'
@@ -37,15 +40,16 @@ export function draggedOver(event: DragEvent): Dragged | null {
   return event.dataTransfer.types.includes(DRAG_TYPE) ? current : null
 }
 
-export function draggedKind(dragged: Dragged): CardKind | null {
-  return 'thread' in dragged ? 'thread' : dragged.kind
-}
-
 function band(size: number): number {
   return Math.min(EDGE_MAX_PX, Math.max(EDGE_MIN_PX, size * EDGE_SHARE))
 }
 
 export type Box = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom' | 'width' | 'height'>
+
+/** The band along the right edge where a thread drop opens it beside. */
+export function inRightBand(x: number, rect: Box): boolean {
+  return rect.right - x < band(rect.width)
+}
 
 /** The zone under the pointer, `rect` being the card's body. */
 export function zoneAt(x: number, y: number, rect: Box): Zone {

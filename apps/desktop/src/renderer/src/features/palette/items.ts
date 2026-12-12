@@ -53,7 +53,7 @@ export interface Item {
   /** The label's characters the query matched. */
   positions?: readonly number[] | undefined
   run: () => void
-  /** ⌘↵: a thread opens in a new tab instead. */
+  /** ⌘↵: a thread opens beside the one the user is in instead. */
   alt?: (() => void) | undefined
 }
 
@@ -125,7 +125,7 @@ function threadItem(
     need: waiting ? needOf(thread) : undefined,
     aside: [project?.name, ago(thread.updatedAt, now)].filter(Boolean).join(' · '),
     run: () => openThread(thread.id),
-    alt: () => openThread(thread.id, 'tab'),
+    alt: () => openThread(thread.id, 'beside'),
   }
 }
 

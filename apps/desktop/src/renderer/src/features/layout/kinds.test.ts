@@ -25,6 +25,11 @@ describe('kindApplies', () => {
     expect(kindApplies('files', goal, projects)).toBe(false)
     expect(kindApplies('shell', goal, projects)).toBe(false)
     expect(kindApplies('board', goal, projects)).toBe(true)
-    expect(kindApplies('thread', goal, projects)).toBe(true)
+  })
+
+  it('gives the new-thread screen only the Board', () => {
+    expect(kindApplies('board', null, projects)).toBe(true)
+    expect(kindApplies('changes', null, projects)).toBe(false)
+    expect(kindApplies('preview', null, projects)).toBe(false)
   })
 })

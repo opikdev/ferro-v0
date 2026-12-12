@@ -97,8 +97,10 @@ function TaskRow({
     <div
       {...dragTask(entry)}
       {...drop.handlers}
+      data-mine={entry.mine || undefined}
       className={cn(
-        'group/row relative grid h-9 grid-cols-[16px_52px_16px_minmax(0,1fr)_auto_16px] items-center gap-2.5 rounded-md px-2 hover:bg-hover',
+        entry.mine && 'bg-selected',
+        'group/row relative grid h-9 grid-cols-[16px_52px_16px_minmax(6rem,1fr)_minmax(0,auto)_16px] items-center gap-2.5 rounded-md px-2 hover:bg-hover',
         drop.over &&
           'before:absolute before:inset-x-2 before:-top-px before:h-0.5 before:rounded-full before:bg-primary',
       )}
@@ -113,7 +115,7 @@ function TaskRow({
       >
         {task.title}
       </button>
-      <span className="relative flex items-center gap-1.5">
+      <span className="relative flex min-w-0 items-center gap-1.5 overflow-hidden">
         {group === 'triage' && (
           <Button
             variant="secondary"

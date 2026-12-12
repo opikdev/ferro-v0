@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  appendCard,
   canSplit,
   cardId,
   cardIds,
@@ -83,12 +84,29 @@ describe('card tree', () => {
     expect(canSplit(tree, cardId(4))).toBe(true)
   })
 
-  it('stops at sixteen cards, whatever the room', () => {
-    const steps = Array.from({ length: 15 }, (_, index): [number, 'row'] => [index, 'row'])
-    const tree = splits(createTree(), ...steps)
+  it('appends a card at the end of the row with an even share', () => {
+    const one = appendCard(createTree())
+    expect(one.card).toBe(1)
+    expect(one.tree.root).toEqual({
+      kind: 'split',
+      axis: 'row',
+      children: [card(0), card(1)],
+      sizes: [0.5, 0.5],
+    })
 
-    expect(cardIds(tree.root)).toHaveLength(16)
-    expect(splitCard(tree, cardId(15), 'column')).toBeUndefined()
+    const two = appendCard(one.tree)
+    expect(two.tree.root).toEqual({
+      kind: 'split',
+      axis: 'row',
+      children: [card(0), card(1), card(2)],
+      sizes: [1 / 3, 1 / 3, 1 / 3],
+    })
+  })
+
+  it('keeps proportions when appending after a resize', () => {
+    const resized = moveDivider(appendCard(createTree()).tree, [], 0, 0.75, 0.1)
+    const { tree } = appendCard(resized)
+    expect(tree.root.kind === 'split' && tree.root.sizes).toEqual([0.5, 1 / 6, 1 / 3])
   })
 
   it('lists cards in layout order', () => {

@@ -6,7 +6,6 @@ import {
   Message01Icon,
   MoreHorizontalIcon,
   Pin02Icon,
-  SquareIcon,
   PinOffIcon,
   StopIcon,
 } from '@hugeicons/core-free-icons'
@@ -30,7 +29,7 @@ import {
 } from '@/components/ui/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { startDrag } from '@/features/layout/drag'
-import { useOpenThreads, useSelectedThread } from '@/features/layout/store'
+import { useBesideThread, useSelectedThread } from '@/features/layout/store'
 import { StageBar } from '@/features/line/stage-bar'
 import { NeedBadge } from '@/features/tasks/need-badge'
 import {
@@ -114,7 +113,7 @@ function Row({ thread, group, tabStop }: RowProps) {
   const now = useNow()
   const projects = useThreads((state) => state.projects)
   const current = useSelectedThread() === thread.id
-  const open = useOpenThreads().includes(thread.id)
+  const beside = useBesideThread() === thread.id
   const unread = useThreads((state) => group === 'done' && isUnread(thread, state.seen))
   const tasks = useTasks((state) => state.tasks)
   const threads = useThreads((state) => state.threads)
@@ -146,7 +145,7 @@ function Row({ thread, group, tabStop }: RowProps) {
             className="flex-1 group-hover/menu-item:pr-(--row-actions) group-has-focus-visible/menu-item:pr-(--row-actions) group-has-aria-expanded/menu-item:pr-(--row-actions)"
           />
         )}
-        <StatusMark thread={thread} unread={unread && !current} open={open && !current} />
+        <StatusMark thread={thread} unread={unread && !current} />
       </span>
       {need ? (
         // A waiting row says only which kind of answer it wants; the thread holds the rest.
@@ -175,7 +174,10 @@ function Row({ thread, group, tabStop }: RowProps) {
     </>
   )
   const rowClass = cn(
-    'flex-col items-stretch gap-0 py-1.75',
+    'relative flex-col items-stretch gap-0 py-1.75',
+    // The thread in the other column: lighter than the one the user is in, with a bar to say so.
+    beside &&
+      'bg-hover before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-subtle-foreground',
     selected && 'bg-selected selection-ring',
     revealed && 'animate-row-flash',
   )
@@ -196,17 +198,17 @@ function Row({ thread, group, tabStop }: RowProps) {
               isActive={current}
               data-row={thread.id}
               tabIndex={tabStop ? 0 : -1}
-              aria-label={`${rowLabel(thread, sub, now)}${selected ? ', selected' : ''}`}
+              aria-label={`${rowLabel(thread, sub, now)}${beside ? ', open beside' : ''}${selected ? ', selected' : ''}`}
               aria-current={current ? 'page' : undefined}
               draggable
               onDragStart={(event) => startDrag(event, { thread: thread.id })}
               onClick={(event) => clickRow(thread.id, event)}
-              // The middle button opens it in a new tab, as a link in a browser does.
+              // The middle button opens it beside, as a link in a browser opens a new tab.
               onMouseDown={(event) => {
                 if (event.button === MIDDLE_BUTTON) event.preventDefault()
               }}
               onAuxClick={(event) => {
-                if (event.button === MIDDLE_BUTTON) openThread(thread.id, 'tab')
+                if (event.button === MIDDLE_BUTTON) openThread(thread.id, 'beside')
               }}
               onKeyDown={(event) => onRowKey(event, thread, group)}
               className={rowClass}
@@ -256,11 +258,9 @@ function subLine(thread: Thread, group: Group, status: string): { text: string; 
 interface StatusMarkProps {
   thread: Thread
   unread: boolean
-  /** Shown in a card other than the one the user is in. */
-  open: boolean
 }
 
-function StatusMark({ thread, unread, open }: StatusMarkProps) {
+function StatusMark({ thread, unread }: StatusMarkProps) {
   const hide =
     'group-hover/menu-item:hidden group-has-focus-visible/menu-item:hidden group-has-aria-expanded/menu-item:hidden'
   if (thread.state === 'running') {
@@ -272,14 +272,6 @@ function StatusMark({ thread, unread, open }: StatusMarkProps) {
     )
   }
   if (unread) return <Dot label="New since you looked" className={cn('bg-foreground', hide)} />
-  if (open) {
-    return (
-      <span className={cn('flex text-faint', hide)}>
-        <Icon icon={SquareIcon} size="xs" />
-        <span className="sr-only">Open in a card</span>
-      </span>
-    )
-  }
   if (thread.pinnedAt !== null) {
     return (
       <span className={cn('flex text-faint', hide)}>

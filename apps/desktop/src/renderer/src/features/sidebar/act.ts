@@ -1,8 +1,7 @@
 import type { GoalTasks, Thread, ThreadId } from '@ferro/protocol'
 
-import { focusedTab } from '@/features/layout/layout'
+import { focusedColumn } from '@/features/layout/columns'
 import { useLayout } from '@/features/layout/store'
-import { isDraft } from '@/features/layout/tabs'
 import {
   archiveThreads,
   deleteThreads,
@@ -28,9 +27,7 @@ export function rowsInOrder(): readonly ThreadId[] {
 
 /** The thread the user is in; none while they draft a new one. */
 function selectedThread(): ThreadId | null {
-  const layout = useLayout.getState()
-  const tab = focusedTab(layout)
-  return tab && isDraft(tab) ? null : layout.anchor
+  return focusedColumn(useLayout.getState()).thread
 }
 
 /** ⌥↑ and ⌥↓: the thread above or below the open one, as the list shows them. */
@@ -48,8 +45,10 @@ interface Successor {
 }
 
 function successor(leaving: readonly ThreadId[]): Successor {
-  const current = useLayout.getState().anchor
-  if (current === null || !leaving.includes(current))
+  const current = selectedThread()
+  // With two columns, the other one takes the room; with one, the list moves on.
+  const single = useLayout.getState().columns.length === 1
+  if (current === null || !single || !leaving.includes(current))
     return { leavingCurrent: false, next: undefined }
   const at = visibleOrder.indexOf(current)
   const stays = (id: ThreadId) => !leaving.includes(id)
@@ -61,7 +60,7 @@ function successor(leaving: readonly ThreadId[]): Successor {
 
 function moveOn({ leavingCurrent, next }: Successor, gone: readonly ThreadId[]): void {
   if (gone.length === 0) return
-  useLayout.getState().releaseThreads(gone, leavingCurrent ? next : undefined)
+  useLayout.getState().releaseThreads(gone)
   if (!leavingCurrent) return
   if (!next) {
     newThread()
@@ -77,9 +76,16 @@ function moveOn({ leavingCurrent, next }: Successor, gone: readonly ThreadId[]):
   }
 }
 
-/** A plain click opens; ⌘ adds to the selection; ⇧ selects the range from the last pick. */
+/**
+ * A plain click opens; ⌘ opens beside the thread the user is in, or with rows selected (or no
+ * room for two), adds to the selection; ⇧ selects the range from the last pick.
+ */
 export function clickRow(id: ThreadId, event: { metaKey: boolean; shiftKey: boolean }): void {
   const { selected, anchor } = useSidebarUi.getState()
+  if (event.metaKey && selected.length === 0 && canOpenBeside(id)) {
+    openThread(id, 'beside')
+    return
+  }
   if (event.metaKey) {
     useSidebarUi.setState({
       selected: selected.includes(id) ? selected.filter((each) => each !== id) : [...selected, id],
@@ -88,7 +94,7 @@ export function clickRow(id: ThreadId, event: { metaKey: boolean; shiftKey: bool
     return
   }
   if (event.shiftKey) {
-    const from = visibleOrder.indexOf(anchor ?? useLayout.getState().anchor ?? id)
+    const from = visibleOrder.indexOf(anchor ?? selectedThread() ?? id)
     const to = visibleOrder.indexOf(id)
     if (from !== -1 && to !== -1) {
       const [start, end] = from < to ? [from, to] : [to, from]
@@ -99,6 +105,12 @@ export function clickRow(id: ThreadId, event: { metaKey: boolean; shiftKey: bool
   clearSelection()
   openThread(id)
   if (useSidebarUi.getState().narrow) useSidebarUi.setState({ overlayOpen: false })
+}
+
+/** Whether `id` can open in a column beside: there's room for two, and it isn't the one in focus. */
+export function canOpenBeside(id: ThreadId): boolean {
+  const layout = useLayout.getState()
+  return layout.fitsBeside() && focusedColumn(layout).thread !== id
 }
 
 export function toggleSelected(id: ThreadId): void {

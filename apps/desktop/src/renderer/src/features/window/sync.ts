@@ -1,6 +1,5 @@
-import { focusedTab } from '@/features/layout/layout'
+import { focusedColumn } from '@/features/layout/columns'
 import { useLayout } from '@/features/layout/store'
-import { isDraft } from '@/features/layout/tabs'
 import { useSettings } from '@/features/settings/store'
 import { useThreads } from '@/features/threads/store'
 
@@ -32,12 +31,11 @@ export function windowTitle(view: {
 
 function showTitle(): void {
   const { threads } = useThreads.getState()
-  const layout = useLayout.getState()
-  const tab = focusedTab(layout)
+  const { thread } = focusedColumn(useLayout.getState())
   document.title = windowTitle({
     settings: useSettings.getState().page !== null,
-    composing: tab !== undefined && isDraft(tab),
-    thread: threads.find((thread) => thread.id === layout.anchor)?.title,
+    composing: thread === null,
+    thread: threads.find((each) => each.id === thread)?.title,
   })
 }
 

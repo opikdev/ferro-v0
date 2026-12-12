@@ -12,6 +12,9 @@ export const AGENT_NAMES: Record<Runtime, string> = {
  */
 export const AGENT_ROLE = 'Agent'
 
+/** Who answers on a goal: Ferro's read-only Planner, on the goal's agent. */
+export const PLANNER_ROLE = 'Planner'
+
 export const EFFORT_NAMES: Record<Effort, string> = {
   low: 'Low',
   medium: 'Medium',

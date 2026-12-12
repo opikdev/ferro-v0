@@ -23,7 +23,7 @@ import {
 import { TONES } from '../shared/notes'
 import type { Daemon } from './daemon'
 import { Notifier, playTone } from './notifications'
-import { capturePage, clearSiteData, toggleDevtools } from './preview'
+import { capturePage, clearSiteData, dockDevtools } from './preview'
 import { callSampleConfig, isSampleConfigCall } from './sample-config'
 import {
   adoptSampleProject,
@@ -228,9 +228,9 @@ export function registerIpc(daemon: Daemon, updates: Updates): void {
     const failure = await shell.openPath(absolutePath(path))
     if (failure !== '') throw new Error(failure)
   })
-  ipcMain.handle(IpcChannel.previewDevtools, (event, guest: unknown) => {
+  ipcMain.handle(IpcChannel.previewDevtools, (event, guest: unknown, panel: unknown) => {
     trusted(event)
-    toggleDevtools(event.sender, guestId(guest))
+    dockDevtools(event.sender, guestId(guest), panel === null ? null : guestId(panel))
   })
   ipcMain.handle(IpcChannel.previewCapture, (event, guest: unknown) => {
     trusted(event)

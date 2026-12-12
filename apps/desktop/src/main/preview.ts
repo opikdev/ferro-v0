@@ -80,11 +80,16 @@ export function guardPreview(guest: WebContents, host: WebContents): void {
   })
 }
 
-/** Opens or closes the page's developer tools, in a window of their own. */
-export function toggleDevtools(sender: WebContents, guest: number): void {
+/**
+ * Docks the page's developer tools into `panel`, a blank page of the same window under it; with
+ * none, closes them. A panel is used once: each opening brings a new one.
+ */
+export function dockDevtools(sender: WebContents, guest: number, panel: number | null): void {
   const page = ownGuest(sender, guest)
   if (page.isDevToolsOpened()) page.closeDevTools()
-  else page.openDevTools({ mode: 'detach' })
+  if (panel === null) return
+  page.setDevToolsWebContents(ownGuest(sender, panel))
+  page.openDevTools()
 }
 
 /** The page as a PNG, base64-encoded. */

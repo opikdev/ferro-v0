@@ -9,6 +9,7 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNod
 
 import { IconAction } from '@/components/icon'
 import { Button } from '@/components/ui/button'
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { useLayout } from '@/features/layout/store'
 import { usePlaceCommand } from '@/features/layout/use-place-command'
 import { showInfo } from '@/features/notices/show'
@@ -30,6 +31,9 @@ const RETRIES = 5
 const RETRY_MS = 1000
 /** Chromium's code for a refused connection. */
 const REFUSED = -102
+/** The developer tools take this much of the card when they open; neither part gets smaller than PANEL_MIN. */
+const DEVTOOLS_SIZE = '50%'
+const PANEL_MIN = '120px'
 /** The line above a device's screen, with its size and the rotate button. */
 const DEVICE_LABEL_HEIGHT = 28
 
@@ -65,6 +69,20 @@ export function Browser({
   )
   const ready = state.guest !== null
   const [retries, setRetries] = useState(0)
+  // Each opening docks the tools into a new panel, numbered so it mounts afresh; null is closed.
+  const [devtools, setDevtools] = useState<number | null>(null)
+  const closeDevtools = useCallback(() => {
+    setDevtools(null)
+    if (state.guest !== null) void window.ferro.preview.devtools(state.guest, null)
+  }, [state.guest])
+  useEffect(() => {
+    if (!page) return undefined
+    const closed = () => setDevtools(null)
+    page.addEventListener('devtools-closed', closed)
+    return () => {
+      page.removeEventListener('devtools-closed', closed)
+    }
+  }, [page])
 
   useEffect(() => {
     const element = stage.current
@@ -144,7 +162,8 @@ export function Browser({
       if (state.guest !== null) void screenshotToMessage(thread.id, state.guest)
     },
     devtools: () => {
-      if (state.guest !== null) void window.ferro.preview.toggleDevtools(state.guest)
+      if (devtools !== null) closeDevtools()
+      else setDevtools((opened) => (opened ?? 0) + 1)
     },
     clearSiteData: () =>
       void window.ferro.preview.clearSiteData(previewPartition(thread.project)).then(() => {
@@ -192,86 +211,145 @@ export function Browser({
           )}
         </div>
         {blocked !== null && <ElsewhereNotice url={blocked} onDismiss={() => setElsewhere(null)} />}
-        <section
-          ref={stage}
-          aria-label={`Browser showing ${shownAddress(state.url ?? url)}`}
-          className="relative flex min-h-0 flex-1 flex-col items-center justify-center"
-        >
-          {chosen && fitted && (
-            <div className="flex h-7 flex-none items-center gap-1 text-[11.5px] text-muted-foreground tabular-nums">
-              {rotated
-                ? `${chosen.height} × ${chosen.width}`
-                : `${chosen.width} × ${chosen.height}`}
-              {fitted.scale < 1 && ` · ${Math.round(fitted.scale * 100)}%`}
-              <IconAction
-                icon={RotateClockwiseIcon}
-                label="Rotate"
-                className="size-6"
-                onClick={() => setRotated((turned) => !turned)}
+        <ResizablePanelGroup orientation="vertical" className="min-h-0 flex-1">
+          <ResizablePanel id="page" minSize={PANEL_MIN} className="flex min-h-0 flex-col">
+            <section
+              ref={stage}
+              aria-label={`Browser showing ${shownAddress(state.url ?? url)}`}
+              className="relative flex min-h-0 flex-1 flex-col items-center justify-center"
+            >
+              {chosen && fitted && (
+                <div className="flex h-7 flex-none items-center gap-1 text-[11.5px] text-muted-foreground tabular-nums">
+                  {rotated
+                    ? `${chosen.height} × ${chosen.width}`
+                    : `${chosen.width} × ${chosen.height}`}
+                  {fitted.scale < 1 && ` · ${Math.round(fitted.scale * 100)}%`}
+                  <IconAction
+                    icon={RotateClockwiseIcon}
+                    label="Rotate"
+                    className="size-6"
+                    onClick={() => setRotated((turned) => !turned)}
+                  />
+                </div>
+              )}
+              <webview
+                ref={attach}
+                src={firstUrl}
+                partition={previewPartition(thread.project)}
+                // Popups go through main's window-open handler: local pages load here, others leave.
+                {...POPUPS}
+                style={fitted ? { width: fitted.width, height: fitted.height } : undefined}
+                className={
+                  fitted
+                    ? 'flex-none bg-white ring-1 ring-border'
+                    : 'min-h-0 w-full flex-1 bg-white'
+                }
               />
-            </div>
+              {unreachable && (
+                <Overlay>
+                  <Quiet
+                    icon={WifiDisconnected02Icon}
+                    title={`Couldn’t reach ${URL.parse(unreachable.url)?.host ?? unreachable.url}`}
+                    hint="The server may have stopped or moved to another port."
+                  >
+                    <Button variant="secondary" onClick={actions.reload}>
+                      Reload
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() => useLayout.getState().show('devServer')}
+                    >
+                      Show the dev server
+                    </Button>
+                  </Quiet>
+                </Overlay>
+              )}
+              {state.failure?.code === REFUSED && !unreachable && (
+                <Overlay>
+                  <Quiet
+                    icon={WifiDisconnected02Icon}
+                    title={`Connecting to ${URL.parse(state.failure.url)?.host ?? 'the server'}…`}
+                    hint="The server is still starting up."
+                  />
+                </Overlay>
+              )}
+              {state.gone && (
+                <Overlay>
+                  <Quiet
+                    icon={Alert02Icon}
+                    title="The page stopped responding"
+                    hint="Reloading starts it again."
+                  >
+                    <Button variant="secondary" onClick={actions.reload}>
+                      Reload
+                    </Button>
+                  </Quiet>
+                </Overlay>
+              )}
+              {finding && page && (
+                <PageFind
+                  page={page}
+                  onClose={() => {
+                    setFinding(false)
+                    page.focus()
+                  }}
+                />
+              )}
+            </section>
+          </ResizablePanel>
+          {devtools !== null && state.guest !== null && (
+            <>
+              <ResizableHandle className="bg-raised" />
+              <ResizablePanel id="devtools" defaultSize={DEVTOOLS_SIZE} minSize={PANEL_MIN}>
+                <DevtoolsPanel
+                  key={devtools}
+                  partition={previewPartition(thread.project)}
+                  onReady={(panel) => {
+                    if (state.guest !== null) void window.ferro.preview.devtools(state.guest, panel)
+                  }}
+                />
+              </ResizablePanel>
+            </>
           )}
-          <webview
-            ref={attach}
-            src={firstUrl}
-            partition={previewPartition(thread.project)}
-            // Popups go through main's window-open handler: local pages load here, others leave.
-            {...POPUPS}
-            style={fitted ? { width: fitted.width, height: fitted.height } : undefined}
-            className={
-              fitted ? 'flex-none bg-white ring-1 ring-border' : 'min-h-0 w-full flex-1 bg-white'
-            }
-          />
-          {unreachable && (
-            <Overlay>
-              <Quiet
-                icon={WifiDisconnected02Icon}
-                title={`Couldn’t reach ${URL.parse(unreachable.url)?.host ?? unreachable.url}`}
-                hint="The server may have stopped or moved to another port."
-              >
-                <Button variant="secondary" onClick={actions.reload}>
-                  Reload
-                </Button>
-                <Button variant="secondary" onClick={() => useLayout.getState().show('devServer')}>
-                  Show the dev server
-                </Button>
-              </Quiet>
-            </Overlay>
-          )}
-          {state.failure?.code === REFUSED && !unreachable && (
-            <Overlay>
-              <Quiet
-                icon={WifiDisconnected02Icon}
-                title={`Connecting to ${URL.parse(state.failure.url)?.host ?? 'the server'}…`}
-                hint="The server is still starting up."
-              />
-            </Overlay>
-          )}
-          {state.gone && (
-            <Overlay>
-              <Quiet
-                icon={Alert02Icon}
-                title="The page stopped responding"
-                hint="Reloading starts it again."
-              >
-                <Button variant="secondary" onClick={actions.reload}>
-                  Reload
-                </Button>
-              </Quiet>
-            </Overlay>
-          )}
-          {finding && page && (
-            <PageFind
-              page={page}
-              onClose={() => {
-                setFinding(false)
-                page.focus()
-              }}
-            />
-          )}
-        </section>
+        </ResizablePanelGroup>
       </div>
     </div>
+  )
+}
+
+/**
+ * A blank page in the preview's session for the page's developer tools to load into: main
+ * docks them here once it's ready. It must not navigate anywhere first.
+ */
+function DevtoolsPanel({
+  partition,
+  onReady,
+}: {
+  partition: string
+  onReady: (panel: number) => void
+}) {
+  const [panel, setPanel] = useState<WebviewTag | null>(null)
+  const ready = useEffectEvent(onReady)
+  useEffect(() => {
+    if (!panel) return undefined
+    let docked = false
+    const dock = () => {
+      if (docked) return
+      docked = true
+      ready(panel.getWebContentsId())
+    }
+    panel.addEventListener('dom-ready', dock)
+    return () => {
+      panel.removeEventListener('dom-ready', dock)
+    }
+  }, [panel])
+  return (
+    <webview
+      ref={(element: HTMLElement | null) => setPanel(isWebview(element) ? element : null)}
+      src="about:blank"
+      partition={partition}
+      className="h-full w-full bg-card"
+    />
   )
 }
 

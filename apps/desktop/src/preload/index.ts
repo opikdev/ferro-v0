@@ -97,7 +97,7 @@ const api: FerroApi = {
       ipcRenderer.on(IpcChannel.previewBlocked, forward)
       return () => ipcRenderer.off(IpcChannel.previewBlocked, forward)
     },
-    toggleDevtools: (guest) => ipcRenderer.invoke(IpcChannel.previewDevtools, guest),
+    devtools: (guest, panel) => ipcRenderer.invoke(IpcChannel.previewDevtools, guest, panel),
     capture: (guest) => ipcRenderer.invoke(IpcChannel.previewCapture, guest),
     clearSiteData: (partition) => ipcRenderer.invoke(IpcChannel.previewClearData, partition),
   },

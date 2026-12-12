@@ -224,8 +224,8 @@ export interface FerroApi {
   preview: {
     /** Called when a Preview page tried to leave for an address that isn't local. */
     onBlocked(listener: (blocked: PreviewBlocked) => void): () => void
-    /** Opens or closes a Preview page's developer tools; `guest` is its web contents id. */
-    toggleDevtools(guest: number): Promise<void>
+    /** Docks the page's developer tools into `panel`, another preview page; null closes them. */
+    devtools(guest: number, panel: number | null): Promise<void>
     /** The page as a base64 PNG. */
     capture(guest: number): Promise<string>
     clearSiteData(partition: string): Promise<void>

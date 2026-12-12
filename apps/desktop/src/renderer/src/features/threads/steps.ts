@@ -3,7 +3,7 @@ import type { Item, Tool, ToolKind } from '@ferro/protocol'
 import type { ItemTime } from './transcript'
 
 /**
- * What a turn shows: runs of tool calls and thinking fold into one line; helpers, messages and
+ * What a turn shows: runs of tool calls and thinking, laid out flat; helpers, messages and
  * everything else stand alone.
  */
 export type Block =
@@ -11,13 +11,29 @@ export type Block =
   | { type: 'helper'; id: string; item: Item; steps: Item[] }
   | { type: 'item'; id: string; item: Item }
 
-/** A line inside a run: one step, or reads and searches in a row shown as one. */
-export type Row = { type: 'step'; item: Item } | { type: 'explore'; id: string; items: Item[] }
+/**
+ * A line inside a run: one step, or steps of one sort in a row shown as one line that opens to
+ * them. Thinking is always a step of its own, never inside a group.
+ */
+export type Row =
+  | { type: 'step'; item: Item }
+  | { type: 'group'; id: string; sort: Sort; items: Item[] }
+
+/** What steps in a row share to show as one line: reads and searches together, else their kind. */
+export type Sort = 'explore' | 'command' | 'edit' | 'web' | 'tool'
 
 const FOLDED = new Set<Item['kind']['type']>(['tool', 'reasoning'])
-const EXPLORING = new Set<ToolKind['type']>(['read', 'search'])
-/** Fewer reads or searches in a row than this stay separate lines. */
-const MIN_EXPLORE_GROUP = 2
+const SORTS: Record<Exclude<ToolKind['type'], 'agent'>, Sort> = {
+  read: 'explore',
+  search: 'explore',
+  command: 'command',
+  edit: 'edit',
+  web: 'web',
+  mcp: 'tool',
+  other: 'tool',
+}
+/** Fewer steps of one sort in a row than this stay separate lines. */
+const MIN_GROUP = 2
 
 export function blocks(items: readonly Item[]): Block[] {
   const nested = new Map<string, Item[]>()
@@ -37,6 +53,8 @@ export function blocks(items: readonly Item[]): Block[] {
     }
     // The agent rewrites its plan as it goes: only the newest version shows.
     if (item.kind.type === 'plan' && item !== latestPlan) continue
+    // Thinking the agent keeps to itself has nothing to show; the live "Thinking" line covers it.
+    if (item.kind.type === 'reasoning' && !item.kind.text.trim()) continue
     if (isHelper(item)) {
       closeRun()
       result.push({ type: 'helper', id: item.id, item, steps: [] })
@@ -84,21 +102,27 @@ export function blockItemIds(block: Block): string[] {
 function toRows(items: readonly Item[]): Row[] {
   const result: Row[] = []
   let group: Item[] = []
+  let groupSort: Sort | null = null
   const closeGroup = () => {
     const first = group[0]
-    if (!first) return
-    if (group.length >= MIN_EXPLORE_GROUP)
-      result.push({ type: 'explore', id: first.id, items: group })
+    if (first && groupSort && group.length >= MIN_GROUP)
+      result.push({ type: 'group', id: first.id, sort: groupSort, items: group })
     else result.push(...group.map((item): Row => ({ type: 'step', item })))
     group = []
+    groupSort = null
   }
   for (const item of items) {
-    if (isExploring(item)) {
+    const sort = sortOf(item)
+    if (sort !== null && sort === groupSort) {
       group.push(item)
       continue
     }
     closeGroup()
-    result.push({ type: 'step', item })
+    if (sort === null) result.push({ type: 'step', item })
+    else {
+      group = [item]
+      groupSort = sort
+    }
   }
   closeGroup()
   return result
@@ -107,6 +131,20 @@ function toRows(items: readonly Item[]): Row[] {
 /** The steps of a run, flat, as the run's summary and status count them. */
 export function rowItems(rows: readonly Row[]): Item[] {
   return rows.flatMap((row) => (row.type === 'step' ? [row.item] : row.items))
+}
+
+/** Which steps this one groups with, or `null` for one that always stands alone. */
+function sortOf(item: Item): Sort | null {
+  if (item.kind.type !== 'tool' || item.kind.kind.type === 'agent') return null
+  // The Board's own tools each say what they did in their own words.
+  if (item.kind.server === BOARD_SERVER) return null
+  return SORTS[item.kind.kind.type]
+}
+
+/** A step that didn't work: it failed, or its command exited with an error. */
+export function isFailed(item: Item): boolean {
+  if (item.status === 'failed') return true
+  return item.kind.type === 'tool' && item.kind.exitCode !== undefined && item.kind.exitCode !== 0
 }
 
 /** The MCP server Ferro gives agents, whose calls are Board actions rather than tools. */
@@ -124,11 +162,6 @@ function isFiling(item: Item): boolean {
 
 export function isHelper(item: Item): boolean {
   return item.kind.type === 'tool' && item.kind.kind.type === 'agent'
-}
-
-/** A read or search that worked: those in a row read as one line. A failed one stands out. */
-function isExploring(item: Item): boolean {
-  return item.kind.type === 'tool' && EXPLORING.has(item.kind.kind.type) && item.status !== 'failed'
 }
 
 function parentOf(item: Item): string | undefined {
@@ -149,10 +182,9 @@ export function span(
   return Math.max(0, end - first.start)
 }
 
-type Tally = Record<ToolKind['type'] | 'thought', number>
+type Tally = Record<ToolKind['type'], number>
 
 const PHRASES: readonly [keyof Tally, (count: number) => string][] = [
-  ['thought', () => 'thought'],
   ['read', (count) => `read ${plural(count, 'file')}`],
   ['search', (count) => `searched ${plural(count, 'time')}`],
   ['edit', (count) => `edited ${plural(count, 'file')}`],
@@ -163,10 +195,9 @@ const PHRASES: readonly [keyof Tally, (count: number) => string][] = [
   ['other', (count) => `used ${plural(count, 'tool')}`],
 ]
 
-/** One line for a run of steps, such as "Read 14 files, searched 3 times". */
+/** One line for steps in a row, such as "Read 14 files, searched 3 times". */
 export function summary(items: readonly Item[]): string {
   const tally: Tally = {
-    thought: 0,
     read: 0,
     search: 0,
     edit: 0,
@@ -178,17 +209,47 @@ export function summary(items: readonly Item[]): string {
   }
   const edited = new Set<string>()
   for (const { kind } of items) {
-    if (kind.type === 'reasoning') tally.thought += 1
-    else if (kind.type !== 'tool') continue
-    else if (kind.kind.type === 'edit') edited.add(kind.target)
+    if (kind.type !== 'tool') continue
+    if (kind.kind.type === 'edit') edited.add(kind.target)
     else tally[kind.kind.type] += 1
   }
   tally.edit = edited.size
-  // Thinking is worth naming only when it is all the run did.
-  const did = PHRASES.filter(([key]) => key !== 'thought' && tally[key] > 0)
-  const text = (did.length > 0 ? did : PHRASES.filter(([key]) => tally[key] > 0))
-    .map(([key, phrase]) => phrase(tally[key]))
-    .join(', ')
+  return capitalize(
+    PHRASES.filter(([key]) => tally[key] > 0)
+      .map(([key, phrase]) => phrase(tally[key]))
+      .join(', '),
+  )
+}
+
+const NOUNS: Record<ToolKind['type'], string> = {
+  read: 'read',
+  search: 'search',
+  edit: 'edit',
+  command: 'command',
+  web: 'web lookup',
+  agent: 'subagent',
+  mcp: 'tool call',
+  other: 'tool call',
+}
+
+/**
+ * What went wrong in a turn's work, for the line it folds under: "1 command failed", or "3 steps
+ * failed" when they were of different kinds; `null` when nothing did.
+ */
+export function failures(items: readonly Item[]): string | null {
+  const kinds = new Set<ToolKind['type']>()
+  let count = 0
+  for (const item of items) {
+    if (item.kind.type !== 'tool' || !isFailed(item)) continue
+    kinds.add(item.kind.kind.type)
+    count += 1
+  }
+  const [only] = kinds
+  if (count === 0 || only === undefined) return null
+  return `${plural(count, kinds.size === 1 ? NOUNS[only] : 'step')} failed`
+}
+
+function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 

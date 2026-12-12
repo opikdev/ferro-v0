@@ -1,7 +1,7 @@
 import type { Item, ToolKind } from '@ferro/protocol'
 import { describe, expect, it } from 'vitest'
 
-import { activity, answerStart, blocks, span, summary } from './steps'
+import { activity, answerStart, blocks, failures, span, summary } from './steps'
 
 let ids = 0
 function tool(kind: ToolKind, target: string, status: Item['status'] = 'done'): Item {
@@ -15,6 +15,8 @@ const say = (text: string): Item => ({
   kind: { type: 'assistantMessage', text },
 })
 const read = (path: string) => tool({ type: 'read' }, path)
+const command = (line: string, status: Item['status'] = 'done') =>
+  tool({ type: 'command' }, line, status)
 const edit = (path: string) => tool({ type: 'edit', added: 1, removed: 0 }, path)
 
 /** A call to one of the Board's tools, which Ferro serves as `ferro`. */
@@ -63,10 +65,42 @@ describe('blocks', () => {
     ])
 
     expect(run?.type === 'steps' && run.rows.map((row) => row.type)).toEqual([
-      'explore',
+      'group',
       'step',
       'step',
     ])
+  })
+
+  it('groups steps of one kind, failed ones too, and never a lone one', () => {
+    const [run] = blocks([
+      command('pnpm test'),
+      command('pnpm lint', 'failed'),
+      edit('a.ts'),
+      edit('b.ts'),
+      command('git status'),
+    ])
+
+    expect(
+      run?.type === 'steps' && run.rows.map((row) => (row.type === 'group' ? row.sort : 'step')),
+    ).toEqual(['command', 'edit', 'step'])
+  })
+
+  it('keeps thinking out of groups: it stands between them as its own line', () => {
+    const [run] = blocks([command('ls'), thought, command('pnpm test'), command('pnpm lint')])
+    const rows = run?.type === 'steps' ? run.rows : []
+
+    expect(rows.map((row) => row.type)).toEqual(['step', 'step', 'group'])
+    expect(rows[1]?.type === 'step' && rows[1].item).toBe(thought)
+  })
+
+  it('drops thinking the agent kept to itself, so steps around it still group', () => {
+    const empty: Item = { id: 'r2', status: 'done', kind: { type: 'reasoning', text: '  ' } }
+    const result = blocks([command('ls'), empty, command('pwd')])
+    const [run] = result
+
+    expect(result).toHaveLength(1)
+    expect(run?.type === 'steps' && run.rows.map((row) => row.type)).toEqual(['group'])
+    expect(blocks([empty])).toEqual([])
   })
 
   it('nests a helper’s own steps under it, wherever they arrive', () => {
@@ -133,9 +167,23 @@ describe('summary', () => {
     expect(summary(items)).toBe('Read 2 files, searched 1 time, edited 1 file, ran 1 command')
   })
 
-  it('names thinking only when the run did nothing else', () => {
+  it('leaves thinking out of the count', () => {
     expect(summary([thought, read('a.ts')])).toBe('Read 1 file')
-    expect(summary([thought])).toBe('Thought')
+  })
+})
+
+describe('failures', () => {
+  it('names what failed by its kind, or as steps when the kinds differ', () => {
+    const exited: Item = {
+      id: 'x',
+      status: 'done',
+      kind: { type: 'tool', kind: { type: 'command' }, target: 'pnpm test', exitCode: 1 },
+    }
+
+    expect(failures([read('a.ts'), exited])).toBe('1 command failed')
+    expect(failures([exited, command('ls', 'failed')])).toBe('2 commands failed')
+    expect(failures([exited, tool({ type: 'read' }, 'b.ts', 'failed')])).toBe('2 steps failed')
+    expect(failures([read('a.ts'), thought])).toBeNull()
   })
 })
 

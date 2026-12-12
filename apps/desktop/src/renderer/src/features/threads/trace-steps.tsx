@@ -36,7 +36,7 @@ import { clock, duration, seconds } from './durations'
 import { Markdown } from './markdown'
 import { useClock } from './now'
 import { useHoldsFocus } from './search-focus'
-import { type Row, rowItems, span, summary, toolTarget } from './steps'
+import { isFailed, type Row, rowItems, type Sort, span, summary, toolTarget } from './steps'
 import type { ItemTime } from './transcript'
 
 /** A running run shows only its newest rows, so a 400-step turn doesn't flood the thread. */
@@ -45,6 +45,8 @@ const LIVE_ROWS = 6
 const LIVE_HELPER_ROWS = 3
 const OUTPUT_LINES = 14
 const DIFF_LINES = 16
+/** A thought shorter than this reads "Thought briefly" rather than a number of seconds. */
+const BRIEF_MS = 1000
 /** Thinking streams into a box this tall, which follows its end. */
 const REASONING_MAX_CLASS = 'max-h-40'
 
@@ -56,7 +58,10 @@ export interface TraceContext {
   times: Times
 }
 
-/** A run of tool calls and thinking: one line that opens while it runs and folds when it ends. */
+/**
+ * A run of tool calls and thinking, flat: each step its own line, and steps of one sort in a row
+ * as one line that opens to them. While it runs it shows only its newest lines.
+ */
 export function StepsBlock({
   rows,
   context,
@@ -70,62 +75,40 @@ export function StepsBlock({
   const now = useClock()
   const items = rowItems(rows)
   const running = live !== null
-  const [manual, setManual] = useState<boolean | null>(null)
   const [all, setAll] = useState(false)
   const holds = useHoldsFocus(items.map((item) => item.id))
-  const open = holds || (manual ?? running)
-  const took = span(items, context.times, now)
-  const failed = items.filter((item) => item.status === 'failed').length
-  const denied = items.filter((item) => item.status === 'denied').length
   const hidden = running && !all && !holds ? Math.max(0, rows.length - LIVE_ROWS) : 0
   const thinking = running && !items.some((item) => item.status === 'running')
-  const lone = rows.length === 1 && rows[0]?.type === 'step' ? rows[0].item : null
-  // One finished step needs no line above it saying what it did.
-  if (lone && !running) {
-    return (
-      <Trace className="my-2">
-        <StepRow item={lone} context={context} now={now} />
-      </Trace>
-    )
-  }
+  const shown = rows.slice(hidden)
   return (
-    <TraceCollapsible open={open} onOpenChange={setManual} className="mt-4 mb-2">
-      <TraceCollapsibleTrigger>
-        <TraceLine status={running ? 'running' : undefined}>
-          <TraceTitle>{summary(items) || 'Working'}</TraceTitle>
-          {failed > 0 && (
-            <TraceDescription className="text-destructive">{failed} failed</TraceDescription>
-          )}
-          {denied > 0 && <TraceDescription>{denied} denied</TraceDescription>}
-          {took !== null && !running && <TraceDescription>{duration(took)}</TraceDescription>}
-        </TraceLine>
-      </TraceCollapsibleTrigger>
-      <TraceCollapsibleContent keepMounted={running}>
-        <Trace>
-          {hidden > 0 && (
-            <button
-              type="button"
-              aria-label={`Show ${hidden} earlier steps`}
-              onClick={() => setAll(true)}
-            >
-              <TraceLine>
-                <TraceTitle className="text-muted-foreground">+{hidden} earlier</TraceTitle>
-              </TraceLine>
-            </button>
-          )}
-          {rows
-            .slice(hidden)
-            .map((row) =>
-              row.type === 'step' ? (
-                <StepRow key={row.item.id} item={row.item} context={context} now={now} />
-              ) : (
-                <ExploreRow key={row.id} items={row.items} context={context} now={now} />
-              ),
-            )}
-          {thinking && live && <ThinkingRow since={live.since} now={now} />}
-        </Trace>
-      </TraceCollapsibleContent>
-    </TraceCollapsible>
+    <Trace className="my-2">
+      {hidden > 0 && <EarlierRow count={hidden} onShow={() => setAll(true)} />}
+      {shown.map((row, index) =>
+        row.type === 'step' ? (
+          <StepRow key={row.item.id} item={row.item} context={context} now={now} />
+        ) : (
+          <GroupRow
+            key={row.id}
+            sort={row.sort}
+            items={row.items}
+            context={context}
+            now={now}
+            live={running && index === shown.length - 1}
+          />
+        ),
+      )}
+      {thinking && live && <ThinkingRow since={live.since} now={now} />}
+    </Trace>
+  )
+}
+
+function EarlierRow({ count, onShow }: { count: number; onShow: () => void }) {
+  return (
+    <button type="button" aria-label={`Show ${count} earlier steps`} onClick={onShow}>
+      <TraceLine>
+        <TraceTitle className="text-muted-foreground">+{count} earlier</TraceTitle>
+      </TraceLine>
+    </button>
   )
 }
 
@@ -137,18 +120,23 @@ export function WorkFold({
   took,
   ids,
   failed,
+  trouble,
   children,
 }: {
   took: number | null
   ids: readonly string[]
+  /** The turn itself ended in an error. */
   failed: boolean
+  /** What failed along the way, such as "1 command failed". */
+  trouble: string | null
   children: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const holds = useHoldsFocus(ids)
+  const worked = took === null ? 'Worked' : `Worked for ${duration(took)}`
   const line = (
-    <TraceLine status={failed ? 'error' : undefined}>
-      <TraceTitle>{took === null ? 'Worked' : `Worked for ${duration(took)}`}</TraceTitle>
+    <TraceLine status={failed || trouble ? 'error' : undefined}>
+      <TraceTitle>{trouble ? `${worked}, ${trouble}` : worked}</TraceTitle>
     </TraceLine>
   )
   // A turn that only answered has nothing to open: the line just says how long it took.
@@ -174,30 +162,66 @@ export function ThinkingRow({ since, now }: { since: number; now: number }) {
   )
 }
 
-/** Reads and searches in a row, as one line that opens to each of them. */
-function ExploreRow({
+const SORT_ICONS: Record<Sort, IconSvgElement> = {
+  explore: Search01Icon,
+  command: CommandLineIcon,
+  edit: PencilEdit02Icon,
+  web: Globe02Icon,
+  tool: ToolsIcon,
+}
+
+/**
+ * Steps of one sort in a row, as one line that opens to each of them: "Ran 3 commands", with what
+ * failed or was denied, and for edits the lines changed. It opens while it's where the agent is,
+ * or when a step failed.
+ */
+function GroupRow({
+  sort,
   items,
   context,
   now,
+  live,
 }: {
+  sort: Sort
   items: Item[]
   context: TraceContext
   now: number
+  live: boolean
 }) {
   const running = items.some((item) => item.status === 'running')
   const holds = useHoldsFocus(items.map((item) => item.id))
-  const [manual, setManual] = useState(false)
+  const [manual, setManual] = useState<boolean | null>(null)
+  const failed = items.filter(isFailed).length
+  const denied = items.filter((item) => item.status === 'denied').length
+  const took = span(items, context.times, now)
+  const lines = changedLines(items)
   return (
-    <TraceCollapsible open={holds || manual} onOpenChange={setManual}>
+    <TraceCollapsible
+      open={holds || (manual ?? ((running && live) || failed > 0))}
+      onOpenChange={setManual}
+    >
       <TraceCollapsibleTrigger>
-        <TraceLine status={running ? 'running' : undefined}>
+        <TraceLine status={running ? 'running' : failed > 0 ? 'error' : undefined}>
           <TraceIcon>
-            <Icon icon={running ? Loading03Icon : Search01Icon} className={spin(running)} />
+            <Icon icon={running ? Loading03Icon : SORT_ICONS[sort]} className={spin(running)} />
           </TraceIcon>
           <TraceTitle>{summary(items)}</TraceTitle>
+          {failed > 0 && (
+            <TraceDescription className="text-destructive">{failed} failed</TraceDescription>
+          )}
+          {denied > 0 && <TraceDescription>{denied} denied</TraceDescription>}
+          {lines && !running && (
+            <TraceDescription>
+              <span className="text-progress">+{lines.added}</span>{' '}
+              <span className="text-destructive">−{lines.removed}</span>
+            </TraceDescription>
+          )}
+          {sort === 'command' && took !== null && (
+            <TraceDescription>{running ? clock(took) : duration(took)}</TraceDescription>
+          )}
         </TraceLine>
       </TraceCollapsibleTrigger>
-      <TraceCollapsibleContent>
+      <TraceCollapsibleContent keepMounted={running}>
         <Trace>
           {items.map((item) => (
             <StepRow key={item.id} item={item} context={context} now={now} />
@@ -208,11 +232,23 @@ function ExploreRow({
   )
 }
 
+/** Lines added and removed across edits, or `null` when none of the steps edited. */
+function changedLines(items: readonly Item[]): { added: number; removed: number } | null {
+  let edits = 0
+  let added = 0
+  let removed = 0
+  for (const item of items) {
+    if (item.kind.type !== 'tool' || item.kind.kind.type !== 'edit') continue
+    edits += 1
+    added += item.kind.kind.added
+    removed += item.kind.kind.removed
+  }
+  return edits > 0 ? { added, removed } : null
+}
+
 function StepRow({ item, context, now }: { item: Item; context: TraceContext; now: number }) {
   if (item.kind.type === 'reasoning') {
-    return (
-      <ReasoningRow item={item} text={item.kind.text} time={context.times[item.id]} now={now} />
-    )
+    return <ReasoningRow item={item} text={item.kind.text} time={context.times[item.id]} />
   }
   if (item.kind.type !== 'tool') return null
   return <ToolRow item={item} tool={item.kind} context={context} now={now} />
@@ -222,23 +258,24 @@ function ReasoningRow({
   item,
   text,
   time,
-  now,
 }: {
   item: Item
   text: string
   time: ItemTime | undefined
-  now: number
 }) {
   const running = item.status === 'running'
   const [manual, setManual] = useState<boolean | null>(null)
-  const took = time && (time.end ?? now) - time.start
+  // Only a measured time is named: a thought with no start and end is just "Thought".
+  const took = time?.end != null ? time.end - time.start : null
   const title = running
     ? 'Thinking'
     : item.status === 'interrupted'
       ? 'Stopped thinking'
-      : took
-        ? `Thought for ${seconds(took)}`
-        : 'Thought'
+      : took === null
+        ? 'Thought'
+        : took < BRIEF_MS
+          ? 'Thought briefly'
+          : `Thought for ${seconds(took)}`
   const line = (
     <TraceLine status={running ? 'running' : undefined}>
       <TraceIcon>
@@ -247,7 +284,6 @@ function ReasoningRow({
       <TraceTitle>{title}</TraceTitle>
     </TraceLine>
   )
-  if (!text.trim()) return line
   return (
     <TraceCollapsible open={manual ?? running} onOpenChange={setManual}>
       <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
@@ -304,7 +340,7 @@ function ToolRow({
   const { status } = item
   const target = toolTarget(tool, context.root)
   const exitCode = tool.exitCode ?? null
-  const failed = status === 'failed' || (exitCode !== null && exitCode !== 0)
+  const failed = isFailed(item)
   const board = kind.type === 'mcp' ? boardStep(tool, status, failed) : null
   const time = context.times[item.id]
   const took = tool.durationMs ?? (time?.end ? time.end - time.start : null)

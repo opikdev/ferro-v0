@@ -24,7 +24,7 @@ import { seconds } from './durations'
 import { Markdown } from './markdown'
 import { useClock } from './now'
 import { promptHolder } from './search'
-import { answerStart, type Block, blockItemIds, blocks } from './steps'
+import { answerStart, type Block, blockItemIds, blocks, failures } from './steps'
 import { HelperBlock, StepsBlock, ThinkingRow, type TraceContext, WorkFold } from './trace-steps'
 import { type Steer, steerParts, type Transcript, type Turn } from './transcript'
 import { CopyText, type MessageActions, UserMessage } from './user-message'
@@ -181,6 +181,7 @@ function TurnView({
             took={turn.totals.durationMs}
             ids={work.flatMap(blockItemIds)}
             failed={turn.status === 'failed'}
+            trouble={failures(turn.items)}
           >
             {work.map(show)}
           </WorkFold>

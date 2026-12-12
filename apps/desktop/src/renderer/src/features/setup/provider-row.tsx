@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 
 import { checkSetup } from './readiness'
 import { cancelStep, runStep, type StepRun, useSetupRuns } from './run'
+import { type SignInHints, useSignInHints } from './sign-in-hints'
 
 /** The tool's own name: the user has to know what to install or sign in to. */
 export const CLI_NAMES: Record<Provider, string> = {
@@ -64,6 +65,8 @@ export function ProviderRow({
   const step = installed ? SIGN_IN[provider.provider] : INSTALL[provider.provider]
   const run = useSetupRuns((state) => (step ? state[step] : undefined))
   const [details, setDetails] = useState(false)
+  const signingIn = step?.startsWith('signIn') === true && run !== undefined && !run.failed
+  const hints = useSignInHints(signingIn ? run.terminal : null)
   const { status, action } = rowState(provider, step, run, project, primary)
   // Signing in can stall on a code to paste, which only the terminal takes.
   const troubled =
@@ -78,6 +81,7 @@ export function ProviderRow({
           <div>{CLI_NAMES[provider.provider]}</div>
           <div className="truncate text-[12px] text-muted-foreground">
             {status}
+            {signingIn && <HintLinks hints={hints} />}
             {withVersion && provider.version !== null && ` · ${provider.version}`}
             {troubled && (
               <>
@@ -155,6 +159,42 @@ function rowState(
       </Button>
     ),
   }
+}
+
+/** The sign-in page, for when the browser didn't open, and the code to type there. */
+function HintLinks({ hints }: { hints: SignInHints }) {
+  const [copied, setCopied] = useState(false)
+  const { url, code } = hints
+  return (
+    <>
+      {url && (
+        <>
+          {' · '}
+          <a
+            href={url}
+            target="_blank"
+            rel="noreferrer"
+            className="text-foreground hover:underline"
+          >
+            Open the page
+          </a>
+        </>
+      )}
+      {code && (
+        <>
+          {' · '}
+          <Button
+            size="inline"
+            variant="link"
+            onClick={() => void window.ferro.copyText(code).then(() => setCopied(true))}
+          >
+            {copied ? 'Copied' : 'Copy code'}
+          </Button>{' '}
+          <span className="font-mono text-foreground">{code}</span>
+        </>
+      )}
+    </>
+  )
 }
 
 export function Connected() {

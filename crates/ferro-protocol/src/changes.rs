@@ -24,6 +24,9 @@ pub enum ChangeScope {
 pub struct GetChanges {
     pub thread: ThreadId,
     pub scope: ChangeScope,
+    /// Leaves out changes to whitespace alone, as `git diff -w` does.
+    #[serde(default)]
+    pub ignore_whitespace: bool,
 }
 
 /// One file's part of a diff.

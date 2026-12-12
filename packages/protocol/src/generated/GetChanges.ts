@@ -2,4 +2,8 @@
 import type { ChangeScope } from "./ChangeScope";
 import type { ThreadId } from "./ThreadId";
 
-export type GetChanges = { thread: ThreadId, scope: ChangeScope, };
+export type GetChanges = { thread: ThreadId, scope: ChangeScope, 
+/**
+ * Leaves out changes to whitespace alone, as `git diff -w` does.
+ */
+ignoreWhitespace: boolean, };

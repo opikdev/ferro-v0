@@ -325,7 +325,7 @@ function filesFor(title: string, scope: ChangeScope): SampleFile[] {
   }
 }
 
-function hunksOf(file: SampleFile): StructuredPatchHunk[] {
+function hunksOf(file: SampleFile, ignoreWhitespace: boolean): StructuredPatchHunk[] {
   if (file.binary) return []
   return structuredPatch(
     file.oldPath ?? file.path,
@@ -334,9 +334,7 @@ function hunksOf(file: SampleFile): StructuredPatchHunk[] {
     file.now ?? '',
     '',
     '',
-    {
-      context: CONTEXT_LINES,
-    },
+    { context: CONTEXT_LINES, ignoreWhitespace },
   ).hunks
 }
 
@@ -345,9 +343,9 @@ function side(start: number, count: number): string {
   return `${count === 0 ? Math.max(0, start - 1) : start},${count}`
 }
 
-function changeOf(file: SampleFile): FileChange | null {
+function changeOf(file: SampleFile, ignoreWhitespace = false): FileChange | null {
   if (file.reverted) return null
-  const hunks = hunksOf(file)
+  const hunks = hunksOf(file, ignoreWhitespace)
   const modeChanged = file.oldMode !== undefined && file.oldMode !== file.newMode
   const renamed = file.oldPath !== undefined && file.oldPath !== file.path
   const binaryChanged = file.binary === true && file.now !== null
@@ -458,7 +456,7 @@ export function callSampleChanges(title: string, method: string, params: unknown
   switch (method) {
     case 'changes.get':
       return filesFor(title, scopeOf(params))
-        .map(changeOf)
+        .map((file) => changeOf(file, field(params, 'ignoreWhitespace') === true))
         .filter((each) => each !== null)
     case 'changes.commits':
       return title in SCOPES ? COMMITS.map((each) => each.commit) : []

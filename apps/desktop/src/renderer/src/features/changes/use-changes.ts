@@ -10,11 +10,17 @@ export function useChanges(
   place: ChangesPlace,
   turn: TurnId | undefined,
   version: number,
+  ignoreWhitespace: boolean,
 ): Fetched<FileChange[]> {
   const scope = toScope(place, turn)
   return useFetched(
-    scope && `${thread}/${scopeKey(scope)}`,
-    () => window.ferro.request('changes.get', { thread, scope: scope ?? { type: 'branch' } }),
+    scope && `${thread}/${scopeKey(scope)}/${ignoreWhitespace ? 'w' : ''}`,
+    () =>
+      window.ferro.request('changes.get', {
+        thread,
+        scope: scope ?? { type: 'branch' },
+        ignoreWhitespace,
+      }),
     version,
   )
 }

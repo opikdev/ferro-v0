@@ -577,6 +577,28 @@ async fn changes_show_each_turn_what_is_uncommitted_and_the_whole_branch() {
         changes(&mut client, &thread, json!({ "type": "branch" })).await,
         ["notes.txt added +2 -0"]
     );
+
+    let notes = worktree.join("notes.txt");
+    let text = std::fs::read_to_string(&notes).expect("notes");
+    std::fs::write(&notes, text.replace('\n', "  \n")).expect("writes");
+    assert_eq!(
+        changes(&mut client, &thread, json!({ "type": "uncommitted" })).await,
+        ["notes.txt modified +2 -1"]
+    );
+    let files: Vec<FileChange> = client
+        .result(
+            "changes.get",
+            json!({ "thread": thread.id, "scope": { "type": "uncommitted" }, "ignoreWhitespace": true }),
+        )
+        .await;
+    assert_eq!(
+        files
+            .iter()
+            .map(|file| (file.added, file.removed))
+            .collect::<Vec<_>>(),
+        [(1, 0)],
+        "a line whose only change is trailing spaces is left out"
+    );
     assert!(
         git(worktree, &["log", "--all", "--oneline"]).contains("Ferro snapshot"),
         "snapshots are kept under refs, off the branch"

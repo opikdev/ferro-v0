@@ -8,7 +8,7 @@ use ferro_protocol::{
 
 use super::{HEAD, ThreadError, Threads};
 use crate::changes;
-use crate::git;
+use crate::git::{self, Whitespace};
 
 /// Where the snapshots that let a revert be undone are kept, per thread.
 pub(super) const UNDO_REFS: &str = "refs/ferro/undo/";
@@ -22,12 +22,21 @@ impl Threads {
     /// A thread's diff: one turn's, what isn't committed, the whole branch's, or some commits'.
     pub(crate) async fn changes(
         &self,
-        GetChanges { thread, scope }: GetChanges,
+        GetChanges {
+            thread,
+            scope,
+            ignore_whitespace,
+        }: GetChanges,
     ) -> Result<Vec<FileChange>, ThreadError> {
         let record = self.git_record(thread)?;
         let (from, to) = self.range(&record, &scope).await?;
+        let whitespace = if ignore_whitespace {
+            Whitespace::Ignored
+        } else {
+            Whitespace::Shown
+        };
         Ok(changes::parse(
-            &git::diff(&record.worktree.path, &from, &to).await?,
+            &git::diff(&record.worktree.path, &from, &to, whitespace).await?,
         ))
     }
 
@@ -73,7 +82,7 @@ impl Threads {
         let worktree = &record.worktree.path;
         let keep_as = format!("{UNDO_REFS}{thread}/{}", Millis::now().0);
         let snapshot = git::snapshot(worktree, Some(&keep_as)).await?;
-        let file = changes::parse(&git::diff(worktree, HEAD, &snapshot).await?)
+        let file = changes::parse(&git::diff(worktree, HEAD, &snapshot, Whitespace::Shown).await?)
             .into_iter()
             .find(|file| file.path == path)
             .ok_or_else(|| ThreadError::NothingToRevert(path.clone()))?;

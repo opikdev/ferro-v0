@@ -166,6 +166,12 @@ export function ChangesHeader({
             Hide lockfiles and generated files
           </DropdownMenuCheckboxItem>
           <DropdownMenuCheckboxItem
+            checked={prefs.hideWhitespace}
+            onCheckedChange={(hideWhitespace) => setViewPrefs({ hideWhitespace })}
+          >
+            Hide whitespace changes
+          </DropdownMenuCheckboxItem>
+          <DropdownMenuCheckboxItem
             checked={prefs.nextAfterViewed}
             onCheckedChange={(nextAfterViewed) => setViewPrefs({ nextAfterViewed })}
           >

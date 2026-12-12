@@ -144,6 +144,7 @@ impl Threads {
             worktree,
             &record.worktree.base,
             &git::snapshot(worktree, None).await?,
+            git::Whitespace::Shown,
         )
         .await?;
         let task = self.first_prompt(record.id)?;

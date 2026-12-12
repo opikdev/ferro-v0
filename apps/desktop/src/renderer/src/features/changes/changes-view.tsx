@@ -50,7 +50,8 @@ export function ChangesView({ thread }: { thread: Thread }) {
   const [refreshes, setRefreshes] = useState(0)
   const version = useWorktreeVersion(thread.id) + refreshes
   const scope = toScope(place, lastTurn?.id)
-  const changes = useChanges(thread.id, place, lastTurn?.id, version)
+  const hideWhitespace = useViewPrefs((prefs) => prefs.hideWhitespace)
+  const changes = useChanges(thread.id, place, lastTurn?.id, version, hideWhitespace)
   const root = useRef<HTMLDivElement>(null)
   const width = useWidth(root)
 
@@ -146,8 +147,9 @@ function ScopeView({
   const shownPath = current ?? files[0]?.path ?? null
   const canSplit = width >= SPLIT_MIN_WIDTH
   const sideList = width >= SIDE_LIST_MIN_WIDTH && files.length > 1
-  // Only uncommitted lines can go back, and not while the agent may be writing them.
-  const revertable = scope.type === 'uncommitted' && !running
+  // Only uncommitted lines can go back, and not while the agent may be writing them. With
+  // whitespace hidden, the lines shown aren't the ones a revert would put back.
+  const revertable = scope.type === 'uncommitted' && !running && !prefs.hideWhitespace
   const unviewed = files.filter((file) => reviews.get(file.path) !== 'viewed')
 
   const setFold = (path: string, fold: boolean | null) =>

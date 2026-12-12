@@ -6,6 +6,7 @@ export interface ViewPrefs {
   diffStyle: 'unified' | 'split'
   hideTests: boolean
   hideGenerated: boolean
+  hideWhitespace: boolean
   /** Marking a file viewed scrolls on to the next one not viewed yet. */
   nextAfterViewed: boolean
 }
@@ -18,6 +19,7 @@ export const useViewPrefs = create<ViewPrefs>()(
       diffStyle: 'unified',
       hideTests: false,
       hideGenerated: false,
+      hideWhitespace: false,
       nextAfterViewed: true,
     }),
     { name: STORAGE_KEY },

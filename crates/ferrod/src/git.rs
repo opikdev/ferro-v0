@@ -240,24 +240,34 @@ pub(crate) async fn snapshot(worktree: &Path, keep_as: Option<&str>) -> Result<S
     Ok(commit)
 }
 
+/// Whether a diff shows lines whose only change is whitespace.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Whitespace {
+    Shown,
+    Ignored,
+}
+
 /// The unified diff from one commit to another, renames found.
-pub(crate) async fn diff(dir: &Path, from: &str, to: &str) -> Result<String, GitError> {
-    let output = output(
-        dir,
-        [
-            "-c",
-            "core.quotePath=false",
-            "diff",
-            "--no-color",
-            "--no-ext-diff",
-            "--find-renames",
-            "--unified=3",
-            from,
-            to,
-        ],
-        NO_ENV,
-    )
-    .await?;
+pub(crate) async fn diff(
+    dir: &Path,
+    from: &str,
+    to: &str,
+    whitespace: Whitespace,
+) -> Result<String, GitError> {
+    let mut args = vec![
+        "-c",
+        "core.quotePath=false",
+        "diff",
+        "--no-color",
+        "--no-ext-diff",
+        "--find-renames",
+        "--unified=3",
+    ];
+    if whitespace == Whitespace::Ignored {
+        args.push("--ignore-all-space");
+    }
+    args.extend([from, to]);
+    let output = output(dir, args, NO_ENV).await?;
     Ok(String::from_utf8_lossy(&output).into_owned())
 }
 

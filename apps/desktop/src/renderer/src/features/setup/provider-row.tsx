@@ -90,14 +90,11 @@ function rank(provider: ProviderReadiness): number {
 export function ProviderRow({
   provider,
   project,
-  primary,
   withVersion = false,
   className,
 }: {
   provider: ProviderReadiness
   project: ProjectId | null
-  /** The quickest way to a ready provider gets the main button. */
-  primary: boolean
   /** Settings says which version is installed and where; the setup screen doesn't need to. */
   withVersion?: boolean
   className?: string
@@ -109,7 +106,7 @@ export function ProviderRow({
   const output = useStepOutput(running ? run.terminal : null)
   const signingIn = running && step.startsWith('signIn')
   const hints = signInHints(output)
-  const { status, action } = rowState(provider, step, run, project, primary, withVersion)
+  const { status, action } = rowState(provider, step, run, project, withVersion)
   const shown = withVersion && provider.version !== null
   // Signing in can stall on a code to paste, which only the terminal takes.
   const troubled = run !== undefined && (run.failed || step.startsWith('signIn'))
@@ -168,11 +165,11 @@ function rowState(
   step: SetupStep,
   run: StepRun | undefined,
   project: ProjectId | null,
-  primary: boolean,
   /** Settings names the version and why it won't do; setup just says it needs an update. */
   detailed: boolean,
 ): { status: string; action: ReactNode } {
-  const variant = primary ? 'default' : 'secondary'
+  // The screen's own Continue is its main button; a row's action never is.
+  const variant = 'secondary'
   const wrong = misfit(provider)
   if (wrong !== null) {
     if (run?.failed) {

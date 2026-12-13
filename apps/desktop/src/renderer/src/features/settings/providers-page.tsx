@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { ProviderRow, offered } from '@/features/setup/provider-row'
-import { checkSetup, isReady, useSetup } from '@/features/setup/readiness'
+import { checkSetup, useSetup } from '@/features/setup/readiness'
 
 import { Page, Row, Section, Waiting } from './parts'
 import { saveSettingsNow, useSettings } from './store'
@@ -42,8 +42,6 @@ export function ProvidersPage() {
     )
   }
   const shown = offered(readiness.providers)
-  const ready = readiness.providers.some(isReady)
-  const firstToDo = shown.find((provider) => provider.signedIn !== 'yes')
   const access = ACCESS.find((each) => each.value === settings.access) ?? AUTO
 
   return (
@@ -57,7 +55,6 @@ export function ProvidersPage() {
             key={provider.provider}
             provider={provider}
             project={null}
-            primary={!ready && provider === firstToDo}
             withVersion
             className="rounded-none px-3.5 py-3"
           />

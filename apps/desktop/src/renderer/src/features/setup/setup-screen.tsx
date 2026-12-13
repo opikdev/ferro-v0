@@ -1,6 +1,7 @@
 import type { ProjectId } from '@ferro/protocol'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
+import { Button } from '@/components/ui/button'
 import { ownProjects } from '@/features/threads/compose-project'
 import { useThreads } from '@/features/threads/store'
 
@@ -10,14 +11,12 @@ import { isReady, useSetup } from './readiness'
 import { SetupMark } from './setup-mark'
 import { DoneLine, ProviderSection, type Step } from './steps'
 
-/** How long "All set" shows before the composer takes over. */
-const SETTLE_MS = 900
+type Page = 'accounts' | 'projects'
 
 /**
- * What's in the way of the first thread: an AI account, and then a project or Start, side by
- * side so a slow install doesn't hold up picking projects. Without a project, each thread works
- * in a folder of its own. Git isn't asked for; a project that wants it offers it. Only what Ferro can't work out itself is asked; once nothing is in the way it
- * moves on by itself.
+ * What's in the way of the first thread, one page at a time: an AI account, then projects. Each
+ * page has one main button; nothing moves on by itself, so connecting a second account or ticking
+ * projects is never cut short. Only the pages this Mac needs are shown.
  */
 export function SetupScreen({
   step,
@@ -34,50 +33,73 @@ export function SetupScreen({
   const providers = useSetup((state) => state.readiness?.providers)
   const connected = (providers ?? []).filter(isReady).map((each) => each.provider)
   const projects = ownProjects(useThreads((state) => state.projects))
-  // Once asked for, projects stay on screen as a done line, so adding one doesn't jump the view.
+  // A page once needed stays, so the count and Back don't shift as things get done.
+  const [askedAccount, setAskedAccount] = useState(step !== null)
+  if (step !== null && !askedAccount) setAskedAccount(true)
   const [askedProject, setAskedProject] = useState(needsProject)
   if (needsProject && !askedProject) setAskedProject(true)
-  const done = step === null && !needsProject
-  useEffect(() => {
-    if (!done) return
-    const timer = window.setTimeout(onDone, SETTLE_MS)
-    return () => window.clearTimeout(timer)
-  }, [done, onDone])
+  const pages: Page[] = []
+  if (askedAccount) pages.push('accounts')
+  if (askedProject) pages.push('projects')
+  const [at, setAt] = useState(0)
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
+  const page = pages[Math.min(at, pages.length - 1)] ?? 'accounts'
+  const last = at >= pages.length - 1
+  const next = () => {
+    if (last) {
+      startWithoutProject()
+      onDone()
+    } else setAt(at + 1)
+  }
 
-  const { title, detail } = heading(step, needsProject)
+  const { title, detail } = HEADINGS[page]
   return (
-    <div className="flex w-full max-w-[460px] flex-col text-center [&_[data-slot=step-actions]]:justify-center">
+    <div className="flex w-full max-w-[460px] flex-col text-center">
       <SetupMark connected={connected} />
+      {pages.length > 1 && (
+        <p className="mb-1.5 text-[12px] text-faint tabular-nums">
+          Step {at + 1} of {pages.length}
+        </p>
+      )}
       <h2 className="text-[22px] font-medium tracking-[-0.02em]">{title}</h2>
-      {detail && <p className="mt-1.5 text-[14px] text-balance text-muted-foreground">{detail}</p>}
+      <p className="mt-1.5 text-[14px] text-balance text-muted-foreground">{detail}</p>
       <div aria-live="polite">
-        <ProviderSection project={project} />
-        {needsProject ? (
-          <ProjectStep onStart={step === null ? startWithoutProject : null} />
+        {page === 'accounts' ? (
+          <>
+            <ProviderSection project={project} />
+            <div className="mt-5 flex justify-end">
+              <Button disabled={step !== null} onClick={next}>
+                {last ? 'Start' : 'Continue'}
+              </Button>
+            </div>
+          </>
         ) : (
-          askedProject && (
-            <DoneLine detail={null}>{addedLine(projects.map((each) => each.name))}</DoneLine>
-          )
+          <>
+            {projects.length > 0 && (
+              <DoneLine detail={null}>{addedLine(projects.map((each) => each.name))}</DoneLine>
+            )}
+            <ProjectStep
+              ticked={ticked}
+              onTicked={setTicked}
+              onBack={at > 0 ? () => setAt(at - 1) : null}
+              onStart={next}
+            />
+          </>
         )}
       </div>
     </div>
   )
 }
 
-function heading(step: Step | null, needsProject: boolean): { title: string; detail: string } {
-  if (step === 'provider') {
-    return {
-      title: 'Connect an AI account',
-      detail: 'Sign in with one you already use. Its agents do the work you ask for.',
-    }
-  }
-  if (needsProject) {
-    return {
-      title: 'Ready to start',
-      detail: 'Start now, or add a project for agents to work in. You can add one any time.',
-    }
-  }
-  return { title: 'All set', detail: '' }
+const HEADINGS: Record<Page, { title: string; detail: string }> = {
+  accounts: {
+    title: 'Connect an AI account',
+    detail: 'Sign in with one you already use. Its agents do the work you ask for.',
+  },
+  projects: {
+    title: 'Add your projects',
+    detail: 'Folders for agents to work in. Optional: you can add one any time.',
+  },
 }
 
 function addedLine(names: readonly string[]): string {

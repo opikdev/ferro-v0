@@ -32,8 +32,6 @@ export function ProviderSection({ project }: { project: ProjectId | null }) {
   const github = useSetup((state) => state.readiness?.github ?? null)
   const shown = offered(providers)
   const anyReady = shown.some(isReady)
-  // Once one works, picking a project is the main thing left.
-  const firstToDo = anyReady ? undefined : shown.find((provider) => provider.signedIn !== 'yes')
   return (
     <section aria-label="Providers" className="mt-5.5 text-left">
       <div className="flex items-baseline gap-2 px-1 pb-1.5 text-[12px] text-faint">
@@ -42,12 +40,7 @@ export function ProviderSection({ project }: { project: ProjectId | null }) {
       </div>
       <ItemGroup className="gap-1">
         {shown.map((provider) => (
-          <ProviderRow
-            key={provider.provider}
-            provider={provider}
-            project={project}
-            primary={provider === firstToDo}
-          />
+          <ProviderRow key={provider.provider} provider={provider} project={project} />
         ))}
       </ItemGroup>
       {github?.signedIn === 'yes' && github.account !== null && (

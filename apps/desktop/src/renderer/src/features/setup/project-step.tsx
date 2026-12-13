@@ -22,7 +22,7 @@ import { shortPath } from '@/features/terminals/terminal-parts'
 import { ago } from '@/features/threads/ago'
 import { useNow } from '@/features/threads/now'
 
-import { preTicked, sessionsLabel } from './suggested'
+import { sessionsLabel } from './suggested'
 
 /** Rows shown before "Show all". */
 const FIRST_ROWS = 4
@@ -33,21 +33,28 @@ function add(way: AddWay): void {
 }
 
 /**
- * The first project: folders the user's agent CLIs worked in lately, the busiest ticked, added
- * in one go; else the ways to add one. A folder dropped anywhere on the window works too.
+ * The first projects: folders the user's agent CLIs worked in lately, none ticked until the user
+ * picks, added in one go on Start; else the ways to add one. A folder dropped anywhere on the
+ * window works too.
  */
 export function ProjectStep({
+  ticked,
+  onTicked,
+  onBack,
   onStart,
 }: {
-  /** Goes in, once an AI account is connected; until then ticked projects are only added. */
-  onStart: (() => void) | null
+  /** Folders ticked so far; kept by the screen, so going Back doesn't lose them. */
+  ticked: ReadonlySet<string>
+  onTicked: (ticked: ReadonlySet<string>) => void
+  /** Back to the previous setup page, if there is one. */
+  onBack: (() => void) | null
+  /** Goes in, after adding what's ticked. */
+  onStart: () => void
 }) {
   const fetched = useFetched('suggest', () => window.ferro.request('project.suggest', null), 0)
   const suggestions = fetched.state === 'ready' ? fetched.value : []
-  const [picked, setPicked] = useState<Set<string> | null>(null)
   const [all, setAll] = useState(false)
   const [adding, setAdding] = useState(false)
-  const ticked = picked ?? preTicked(suggestions)
 
   if (fetched.state === 'loading') {
     return (
@@ -56,7 +63,7 @@ export function ProjectStep({
           <Spinner className="motion-reduce:animate-none" />
           Looking for folders you’ve worked in…
         </p>
-        {onStart && <StartRow onStart={onStart} />}
+        <Footer onBack={onBack} onStart={onStart} />
       </>
     )
   }
@@ -89,7 +96,7 @@ export function ProjectStep({
           ))}
         </ItemGroup>
         <DropHint />
-        {onStart && <StartRow onStart={onStart} />}
+        <Footer onBack={onBack} onStart={onStart} />
       </>
     )
   }
@@ -99,7 +106,7 @@ export function ProjectStep({
     const next = new Set(ticked)
     if (on) next.add(path)
     else next.delete(path)
-    setPicked(next)
+    onTicked(next)
   }
   const addTicked = async () => {
     setAdding(true)
@@ -111,7 +118,7 @@ export function ProjectStep({
     <section aria-label="Projects" className="mt-5.5 text-left">
       <div className="flex items-baseline gap-2 px-1 pb-1.5 text-[12px] text-faint">
         <span className="font-medium text-subtle-foreground">Projects</span>
-        <span>optional · folders you worked in lately</span>
+        <span>folders you worked in lately</span>
       </div>
       <ItemGroup className="gap-0 rounded-xl bg-raised p-1">
         {shown.map((each) => (
@@ -132,33 +139,21 @@ export function ProjectStep({
           </Button>
         )}
       </ItemGroup>
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5">
-        <div className="flex flex-wrap gap-0.5">
-          {ADD_WAYS.map((each) => (
-            <Button key={each.way} variant="ghost" onClick={() => add(each.way)}>
-              <Icon icon={each.icon} />
-              {each.way === 'new' ? 'New…' : `${each.label}…`}
-            </Button>
-          ))}
-        </div>
-        {onStart ? (
-          <Button
-            disabled={adding}
-            onClick={() => {
-              void addTicked().then(onStart)
-            }}
-          >
-            Start
+      <div className="mt-2.5 flex flex-wrap justify-center gap-0.5">
+        {ADD_WAYS.map((each) => (
+          <Button key={each.way} variant="ghost" onClick={() => add(each.way)}>
+            <Icon icon={each.icon} />
+            {each.way === 'new' ? 'New…' : `${each.label}…`}
           </Button>
-        ) : (
-          ticked.size > 0 && (
-            <Button disabled={adding} onClick={() => void addTicked()}>
-              {ticked.size === 1 ? 'Add 1 project' : `Add ${ticked.size} projects`}
-            </Button>
-          )
-        )}
+        ))}
       </div>
       <DropHint />
+      <Footer
+        onBack={onBack}
+        onStart={() => void addTicked().then(onStart)}
+        disabled={adding}
+        label={startLabel(ticked.size)}
+      />
     </section>
   )
 }
@@ -209,10 +204,35 @@ function DropHint() {
   )
 }
 
-function StartRow({ onStart }: { onStart: () => void }) {
+/** Start says what it adds on the way, so a ticked folder is never a surprise. */
+function startLabel(ticked: number): string {
+  if (ticked === 0) return 'Start'
+  return ticked === 1 ? 'Add 1 and start' : `Add ${ticked} and start`
+}
+
+function Footer({
+  onBack,
+  onStart,
+  disabled = false,
+  label = 'Start',
+}: {
+  onBack: (() => void) | null
+  onStart: () => void
+  disabled?: boolean
+  label?: string
+}) {
   return (
-    <div className="mt-5 flex justify-end">
-      <Button onClick={onStart}>Start</Button>
+    <div className="mt-5 flex items-center justify-between">
+      {onBack ? (
+        <Button variant="ghost" onClick={onBack}>
+          Back
+        </Button>
+      ) : (
+        <span />
+      )}
+      <Button disabled={disabled} onClick={onStart}>
+        {label}
+      </Button>
     </div>
   )
 }

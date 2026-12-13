@@ -1,7 +1,7 @@
 import type { Notice, Task, TaskStatus, ThreadId } from '@ferro/protocol'
 
 /*
- * Dev only: the Board's methods for the sample tasks, changing them in memory as ferrod would,
+ * Dev only: the task methods for the sample tasks, changing them in memory as ferrod would,
  * without its checks.
  */
 
@@ -18,7 +18,7 @@ const TASK_METHODS = new Set([
   'goal.approveAll',
 ])
 
-export interface SampleBoard {
+export interface SampleTasks {
   tasks: Task[]
   notify: (notice: Notice) => void
   /** Starts a thread for the task, as the scheduler would. */
@@ -59,8 +59,8 @@ function statusOf(params: unknown): TaskStatus {
   return STATUSES.find((each) => each === field(params, 'status')) ?? 'todo'
 }
 
-export function callSampleTask(board: SampleBoard, method: string, params: unknown): unknown {
-  const { tasks } = board
+export function callSampleTask(sample: SampleTasks, method: string, params: unknown): unknown {
+  const { tasks } = sample
   const find = (id: unknown): Task => {
     const found = tasks.find((each) => each.id === id)
     if (!found) throw new Error(`no sample task ${String(id)}`)
@@ -68,7 +68,7 @@ export function callSampleTask(board: SampleBoard, method: string, params: unkno
   }
   const save = (task: Task, more: object): Task => {
     Object.assign(task, more, { updatedAt: Date.now() })
-    setTimeout(() => board.notify({ method: 'task.updated', params: task }), 0)
+    setTimeout(() => sample.notify({ method: 'task.updated', params: task }), 0)
     return task
   }
   switch (method) {
@@ -102,7 +102,7 @@ export function callSampleTask(board: SampleBoard, method: string, params: unkno
       }
       Object.assign(task, fieldsOf(params))
       tasks.push(task)
-      setTimeout(() => board.notify({ method: 'task.updated', params: task }), 0)
+      setTimeout(() => sample.notify({ method: 'task.updated', params: task }), 0)
       return task
     }
     case 'task.edit':
@@ -126,13 +126,13 @@ export function callSampleTask(board: SampleBoard, method: string, params: unkno
       return null
     case 'task.start': {
       const task = find(field(params, 'task'))
-      save(task, { status: 'started', thread: board.start(task) })
+      save(task, { status: 'started', thread: sample.start(task) })
       return null
     }
     case 'task.discard': {
       const task = find(field(params, 'task'))
       tasks.splice(tasks.indexOf(task), 1)
-      setTimeout(() => board.notify({ method: 'task.removed', params: { task: task.id } }), 0)
+      setTimeout(() => sample.notify({ method: 'task.removed', params: { task: task.id } }), 0)
       return null
     }
     case 'goal.approveAll': {

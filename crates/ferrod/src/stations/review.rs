@@ -63,7 +63,7 @@ fn prompt(request: &Request<'_>) -> String {
     let diff = cut(request.diff, MAX_DIFF_BYTES);
     let follow_ups = if request.follow_ups {
         "\nSomething worth doing that needn't hold up this change, such as a cleanup nearby or \
-         a missing test elsewhere, is not a note: file it with the board_file tool, which \
+         a missing test elsewhere, is not a note: file it with the file_task tool, which \
          changes no files, and approve."
     } else {
         ""

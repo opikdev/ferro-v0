@@ -9,7 +9,7 @@ import type { TaskStatus } from "./TaskStatus";
 import type { Workflow } from "./Workflow";
 
 /**
- * A task the user adds on the Board.
+ * A task the user adds in Tasks.
  */
 export type NewTask = { project: ProjectId, 
 /**

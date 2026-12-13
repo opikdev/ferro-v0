@@ -32,12 +32,12 @@ import { CodeSnippet, DiffSnippet } from '@/features/code/code-snippet'
 import { ANSI } from '@/features/code/highlight'
 import { cn } from '@/lib/utils'
 
-import { boardStep } from './board-steps'
 import { clock, duration, seconds } from './durations'
 import { Markdown } from './markdown'
 import { useClock } from './now'
 import { useHoldsFocus } from './search-focus'
 import { isFailed, type Row, rowItems, type Sort, span, summary, toolTarget } from './steps'
+import { taskStep } from './task-steps'
 import type { ItemTime } from './transcript'
 
 /** A running run shows only its newest rows, so a 400-step turn doesn't flood the thread. */
@@ -347,11 +347,11 @@ function ToolRow({
   const target = toolTarget(tool, context.root)
   const exitCode = tool.exitCode ?? null
   const failed = isFailed(item)
-  const board = kind.type === 'mcp' ? boardStep(tool, status, failed) : null
+  const own = kind.type === 'mcp' ? taskStep(tool, status, failed) : null
   const time = context.times[item.id]
   const took = tool.durationMs ?? (time?.end ? time.end - time.start : null)
-  const title = board ? (
-    board.title
+  const title = own ? (
+    own.title
   ) : failed && kind.type === 'command' && exitCode !== null ? (
     <>
       <Target>{target}</Target> exited with code {exitCode}
@@ -386,14 +386,14 @@ function ToolRow({
       <TraceIcon>
         <StepIcon
           running={status === 'running'}
-          icon={statusIcon(status, failed) ?? board?.icon ?? look.icon}
+          icon={statusIcon(status, failed) ?? own?.icon ?? look.icon}
         />
       </TraceIcon>
       <TraceTitle>{title}</TraceTitle>
       {description && <TraceDescription>{description}</TraceDescription>}
     </TraceLine>
   )
-  const body = board && !board.opens ? null : toolBody(tool, failed, target)
+  const body = own && !own.opens ? null : toolBody(tool, failed, target)
   if (!body) return <div data-search={item.id}>{line}</div>
   return (
     <TraceCollapsible

@@ -4,9 +4,9 @@ import type { IconSvgElement } from '@hugeicons/react'
 import type { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { handleOf } from '@/features/tasks/board'
-import { openOnBoard } from '@/features/tasks/board-view'
+import { handleOf } from '@/features/tasks/entries'
 import { useTasks } from '@/features/tasks/store'
+import { openInTasks } from '@/features/tasks/tasks-view'
 
 import { BOARD_SERVER } from './steps'
 import { useThreads } from './store'
@@ -20,13 +20,13 @@ interface Look {
 }
 
 const LOOKS: Record<string, Look> = {
-  board_task: { icon: Task01Icon, running: 'Reading the task', failed: 'Couldn’t read the task' },
-  board_search: {
+  get_task: { icon: Task01Icon, running: 'Reading the task', failed: 'Couldn’t read the task' },
+  search_tasks: {
     icon: Search01Icon,
     running: 'Searching tasks',
     failed: 'Couldn’t search tasks',
   },
-  board_file: {
+  file_task: {
     icon: TaskAdd01Icon,
     running: 'Filing a follow-up',
     failed: 'Couldn’t file a follow-up',
@@ -34,10 +34,10 @@ const LOOKS: Record<string, Look> = {
 }
 
 /**
- * How a call to one of the Board's tools reads in the trace, or null for any other tool. Only a
+ * How a call to one of the task tools reads in the trace, or null for any other tool. Only a
  * search's list and a failure's reason open below it: a filed task's title already says it.
  */
-export function boardStep(
+export function taskStep(
   tool: Tool,
   status: Item['status'],
   failed: boolean,
@@ -46,13 +46,13 @@ export function boardStep(
   if (!look || status === 'interrupted' || status === 'denied') return null
   if (status === 'running') return { icon: look.icon, title: look.running, opens: false }
   if (failed) return { icon: look.icon, title: look.failed, opens: true }
-  return { icon: look.icon, title: doneTitle(tool), opens: tool.target === 'board_search' }
+  return { icon: look.icon, title: doneTitle(tool), opens: tool.target === 'search_tasks' }
 }
 
 function doneTitle(tool: Tool): ReactNode {
   const output = tool.output ?? ''
   switch (tool.target) {
-    case 'board_task': {
+    case 'get_task': {
       const handle = HANDLE.exec(output)?.[0]
       return handle ? (
         <>
@@ -62,7 +62,7 @@ function doneTitle(tool: Tool): ReactNode {
         'Read the task'
       )
     }
-    case 'board_file': {
+    case 'file_task': {
       const filed = /^(?:Filed|Already filed as) ([A-Za-z]+-\d+)/.exec(output)?.[1]
       if (filed) {
         return (
@@ -78,7 +78,7 @@ function doneTitle(tool: Tool): ReactNode {
   }
 }
 
-/** A task's handle, which opens it on the Board when it names exactly one task. */
+/** A task's handle, which opens it in Tasks when it names exactly one task. */
 function TaskLink({ handle }: { handle: string }) {
   const tasks = useTasks((state) => state.tasks)
   const projects = useThreads((state) => state.projects)
@@ -95,7 +95,7 @@ function TaskLink({ handle }: { handle: string }) {
     <Button
       variant="link"
       className="inline h-auto p-0 font-[inherit] text-[length:inherit] text-inherit tabular-nums underline decoration-faint underline-offset-2 hover:text-inherit hover:decoration-current"
-      onClick={() => openOnBoard(task)}
+      onClick={() => openInTasks(task)}
     >
       {handle}
     </Button>

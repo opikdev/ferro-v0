@@ -1,5 +1,5 @@
+mod agent_tools;
 mod agents;
-mod board;
 mod config;
 mod fork;
 mod goals;
@@ -34,7 +34,7 @@ use ferro_protocol::{
 use tokio::sync::{Mutex, broadcast, mpsc, watch};
 use tokio_util::sync::CancellationToken;
 
-use self::board::{AgentTools, ToolToken};
+use self::agent_tools::{AgentTools, ToolToken};
 pub(crate) use self::line::ForgeOptions;
 use self::queue::WorkEnded;
 use self::title::title;
@@ -81,7 +81,7 @@ pub(crate) enum ThreadError {
     Busy,
     #[error("only an agent Ferro runs can use this, and only while its session lasts")]
     NotAnAgent,
-    #[error("there's no task {0} in this project; search the board to find one")]
+    #[error("there's no task {0} in this project; search tasks to find one")]
     NoSuchTask(String),
     #[error("this run has filed enough follow-ups; mention the rest in your reply instead")]
     FiledEnough,
@@ -267,7 +267,7 @@ struct Run {
     turn: Option<ActiveTurn>,
     /// Requests the agent is waiting on, by their id.
     waiting: HashMap<String, Waiting>,
-    /// Lets the agent use the Board's tools while the run lasts.
+    /// Lets the agent use the task tools while the run lasts.
     _tools: Option<ToolToken>,
 }
 
@@ -369,7 +369,7 @@ impl Threads {
         self
     }
 
-    /// Gives agents the Board's tools, served by `program` with `ferrod mcp`.
+    /// Gives agents the task tools, served by `program` with `ferrod mcp`.
     pub(crate) fn with_tools(mut self, program: Option<PathBuf>) -> Self {
         self.tools.serve_with(program);
         self

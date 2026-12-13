@@ -1,4 +1,4 @@
-//! The Board's tasks.
+//! The project's tasks.
 
 use ferro_protocol::{Millis, ProjectId, Task, TaskId};
 use rusqlite::{OptionalExtension as _, Row, params};

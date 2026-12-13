@@ -32,7 +32,7 @@ export const WORKTREE_KINDS: ReadonlySet<ToolKind> = new Set([
 
 /**
  * Whether `kind` can show anything for `thread`: a goal has no worktree, a plain folder no
- * changes, and the new-thread screen (`null`) has only the Board.
+ * changes, and the new-thread screen (`null`) has only Tasks.
  */
 export function kindApplies(
   kind: ToolKind,
@@ -52,7 +52,7 @@ export const TOOL_KINDS: readonly ToolKind[] = [
   'shell',
   'devServer',
   'preview',
-  'board',
+  'tasks',
 ]
 
 export function isToolKind(value: unknown): value is ToolKind {
@@ -60,7 +60,7 @@ export function isToolKind(value: unknown): value is ToolKind {
 }
 
 export const KIND_INFO: Readonly<Record<ToolKind, KindInfo>> = {
-  board: {
+  tasks: {
     label: 'Tasks',
     icon: ListTodoIcon,
     purpose: "Follow the project's tasks",
@@ -117,5 +117,5 @@ export const SHOW_COMMAND: Readonly<Record<ToolKind, CommandId>> = {
   shell: 'showShell',
   devServer: 'showDevServer',
   preview: 'showPreview',
-  board: 'showBoard',
+  tasks: 'showTasks',
 }

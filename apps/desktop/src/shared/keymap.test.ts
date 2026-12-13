@@ -25,6 +25,10 @@ describe('keymap', () => {
     expect(readOverrides('junk')).toEqual({})
   })
 
+  it('keeps keys chosen for Show Tasks under its old name', () => {
+    expect(readOverrides({ showBoard: ['alt+mod+t'] })).toEqual({ showTasks: ['alt+mod+t'] })
+  })
+
   it('takes keys from the command that had them', () => {
     expect(rebind('newThread', ['mod+k'])).toEqual({
       newThread: ['mod+k'],

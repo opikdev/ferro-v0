@@ -1,4 +1,4 @@
-//! The Board as an agent sees it: its own task and its goal, a search, and follow-ups it files
+//! Tasks as an agent sees them: its own task and its goal, a search, and follow-ups it files
 //! into Triage. A call names its thread only through the token its session was given.
 
 use std::collections::HashMap;
@@ -8,12 +8,12 @@ use std::sync::{Arc, Mutex};
 
 use ferro_agents::ToolServer;
 use ferro_protocol::{
-    BoardFile, BoardSearch, BoardTask, Delegate, MadeBy, Priority, Task, TaskFields, TaskId,
+    Delegate, FileTask, GetTask, MadeBy, Priority, SearchTasks, Task, TaskFields, TaskId,
     TaskStatus, Thread, ThreadId, Workflow,
 };
 
 use super::{ThreadError, Threads};
-use crate::mcp::{BOARD_TOOLS, SERVER, TOKEN_VARIABLE};
+use crate::mcp::{SERVER, TASK_TOOLS, TOKEN_VARIABLE};
 use crate::store::StoredProject;
 
 /// Follow-ups one run may file; past this the agent says the rest in its reply.
@@ -92,7 +92,10 @@ impl AgentTools {
                 ),
                 (TOKEN_VARIABLE.to_string(), token.clone()),
             ],
-            tools: BOARD_TOOLS.iter().map(ToString::to_string).collect(),
+            tools: TASK_TOOLS
+                .iter()
+                .map(|(tool, _)| (*tool).to_owned())
+                .collect(),
         };
         let held = ToolToken {
             token,
@@ -148,9 +151,9 @@ impl Threads {
         })
     }
 
-    pub(crate) fn board_task(
+    pub(crate) fn get_task(
         &self,
-        BoardTask { token, task }: &BoardTask,
+        GetTask { token, task }: &GetTask,
     ) -> Result<String, ThreadError> {
         let asker = self.asker(token)?;
         let task = match task
@@ -160,19 +163,19 @@ impl Threads {
         {
             Some(name) => asker.named(name)?,
             None => asker.own.clone().ok_or(ThreadError::BadTask(
-                "this thread has no task of its own; name one, such as FER-12, or search the board",
+                "this thread has no task of its own; name one, such as FER-12, or search tasks",
             ))?,
         };
         Ok(asker.describe(&task))
     }
 
-    pub(crate) fn board_search(
+    pub(crate) fn search_tasks(
         &self,
-        BoardSearch {
+        SearchTasks {
             token,
             query,
             status,
-        }: &BoardSearch,
+        }: &SearchTasks,
     ) -> Result<String, ThreadError> {
         let asker = self.asker(token)?;
         let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
@@ -202,7 +205,7 @@ impl Threads {
         Ok(out)
     }
 
-    pub(crate) fn board_file(&self, request: &BoardFile) -> Result<String, ThreadError> {
+    pub(crate) fn file_task(&self, request: &FileTask) -> Result<String, ThreadError> {
         let asker = self.asker(&request.token)?;
         let title = request.title.trim();
         if title.is_empty() || title.chars().count() > MAX_TITLE_CHARS {

@@ -12,7 +12,7 @@ import type { ThreadId } from "./ThreadId";
 import type { Workflow } from "./Workflow";
 
 /**
- * A piece of the project's work, tracked on the Board. The user or the Planner makes it; it
+ * A piece of the project's work, tracked in Tasks. The user or the Planner makes it; it
  * becomes a thread of its own when an agent starts on it. A goal is a task with children.
  */
 export type Task = { id: TaskId, project: ProjectId, 

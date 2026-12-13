@@ -1,4 +1,4 @@
-//! The Board's tasks: made by the user or the Planner, started as threads once nothing blocks
+//! The project's tasks: made by the user or the Planner, started as threads once nothing blocks
 //! them, and done when their change merges.
 
 use std::fmt::Write as _;
@@ -47,7 +47,7 @@ impl Threads {
         }
     }
 
-    /// Adds the user's task to the Board, last in its project.
+    /// Adds the user's task to Tasks, last in its project.
     pub(crate) fn create_task(
         self: &Arc<Self>,
         NewTask {
@@ -337,7 +337,7 @@ impl Threads {
         self.settle_parent(task)
     }
 
-    /// Keeps a started task on the Board, on its own, when its goal is deleted.
+    /// Keeps a started task in Tasks, on its own, when its goal is deleted.
     pub(super) fn detach_task(&self, thread: ThreadId) -> Result<(), ThreadError> {
         let task = self
             .store
@@ -717,7 +717,7 @@ fn unblocked(task: &Task, tasks: &[Task]) -> bool {
     })
 }
 
-/// Refuses a parent or blockers that would make the Board lie: another project's task, a
+/// Refuses a parent or blockers that would make Tasks lie: another project's task, a
 /// parent that is itself a child, or a task that waits on itself through others.
 fn check_fields(task: &Task, tasks: &[Task]) -> Result<(), ThreadError> {
     let other = |id: TaskId| {
@@ -726,7 +726,8 @@ fn check_fields(task: &Task, tasks: &[Task]) -> Result<(), ThreadError> {
             .find(|each| each.id == id && each.id != task.id)
     };
     if let Some(parent) = task.parent {
-        let parent = other(parent).ok_or(ThreadError::BadTask("its parent isn't on the Board"))?;
+        let parent =
+            other(parent).ok_or(ThreadError::BadTask("its parent isn't in this project"))?;
         if parent.project != task.project {
             return Err(ThreadError::BadTask("its parent is in another project"));
         }
@@ -746,7 +747,7 @@ fn check_fields(task: &Task, tasks: &[Task]) -> Result<(), ThreadError> {
     }
     for &blocker in &task.blocked_by {
         let blocker = other(blocker).ok_or(ThreadError::BadTask(
-            "it waits for a task that isn't on the Board",
+            "it waits for a task that isn't in this project",
         ))?;
         if blocker.project != task.project {
             return Err(ThreadError::BadTask(

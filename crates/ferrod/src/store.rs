@@ -721,7 +721,7 @@ mod tests {
 
     /// The migration that makes the projects table again, before it, so it meets real data.
     const BEFORE_PLAIN_FOLDERS: usize = 9;
-    /// The migration that turns a goal's tasks into the Board's.
+    /// The migration that turns a goal's tasks into the project's.
     const BEFORE_BOARD: usize = 11;
 
     #[test]
@@ -774,7 +774,7 @@ mod tests {
     }
 
     #[test]
-    fn a_goals_tasks_become_its_children_on_the_board() {
+    fn a_goals_tasks_become_its_children_in_tasks() {
         let dir = tempfile::tempdir().expect("a temp folder");
         let path = dir.path().join("ferro.db");
         let mut db = Connection::open(&path).expect("the database opens");

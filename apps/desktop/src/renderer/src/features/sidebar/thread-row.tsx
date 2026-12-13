@@ -389,7 +389,7 @@ function onRowKey(event: KeyboardEvent, thread: Thread, group: Group): void {
   event.preventDefault()
 }
 
-/** A goal's started tasks under its row, each with its status; the rest are on the Board. */
+/** A goal's started tasks under its row, each with its status; the rest are in Tasks. */
 function GoalTasks({ goal }: { goal: Thread }) {
   const tasks = useTasks((state) => state.tasks)
   const threads = useThreads((state) => state.threads)

@@ -6,8 +6,8 @@ import { goalTaskOf, isClosed } from './progress'
 export type TaskFields = Omit<EditTask, 'task'>
 
 /**
- * Where a task shows on the Board. Before it starts and once it's closed, its status says; while
- * it runs, its thread's step does, so the Board and the thread can't disagree.
+ * Where a task shows in Tasks. Before it starts and once it's closed, its status says; while
+ * it runs, its thread's step does, so Tasks and the thread can't disagree.
  */
 export type Group =
   | 'needsYou'
@@ -145,12 +145,12 @@ function waitersOf(task: Task, tasks: readonly Task[]): Set<string> {
   return found
 }
 
-/** A task on the Board, with its thread once started and where it shows. */
+/** A task in Tasks, with its thread once started and where it shows. */
 export interface Entry {
   task: Task
   thread: Thread | undefined
   group: Group
-  /** One of the tasks of the thread the Board is beside, which it marks. */
+  /** One of the tasks of the thread Tasks is beside, which it marks. */
   mine: boolean
 }
 

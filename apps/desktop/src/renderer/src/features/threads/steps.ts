@@ -136,7 +136,7 @@ export function rowItems(rows: readonly Row[]): Item[] {
 /** Which steps this one groups with, or `null` for one that always stands alone. */
 function sortOf(item: Item): Sort | null {
   if (item.kind.type !== 'tool' || item.kind.kind.type === 'agent') return null
-  // The Board's own tools each say what they did in their own words.
+  // The task tools each say what they did in their own words.
   if (item.kind.server === BOARD_SERVER) return null
   return SORTS[item.kind.kind.type]
 }
@@ -147,9 +147,9 @@ export function isFailed(item: Item): boolean {
   return item.kind.type === 'tool' && item.kind.exitCode !== undefined && item.kind.exitCode !== 0
 }
 
-/** The MCP server Ferro gives agents, whose calls are Board actions rather than tools. */
+/** The MCP server Ferro gives agents, whose calls are task actions rather than tools. */
 export const BOARD_SERVER = 'ferro'
-const FILE_TOOL = 'board_file'
+const FILE_TOOL = 'file_task'
 
 function isFiling(item: Item): boolean {
   return (

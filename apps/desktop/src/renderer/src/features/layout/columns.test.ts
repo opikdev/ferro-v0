@@ -308,7 +308,7 @@ describe('the new-thread screen', () => {
   it('has no tool cards, Tasks included', () => {
     const layout = createLayout()
 
-    expect(showTool(layout, 0, 'board', 'card')).toBe(layout)
+    expect(showTool(layout, 0, 'tasks', 'card')).toBe(layout)
     expect(showTool(layout, 0, 'changes', 'card')).toBe(layout)
     expect(splitCard(layout, 0, THREAD_CARD, 'row')).toBe(layout)
     expect(toggleMaximized(layout, 0, THREAD_CARD)).toBe(layout)

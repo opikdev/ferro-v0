@@ -107,7 +107,7 @@ export function menuTemplate({ dev, updates }: MenuBuild): MenuItemConstructorOp
         commandItem('showShell'),
         commandItem('showDevServer'),
         commandItem('showPreview'),
-        commandItem('showBoard'),
+        commandItem('showTasks'),
         separator,
         commandItem('splitRight'),
         commandItem('splitDown'),

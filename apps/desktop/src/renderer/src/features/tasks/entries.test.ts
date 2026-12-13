@@ -9,7 +9,7 @@ import {
   handleOf,
   parentOptions,
   progressOf,
-} from './board'
+} from './entries'
 
 function task(id: string, extra: Partial<Task> = {}): Task {
   return {

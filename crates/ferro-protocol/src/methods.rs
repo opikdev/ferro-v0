@@ -3,18 +3,18 @@ use serde_json::Value;
 use crate::daemon::VersionInfo;
 use crate::typescript::Binding;
 use crate::{
-    AddAttachment, AddProject, Agent, AgentCommand, AgentRef, AnswerRequest, Attachment, BoardFile,
-    BoardSearch, BoardTask, BranchCommit, Branches, CheckSetup, CloneProject, CloneRef,
-    CreateProject, CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued, EditTask,
-    FileChange, FileContent, FileSides, ForkTurn, GetChanges, GetFileSides, GitIdentity, GoalRef,
+    AddAttachment, AddProject, Agent, AgentCommand, AgentRef, AnswerRequest, Attachment,
+    BranchCommit, Branches, CheckSetup, CloneProject, CloneRef, CreateProject, CreateThread,
+    DeleteThread, DictationAudio, DictationText, EditQueued, EditTask, FileChange, FileContent,
+    FileSides, FileTask, ForkTurn, GetChanges, GetFileSides, GetTask, GitIdentity, GoalRef,
     InterruptTurn, Issue, LineAction, ListCommands, ListFiles, ListTerminals, LocateProject,
     MoveTask, NewTask, OpenTerminal, PinThread, Project, ProjectConfigView, ProjectRef,
     ProjectSetup, ProjectSuggestion, ProviderInfo, QueuedRef, ReadFile, Readiness, RenameThread,
-    ResizeTerminal, RevertChange, RevertUndo, RewindTurn, RpcError, RunSetup, SaveAgent, SendTurn,
-    SetCommitter, SetMergeWhenGreen, SetModel, SetProjectConfig, SetTaskStatus, SetTrust, Settings,
-    SetupReview, SpeechModel, Spend, SpendDay, Task, TaskRef, Terminal, TerminalRef,
-    TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef, UpdateProject, WorktreeFile,
-    WriteTerminal,
+    ResizeTerminal, RevertChange, RevertUndo, RewindTurn, RpcError, RunSetup, SaveAgent,
+    SearchTasks, SendTurn, SetCommitter, SetMergeWhenGreen, SetModel, SetProjectConfig,
+    SetTaskStatus, SetTrust, Settings, SetupReview, SpeechModel, Spend, SpendDay, Task, TaskRef,
+    Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents, ThreadRef,
+    UpdateProject, WorktreeFile, WriteTerminal,
 };
 
 /// Declares every RPC method once: the `Handler` trait ferrod implements, the `dispatch`
@@ -216,11 +216,11 @@ methods! {
     /// The project's open issues on GitHub, newest first.
     issue_list: "issue.list" (ProjectRef) -> Vec<Issue>;
     /// For an agent: one task, as text it reads.
-    board_task: "board.task" (BoardTask) -> String;
+    task_get: "task.get" (GetTask) -> String;
     /// For an agent: the project's tasks that match, one line each.
-    board_search: "board.search" (BoardSearch) -> String;
+    task_search: "task.search" (SearchTasks) -> String;
     /// For an agent: files a follow-up into Triage, or names open tasks that look the same.
-    board_file: "board.file" (BoardFile) -> String;
+    task_file: "task.file" (FileTask) -> String;
     /// Every agent: the user's own, then each project's.
     agent_list: "agent.list" (()) -> Vec<Agent>;
     /// Writes an agent's file, renaming it when `previous` names another.
@@ -622,15 +622,15 @@ mod tests {
             ready(Err(unused()))
         }
 
-        fn board_task(&self, _: BoardTask) -> impl Future<Output = Result<String, RpcError>> {
+        fn task_get(&self, _: GetTask) -> impl Future<Output = Result<String, RpcError>> {
             ready(Err(unused()))
         }
 
-        fn board_search(&self, _: BoardSearch) -> impl Future<Output = Result<String, RpcError>> {
+        fn task_search(&self, _: SearchTasks) -> impl Future<Output = Result<String, RpcError>> {
             ready(Err(unused()))
         }
 
-        fn board_file(&self, _: BoardFile) -> impl Future<Output = Result<String, RpcError>> {
+        fn task_file(&self, _: FileTask) -> impl Future<Output = Result<String, RpcError>> {
             ready(Err(unused()))
         }
 

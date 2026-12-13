@@ -11,7 +11,7 @@ const goal: Pick<Thread, 'kind' | 'project'> = { kind: 'goal', project: 'repo' }
 
 describe('kindApplies', () => {
   it('shows every kind for a thread in a git project', () => {
-    for (const kind of ['changes', 'files', 'shell', 'devServer', 'preview', 'board'] as const)
+    for (const kind of ['changes', 'files', 'shell', 'devServer', 'preview', 'tasks'] as const)
       expect(kindApplies(kind, task('repo'), projects)).toBe(true)
   })
 
@@ -24,11 +24,11 @@ describe('kindApplies', () => {
   it('gives a goal only what spans its tasks', () => {
     expect(kindApplies('files', goal, projects)).toBe(false)
     expect(kindApplies('shell', goal, projects)).toBe(false)
-    expect(kindApplies('board', goal, projects)).toBe(true)
+    expect(kindApplies('tasks', goal, projects)).toBe(true)
   })
 
   it('gives the new-thread screen no tools', () => {
-    expect(kindApplies('board', null, projects)).toBe(false)
+    expect(kindApplies('tasks', null, projects)).toBe(false)
     expect(kindApplies('changes', null, projects)).toBe(false)
     expect(kindApplies('preview', null, projects)).toBe(false)
   })

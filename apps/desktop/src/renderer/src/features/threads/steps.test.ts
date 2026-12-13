@@ -19,8 +19,8 @@ const command = (line: string, status: Item['status'] = 'done') =>
   tool({ type: 'command' }, line, status)
 const edit = (path: string) => tool({ type: 'edit', added: 1, removed: 0 }, path)
 
-/** A call to one of the Board's tools, which Ferro serves as `ferro`. */
-const board = (name: string, status: Item['status'] = 'done'): Item => ({
+/** A call to one of the task tools, which Ferro serves as `ferro`. */
+const taskTool = (name: string, status: Item['status'] = 'done'): Item => ({
   ...tool({ type: 'mcp' }, name, status),
   kind: { type: 'tool', kind: { type: 'mcp' }, target: name, server: 'ferro' },
 })
@@ -39,9 +39,9 @@ describe('blocks', () => {
     expect(blocks(items).map((block) => block.type)).toEqual(['steps', 'item', 'steps'])
   })
 
-  it('keeps a follow-up the agent filed out of the fold, and other Board calls in it', () => {
-    const filed = board('board_file')
-    const items = [board('board_task'), read('a.ts'), filed, board('board_file', 'failed')]
+  it('keeps a follow-up the agent filed out of the fold, and other task calls in it', () => {
+    const filed = taskTool('file_task')
+    const items = [taskTool('get_task'), read('a.ts'), filed, taskTool('file_task', 'failed')]
 
     expect(blocks(items).map((block) => [block.type, block.id])).toEqual([
       ['steps', items[0]?.id],

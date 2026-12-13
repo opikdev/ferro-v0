@@ -15,7 +15,7 @@ export const COMMANDS = {
   showShell: { label: 'Show Terminal', keys: ['alt+mod+3'] },
   showDevServer: { label: 'Show Dev server', keys: ['alt+mod+4'] },
   showPreview: { label: 'Show Browser', keys: ['alt+mod+5'] },
-  showBoard: { label: 'Show Tasks', keys: ['alt+mod+6'] },
+  showTasks: { label: 'Show Tasks', keys: ['alt+mod+6'] },
   reopenTab: { label: 'Reopen closed tab', keys: ['mod+shift+t'] },
   splitRight: { label: 'Split right', keys: ['mod+d'] },
   splitDown: { label: 'Split down', keys: ['mod+shift+d'] },

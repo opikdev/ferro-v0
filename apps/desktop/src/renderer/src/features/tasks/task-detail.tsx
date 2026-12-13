@@ -42,7 +42,7 @@ import {
   progressOf,
   SETTABLE,
   type TaskFields,
-} from './board'
+} from './entries'
 import { blockerOf, threadStatus } from './progress'
 import { approveTask, createTask, discardTask, editTask, setTaskStatus, startTask } from './store'
 import { GroupIcon, Handle, PriorityIcon } from './task-marks'
@@ -51,7 +51,7 @@ interface DetailProps {
   /** The task to show, or `null` to make one. */
   task: Task | null
   project: string
-  /** What a new task starts with: the agent of the thread the Board is open beside. */
+  /** What a new task starts with: the agent of the thread Tasks is open beside. */
   defaults: Pick<TaskFields, 'provider' | 'model' | 'effort'>
   tasks: readonly Task[]
   onClose: () => void
@@ -90,7 +90,7 @@ function fieldsOf(task: Task): TaskFields {
   }
 }
 
-/** A task's page on the Board: what it asks, who does it, what it waits for and where it is. */
+/** A task's page in Tasks: what it asks, who does it, what it waits for and where it is. */
 export function TaskDetail(props: DetailProps) {
   const { task, onClose } = props
   const here = useIsHere(usePlace())

@@ -6,7 +6,7 @@ async fn main() -> anyhow::Result<()> {
     let home = Home::from_env().context("finding the home folder: set HOME or FERRO_HOME")?;
     home.prepare()
         .with_context(|| format!("creating {}", home.root().display()))?;
-    // An agent's session starts this copy to serve it the Board's tools; it logs nothing.
+    // An agent's session starts this copy to serve it the task tools; it logs nothing.
     if std::env::args().nth(1).as_deref() == Some(TOOLS_COMMAND) {
         return ferrod::serve_tools(&home).await;
     }

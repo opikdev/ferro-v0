@@ -2,18 +2,18 @@ use std::future::ready;
 use std::sync::Arc;
 
 use ferro_protocol::{
-    AddAttachment, AddProject, Agent, AgentCommand, AgentRef, AnswerRequest, Attachment, BoardFile,
-    BoardSearch, BoardTask, BranchCommit, Branches, CheckSetup, CloneProject, CloneRef,
-    CreateProject, CreateThread, DeleteThread, DictationAudio, DictationText, EditQueued, EditTask,
-    FileChange, FileContent, FileSides, ForkTurn, GetChanges, GetFileSides, GitIdentity, GoalRef,
+    AddAttachment, AddProject, Agent, AgentCommand, AgentRef, AnswerRequest, Attachment,
+    BranchCommit, Branches, CheckSetup, CloneProject, CloneRef, CreateProject, CreateThread,
+    DeleteThread, DictationAudio, DictationText, EditQueued, EditTask, FileChange, FileContent,
+    FileSides, FileTask, ForkTurn, GetChanges, GetFileSides, GetTask, GitIdentity, GoalRef,
     Handler, InterruptTurn, Issue, LineAction, ListCommands, ListFiles, ListTerminals,
     LocateProject, MoveTask, NewTask, Notice, OpenTerminal, PROTOCOL_VERSION, PinThread, Project,
     ProjectConfigView, ProjectRef, ProjectSetup, ProjectSuggestion, ProviderInfo, QueuedRef,
     ReadFile, Readiness, RenameThread, ResizeTerminal, RevertChange, RevertUndo, RewindTurn,
-    RpcError, RunSetup, SaveAgent, SendTurn, SetCommitter, SetMergeWhenGreen, SetModel,
-    SetProjectConfig, SetTaskStatus, SetTrust, Settings, SetupReview, SpeechModel, Spend, SpendDay,
-    Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent, ThreadEvents,
-    ThreadRef, UpdateProject, VersionInfo, WorktreeFile, WriteTerminal,
+    RpcError, RunSetup, SaveAgent, SearchTasks, SendTurn, SetCommitter, SetMergeWhenGreen,
+    SetModel, SetProjectConfig, SetTaskStatus, SetTrust, Settings, SetupReview, SpeechModel, Spend,
+    SpendDay, Task, TaskRef, Terminal, TerminalRef, TerminalScrollback, Thread, ThreadEvent,
+    ThreadEvents, ThreadRef, UpdateProject, VersionInfo, WorktreeFile, WriteTerminal,
 };
 use tokio::sync::{broadcast, watch};
 use tokio_util::sync::CancellationToken;
@@ -388,16 +388,16 @@ impl Handler for Daemon {
         Ok(self.threads.issues(params.project).await?)
     }
 
-    fn board_task(&self, params: BoardTask) -> impl Future<Output = Result<String, RpcError>> {
-        ready(self.threads.board_task(&params).map_err(RpcError::from))
+    fn task_get(&self, params: GetTask) -> impl Future<Output = Result<String, RpcError>> {
+        ready(self.threads.get_task(&params).map_err(RpcError::from))
     }
 
-    fn board_search(&self, params: BoardSearch) -> impl Future<Output = Result<String, RpcError>> {
-        ready(self.threads.board_search(&params).map_err(RpcError::from))
+    fn task_search(&self, params: SearchTasks) -> impl Future<Output = Result<String, RpcError>> {
+        ready(self.threads.search_tasks(&params).map_err(RpcError::from))
     }
 
-    fn board_file(&self, params: BoardFile) -> impl Future<Output = Result<String, RpcError>> {
-        ready(self.threads.board_file(&params).map_err(RpcError::from))
+    fn task_file(&self, params: FileTask) -> impl Future<Output = Result<String, RpcError>> {
+        ready(self.threads.file_task(&params).map_err(RpcError::from))
     }
 
     async fn agent_list(&self, (): ()) -> Result<Vec<Agent>, RpcError> {

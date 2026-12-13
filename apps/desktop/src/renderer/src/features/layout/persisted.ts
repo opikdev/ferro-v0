@@ -17,7 +17,14 @@ import { appendCard, type CardId, cardId, cardIds, createTree, type LayoutNode }
 export type StoredLayout = Omit<Layout, 'maximized'>
 
 /** Bump when `StoredLayout` changes shape, and teach `migrateLayout` the old one. */
-export const STORAGE_VERSION = 4
+export const STORAGE_VERSION = 5
+
+/** Version 4 called the Tasks tool `board`. */
+function renameTasks(stored: unknown): unknown {
+  return JSON.parse(JSON.stringify(stored ?? null), (key: string, value: unknown) =>
+    key === 'kind' && value === 'board' ? 'tasks' : value,
+  )
+}
 
 export function storedLayout({ columns, focused, split, tools, nextTabId }: Layout): StoredLayout {
   return { columns, focused, split, tools, nextTabId }
@@ -28,8 +35,10 @@ export function storedLayout({ columns, focused, split, tools, nextTabId }: Layo
  * thread becomes the first column with those tools; a second Thread tab becomes the column beside
  * it; a draft becomes the new-thread screen; anything pinned to another thread is let go.
  */
-export function migrateLayout(stored: unknown, version: number, now = Date.now()): unknown {
-  if (version >= STORAGE_VERSION) return stored
+export function migrateLayout(saved: unknown, version: number, now = Date.now()): unknown {
+  if (version >= STORAGE_VERSION) return saved
+  const stored = renameTasks(saved)
+  if (version === 4) return stored
   if (version < 3 || !isRecord(stored) || !isRecord(stored.strips) || !isRecord(stored.tree))
     return createLayout()
   const { root } = stored.tree

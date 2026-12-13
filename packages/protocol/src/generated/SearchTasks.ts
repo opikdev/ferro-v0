@@ -4,7 +4,7 @@ import type { TaskStatus } from "./TaskStatus";
 /**
  * The project's tasks whose title or description has every word of `query`.
  */
-export type BoardSearch = { token: string, query: string, 
+export type SearchTasks = { token: string, query: string, 
 /**
  * Every status when empty.
  */

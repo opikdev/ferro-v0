@@ -27,7 +27,7 @@ export function passes(thread: Thread, filter: Filter): boolean {
   )
 }
 
-/** The same column the Board shows; drafts aren't a sidebar group yet, so they count as working. */
+/** The same column Tasks shows; drafts aren't a sidebar group yet, so they count as working. */
 export function groupOf(thread: Thread, tasks: readonly Task[], threads: readonly Thread[]): Group {
   if (thread.kind === 'goal' && thread.state === 'idle') {
     return fromColumn(goalSummary(piecesOf(thread, tasks, threads), tasks).column)

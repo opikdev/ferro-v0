@@ -12,7 +12,7 @@ import { useLayout } from '@/features/layout/store'
 import { resolve, useProviders } from '@/features/providers/store'
 import { useThreads } from '@/features/threads/store'
 
-import { entriesOf, threadTasks } from './board'
+import { entriesOf, threadTasks } from './entries'
 import { useTasks } from './store'
 import { TaskColumns } from './task-columns'
 import { TaskDetail } from './task-detail'
@@ -21,8 +21,11 @@ import { TaskList } from './task-list'
 type View = 'list' | 'board'
 
 /** List or Board, kept for next time; the List is Linear's default and reads best. */
-const useBoardView = create<{ view: View }>()(
-  persist((): { view: View } => ({ view: 'list' }), { name: 'ferro.board' }),
+const useTasksView = create<{ view: View }>()(
+  persist(
+    (): { view: View } => ({ view: 'list' }), // Saved under the name Tasks had before, so the choice carries over.
+    { name: 'ferro.board' },
+  ),
 )
 
 /** What the card shows: the tasks, one task, or a new one being written. */
@@ -33,18 +36,18 @@ const TASKS: Page = { type: 'tasks' }
 /** Each project's page, so a task opened from elsewhere shows. */
 const usePages = create<Partial<Record<string, Page>>>()(() => ({}))
 
-/** Shows `task` on the Board of the column the user is in, bringing a Board card up. */
-export function openOnBoard(task: { id: TaskId; project: ProjectId }) {
+/** Shows `task` in the Tasks of the column the user is in, bringing a Tasks card up. */
+export function openInTasks(task: { id: TaskId; project: ProjectId }) {
   const page: Page = { type: 'task', task: task.id }
   usePages.setState({ [task.project]: page })
-  useLayout.getState().show('board')
+  useLayout.getState().show('tasks')
 }
 
-/** A Board card's body: the thread's project's tasks, with the thread's own marked. */
-export function BoardView({ scope }: { scope: Thread }) {
+/** A Tasks card's body: the thread's project's tasks, with the thread's own marked. */
+export function TasksView({ scope }: { scope: Thread }) {
   const threads = useThreads((state) => state.threads)
   const tasks = useTasks((state) => state.tasks)
-  const view = useBoardView((state) => state.view)
+  const view = useTasksView((state) => state.view)
   const providers = useProviders((state) => state.providers)
   const choice = useProviders((state) => state.choice)
   const [onlyMine, setOnlyMine] = useState(false)
@@ -61,7 +64,7 @@ export function BoardView({ scope }: { scope: Thread }) {
   const agent = providers ? resolve(providers, choice) : null
   const defaults = agent ?? { provider: scope.provider, model: scope.model, effort: scope.effort }
 
-  // The thread's own task comes into view, so the Board opens on what this thread is doing.
+  // The thread's own task comes into view, so Tasks opens on what this thread is doing.
   const listing = page.type === 'tasks' ? scope.id : undefined
   useEffect(() => {
     if (listing === undefined) return
@@ -115,7 +118,7 @@ export function BoardView({ scope }: { scope: Thread }) {
           value={[view]}
           onValueChange={(pressed) => {
             const next = pressed.find((each): each is View => each === 'list' || each === 'board')
-            if (next) useBoardView.setState({ view: next })
+            if (next) useTasksView.setState({ view: next })
           }}
         >
           <ToggleGroupItem value="list" aria-label="List">

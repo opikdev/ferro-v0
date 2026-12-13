@@ -34,7 +34,7 @@ printf '%s\n' "$@" > args
 while IFS= read -r line; do
   case "$line" in
     *'"type":"user"'*)
-      echo '{"type":"control_request","request_id":"r1","request":{"subtype":"can_use_tool","tool_name":"mcp__ferro__board_file","input":{"title":"Retry 429s"}}}'
+      echo '{"type":"control_request","request_id":"r1","request":{"subtype":"can_use_tool","tool_name":"mcp__ferro__file_task","input":{"title":"Retry 429s"}}}'
       ;;
     *'"control_response"'*)
       printf '%s\n' "$line" > answer
@@ -146,7 +146,7 @@ async fn ferros_own_tools_run_without_asking_even_in_plan_mode() {
             command: PathBuf::from("/opt/ferrod"),
             args: vec!["mcp".into()],
             env: vec![("FERRO_TOOL_TOKEN".into(), "t-1".into())],
-            tools: vec!["board_file".into(), "board_task".into()],
+            tools: vec!["file_task".into(), "get_task".into()],
         }),
         ..params(&dir, ASKS_FOR_A_TOOL)
     })
@@ -168,7 +168,7 @@ async fn ferros_own_tools_run_without_asking_even_in_plan_mode() {
     assert!(answer.contains(r#""request_id":"r1""#), "{answer}");
     let args = fs::read_to_string(dir.path().join("args")).expect("the script saved its args");
     assert!(
-        args.contains("--allowedTools=mcp__ferro__board_file,mcp__ferro__board_task\n"),
+        args.contains("--allowedTools=mcp__ferro__file_task,mcp__ferro__get_task\n"),
         "{args}"
     );
     assert!(

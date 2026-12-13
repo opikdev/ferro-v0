@@ -19,7 +19,7 @@ const READABLE_WIDTH: Readonly<Record<CardKind, number>> = {
   devServer: 360,
   preview: 360,
   files: 320,
-  board: 320,
+  tasks: 320,
 }
 
 /** The least any card may be dragged down to. */

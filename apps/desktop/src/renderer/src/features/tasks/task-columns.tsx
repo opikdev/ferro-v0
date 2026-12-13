@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 
-import { type Entry, type Group, GROUPS } from './board'
+import { type Entry, type Group, GROUPS } from './entries'
 import { dragTask, useDropTarget } from './task-drag'
 import { DelegateIcon, GroupIcon, Handle, PriorityIcon, TaskChips } from './task-marks'
 

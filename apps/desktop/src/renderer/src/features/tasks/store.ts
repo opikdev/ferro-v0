@@ -10,7 +10,7 @@ interface TasksState {
 
 export const useTasks = create<TasksState>()(() => ({ tasks: [] }))
 
-/** Keeps the Board's tasks in step with ferrod; returns a function that stops. */
+/** Keeps the tasks in step with ferrod; returns a function that stops. */
 export function syncTasks(): () => void {
   const stopNotices = window.ferro.onNotice(receive)
   const stopStatus = useDaemonStatus.subscribe((status, previous) => {

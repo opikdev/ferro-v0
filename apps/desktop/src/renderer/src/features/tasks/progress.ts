@@ -2,7 +2,7 @@ import type { Ask, Gate, Task, Thread } from '@ferro/protocol'
 
 import { STAGE_NAMES } from '@/features/line/workflows'
 
-/** Where a piece of work sits, as the Board's columns and the goal's list show it. */
+/** Where a piece of work sits, as Tasks and the goal's list show it. */
 export type Column = 'drafts' | 'working' | 'needsYou' | 'done'
 
 export const COLUMNS: readonly { id: Column; label: string }[] = [

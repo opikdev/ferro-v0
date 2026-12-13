@@ -35,16 +35,16 @@ while IFS= read -r line; do
           echo '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}'
           echo '{"jsonrpc":"2.0","method":"notifications/initialized"}'
           echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
-          call 2 board_task '{}'
-          call 3 board_file '{"title":"Return Retry-After on 429s","description":"The API drops the header.","criteria":["429s carry Retry-After"],"after_mine":true,"key":"retry"}'
-          call 4 board_file '{"title":"Return Retry-After on 429s","description":"Again.","key":"retry"}'
-          call 5 board_file '{"title":"return retry-after on 429s!","description":"Same work, new words."}'
-          call 6 board_file '{"title":"Two","description":"d"}'
-          call 7 board_file '{"title":"Three","description":"d"}'
-          call 8 board_file '{"title":"Four","description":"d"}'
-          call 9 board_file '{"title":"Five","description":"d"}'
-          call 10 board_file '{"title":"Six","description":"d"}'
-          call 11 board_search '{"query":"retry"}'
+          call 2 get_task '{}'
+          call 3 file_task '{"title":"Return Retry-After on 429s","description":"The API drops the header.","criteria":["429s carry Retry-After"],"after_mine":true,"key":"retry"}'
+          call 4 file_task '{"title":"Return Retry-After on 429s","description":"Again.","key":"retry"}'
+          call 5 file_task '{"title":"return retry-after on 429s!","description":"Same work, new words."}'
+          call 6 file_task '{"title":"Two","description":"d"}'
+          call 7 file_task '{"title":"Three","description":"d"}'
+          call 8 file_task '{"title":"Four","description":"d"}'
+          call 9 file_task '{"title":"Five","description":"d"}'
+          call 10 file_task '{"title":"Six","description":"d"}'
+          call 11 search_tasks '{"query":"retry"}'
         } | FERRO_HOME=$(field FERRO_HOME) FERRO_TOOL_TOKEN=$(field FERRO_TOOL_TOKEN) "$(field command)" mcp > "$here/answers.part"
         mv "$here/answers.part" "$here/answers"
       fi
@@ -186,7 +186,7 @@ async fn a_token_works_only_while_its_agents_session_lasts() {
     let config: Value = serde_json::from_str(&saved(&running.dir.path().join("config")).await)
         .expect("the config is JSON");
     let token = &config["mcpServers"]["ferro"]["env"]["FERRO_TOOL_TOKEN"];
-    let _: String = client.result("board.task", json!({ "token": token })).await;
+    let _: String = client.result("task.get", json!({ "token": token })).await;
 
     // Closing the task stops the agent, and its session ends with it.
     let _: Task = client
@@ -197,7 +197,7 @@ async fn a_token_works_only_while_its_agents_session_lasts() {
         .await;
     tokio::time::timeout(WAIT, async {
         loop {
-            let response: Response = client.call("board.task", json!({ "token": token })).await;
+            let response: Response = client.call("task.get", json!({ "token": token })).await;
             if let Outcome::Error(error) = response.outcome {
                 assert!(error.message.starts_with("only an agent"), "{error:?}");
                 return;

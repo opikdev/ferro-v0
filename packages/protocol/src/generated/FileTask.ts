@@ -4,7 +4,7 @@ import type { Priority } from "./Priority";
 /**
  * Work the agent found but shouldn't do now. It lands in Triage for the user.
  */
-export type BoardFile = { token: string, title: string, description: string, criteria: Array<string>, priority: Priority, 
+export type FileTask = { token: string, title: string, description: string, criteria: Array<string>, priority: Priority, 
 /**
  * Whether it must wait for the caller's own task to be done.
  */

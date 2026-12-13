@@ -8,7 +8,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Item, ItemGroup } from '@/components/ui/item'
 import { cn } from '@/lib/utils'
 
-import { type Entry, FOLDED, type Group, GROUPS } from './board'
+import { type Entry, FOLDED, type Group, GROUPS } from './entries'
 import { approveTask } from './store'
 import { dragTask, useDropTarget } from './task-drag'
 import { DelegateIcon, GroupIcon, Handle, PriorityIcon, TaskChips } from './task-marks'

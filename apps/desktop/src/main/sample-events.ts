@@ -122,7 +122,7 @@ function tokenRace(thread: Thread, now: number): ThreadEvent[] {
   log
     .turn('Two tabs sometimes both refresh the token and one gets logged out. Fix the race.')
     .item(
-      tool({ type: 'mcp' }, 'board_task', {
+      tool({ type: 'mcp' }, 'get_task', {
         server: 'ferro',
         output: `${handles.own} · in progress · high · Fix token refresh race`,
       }),
@@ -192,13 +192,13 @@ function tokenRace(thread: Thread, now: number): ThreadEvent[] {
     .item({ id: 'plan', status: 'done', kind: { type: 'plan', steps: PLAN_B } })
     .item(run('pnpm test src/auth', TEST_OUTPUT.replace('18 passed', '38 passed'), 0, 5900))
     .item(
-      tool({ type: 'mcp' }, 'board_search', {
+      tool({ type: 'mcp' }, 'search_tasks', {
         server: 'ferro',
         output: 'No task matches.',
       }),
     )
     .item(
-      tool({ type: 'mcp' }, 'board_file', {
+      tool({ type: 'mcp' }, 'file_task', {
         server: 'ferro',
         output: `Filed ${handles.filed} in Triage, where the user accepts or deletes it.`,
       }),

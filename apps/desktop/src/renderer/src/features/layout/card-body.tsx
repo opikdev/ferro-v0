@@ -17,7 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ChangesView } from '@/features/changes/changes-view'
 import { FilesView } from '@/features/files/files-view'
 import { PreviewView } from '@/features/preview/preview-view'
-import { BoardView } from '@/features/tasks/board-view'
+import { TasksView } from '@/features/tasks/tasks-view'
 import { DevServerView } from '@/features/terminals/dev-server-view'
 import { ShellView } from '@/features/terminals/shell-view'
 import { NewThread } from '@/features/threads/new-thread'
@@ -107,8 +107,8 @@ function KindView({ kind, thread }: { kind: ToolKind; thread: Thread }) {
     return <EmptyCard kind={kind} hint="A goal has no worktree; each of its tasks has one." />
   }
   switch (kind) {
-    case 'board':
-      return <BoardView scope={thread} />
+    case 'tasks':
+      return <TasksView scope={thread} />
     case 'changes':
       return <ChangesView key={thread.id} thread={thread} />
     case 'files':

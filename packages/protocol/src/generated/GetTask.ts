@@ -3,7 +3,7 @@
 /**
  * One task: the caller's own when `task` is empty, else the one with that handle.
  */
-export type BoardTask = { token: string, 
+export type GetTask = { token: string, 
 /**
  * A handle such as `FER-12`, or its number.
  */

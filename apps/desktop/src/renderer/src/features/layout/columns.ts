@@ -63,7 +63,7 @@ export interface Layout {
   readonly tools: Readonly<Partial<Record<string, Tools>>>
   readonly maximized: { slot: Slot; card: CardId } | null
   readonly nextTabId: number
-  /** What the new-thread screen shows: the composer or every project's Board, never both. */
+  /** What the new-thread screen shows: the composer or every project's tasks, never both. */
 }
 
 /** The new-thread screen's tools, kept apart from any thread's. */

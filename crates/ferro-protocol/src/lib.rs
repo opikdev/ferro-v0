@@ -1,8 +1,8 @@
 //! The JSON-RPC 2.0 contract between `ferrod` and its clients, with TypeScript bindings for the app.
 
 mod agent;
+mod agent_tools;
 mod attachment;
-mod board;
 mod changes;
 mod daemon;
 mod events;
@@ -28,8 +28,8 @@ mod transcript;
 mod typescript;
 
 pub use agent::{Agent, AgentRef, AgentScope, SaveAgent};
+pub use agent_tools::{FileTask, GetTask, SearchTasks};
 pub use attachment::{AddAttachment, Attachment};
-pub use board::{BoardFile, BoardSearch, BoardTask};
 pub use changes::{
     BranchCommit, ChangeScope, FileChange, FileSides, FileStatus, GetChanges, GetFileSides,
     RevertChange, RevertUndo,

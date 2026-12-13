@@ -1,4 +1,4 @@
-//! What an agent Ferro started may ask of the Board, through `ferrod mcp`. Each call carries
+//! What an agent Ferro started may ask of its project's tasks, through `ferrod mcp`. Each call carries
 //! the token its session was given, which names the thread asking; nothing else does.
 
 use serde::{Deserialize, Serialize};
@@ -8,7 +8,7 @@ use crate::{Priority, TaskStatus};
 
 /// One task: the caller's own when `task` is empty, else the one with that handle.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct BoardTask {
+pub struct GetTask {
     pub token: String,
     /// A handle such as `FER-12`, or its number.
     #[serde(default)]
@@ -17,7 +17,7 @@ pub struct BoardTask {
 
 /// The project's tasks whose title or description has every word of `query`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct BoardSearch {
+pub struct SearchTasks {
     pub token: String,
     #[serde(default)]
     pub query: String,
@@ -28,7 +28,7 @@ pub struct BoardSearch {
 
 /// Work the agent found but shouldn't do now. It lands in Triage for the user.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
-pub struct BoardFile {
+pub struct FileTask {
     pub token: String,
     pub title: String,
     pub description: String,

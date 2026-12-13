@@ -78,7 +78,9 @@ export function readOverrides(value: unknown): KeyOverrides {
   if (typeof value !== 'object' || value === null) return {}
   const read: KeyOverrides = {}
   for (const [id, keys] of Object.entries(value)) {
-    if (!isCommandId(id) || !Array.isArray(keys)) continue
+    // Show Tasks was once `showBoard`; a key the user chose for it carries over.
+    const named = id === 'showBoard' ? 'showTasks' : id
+    if (!isCommandId(named) || !Array.isArray(keys)) continue
     const valid = keys.filter((each): each is string => {
       if (typeof each !== 'string') return false
       try {
@@ -88,7 +90,7 @@ export function readOverrides(value: unknown): KeyOverrides {
         return false
       }
     })
-    read[id] = valid
+    read[named] = valid
   }
   return read
 }

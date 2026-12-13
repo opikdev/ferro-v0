@@ -36,7 +36,7 @@ export const KEY_GROUPS: readonly { title: string; ids: readonly CommandId[] }[]
       'showShell',
       'showDevServer',
       'showPreview',
-      'showBoard',
+      'showTasks',
       'newTab',
       'closeTab',
       'reopenTab',

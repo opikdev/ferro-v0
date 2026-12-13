@@ -3,7 +3,7 @@ use ts_rs::TS;
 
 use crate::{Effort, Millis, ProjectId, Provider, TaskId, ThreadId, Workflow};
 
-/// A piece of the project's work, tracked on the Board. The user or the Planner makes it; it
+/// A piece of the project's work, tracked in Tasks. The user or the Planner makes it; it
 /// becomes a thread of its own when an agent starts on it. A goal is a task with children.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -101,7 +101,7 @@ pub enum MadeBy {
     Agent,
 }
 
-/// A task the user adds on the Board.
+/// A task the user adds in Tasks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct NewTask {

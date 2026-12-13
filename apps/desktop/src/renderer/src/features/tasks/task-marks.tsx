@@ -26,7 +26,7 @@ import { StageBar } from '@/features/line/stage-bar'
 import { useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
 
-import { type Entry, type Group, handleOf, progressOf } from './board'
+import { type Entry, type Group, handleOf, progressOf } from './entries'
 import { NeedBadge } from './need-badge'
 import { blockerOf, needOf } from './progress'
 

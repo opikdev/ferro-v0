@@ -17,7 +17,7 @@ import { callSampleChanges, isSampleChangesCall } from './sample-changes'
 import { appendSample, noteFiledSample, sampleEvents } from './sample-events'
 import { readSampleFile, sampleFiles } from './sample-files'
 import { FIRST_RUN, projects } from './sample-projects'
-import { callSampleTask, isSampleTaskCall, type SampleBoard } from './sample-tasks'
+import { callSampleTask, isSampleTaskCall, type SampleTasks } from './sample-tasks'
 
 /*
  * Dev only: with FERRO_SAMPLES=1, the window sees these threads instead of ferrod's, one for
@@ -338,7 +338,7 @@ add(
   }),
   thread(SETTING_UP, 40 * SECOND, { state: 'running', line: line('build') }),
 )
-// The Board: tasks no agent has started yet
+// Tasks: ones no agent has started yet
 {
   const darkMode = tasks.find((each) => each.title === 'Dark mode for settings')
   tasks.push(
@@ -574,7 +574,7 @@ export function isSampleMethod(method: string): boolean {
 /** Answers a sample method, in the shape ferrod would. */
 export function callSample(method: string, params: unknown): unknown {
   if (isSampleChangesCall(method)) return callSampleChanges(find(params).title, method, params)
-  if (isSampleTaskCall(method)) return callSampleTask(board, method, params)
+  if (isSampleTaskCall(method)) return callSampleTask(sampleTasks, method, params)
   if (isSampleAgentCall(method)) return callSampleAgent(method, params)
   switch (method) {
     case 'thread.list':
@@ -747,7 +747,7 @@ export function callSample(method: string, params: unknown): unknown {
 
 let send: ((notice: Notice) => void) | null = null
 
-const board: SampleBoard = {
+const sampleTasks: SampleTasks = {
   tasks,
   notify: (notice) => send?.(notice),
   start: (picked) => {

@@ -1,7 +1,7 @@
 export type TabId = number & { readonly brand: 'TabId' }
 export type CardKind = 'thread' | ToolKind
 /** What a tool card's tab shows, always for its column's thread. */
-export type ToolKind = 'changes' | 'files' | 'shell' | 'devServer' | 'preview' | 'board'
+export type ToolKind = 'changes' | 'files' | 'shell' | 'devServer' | 'preview' | 'tasks'
 
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the one place a number becomes a TabId
 export const tabId = (id: number) => id as TabId

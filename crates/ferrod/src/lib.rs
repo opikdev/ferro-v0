@@ -78,7 +78,7 @@ pub struct Options {
     pub gh: Option<PathBuf>,
     /// How often an open pull request's CI is looked at.
     pub pr_poll: Duration,
-    /// The `ferrod` that serves agents the Board's tools with `ferrod mcp`; without it, agents get none.
+    /// The `ferrod` that serves agents the task tools with `ferrod mcp`; without it, agents get none.
     pub tool_program: Option<PathBuf>,
     /// Where git's identity and agent CLIs' sessions are read from instead of the user's home.
     pub user_home: Option<PathBuf>,

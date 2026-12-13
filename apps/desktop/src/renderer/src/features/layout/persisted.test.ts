@@ -94,12 +94,19 @@ describe('stored layout', () => {
     expect(restoreLayout(migrateLayout(storedLayout(layout), STORAGE_VERSION))).toEqual(layout)
   })
 
+  it('keeps a Tasks tab saved under its old name', () => {
+    const layout = showTool(openThread(createLayout(), 'a', 'focused', NOW), 0, 'tasks', 'card')
+    const old = JSON.parse(JSON.stringify(storedLayout(layout)).replaceAll('"tasks"', '"board"'))
+
+    expect(restoreLayout(migrateLayout(old, 4))).toEqual(layout)
+  })
+
   it('lets go of tools the new-thread screen once had', () => {
-    const layout = showTool(createLayout(), 0, 'board', 'card')
+    const layout = showTool(createLayout(), 0, 'tasks', 'card')
     const stored = storedLayout(layout)
     const old = {
       ...stored,
-      tools: { '': toolsAt(showTool(openThread(layout, 'a'), 0, 'board', 'card'), 0) },
+      tools: { '': toolsAt(showTool(openThread(layout, 'a'), 0, 'tasks', 'card'), 0) },
     }
 
     expect(restoreLayout(old).tools).toEqual({})

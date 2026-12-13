@@ -2,7 +2,7 @@ import type { TaskId } from '@ferro/protocol'
 import { type DragEvent, useState } from 'react'
 import { create } from 'zustand'
 
-import type { Entry, Group } from './board'
+import type { Entry, Group } from './entries'
 import { approveTask, moveTask, setTaskStatus } from './store'
 
 const MIME = 'application/x-ferro-task'

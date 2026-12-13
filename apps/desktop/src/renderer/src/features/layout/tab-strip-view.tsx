@@ -21,6 +21,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useTriageCount } from '@/features/tasks/store'
+import { useThreads } from '@/features/threads/store'
 import { cn } from '@/lib/utils'
 
 import { type Slot, toolsKey } from './columns'
@@ -239,6 +241,10 @@ function TabButton({
   const [menuOpen, setMenuOpen] = useState(false)
   const info = tabInfo(tab.kind)
   const idle = dim ? 'text-faint' : 'text-muted-foreground'
+  const project = useThreads((state) => state.threads.find((each) => each.id === column)?.project)
+  const triage = useTriageCount(tab.kind === 'tasks' && project !== undefined ? project : null)
+  // Shown while Tasks is out of sight, so new suggestions and filed follow-ups aren't missed.
+  const waiting = !selected && triage > 0 ? `${triage} waiting in Triage` : null
 
   return (
     <>
@@ -264,7 +270,9 @@ function TabButton({
               render={
                 <TabsTrigger
                   value={tab.id}
-                  aria-label={folded ? `${info.label}, folded here for room` : info.label}
+                  aria-label={[info.label, waiting, folded && 'folded here for room']
+                    .filter(Boolean)
+                    .join(', ')}
                   draggable={!folded}
                   onDragStart={(event) => startDrag(event, { tab: tab.id, column })}
                   onClick={() => selectTab(slot, card, tab.id)}
@@ -282,10 +290,14 @@ function TabButton({
             >
               <Icon icon={info.icon} />
               <span className="min-w-0 truncate">{info.label}</span>
+              {waiting && (
+                <span aria-hidden className="size-1.5 flex-none rounded-full bg-primary" />
+              )}
               {folded && <Icon icon={FoldHorizontalIcon} size="xs" className="text-faint" />}
             </TooltipTrigger>
             <TooltipContent>
               {folded ? `${info.purpose}. Its card returns when there's room.` : info.purpose}
+              {waiting && ` · ${waiting}`}
             </TooltipContent>
           </Tooltip>
           <Button

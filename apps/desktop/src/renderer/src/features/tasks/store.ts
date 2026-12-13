@@ -1,4 +1,13 @@
-import type { EditTask, NewTask, Notice, Task, TaskId, TaskStatus, ThreadId } from '@ferro/protocol'
+import type {
+  EditTask,
+  NewTask,
+  Notice,
+  ProjectId,
+  Task,
+  TaskId,
+  TaskStatus,
+  ThreadId,
+} from '@ferro/protocol'
 import { create } from 'zustand'
 
 import { useDaemonStatus } from '@/features/daemon/status'
@@ -9,6 +18,15 @@ interface TasksState {
 }
 
 export const useTasks = create<TasksState>()(() => ({ tasks: [] }))
+
+/** How many of the project's tasks wait in Triage for the user to accept. */
+export function useTriageCount(project: ProjectId | null): number {
+  return useTasks((state) =>
+    project === null
+      ? 0
+      : state.tasks.filter((task) => task.project === project && task.status === 'triage').length,
+  )
+}
 
 /** Keeps the tasks in step with ferrod; returns a function that stops. */
 export function syncTasks(): () => void {
